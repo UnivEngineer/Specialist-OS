@@ -23,7 +23,8 @@
 ;   EFA0-EFDB - [   60 B] IO_VARIABLES — рабочие переменные IO.SYS и имя шрифта
 ;   EFDC-EFE5 - [   10 B] Снимок глифа RAMFOS, маска и инверсия
 ;   EFE6-EFE7 - [    2 B] Обычная цель RAW_Z установленного FNT
-;   EFE8-EFFF - [   24 B] Резерв
+;   EFE8      - [    1 B] Кэш привязки ДОЗУ приложения RAMFOS
+;   EFE9-EFFF - [   23 B] Резерв
 ;   F000-F19F - [  416 B] IO.SYS (точный конец — bin/System.layout.json)
 ;   F1A0-F1BF - [   32 B] Свободно в MAIN перед MEM.SYS
 ;   F1C0-F33F - [  384 B] MEM.SYS: подготовка CPM32, серия I/O, мост A:, копировщик
@@ -56,10 +57,10 @@
 ;
 ; Карта 2: физический банк ДОЗУ 0 / DOS, FAR-код 1.
 ; Bootstrap загружает DOS.SYS в этот банк до запуска BIOS.
-;   0000-00FF - [  256 B] Эталон накладок BIOS MAIN и резерв
-;   0100-7C7F - Образ DOS и резерв до переменных
-;   7C80-81FF - Переменные DOS и резерв до буфера обмена
-;   8200-8AFF - [ 2304 B] Буфер файлового обмена и списка каталога, первые 512 байт также использует CLI
+;   0000-00FF - [  256 B] Эталон таблиц BIOS MAIN и резерв
+;   0100-8497 - Образ DOS и резерв до переменных
+;   84C8-86FF - Переменные DOS и резерв до буфера обмена
+;   8700-8AFF - [ 1024 B] Буфер файлового обмена и списка каталога, первые 512 байт также использует CLI
 ;   8B00-8B81 - [  130 B] Локальная командная строка DOS
 ;   8B82-8BD4 - [   83 B] Сохранённый контекст загрузчика образов
 ;   8BD5-8BFC - [   40 B] Заголовок загружаемого образа v2/v3
@@ -84,7 +85,9 @@
 ;   9A40-9ABF - [  128 B] Первый рабочий путь CLI
 ;   9AC0-9AE9 - [   42 B] Контекст запроса DOS и регистры наблюдателя
 ;   9AEA-9AFF - [   22 B] Резерв перед ареной
-;   9B00-C9D7 - [11992 B] Арена DLL и установщиков; BAT занимает свободный интервал
+;   9B00-9CFF - [  512 B] Переменные менеджеров резидентов и памяти
+;   9D00-C7D7 - [10968 B] Арена DLL и установщиков; BAT занимает свободный интервал
+;   C7D8-C9D7 - [  512 B] Переменные загрузки, CLI и файлового ядра
 ;   C9D8-CB7F - [  424 B] Восемь курсоров BAT, общий FILE_HANDLE и 128 байт чтения
 ;   CB80-CBFF - [  128 B] Второй рабочий путь CLI
 ;   CC00-CDFF - [  512 B] 64 описателя гранул общего кэша
@@ -108,8 +111,8 @@
 ;   FFC0-FFDF - [   32 B] То же физическое 32-байтное окно, что в основной памяти
 ;   FFE0-FFFF - [   32 B] Регистры оборудования, доступны из банка DOS
 ;
-; Единая арена DOS-DLL: 9B00-C9D7 (11992 Б), точные интервалы без слотов.
-; Дисковод — 9D00h, ENUM — 9F00h, FILEOPS — A700h, установщики заканчиваются перед C9D8h.
+; Единая арена DOS-DLL: 9D00-C7D7 (10968 Б), точные интервалы без слотов.
+; Дисковод — 9D00h, ENUM — 9F00h, FILEOPS — A700h, установщики заканчиваются перед C7D8h.
 ; Неактивные модули можно вытеснять при пересечении, активные закреплены.
 ; Верхняя граница DOS-DLL — начало постоянных курсоров BAT.
 ; FILEOPS_JOB занимает 112 Б: заголовок состояния 26 Б и FILE_COPY_REQUEST 86 Б.
@@ -153,7 +156,7 @@ MEM_BANK_EXEC        = 1
 MEM_BANK_DOS         = 2
 MEM_EXEC_READY_VALUE = 0A7h
 
-MEM_RUNTIME_REVISION = 79  ; Тёплый старт проверяет версию транспорта и контракт BIOS
+MEM_RUNTIME_REVISION = 83  ; Тёплый старт проверяет версию транспорта и контракт BIOS
 MEM_WINDOW_VERSION   = 2   ; Внутренний протокол физического окна
     IFNDEF DOS_IO_BATCH_SECTORS
 DOS_IO_BATCH_SECTORS = 32  ; 16/32/64 полных физических секторов за серию
@@ -164,6 +167,8 @@ RAMDISK_DATA_BLOCK_LIMIT = 254  ; FE00h–FFFFh: COMMAND и CPM32, два сек
 
 APP_MAX_DEPTH  = 8
 APP_OWNER_BASE = 020h
+LEGACY_RAMFOS_APP = 030h       ; Владелец записи целой DATA-страницы исторического приложения.
+    ASSERT LEGACY_RAMFOS_APP >= APP_OWNER_BASE+APP_MAX_DEPTH
 
 MEM_ALLOC_RECORDS = 32
 
@@ -171,6 +176,7 @@ MODULE_MAX         = 8
 MODULE_RECORD_SIZE = 16
 MODULE_STACK_SIZE  = 1024
 MODULE_OWNER_BASE  = 080h
+    ASSERT LEGACY_RAMFOS_APP < MODULE_OWNER_BASE
 
 KEY_CLICK_TICKS   = 64    ; 8.192 ms, CH1 divisor 256
 KEY_CLICK_DIVISOR = 1000  ; 2 kHz from CLK0
@@ -278,6 +284,9 @@ fontName        BLOCK  8    ; MAIN, installed FNT basename padded with zero/spac
 
     ENDS
 io_vars IO_VARIABLES = 0EFA0h
+RAMFOS_PAGE_STATE = 0EFE8h  ; MAIN: 0 — первый вызов, 1 — окно установлено, FFh — отказ
+RAMFOS_BYTE_READ_VECTOR  = 0F836h
+RAMFOS_BYTE_WRITE_VECTOR = 0F839h
 ramfosScreenRows   = io_vars+IO_VARIABLES
 ramfosGlyphMask    = ramfosScreenRows+8
 ramfosGlyphInverse = ramfosGlyphMask+1
@@ -286,7 +295,7 @@ biosRawZTarget     = ramfosGlyphInverse+1
 
 ; Страница ДОЗУ 0 / DOS
 DOS_BANK_PAGE        = 1                          ; Логический FAR ID физической страницы 0
-DOS_VARIABLES_ADDR   = 082A8h                     ; Рабочие переменные DOS под буфером обмена.
+DOS_VARIABLES_ADDR   = 084C8h                     ; Рабочие переменные DOS под буфером обмена.
 DOS_BANK_DATA_ADDR   = 08700h
 DOS_BANK_DATA_SIZE   = 08B00h-DOS_BANK_DATA_ADDR
 PRESSURE_PATH_BYTES  = 32
@@ -294,8 +303,13 @@ PRESSURE_PATH_BYTES  = 32
 DOS_BANK_OBJECT_ADDR = 08E00h
 DOS_BANK_PATH_ADDR   = 08E80h
 DOS_BANK_CODE_ADDR   = 00100h
-DOS_BIOS_OVERLAY_ADDR  = 00000h                    ; Эталон накладок MAIN, до кода банка DOS
-DOS_BIOS_OVERLAY_SIZE  = DOS_BANK_CODE_ADDR-DOS_BIOS_OVERLAY_ADDR
+DOS_BIOS_VECTORS_ADDR  = 00000h                    ; Эталон таблиц BIOS MAIN, до кода банка DOS
+DOS_BIOS_VECTORS_SIZE  = DOS_BANK_CODE_ADDR-DOS_BIOS_VECTORS_ADDR
+DOS_RAMFOS_HIGH = DOS_BIOS_VECTORS_ADDR
+DOS_RAMFOS_LOW  = DOS_RAMFOS_HIGH+060h
+DOS_MON2_LOW    = DOS_RAMFOS_LOW+05Dh
+    ASSERT DOS_MON2_LOW+036h <= DOS_BANK_CODE_ADDR
+
 DOS_BANK_COMPAT_ADDR = 093DFh
 DOS_DRIVER_REGISTRY  = 08F00h                     ; 8 записей по DRIVER_RECORD_SIZE
 DOS_DRIVER_IMAGE     = 09180h                     ; сохранённая служба H:, без инициализатора
@@ -355,7 +369,10 @@ BAT_FRAME_SIZE      = 29
 BAT_MAX_DEPTH       = 8
 BAT_READ_SIZE       = 128
 BAT_BUFFER_SIZE     = BAT_FRAME_SIZE * BAT_MAX_DEPTH + FILE_HANDLE + BAT_READ_SIZE
-DOS_BANK_MODULE_END = DOS_CLI_PATH2 - BAT_BUFFER_SIZE
+DOS_BAT_BASE        = DOS_CLI_PATH2 - BAT_BUFFER_SIZE
+DOS_ARENA_WORK_SIZE = 0200h                        ; Рабочие переменные файлового ядра, вне арены.
+DOS_ARENA_WORK      = DOS_BAT_BASE - DOS_ARENA_WORK_SIZE
+DOS_BANK_MODULE_END = DOS_ARENA_WORK
 DOS_BANK_DRIVER_END = DOS_BANK_MODULE_END
     IFDEF DOS_REFERENCE_BUILD
 DOS_BANK_CACHE_TABLE = 0B000h
@@ -399,7 +416,7 @@ FAT_CACHE_CAPACITY = FAT_CACHE_SIZE / SECTOR_SIZE  ; сколько сектор
     ASSERT FAT_CACHE_ADDR + FAT_CACHE_SIZE <= 10000h
 
     IFDEF BANKED_DOS_BUILD
-BAT_BUFFER = DOS_BANK_MODULE_END
+BAT_BUFFER = DOS_BAT_BASE
     ELSE
 BAT_BUFFER = 0000h  ; Только линковочная основная сборка.
     ENDIF

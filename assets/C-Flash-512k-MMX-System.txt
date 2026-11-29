@@ -67,9 +67,10 @@ FONTS/4x8/InitA.dll            ../bin/fonts/InitA.cpu                    0x5000 
 FONTS/6x8/Fast.fnt             ../bin/fonts/Fast12K.cpu                  0xD800    S
 FONTS/6x8/Packed.fnt           ../bin/fonts/Packed6K.cpu                 0xD800    S
 FONTS/6x8/Rotate.fnt           ../bin/fonts/Rotate.cpu                   0xD800    S
-FONTS/6x8/K7Rotate.fnt         ../bin/fonts/K7Rotate.cpu                 0xD800    S
-FONTS/6x8/K7Packed.fnt         ../bin/fonts/K7Packed.cpu                 0xD800    S
-FONTS/6x8/K7Hybrid.fnt         ../bin/fonts/K7Hybrid.cpu                 0xD800    S
+FONTS/6x8/RotateK7.fnt         ../bin/fonts/K7Rotate.cpu                 0xD800    S
+FONTS/6x8/PackedK7.fnt         ../bin/fonts/K7Packed.cpu                 0xD800    S
+FONTS/6x8/HybridK7.fnt         ../bin/fonts/K7Hybrid.cpu                 0xD800    S
+FONTS/6x8/FastK7.fnt           ../bin/fonts/FastK7.cpu                   0xD800    S
 FONTS/6x8/Init6.dll            ../bin/fonts/Init6.cpu                    0x5000    S
 FONTS/6x8/Init7.dll            ../bin/fonts/Init7.cpu                    0x5000    S
 FONTS/6x8/KOI8.pf              system-rom/fonts/6x8/KOI8.pf              0         S

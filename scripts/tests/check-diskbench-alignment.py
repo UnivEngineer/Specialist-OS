@@ -1,6 +1,6 @@
 """DiskBen: arbitrary buffers, complete-sector fill/compare, and -B parsing on 8080."""
 from pathlib import Path
-import re,struct,subprocess,json
+import re,struct,subprocess,json,runpy
 R=Path(__file__).resolve().parents[2];O=R/'docs/diskbench/h-write-unroll-2026-11-13/alignment-cpu';O.mkdir(parents=True,exist_ok=True)
 W=lambda n:struct.pack('<H',n)
 sy=lambda p:{k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',p.read_text(),re.M)}
@@ -54,7 +54,7 @@ print('DISKBEN BUFFER CPU PASS',len(rows),'whole-file fill/compare cases; 24 RAW
 
 front=sy(R/'source-apps/diskbench/build/DISKBEN.sym');base=bytearray(65536)
 raw=(R/'bin/DISKBEN.i80').read_bytes();base[:len(raw)]=raw
-bios=(R/'bin/BIOS.sys').read_bytes();base[0xc000:0xc000+len(bios)]=bios
+runpy.run_path(str(R/'scripts/tests/mem-image.py'))['install'](base,sy(R/'bin/BIOS.sym'),main=True)
 arguments=[('-B:ALIGNED',0),('-b:unaligned',1),('-B:UnAlIgNeD',1),('-B:ALIGN',None),('-B:',None),('-B:ALL',None)]
 for word,expected in arguments:
  m=bytearray(base);m[0x8d00:0x8d00+len(word)]=word.encode();m[front['argAlign']]=255

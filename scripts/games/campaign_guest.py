@@ -156,27 +156,7 @@ class Guest(Bench):
         self.keys.append(dict(command=command, typed=typed.decode("ascii"), key="enter",
                               duration_ms=100, settle_ms=120))
 
-    def launch(self, job, packed):
-        record, route = job["record"], job["route"]
-        command = "run H:PROBE." + route["kind"].upper()
-        if self.profile != "NATIVE":
-            command += " -" + self.profile.lower()
-        self.result["command"] = command
-        # Новая аренда начинает работу с собственных чистых копий носителей.
-        boot = self.shell(reset=True)
-        if not boot:
-            raise RuntimeError("Холодная загрузка не дошла до цикла ввода NC")
-        self.result["cold_shell"] = boot
-        self.line(command, "command")
-        stage = self.run_syms["RUN_LOAD_STAGE"]
-        run_start = self.run_syms["start"]
-        run_prefix = (self.build/"RUN.i80").read_bytes()[:32]
-        def in_run():
-            return self.read(self.k["bankPage"],1) == b"\0" and self.read(run_start,32) == run_prefix
-        self.points(run_start)
-        self.tap("enter")
-        if not (self.regs()["pc"] == run_start and in_run()) and not self.seek(run_start,10000,in_run):
-            raise Observation("Оболочка не передала управление штатному RUN.COM")
+    def snapshot_mx_vectors(self):
         firmware = self.system["DOS/BIOS.SYS"]
         addr = self.bios["biosCompatVectors"]
         end = self.bios["biosCompatVectorsEnd"]
@@ -196,6 +176,30 @@ class Guest(Bench):
                 raise RuntimeError(f"Неизвестная привязка шрифта {name} к {target:04X}h")
             redirects[name] = target
         self.result["cold_font_bindings"] = redirects
+
+    def launch(self, job, packed, *, command=None):
+        record, route = job["record"], job["route"]
+        if command is None:
+            command = "run H:PROBE." + route["kind"].upper()
+            if self.profile != "NATIVE":
+                command += " -" + self.profile.lower()
+        self.result["command"] = command
+        # Новая аренда начинает работу с собственных чистых копий носителей.
+        boot = self.shell(reset=True)
+        if not boot:
+            raise RuntimeError("Холодная загрузка не дошла до цикла ввода NC")
+        self.result["cold_shell"] = boot
+        self.line(command, "command")
+        stage = self.run_syms["RUN_LOAD_STAGE"]
+        run_start = self.run_syms["start"]
+        run_prefix = (self.build/"RUN.i80").read_bytes()[:32]
+        def in_run():
+            return self.read(self.k["bankPage"],1) == b"\0" and self.read(run_start,32) == run_prefix
+        self.points(run_start)
+        self.tap("enter")
+        if not (self.regs()["pc"] == run_start and in_run()) and not self.seek(run_start,10000,in_run):
+            raise Observation("Оболочка не передала управление штатному RUN.COM")
+        self.snapshot_mx_vectors()
         run_body = (self.build/"RUN.i80").read_bytes()
         bad = self.run_syms["badImage"]
         error = stage + self.run_syms["loadStageError"] - self.run_syms["loadStage"]
@@ -276,7 +280,7 @@ class Guest(Bench):
                     ("keyRow",0,1),("bankCaretVisible",0,1),("moveCore",1,2),
                     ("memFixedCallerSP",1,2),("memFixedVector",1,2),("biosProfile",0,1),
                     ("biosPpiVectors",0,9),("biosKeyRows",1,1),("biosCliExecError",0,1),
-                    ("j_diskDriver",1,2)):
+                    ("j_diskDriver",1,2),("biosBootEntry",0,2),("biosBootWarm",0,1)):
                 start = self.bios[name]+offset
                 mutable.update(range(start,start+size))
             ranges = split_ranges(ranges,mutable)
@@ -284,18 +288,18 @@ class Guest(Bench):
             if profile == "STD":
                 addr = self.bios["biosCompatVectors"]
                 extent = self.bios["biosCompatVectorsEnd"]-addr
-                start, end = self.bios["mon2Vectors"]-0xc000, self.bios["mon2VectorsEnd"]-0xc000
-                targets = raw[start:end]
-                table = bytearray(b"".join(b"\xc3"+targets[i:i+2] for i in range(0,len(targets),2)))
-                for unused in (0x21, 0x2d):
-                    table[unused] = 0xc9
+                table = (self.build/"BIOS.vectors.bin").read_bytes()[-0x36:]
                 expected_vectors[addr] = table.ljust(extent,b"\xc9")
             vectors = [(address,len(vector)) for address,vector in sorted(expected_vectors.items())]
             reference = lambda addr,n: raw[addr-0xc000:addr-0xc000+n]
         observations = []
         # Читаем связные области только раз за фазу; ВВ55 и регистры устройств
         # находятся за их границами. Соседние проверки сравниваются на одном стопе.
-        blocks = [(0xc000,self.read(0xc000,0x1300 if profile=="RF" else 0x1000 if profile=="MON" else len(raw)))]
+        size = 0x1300 if profile=="RF" else 0x1000 if profile=="MON" else len(raw)
+        memory = b"".join(self.read(0xc000+offset,min(0x1000,size-offset))
+                          for offset in range(0,size,0x1000))
+        assert len(memory) == size
+        blocks = [(0xc000,memory)]
         if profile=="RF":
             blocks.append((0xf800,self.read(0xf800,0x7e0)))
         for purpose, spans in (("code", ranges), ("vectors", [(a,a+n) for a,n in vectors])):
@@ -346,15 +350,19 @@ class Guest(Bench):
         finally:
             self.speed(32)
 
-    def read_check(self, marker):
-        self.line("type H:CHECK.TXT", "check-command")
+    def read_check(self, marker, path="H:CHECK.TXT"):
+        self.line("type " + path, "check-command")
         pc = self.k["cliTypePrint"]
         def has_marker():
             regs = self.regs()
             return (regs["hl"] == self.k["cliIoBuffer"] and regs["bc"] == len(marker)
                     and self.read(regs["hl"],len(marker)) == marker)
         self.points(pc)
-        self.tap("enter")
+        self.call("kbd_send", keys=["enter"], action="press")
+        try:
+            self.advance(100)
+        finally:
+            self.call("kbd_send", keys=["enter"], action="release")
         if not (self.regs()["pc"] == pc and has_marker()) and not self.seek(pc, 7000, has_marker):
             self.frame("check-failed")
             self.result["control_failure_regs"] = self.regs()
@@ -377,7 +385,7 @@ class Guest(Bench):
         self.frame("check-output")
         return True
 
-    def recovery(self, marker):
+    def recovery(self, marker, *, check_path="H:CHECK.TXT"):
         self.points()
         shell = self.shell()
         if shell is None:
@@ -402,7 +410,7 @@ class Guest(Bench):
             if not (self.regs()["pc"] == prompt and in_cli()) and not self.seek(prompt,8000,in_cli):
                 raise RuntimeError("После восстановления NC клавиша F10 не открыла CLI в MAIN")
             self.integrity("recovered", shell=True)
-            self.result["control_file"] = self.read_check(marker)
+            self.result["control_file"] = self.read_check(marker, check_path)
 
 
 def split_ranges(spans, excluded):

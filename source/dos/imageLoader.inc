@@ -147,6 +147,17 @@ imageOpenExec:
     ret c
     or a
     jp nz,imageError
+    ld a,(v_curFileDescr+FILE_DESCRIPTOR.ext)
+    cp 'E'
+    jp nz,imageOpenLength
+    ld a,BIOS_PROFILE_QUERY
+    MXOS_CALL_REGS MXOS_BIOS_PROFILE
+    cp BIOS_PROFILE_MON2
+    ld hl,keLaunchText
+    jp nz,keAnnounce
+    ld hl,keLaunchMon2
+keAnnounce:
+    call mon2_printStringOld
     jp imageOpenLength
     ENDIF
 
@@ -350,7 +361,7 @@ imageApiReady:
     cp 4
     jp nc,imageError
     ld a,(v_imageHeader+IMAGE_MODE)
-    cp 5
+    cp IMAGE_MODE_MXRF+1
     jp nc,imageError
     ld hl,(v_imageHeader+IMAGE_BSS)
     ld a,h

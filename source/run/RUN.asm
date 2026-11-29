@@ -77,6 +77,24 @@ nextArgument:
     inc hl
     jp endOption
 runtimeOption:
+    ld de,keyMXRF
+    ld c,4
+    call option
+    ld a,4
+    jp z,fourLetterMode
+    ld de,keyMXOS
+    ld c,4
+    call option
+    ld a,0
+    jp nz,olderMode
+fourLetterMode:
+    ld (mode),a
+    inc hl
+    inc hl
+    inc hl
+    inc hl
+    jp endOption
+olderMode:
     ld de,keyMX
     ld c,2
     call option
@@ -245,6 +263,7 @@ nativeModeFromHeader:
     dec a
     ld (mode),a
 nativeModeReady:
+    call resolveMxrf
     ld a,(mode)
     cp 2
     jp nz,nativeDispatch
@@ -278,8 +297,10 @@ nativeLoadLegacy:
     ld (expectedChecksum),hl
     jp ready
 ; Подтверждённый MAIN/DRIVER/BANK исполняет DOS без CLI/PATH/ассоциаций.
-; main-приложение может затереть RUN: продолжение заранее переносится в 8C00h.
+; Нативный загрузчик сохраняет продолжение и аргументы на служебном стеке.
 nativeForward:
+    ld hl,launchDos
+    call mon2_printStringOld
     ld a,BIOS_PROFILE_RAMFOS
     MXOS_CALL_REGS MXOS_BIOS_PROFILE
     jp c,badImage
@@ -385,6 +406,7 @@ rksOpen:
     xor a
     ld (mode),a
 ready:
+    call resolveMxrf
     ld hl,0
     ld bc,APP_MEMORY_END
     ld a,MEM_OP_MAINCLAIM
@@ -510,6 +532,22 @@ rksBodyFormat:
     ld (bodyRequest+FILE_BODY_IO.trailer),hl
 bodyPrepared:
     ld a,(mode)
+    or a
+    jp nz,announceOtherMode
+    ld a,(launchKoi)
+    or a
+    ld hl,launchMx
+    jp z,announceResident
+    ld hl,launchMxrf
+    jp announceResident
+announceOtherMode:
+    dec a
+    ld hl,launchStd
+    jp nz,launchCore
+announceResident:
+    call mon2_printStringOld
+launchCore:
+    ld a,(mode)
     cp 2
     jp c,install
     ld hl,rfPath
@@ -522,6 +560,18 @@ bodyPrepared:
     ld hl,corePath
 openCore:
     ld (coreFilePath),hl
+    push hl
+    ld a,(mode)
+    cp 3
+    ld hl,launchMon
+    jp nz,announceCore
+    ld hl,launchRf
+announceCore:
+    call mon2_printStringOld
+    pop hl
+    push hl
+    call mon2_printStringOld
+    pop hl
     ld de,descriptor
     MXOS_CALL_REGS MXOS_DOS_FILE_NAME_PREPARE
     jp c,notFound
@@ -907,7 +957,7 @@ runHeaderFlagsReady:
     jp nz,runHeaderBad
 runHeaderMode:
     ld a,(rksHeader+IMAGE_MODE)
-    cp 5
+    cp IMAGE_MODE_MXRF+1
     jp nc,runHeaderBad
     ld hl,rksHeader
     ld de,rksHeader+IMAGE_HEADER_CHECKSUM-1
@@ -1374,6 +1424,18 @@ bridgeRelocations:
     DB bridgeReloc18+1-bridge
 bridgeRelocationsEnd:
 
+; Внутренний режим 4 соответствует MODE=5. Аппаратура и ABI те же, что у MXOS.
+resolveMxrf:
+    ld a,(mode)
+    cp 4
+    ret nz
+    ld a,0FFh
+    ld (launchKoi),a
+    xor a
+    ld (mode),a
+    ret
+keyMXRF: DB "MXRF"
+keyMXOS: DB "MXOS"
 keyMX:          DB "MX"
 keyRF:          DB "RF"
 keySTD:         DB "STD"
@@ -1408,7 +1470,13 @@ appDrive:       DB     0
 monSP:          DW     07FFFh
 monInit:        DW     0C444h
 descriptor:     BLOCK  FILE_DESCR_SIZE,0
-txtUsage:       DB     0Ah,"RUN 3: FILE [-MX|-STD|-MON[:FILE]|-RF] [-KOI7]",0
+launchMx:  DB 10,"RUN HW=MX BIOS=RAMFOS",10,0
+launchMxrf: DB 10,"RUN HW=MX BIOS=RAMFOS KOI7",10,0
+launchStd: DB 10,"RUN HW=STD BIOS=MONITOR-2",10,0
+launchMon: DB 10,"RUN HW=STD CORE=",0
+launchRf:  DB 10,"RUN HW=MX CORE=",0
+launchDos: DB 10,"RUN -> DOS HW=MX BIOS=RAMFOS",10,0
+txtUsage:       DB     0Ah,"RUN 3: FILE [-MXOS|-MXRF|-STD|-MON[:FILE]|-RF] [-KOI7]",0
 txtNotFound:    DB     0Ah,"FILE NOT FOUND",0
 txtBad:         DB     0Ah,"BAD IMAGE OR ADDRESS RANGE",0
 upperEnd: ; Граница прежнего CPU-стенда, все эти байты теперь в нижнем RUN.

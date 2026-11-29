@@ -15,7 +15,7 @@
     ENDM
 
     MACRO SCALAR6_COLUMN page,ink,inv,up
-    ld h,page+7*up
+    K7_LOAD_PAGE page+7*up
     DUP 7
         SCALAR6_LOOKUP ink,inv
         IF up

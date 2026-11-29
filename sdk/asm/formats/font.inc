@@ -38,7 +38,7 @@ FONT_FORMAT_GRAPH8_PACKED = 7                    ; three pagesets of rotated byt
 FONT_FORMAT_GRAPH8_FULL   = 8                    ; six pagesets of separated bitmap parts
 FONT_FORMAT_4_COMPACT     = 9                    ; Два соседних кода в каждой восьмибайтной записи
 FONT_FORMAT_4_FAST        = 10                   ; Верхняя таблица старших полубайтов и нижняя таблица младших
-FONT_FORMAT_KOI7          = 11                   ; Fixed KOI-7R Rotate, Packed, Fast, full Fast benchmark
+FONT_FORMAT_KOI7          = 11                   ; KOI-7R: RotateK7, PackedK7, HybridK7, FastK7
     IFDEF FONT_BENCH_MAIN
 FONT_ADDR = 04000h
     ELSE

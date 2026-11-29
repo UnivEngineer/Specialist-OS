@@ -30,7 +30,9 @@ def build_koi7(font, out):
     (out/'koi7-rotate.bin').write_bytes(raw)
     (out/'koi7-packed.bin').write_bytes(packed)
     (out/'koi7-hybrid.bin').write_bytes(pair(3, 2)+raw)
-    (out/'koi7-fast.bin').write_bytes(pair(0, 1)+pair(3, 2)+pair(4, 5))
+    fast_lower = pair(0, 1) + pair(3, 2)
+    (out/'koi7-fast.bin').write_bytes(fast_lower + pair(4, 5))
+    (out/'FastK7.pre').write_bytes(fast_lower)
 
 
 def build():
@@ -119,6 +121,7 @@ def build():
         ('K7Rotate', 'KOI7', 'D800', ['-DK7_MODE=0']),
         ('K7Packed', 'KOI7', 'D800', ['-DK7_MODE=1']),
         ('K7Hybrid', 'KOI7', 'D800', ['-DK7_MODE=2']),
+        ('FastK7', 'KOI7', 'D800', ['-DK7_MODE=3']),
     ]
     for name, source, address, defines in aligned_modules:
         subprocess.run([str(ROOT / 'tasm/sjasmplus.exe'), '--i8080', '-Wno-rdlow', *defines,

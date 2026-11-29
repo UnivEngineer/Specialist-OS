@@ -19,6 +19,8 @@ dosBoot:
     jp kernelWarm
     ASSERT $ == DOS_FAST_ERROR_ENTRY
     jp kdLeafGetError
+    ASSERT $ == DOS_BIOS_RECOVERY_IMAGE
+    INCBIN "../../bin/BIOS.recovery.bin"
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
@@ -81,6 +83,9 @@ dosInitVariables:
     ld hl,DOS_RESIDENT_WORK
     ld bc,dosResidentWorkEnd-DOS_RESIDENT_WORK
     call cliZero
+    ld hl,DOS_ARENA_WORK
+    ld bc,dosArenaWorkEnd-DOS_ARENA_WORK
+    call cliZero
     ld hl,dosDefaultsEnd
     ld bc,dosZeroEnd-dosDefaultsEnd
     jp cliZero
@@ -116,6 +121,13 @@ kernelWarm:
     ld (v_batFrame),hl
     ld a,c
     ld (v_bootAutoexec),a
+    or a
+    jp nz,.resetLegacyError
+    call legacyReportError
+.resetLegacyError:
+    xor a
+    ld (dosLegacyRamfosError),a
+    call legacyReleaseOnReset
     call klReclaim
     ret c
     call klInvalidate
@@ -124,7 +136,7 @@ kernelWarm:
     ld (kdFarActive),a
     ld (ksDirect),a
     ld (diActive),a
-    call moduleWarm
+    call moduleWarmAfterPageRelease
     xor a
     ld (pressureCommandReady),a
     ld (pressureBusy),a
@@ -136,3 +148,45 @@ kernelWarm:
     ld hl,0
     call cliSetObserver
     jp flushVolume
+
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Сообщить об отказе выделения страницы RAMFOS перед возвратом из игры.
+;
+; вход:
+;   legacyReportOwner вызывается при обычном RET, appOwner ещё указывает
+;   на выходящую программу. legacyReportError вызывается после сброса её
+;   стеков при возврате в оболочку. DOS имеет действующий стек и транспорт.
+;
+; выход:
+;   После сообщения и Enter отложенная ошибка погашена. При отсутствии
+;   ошибки или возврате другой программы вывода нет. AF, BC, DE, HL рабочие.
+;----------------------------------------------------------------------------
+legacyReportOwner:
+    ld a,(dosLegacyRamfosErrorOwner)
+    ld hl,appOwner
+    cp (hl)
+    ret nz
+legacyReportError:
+    ld hl,dosLegacyRamfosError
+    ld a,(hl)
+    or a
+    ret z
+    ld (hl),0
+    push af
+    ld hl,legacyPageMessage
+    call bankDosPrintString
+    pop af
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_HEX_BYTE
+    ld hl,legacyEnterMessage
+    call bankDosPrintString
+.wait:
+    call bankDosGetch
+    cp 0Dh
+    jp nz,.wait
+    ld c,0Ah
+    jp bankDosPrintChar
+
+legacyPageMessage:  DB 0Dh,0Ah,"RAMFOS PAGE UNAVAILABLE, ERROR ",0
+legacyEnterMessage: DB "H",0Dh,0Ah,"PRESS ENTER",0

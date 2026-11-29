@@ -215,7 +215,7 @@ engineSelectShared:
     ld a,1
     call engineSelectLoop
     ld hl,experimentalEngineRecords+5
-    ld b,(engineRecordsEnd-experimentalEngineRecords)/8
+    ld b,(experimentalEngineRecordsEnd-experimentalEngineRecords)/8
     jp engineSelectLoop
 engineSelectAll:
     ld hl,engineRecords+5
@@ -276,6 +276,7 @@ engineRecords:
     ENGINE nameFullFast,3,pathS,0,6
     ENGINE nameColPre,4,pathS,0,6
     ENGINE nameTriple,0,pathQ,0,6
+    HISTORICAL_ENGINE nameZidane,0,pathZidane,5
 sharedEngineRecords:
 rotateQuadsRecord:
     DW nameFontRot
@@ -345,6 +346,7 @@ ENGINE_STREAM = 80h
     DIRECT_ENGINE namePack4Stream,ENGINE_STREAM,pathFont4,4
     DIRECT_ENGINE nameFast4Stream,ENGINE_STREAM+1,pathFont4Fast,4
     DIRECT_ENGINE nameComp4Stream,ENGINE_STREAM,pathFont4Compact,4
+experimentalEngineRecordsEnd:
     ENGINE nameOrionM1,0,pathOrionM1,0,6
 engineRecordsEnd:
 ENGINE_COUNT = (engineRecordsEnd-engineRecords)/8
@@ -415,6 +417,8 @@ nameFast4Stream:    DB '4FASTSTREAM',0
 nameComp4Stream:    DB '4COMPACTSTREAM',0
 nameOrionM1:        DB 'ORIONM1',0
 pathOrionM1:        DB 'OrionM1.dll',0
+nameZidane:         DB 'ZIDANE',0
+pathZidane:         DB 'Zidane.dll',0
 enginePath:         DB 'H:/Bench/FontBen/'
 engineBasename:
     DS MAX_PATH-($-enginePath),0 ; DOS copies the full path buffer.

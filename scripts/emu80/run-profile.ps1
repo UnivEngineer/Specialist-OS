@@ -27,6 +27,6 @@ if ($Build) {
 switch ($Profile) {
     'MMX Flash + floppy' { & (Join-Path $PSScriptRoot 'run.ps1') -Flash -SyncProfileImages -Mute:$Mute @launch }
     'MX ROM + floppy'  { & (Join-Path $PSScriptRoot 'run-mx.ps1') -RomKiB $RomKiB -Flash:$ExternalFlash -Mute:$Mute @launch }
-    'RAMFOS'     { & (Join-Path $PSScriptRoot 'run-mx.ps1') -Ramfos @launch }
+    'RAMFOS'     { & (Join-Path $PSScriptRoot 'run-mx.ps1') -Ramfos -Mute:$Mute @launch }
 }
 if ($Build) { Write-Host 'Done.' }

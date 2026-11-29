@@ -61,6 +61,8 @@ MEM_OP_MAINCLAIM = 16
 ; Success: B=0, HL=base, DE=bytes, A=0, CF=0; error leaves registry unchanged.
 MEM_OP_MAINREGISTER = 17
 MEM_OP_MAINRETIRE   = 18  ; Release the current MAIN image and its allocations before an irreversible handoff.
+MEM_OP_BOOT_TAKEOVER = 19 ; Вернуть HL=начало, DE=длина верхней MAIN до Reset; старые ядра дают 3000h.
+MEM_OP_LEGACY_RAMFOS_PAGE = 20 ; MAIN: B=логическая страница 0..15 -> B=аппаратная страница; CF/A=ошибка.
 MEM_RESIDENT_SLOTS  = 4
 MEM_RESIDENT_FONT   = 0
 MEM_RAMDISK_STATUS  = 0

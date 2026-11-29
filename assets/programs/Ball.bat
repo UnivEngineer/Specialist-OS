@@ -1,1 +1,1 @@
-RUN Ball.rks -MX -KOI7
+RUN H:/STD/Ball.EXE -MX -KOI7

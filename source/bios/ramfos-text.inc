@@ -16,13 +16,6 @@ ramfosCursorIn:
     ld (mon2_vars.cursorY),hl
     pop hl
     ret
-ramfosCursorOut:
-    push hl
-    ld hl,(mon2_vars.cursorY)
-    ld (ramfos_cursorPos),hl
-    pop hl
-    ret
-
 ; Вывод C809h: C=символ. C80Fh передаёт тот же символ в A.
 ; C818h: HL=ASCIIZ. Позицию продолжения экспортируем в C63Eh.
 ramfosPrintA:
@@ -38,4 +31,9 @@ ramfosPrint:
 ramfosString:
     call ramfosCursorIn
     call printStringZ
-    jp ramfosCursorOut
+ramfosCursorOut:
+    push hl
+    ld hl,(mon2_vars.cursorY)
+    ld (ramfos_cursorPos),hl
+    pop hl
+    ret

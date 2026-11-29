@@ -15,7 +15,7 @@ def sha(data):
 
 
 def trial_disk(packed, kind, base=DISK):
-    """Расширить корень копии H: на сектор, сохранить исходные каталоги и файлы."""
+    """Добавить пробу в свободные записи корня копии H:, при необходимости расширить корень."""
     original = base.read_bytes()
     image = bytearray(original)
     word = lambda at: struct.unpack_from("<H", image, at)[0]
@@ -26,15 +26,19 @@ def trial_disk(packed, kind, base=DISK):
     first = root + ((entries * 32 + sector - 1) // sector) * sector
     size = image[13] * sector
     total = word(19) * sector
-    after = first + sector
-    clusters = (total - after) // size
+    after = first
     if total != len(image) or sector < 64 or (entries * 32) % sector:
         raise ValueError("Неизвестная геометрия H:")
-    if any(word(fat + 2 * c) for c in range(2 + clusters, 2 + (total-first)//size)):
-        raise ValueError("Последний кластер занят, расширение корня невозможно")
-    image[after:] = image[first:total-sector]
-    image[first:after] = bytes(sector)
-    struct.pack_into("<H", image, 17, entries + sector // 32)
+    slots = [at for at in range(root, first, 32) if image[at] in (0, 0xe5)]
+    if len(slots) < 2:
+        after += sector
+        if any(word(fat + 2 * c) for c in range(2 + (total-after)//size, 2 + (total-first)//size)):
+            raise ValueError("Последний кластер занят, расширение корня невозможно")
+        image[after:] = image[first:total-sector]
+        image[first:after] = bytes(sector)
+        struct.pack_into("<H", image, 17, entries + sector // 32)
+        slots.extend(range(first, after, 32))
+    clusters = (total - after) // size
     free = iter(c for c in range(2, clusters+2) if not word(fat + c*2))
     marker = ("READ-" + sha(packed)[:16].upper()).encode("ascii")
     files = {"PROBE." + kind.upper(): packed, "CHECK.TXT": marker}
@@ -54,7 +58,8 @@ def trial_disk(packed, kind, base=DISK):
             for copy in range(copies):
                 struct.pack_into("<H", image, fat + copy*fat_size + cluster*2, link)
         stem, ext = name.split(".")
-        entry = first + 32*i
+        entry = slots[i]
+        image[entry:entry+32] = bytes(32)
         image[entry:entry+11] = (stem.ljust(8) + ext.ljust(3)).encode("ascii")
         struct.pack_into("<HI", image, entry+26, chain[0], len(content))
     restored, _ = read_tree(image)

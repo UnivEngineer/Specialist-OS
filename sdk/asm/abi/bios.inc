@@ -17,6 +17,7 @@ mon2_tapeReadOld     = 0C377h
 mon2_tapeWriteOld    = 0C3D0h
 mon2_cmp_hl_de       = 0C427h
 mon2_memcpy_bc_hl    = 0C42Dh
+mon2_readKeyRowsOld   = 0C226h
 mon2_printStringOld  = 0C438h
 mon2_keybTable       = 0C4A0h  ; Матрица клавиатуры, 96 байт до C4FFh.
 

@@ -23,7 +23,7 @@
 ; EXCLUSIVE=0: освобождение прикладной MAIN; неизвестный BSS требует её.
 ; PRESERVE=1: отказ при пересечении; MANAGED=2: можно вытеснять CACHEABLE.
 ; Активный код не вытесняется. DOS-арена освобождает лишь явный кэш.
-; MODE=AUTO/MX/STD/MON/RF (0..4). Ненулевой 1Dh требует MODE=MON и FLAGS=0/MAIN.
+; MODE=AUTO/MX/STD/MON/RF/MXRF (0..5). Ненулевой 1Dh требует MODE=MON и FLAGS=0/MAIN.
 ; RUN применяет явный ключ, затем MODE; AUTO выбирает RAMFOS/MX.
 ; CPU: load, entry, monitor; далее ID=VALUE. Символы ASM метаданных:
 ; IMAGE_BSS_SIZE, IMAGE_MEM_BEGIN, IMAGE_MEM_END, IMAGE_MIN_HEAP_SIZE,
@@ -49,6 +49,7 @@ IMAGE_MODE_MX          = 1
 IMAGE_MODE_STD         = 2
 IMAGE_MODE_MON         = 3
 IMAGE_MODE_RF          = 4
+IMAGE_MODE_MXRF        = 5     ; Резидентный RAMFOS ABI в MX, кодировка KOI-7.
 IMAGE_HEADER_BYTES     = 27
 IMAGE_OPTIONS          = 28
 IMAGE_MONITOR_BYTES    = 29

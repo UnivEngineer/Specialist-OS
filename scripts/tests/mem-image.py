@@ -2,18 +2,11 @@
 from pathlib import Path
 import struct
 
-def read_bios_overlays(bin_dir):
-    """Декодировать пакет накладок BIOS, общий для BOOT и восстановления."""
-    data = (bin_dir / 'BIOS.main-overlay.bin').read_bytes()
-    offset = 0
-    while data[offset]:
-        size, address = struct.unpack_from('<BH', data, offset)
-        offset += 3
-        end = offset + size
-        assert end < len(data)
-        yield address, data[offset:end]
-        offset = end
-    assert offset == len(data) - 1
+def read_fixed_bios_vectors(bin_dir):
+    """Вернуть таблицу, которую BOOT устанавливает в MAIN независимо от профиля."""
+    data = (bin_dir / 'BIOS.vectors.bin').read_bytes()
+    assert len(data) == 0x60 + 0x5d + 0x36
+    yield 0xf800, data[:0x60]
 
 
 def install(memory, symbols, bin_dir=None, *, main=False):
@@ -35,8 +28,8 @@ def install(memory, symbols, bin_dir=None, *, main=False):
         if main and address == symbols['MEM_IMAGE_LOCAL_START']:
             size = symbols['BANK_MAIN_LOCAL_BYTES']
         memory[address:address+size]=data[offset:offset+size]
-    if main and (bin_dir / 'BIOS.main-overlay.bin').exists():
-        for address, body in read_bios_overlays(bin_dir):
+    if main and (bin_dir / 'BIOS.vectors.bin').exists():
+        for address, body in read_fixed_bios_vectors(bin_dir):
             memory[address:address+len(body)] = body
     for name,target in [('MEM_NATIVE_CALL','sysCall'),('MEM_LOCAL_SYSTEM','blockIO'),('MEM_LOCAL_CHECKED','localBlockChecked'),('MEM_NEAR_COPY','mon2_memcpy_bc_hl')]:
         address=symbols[name]

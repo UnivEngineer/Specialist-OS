@@ -1,10 +1,25 @@
 bbEntry:
-    ld b,0
+    ld a,c
+    cp sysBIOSCount
+    jp nc,bbUnsupported
+    rrca
+    rrca
+    rrca
+    and 1Fh
+    ld e,a
+    ld d,0
     ld hl,bbModes
-    add hl,bc
+    add hl,de
+    ld a,c
+    and 7
+    inc a
+    ld b,a
     ld a,(hl)
-    dec a
-    jp nz,bbUnsupported
+.bit:
+    rrca
+    dec b
+    jp nz,.bit
+    jp nc,bbUnsupported
 
 bbScalarFast:
     ld hl,bbScalarDone

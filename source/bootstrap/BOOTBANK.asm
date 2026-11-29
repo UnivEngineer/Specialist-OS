@@ -255,7 +255,7 @@ installDosProfile:
     ld de,mainClientImage+BANK_MAIN_CLIENT_BYTES
     ld bc,BOOT_MAIN_CLIENT
     call moveCore
-    call installMainBiosOverlay
+    call installBiosVectors
     ld hl,windowImage
     ld de,windowEnd
     ld bc,0FFC0h
@@ -273,7 +273,7 @@ bootFailed:
     halt
     jp bootFailed
 
-    INCLUDE "bios-overlay.inc"
+    INCLUDE "bios-vectors.inc"
     INCLUDE "bios-start.inc"
 
 ;----------------------------------------------------------------------------

@@ -88,6 +88,8 @@ memoryOwnerCurrent:
 ; Освобождаем и активные записи, но не обнуляем счётчик поколений handle.
 ; FILEOPS code stays cached; a lost caller cannot resume its old job/stack.
 moduleWarm:
+    call legacyReleaseOnReset
+moduleWarmAfterPageRelease:
     ld a,MEM_EXEC_READY_VALUE
     ld (MEM_EXEC_READY),a
     xor a

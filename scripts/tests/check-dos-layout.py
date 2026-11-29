@@ -23,7 +23,8 @@ def main():
     assert work < dos['dosDefaultsEnd'] < dos['dosZeroEnd'] == dos['memoryRamFresh'] == end-1
     assert end <= dos['DOS_BANK_DATA_ADDR'] == dos['cliIoBuffer'] == dos['cliAssociationBuffer']
     assert dos['dosDefaultsEnd']-work == dos['kernelEnd']-dos['dosColdDefaults']
-    assert all(work <= dos[name] < end for name in ('v_diskInfo','v_cliPath','v_tmpFileDescr','v_cacheCount','v_dosModuleReady'))
+    assert all(work <= dos[name] < end for name in ('v_cliPath','v_tmpFileDescr','v_cacheCount','v_dosModuleReady'))
+    assert dos['DOS_ARENA_WORK'] <= dos['v_diskInfo'] < dos['dosArenaWorkEnd'] <= dos['BAT_BUFFER']
     assert image[:3]==b'\xC3'+dos['dosBoot'].to_bytes(2,'little')
     assert len(binary)==layout['bios']['bytes']
     io=(ROOT/'bin/IO.sys').read_bytes()
@@ -82,10 +83,12 @@ def main():
                               ('DOS_CACHE_BOOT_ADDR',512,'BPB'),
                               ('DOS_BANK_CMD_ADDR',130,'command'),('DOS_BANK_COMPAT_ADDR',33,'variables'),
                               ('DOS_RESIDENT_WORK',dos['dosResidentWorkEnd']-dos['DOS_RESIDENT_WORK'],'resident and memory variables'),
+                              ('DOS_ARENA_WORK',dos['DOS_ARENA_WORK_SIZE'],'filesystem variables'),
                               ('DOS_ARENA_START',dos['DOS_BANK_MODULE_END']-dos['DOS_ARENA_START'],'DLL and installer arena'),('BAT_BUFFER',dos['BAT_BUFFER_SIZE'],'BAT'),
                               ('IO_BANK_KEYS',layout['io']['bankBytes'],'local keyboard'),('DOS_BANK_STACK_BOTTOM',dos['DOS_BANK_STACK_TOP']-dos['DOS_BANK_STACK_BOTTOM'],'stack'),('MEM_BANK_CLIENT_START',0x800,'tail')]:
         spans.append((dos[address],dos[address]+size,name))
-    assert dos['DOS_BANK_DRIVER_END'] == dos['DOS_BANK_MODULE_END'] == dos['BAT_BUFFER']
+    assert dos['DOS_BANK_DRIVER_END'] == dos['DOS_BANK_MODULE_END'] == dos['DOS_ARENA_WORK']
+    assert dos['DOS_ARENA_WORK'] + dos['DOS_ARENA_WORK_SIZE'] == dos['BAT_BUFFER']
     assert dos['BAT_INPUT'] == dos['BAT_HANDLE'] + dos['FILE_HANDLE']
     assert dos['BAT_INPUT'] + dos['BAT_READ_SIZE'] == dos['DOS_CLI_PATH2']
     assert dos['DOS_BANK_DATA_ADDR'] <= dos['BAT_COMMAND'] <= dos['DOS_BANK_DATA_ADDR'] + dos['DOS_BANK_DATA_SIZE'] - dos['MAX_PATH']

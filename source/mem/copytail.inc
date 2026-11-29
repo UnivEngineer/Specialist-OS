@@ -52,6 +52,8 @@ bankCopyReturnPair = $+1
     ld h,0FFh
     ld (hl),a
     jp bankCopyReturn
-bankCopyCount: DW 0
+; CPM32 и внутрибанковый MOVE — взаимоисключающие ветви одного вызова.
+; Перед каждым CPM32 bankCopyClone вновь задаёт счётчик в обеих страницах.
+bankCopyCount = bankCopyLocalParams
 bankCopyTailEnd:
     ASSERT $ <= BANK_WINDOW

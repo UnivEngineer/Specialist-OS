@@ -27,6 +27,9 @@ memoryInitLoop:
     ld (memoryRamPages),a
     xor a
     ld (memoryRamOwner),a
+    IFDEF BANKED_DOS_BUILD
+    ld (legacyPageOwner),a
+    ENDIF
     ld hl,0
     ld (memoryMainStart),hl
     ld (memoryMainEnd),hl
@@ -90,37 +93,54 @@ timerQuery:
     ret
 
 dosMemoryService:
-    cp MEM_OP_MAINRETIRE
-    jp z,memoryRetireMain
-    cp MEM_OP_MAINREGISTER
-    jp z,memoryRegisterMain
-    cp MEM_OP_MAINCLAIM
-    jp z,memoryMainClaim
-    cp MEM_OP_RESIDENT
-    jp z,memoryResident
-    cp MEM_OP_RAMDISK
-    jp z,memoryRamDisk
-    cp MEM_OP_DISKCLAIM
-    jp z,memoryDiskClaim
-    cp MEM_OP_FILL
-    jp z,memoryFill
-    cp MEM_OP_QUERY
-    jp z,memoryQuery
-    cp MEM_OP_ALLOC
-    jp z,pressureAlloc
-    cp MEM_OP_FREE
-    jp z,memoryFree
-    cp MEM_OP_REALLOC
-    jp z,memoryRealloc
-    cp MEM_OP_ARENA
-    jp z,memoryArena
-    cp MEM_OP_RAMLIMIT
-    jp z,memoryRamLimit
-    cp MEM_OP_MOVE
-    jp z,memoryUnsupported
-    cp MEM_OP_PRINT
+    cp MEM_OP_LEGACY_RAMFOS_PAGE+1
     jp nc,memoryUnsupported
-    jp mx_memory
+    push hl
+    push de
+    push af
+    add a,a
+    ld e,a
+    ld d,0
+    ld hl,.ops
+    add hl,de
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    ex de,hl
+    pop af
+    pop de
+    ex (sp),hl
+    cp a                       ; Как после совпадения номера операции.
+    ret
+.ops:
+    dw memoryUnsupported,mx_memory,mx_memory,mx_memory,mx_memory,memoryUnsupported
+    dw pressureAlloc,memoryFree,memoryRealloc,memoryArena,memoryRamLimit
+    dw memoryFill,memoryQuery,memoryDiskClaim,memoryRamDisk,memoryResident
+    dw memoryMainClaim,memoryRegisterMain,memoryRetireMain
+    IFDEF BANKED_DOS_BUILD
+    dw memoryBootTakeover,memoryLegacyPage
+    ELSE
+    dw memoryUnsupported,memoryUnsupported
+    ENDIF
+    ASSERT $-.ops == (MEM_OP_LEGACY_RAMFOS_PAGE+1)*2
+    IFDEF BANKED_DOS_BUILD
+    INCLUDE "legacy-page.inc"
+; После возврата приложение может заменить верхний BIOS. Выход только через ROM.
+; Требуется вызов из зарегистрированной MAIN-программы, вне контекста DLL.
+memoryBootTakeover:
+    ld a,(kdPage)
+    ld hl,moduleActor
+    or (hl)
+    jp nz,memoryDenied
+    ASSERT MEM_ALLOC_TABLE >= 0100h
+    ld a,(appImage+1)          ; Ноль либо указатель на запись MEM_ALLOC_TABLE.
+    or a
+    jp z,memoryDenied
+    ld hl,0C000h
+    ld de,BANK_WINDOW-0C000h   ; До общего окна; IO/MEM только в странице MAIN.
+    xor a
+    ret
+    ENDIF
 memoryUnsupported:
     ld a,DOS_ERR_UNSUPPORTED
     scf

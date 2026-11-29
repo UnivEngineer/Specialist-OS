@@ -82,13 +82,13 @@ core=h['symbols'](core_symbols) if core_symbols.exists() else {}
 nc_target=core.get('ncBankInputPoll',n['mainLoop'])
 nc_page=0
 local=(BIN/'banked/LOCALBLOCK.bin').read_bytes()
-overlay_file=BIN/'BIOS.main-overlay.bin'
-overlays=tuple(runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['read_bios_overlays'](BIN)) if overlay_file.exists() else ()
+overlay_file=BIN/'BIOS.vectors.bin'
+overlays=tuple(runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['read_fixed_bios_vectors'](BIN)) if overlay_file.exists() else ()
 def verify_overlays():
  if not overlays:return
  page(1)
  expected=overlay_file.read_bytes()
- assert m.read(b['DOS_BIOS_OVERLAY_ADDR'],len(expected))==expected
+ assert m.read(b['DOS_BIOS_VECTORS_ADDR'],len(expected))==expected
  page(0)
  for address,body in overlays:
   assert m.read(address,len(body))==body,hex(address)

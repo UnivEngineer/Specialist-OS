@@ -46,12 +46,11 @@ def main():
             expected, program = convert(path, ext, address)
             if source.lower().startswith('games/'):
                 game = games[source.lower()]
-                assert ext == ('rks' if game['Platform'] in ('STD', 'STD+MON') else 'exe'), name
+                if name.upper().startswith('MX/'):
+                    assert ext == 'exe' and game['RunMode'] in ('RF', 'MX', 'NATIVE'), name
                 if ext == 'exe' and game['RunMode'] != 'NATIVE':
-                    mode = game['RunMode']
-                    if mode == 'MX' and game['Status'] != 'user-tested':
-                        mode = 'AUTO'
-                    expected = encode(replace(program, mode={'RF': 4, 'MX': 1}.get(mode, 0)), ext)
+                    mode = {'RF': 5, 'MX': 1, 'STD': 2, 'MON': 2, 'AUTO': 0}[game['RunMode']]
+                    expected = encode(replace(program, mode=mode, monitor="" if mode in (1, 2, 5) else program.monitor), ext)
         else:
             expected = path.read_bytes()
         stored_size = struct.unpack_from('<I', entry, 28)[0]

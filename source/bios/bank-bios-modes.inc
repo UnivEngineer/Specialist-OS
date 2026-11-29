@@ -1,52 +1,10 @@
 bbModes:
-    DB 1    ; GETCH
-    DB 0    ; TAPE_READ
-    DB 1    ; PRINT_CHAR
-    DB 0    ; TAPE_WRITE
-    DB 0    ; INPUT
-    DB 1    ; KEY_CHECK
-    DB 1    ; PRINT_HEX_BYTE
-    DB 2    ; PRINT_STRING_Z
-    DB 1    ; KEY_SCAN
-    DB 1    ; GET_CURSOR_POS
-    DB 1    ; SET_CURSOR_POS
-    DB 0    ; TAPE_LOAD
-    DB 0    ; TAPE_SAVE
-    DB 0    ; CALC_CS
-    DB 1    ; PRINT_HEX_WORD
-    DB 1    ; SET_MEM_TOP
-    DB 1    ; GET_MEM_TOP
-    DB 1    ; PRINTER
-    DB 0    ; INSTALL_DRIVER
-    DB 0    ; DISK_DRIVER
-    DB 1    ; PRINT_CHAR_RAW
-    DB 1    ; PRINT_DEC_WORD
-    DB 0    ; Резерв
-    DB 1    ; UPPERCASE
-    DB 0    ; STRCMP
-    DB 0    ; STRICMP
-    DB 1    ; SUB_HL_DE
-    DB 1    ; BEEP_TIMER
-    DB 0    ; DISK_WRITE_CHECKED
-    DB 0    ; ARG_NEXT
-    DB 0    ; INSTALL_BLOCK_DRIVER
-    DB 0    ; SET_INPUT_HOOK
-    DB 0    ; BLOCK_IO
-    DB 0    ; MEMCPY
-    DB 0    ; FILE_BODY
-    DB 1    ; GLYPH_CACHE
-    DB 1    ; PRINT_STRING_Z_MAIN
-    DB 1    ; FONT_RENDER
-    DB 2    ; PRINT_STRING_RAW_Z
-    DB 1    ; PRINT_STRING_RAW_Z_MAIN
-    DB 0    ; PRINT_STRING_RAW_LIM
-    DB 1    ; PRINT_STRING_RAW_LIM_MAIN
-    DB 1    ; PRINT_STRING_LIM_MAIN
-    DB 1    ; SET_FONT_ENCODING
-    DB 1    ; COMMAND_BATCH
-    DB 0    ; PRINT_STRING_RAW_PSEUDO: перехватывает MEM
-    DB 0    ; PRINT_STRING_LIM: перехватывает MEM
-    DB 1    ; PROFILE
-    DB 1    ; DRAW_CURSOR
+    DB 01100101b ; GETCH .. PRINT_STRING_Z
+    DB 11000111b ; KEY_SCAN .. SET_MEM_TOP
+    DB 10110011b ; GET_MEM_TOP .. UPPERCASE
+    DB 00001100b ; STRCMP .. SET_INPUT_HOOK
+    DB 10111000b ; BLOCK_IO .. PRINT_STRING_RAW_Z_MAIN
+    DB 10011110b ; PRINT_STRING_RAW_LIM .. PROFILE
+    DB 00000001b ; DRAW_CURSOR .. DRAW_CURSOR
 bbModesEnd:
-    ASSERT bbModesEnd-bbModes == MXOS_BIOS_DRAW_CURSOR-0100h+1
+    ASSERT bbModesEnd-bbModes == (MXOS_BIOS_DRAW_CURSOR-0100h+8)/8

@@ -631,3 +631,6 @@ keRetireAll:
     ld hl,0
     ld (appImage),hl
     ret
+
+keLaunchText: DB 10,"DOS MX/RAMFOS",10,0
+keLaunchMon2: DB 10,"DOS MX/MONITOR-2",10,0

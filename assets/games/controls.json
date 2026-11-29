@@ -338,6 +338,9 @@
     },
     {
       "files": [
+        "families/exolon/builds/Exolon-mx.exe",
+        "families/exolon/builds/Exolon-reference.exe",
+        "families/exolon/originals/exolonmx.rks.bin",
         "mx/exolonmx.i80"
       ],
       "profiles": [
@@ -354,7 +357,58 @@
       "action_when": "После появления стартовой площадки удерживать вправо на ровном участке. Короткий пробел стреляет, удержание пробела бросает гранату.",
       "expect": "В парных RUN -MX положение героя 2090h сменилось с (16,112) на (28,112) по стрелке. Прежняя пользовательская проверка гранаты зафиксировала изменение GRENADES с 10 на 09.",
       "exit_when": "Клавиша штатного выхода не установлена.",
-      "source": "Раздел Exolon в assets/games/README.md и исходная пользовательская проба стрельбы и гранаты в MX. Два работника в отдельных защищённых запусках RUN -MX воспроизвели шаг (16,112) → (28,112) после удержания вправо на 7557h. В контроле герой остаётся на (16,112). Пути к обоим протоколам в playbook-independent-protected/workers.json."
+      "source": "Варианты и команды в assets/games/families/exolon/README.md. В штатном образе Games2M эталон и версия ВИ53 находятся в каталоге Exolon. Для адаптера RAMFOS EXRF.BAT запускает EXMX.EXE с -RF."
+    },
+    {
+      "files": [
+        "families/exolon/builds/Exolon-mxos2.exe"
+      ],
+      "profiles": [
+        "NATIVE"
+      ],
+      "start_keys": ["1"],
+      "action_keys": ["right"],
+      "exit_keys": ["1","2"],
+      "start_when": "Открыть игру из H:/EXOLON и нажать 1 в меню.",
+      "action_when": "Удерживать вправо на стартовой площадке.",
+      "expect": "За пять игровых кадров герой переходит с (16,112) на (21,112).",
+      "exit_when": "Удерживать 1 и 2 одновременно для перезагрузки из ROM.",
+      "source": "Проверка со штатного H:. Встроенные комнаты, кэш эффектов в верхней MAIN и возврат через ROM."
+    },
+    {
+      "files": [
+        "families/exolon/builds/Exolon-8color.rks",
+        "families/exolon/builds/Exolon-bw.rks",
+        "families/exolon/originals/exolon8c.rks.bin",
+        "families/exolon/originals/exolonbw.rks.bin"
+      ],
+      "profiles": [
+        "STD"
+      ],
+      "start_keys": ["1"],
+      "action_keys": ["right"],
+      "exit_keys": [],
+      "start_when": "Нажать 1 в меню.",
+      "action_when": "Удерживать вправо на стартовой площадке.",
+      "expect": "За пять игровых кадров герой переходит с (16,112) на (21,112) в обеих редакциях.",
+      "exit_when": "Аппаратный Reset.",
+      "source": "Запуск обеих редакций с ключом -STD проверен со штатного H:."
+    },
+    {
+      "files": [
+        "families/exolon/builds/Exolon-ramfos.rks"
+      ],
+      "profiles": [
+        "RF"
+      ],
+      "start_keys": ["1"],
+      "action_keys": ["right"],
+      "exit_keys": [],
+      "start_when": "Нажать 1 в меню.",
+      "action_when": "Удерживать вправо на стартовой площадке.",
+      "expect": "За пять игровых кадров герой переходит с (16,112) на (21,112).",
+      "exit_when": "Аппаратный Reset.",
+      "source": "Проверена нагрузка RKS из панели самостоятельного RAMFOS. У общего EXE на H: та же нагрузка."
     },
     {
       "files": [

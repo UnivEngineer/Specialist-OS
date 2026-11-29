@@ -1,43 +1,38 @@
-; Входы RAMFOS C800h–C85Ah. Общий порядок для начальной копии и установщика.
-    IFNDEF BIOS_RAMFOS_VECTOR_MACRO
-    DEFINE BIOS_RAMFOS_VECTOR_MACRO
-    MACRO RAMFOS_VECTOR target
-        IFDEF BIOS_RAMFOS_JUMPS
-            jp target
-        ELSE
-            DW target
-        ENDIF
-    ENDM
+; Переходы RAMFOS с C800h; первые 12 входят также в фиксированную таблицу F800h.
+    IFDEF BIOS_RAMFOS_HIGH_PREFIX
+    jp biosCompatExit
+    ELSE
+    jp ramfosInit                ; C800h
     ENDIF
-
-    RAMFOS_VECTOR ramfosInit                ; C800h
-    RAMFOS_VECTOR ramfosKeyWait             ; C803h
-    RAMFOS_VECTOR ramfosTapeReadUnavailable ; C806h
-    RAMFOS_VECTOR ramfosPrint               ; C809h
-    RAMFOS_VECTOR ramfosDeviceNoop          ; C80Ch
-    RAMFOS_VECTOR ramfosPrintA              ; C80Fh
-    RAMFOS_VECTOR ramfosKeyCheck            ; C812h
-    RAMFOS_VECTOR ramfosPrintHex            ; C815h
-    RAMFOS_VECTOR ramfosString              ; C818h
-    RAMFOS_VECTOR ramfosKeyScan             ; C81Bh
-    RAMFOS_VECTOR ramfosGetCursor           ; C81Eh
-    RAMFOS_VECTOR ramfosGetGlyph            ; C821h
-    RAMFOS_VECTOR ramfosTapeReadUnavailable ; C824h
-    RAMFOS_VECTOR ramfosDeviceNoop          ; C827h
-    RAMFOS_VECTOR calcCS                    ; C82Ah
-    RAMFOS_VECTOR ramfosBottomLine          ; C82Dh
-    RAMFOS_VECTOR ramfosGetTop              ; C830h
-    RAMFOS_VECTOR ramfosSetTop              ; C833h
-    RAMFOS_VECTOR ramfosInput               ; C836h
-    RAMFOS_VECTOR strToHex                  ; C839h
-    RAMFOS_VECTOR ramfosSetCursor           ; C83Ch
-    RAMFOS_VECTOR ramfosDeviceNoop          ; C83Fh
-    RAMFOS_VECTOR ramfosDeviceNoop          ; C842h
-    RAMFOS_VECTOR ramfosCancel              ; C845h
-    RAMFOS_VECTOR beepTimer                 ; C848h
-    RAMFOS_VECTOR ramfosSetColor            ; C84Bh
-    RAMFOS_VECTOR ramfosClear               ; C84Eh
-    RAMFOS_VECTOR ramfosOldBeep             ; C851h
-    RAMFOS_VECTOR cmp_hl_de                 ; C854h
-    RAMFOS_VECTOR ramfosDeviceNoop          ; C857h
-    RAMFOS_VECTOR ramfosCycleTapeMode       ; C85Ah
+    jp ramfosKeyWait             ; C803h
+    jp ramfosTapeReadUnavailable ; C806h
+    jp ramfosPrint               ; C809h
+    jp ramfosDeviceNoop          ; C80Ch
+    jp ramfosPrintA              ; C80Fh
+    jp ramfosKeyCheck            ; C812h
+    jp ramfosPrintHex            ; C815h
+    jp ramfosString              ; C818h
+    jp ramfosKeyScan             ; C81Bh
+    jp ramfosGetCursor           ; C81Eh
+    jp ramfosGetGlyph            ; C821h
+    IFNDEF BIOS_RAMFOS_HIGH_PREFIX
+    jp ramfosTapeReadUnavailable ; C824h
+    jp ramfosDeviceNoop          ; C827h
+    jp calcCS                    ; C82Ah
+    jp ramfosBottomLine          ; C82Dh
+    jp ramfosGetTop              ; C830h
+    jp ramfosSetTop              ; C833h
+    jp ramfosInput               ; C836h
+    jp strToHex                  ; C839h
+    jp ramfosSetCursor           ; C83Ch
+    jp ramfosDeviceNoop          ; C83Fh
+    jp ramfosDeviceNoop          ; C842h
+    jp ramfosCancel              ; C845h
+    jp beepTimer                 ; C848h
+    jp ramfosSetColor            ; C84Bh
+    jp ramfosClear               ; C84Eh
+    jp ramfosOldBeep             ; C851h
+    jp cmp_hl_de                 ; C854h
+    jp ramfosDeviceNoop          ; C857h
+    jp ramfosCycleTapeMode       ; C85Ah
+    ENDIF

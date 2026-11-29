@@ -8,7 +8,7 @@ h=runpy.run_path(str(R/'scripts/emu80/benchmark-disks.py'));h['Matrix'].__init__
 x=h['Matrix']();m=x.m
 sy=lambda f:{k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(R/f).read_text(),re.M)}
 n=sy('bin/NC.sym');b=sy('bin/BIOS.sym');r=sy('bin/RUN.sym');t=sy('bin/banked/TRANSPORT.sym');rows=[]
-overlays=tuple(runpy.run_path(str(R/'scripts/tests/mem-image.py'))['read_bios_overlays'](R/'bin'))
+overlays=tuple(runpy.run_path(str(R/'scripts/tests/mem-image.py'))['read_fixed_bios_vectors'](R/'bin'))
 def loaded_nc():
  for _ in range(120):
   state=m.call('cpu_state');pc=state['registers']['pc']['dec']

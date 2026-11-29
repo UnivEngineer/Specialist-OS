@@ -34,7 +34,7 @@ if not a.run_build:
         options.extend(('--output', str(out / product)))
     for name in ('sdk/asm/formats/font.inc', 'source/bootstrap/splash.bin', 'scripts/build/build-boot-splash.py',
                  'scripts/images/executable.py', 'scripts/images/cpu.py', 'assets/C-Flash-512k-MMX-System.txt',
-                 'assets/system-rom/boot-system.bin', 'bin/BIOS.sys', 'bin/BIOS.sym', 'bin/BIOS.defaults.bin', 'bin/BIOS.main-overlay.bin', 'bin/IO.sys', 'bin/MEM.sys', 'bin/DOS.sys',
+                 'assets/system-rom/boot-system.bin', 'bin/BIOS.sys', 'bin/BIOS.sym', 'bin/BIOS.defaults.bin', 'bin/BIOS.vectors.bin', 'bin/IO.sys', 'bin/MEM.sys', 'bin/DOS.sys',
                  'bin/System.layout.json', 'bin/banked/TRANSPORT.sym', 'bin/banked/KERNEL.sym', 'bin/MEM.sym'):
         options.extend(('--input', str(ROOT / name)))
     options.extend(('--input', str(font_path.absolute())))
@@ -85,7 +85,7 @@ with (out/'config.inc').open('a',encoding='utf-8') as f:
  f.write(f'BANK_MAIN_CLIENT_BYTES = {int(symbols["BANK_MAIN_CLIENT_BYTES"],16)}\n')
  f.write(f'BANK_MAIN_LOCAL_BYTES = {int(symbols["BANK_MAIN_LOCAL_BYTES"],16)}\n')
  f.write(f"BOOT_IO_BYTES = {io['bytes']}\nBOOT_IO_KEYS = {io['bankAddress']}\nBOOT_IO_KEY_BYTES = {io['bankBytes']}\nBOOT_IO_ROM = 06000h\n")
- for alias,key in [('BOOT_IO_RAM','BIOS_IO_ADDR'),('BOOT_LOCAL_BLOCK','MEM_IMAGE_LOCAL_START'),('BOOT_BANK_CLIENT','MEM_BANK_CLIENT_START'),('BOOT_BIOS_OVERLAY_DOS','DOS_BIOS_OVERLAY_ADDR'),('BOOT_MAIN_CLIENT','mx_callPacket'),('BOOT_MEM_KIND','MEM_BANK_KIND'),('BOOT_DOS_STACK_TOP','DOS_BANK_STACK_TOP'),('BOOT_DOS_STACK_BOTTOM','DOS_BANK_STACK_BOTTOM'),('BOOT_BIOS_STACK_TOP','BIOS_BANK_STACK_TOP')]:
+ for alias,key in [('BOOT_IO_RAM','BIOS_IO_ADDR'),('BOOT_LOCAL_BLOCK','MEM_IMAGE_LOCAL_START'),('BOOT_BANK_CLIENT','MEM_BANK_CLIENT_START'),('BOOT_BIOS_VECTORS_DOS','DOS_BIOS_VECTORS_ADDR'),('BOOT_MAIN_CLIENT','mx_callPacket'),('BOOT_MEM_KIND','MEM_BANK_KIND'),('BOOT_DOS_STACK_TOP','DOS_BANK_STACK_TOP'),('BOOT_DOS_STACK_BOTTOM','DOS_BANK_STACK_BOTTOM'),('BOOT_BIOS_STACK_TOP','BIOS_BANK_STACK_TOP')]:
   f.write(f'{alias} = 0{int(symbols[key],16):04X}h\n')
  f.write(f'BOOT_BIOS_STACK_FLOOR = 0{int(symbols["BIOS_BANK_STACK_BOTTOM"],16)+64:04X}h\n')
  f.write(f'BOOT_FONT_ROM = 04820h\nBOOT_FONT_BYTES = {len(font)}\n')

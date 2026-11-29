@@ -15,8 +15,8 @@
 #
 # Целевой формат задаёт расширение имени в первом столбце:
 #   COM/EXE: общий контейнер MXOS2 — заголовок 32 байта (загрузка, вход, размер, суммы) + нагрузка.
-#   Игровые EXE получают MODE=RF для RAMFOS и MODE=MX для проверенных MX. По умолчанию MODE=AUTO; MAIN запускается через DOS.
-#   RKS: заголовок 4 байта + нагрузка + сумма 2 байта; через CLI.EXT запускается RUN, по умолчанию -MON.
+#   Игровые EXE используют резидентный BIOS: MODE=MXRF для RAMFOS и MODE=STD для Монитора-2.
+#   RKS не хранит профиль; для варианта Монитора-2 используйте RUN файл.RKS -STD.
 #   При RKS -> COM/EXE заголовок и сумма RKS заменяются контейнером MXOS2; результат не является RAW.
 #   При преобразовании в RKS адрес входа должен совпадать с адресом загрузки.
 #   SYS/MON и остальные целевые расширения: побайтовая копия; SYS — DOS, MON — сырой образ сменного ядра.
@@ -69,103 +69,109 @@ Chess/CHESS.RKS               games/std/Chess.rks
 Chess/CHESS2.RKS              games/std/Chess2.rks
 Chess/CHESS3.RKS              games/std/Chess3.rks
 
-ARCANOID.RKS                  games/std/Arcanoid.rks
-Ball.rks                      games/std/Ball.rks
-Ball.bat                      programs/Ball.bat
-BKT.RKS                       games/std/BKT.rks
-ADSKOK.RKS                    games/families/adskok/repaired/Adskok.rks
-ADVENTUR.RKS                  games/mx/ADVENTUR.CPU
-canball.rks                   games/std/Canball.rks
-CIRCUS.RKS                    games/std/Circus.rks
-COOKY.RKS                     games/std/Cooky.rks
-COPTER.RKS                    games/std/Copter.rks
-COSMAN.RKS                    games/std/Cosman.rks
-DEFENCE.RKS                   games/std/Defence.rks
-DIGGER.RKS                    games/std/Digger.rks
-DRILLER.RKS                   games/std/Driller.rks
-DUNGEON.RKS                   games/std/Dungeon.rks
-DUNGEON2.RKS                  games/std/Dungeon2.rks
-DUSHMAN.RKS                   games/std/Dushman.rks
-DUSHMAN2.RKS                  games/std/Dushman2.rks
-EXOLON.EXE                    games/mx/exolonmx.i80  0x0000
-FOOTBALL.RKS                  games/std/Football.rks
-FISH_CAT.RKS                  games/mx/FISH_CAT.CPU
-GOLD.RKS                      games/std/Gold.rks
-GR_DEMO.RKS                   games/std/Gr_demo.rks
-HARRIER.RKS                   games/std/Harrier.rks
-HELICOPT.RKS                  games/std/Helicopt.rks
-JET-SET.RKS                   games/families/jet-set/repaired/Jet-set.rks
-JUMPJEK.RKS                   games/std/JumpJek.rks
-Kamikaze.rks                  games/std/Kamikaze.rks
-KLAD.RKS                      games/std/Klad.rks
-KLAD2.RKS                     games/std/Klad2.rks
-KOLOBKI.RKS                   games/std/Kolobki.rks
-KOM13_1.RKS                   games/families/kom13/repaired/Komanda13-part1.rks
-KOM13_2.RKS                   games/families/kom13/originals/Komanda13-part2.rks
-KRESTNO.RKS                   games/std/KrestNo.rks
-KROT.RKS                      games/std/Krot.rks
-LADDER.RKS                    games/std/Ladder.rks
-LAMP.RKS                      games/std/Lamp.rks
-LINES.RKS                     games/families/lines/repaired/Lines.rks
-MANAGER.RKS                   games/std/Manager.rks
-MARS.RKS                      games/std/Mars.rks
-MARS2.RKS                     games/std/Mars2.rks
-MUSIC.RKS                     games/std/Music.rks
-NARDY.RKS                     games/std/Nardy.rks
-NARDY2.RKS                    games/std/Nardy2.rks
-OCHKO.RKS                     games/std/Ochko.rks
-PACMAN.RKS                    games/std/Pacman.rks
-PACMAN2.RKS                   games/std/Pacman2.rks
-PAKET.RKS                     games/std/Paket.rks
-PANGO.RKS                     games/std/Pango.rks
-PATROL.RKS                    games/std/Patrol.rks
-PENTAX.RKS                    games/std/Pentax.rks
-PEREGON.RKS                   games/std/Peregon.rks
-PEREGON2.RKS                  games/std/Peregon2.rks
-PILOT.RKS                     games/std/Pilot.rks
-POGONYA.RKS                   games/std/Pogonya.rks
-POOL.RKS                      games/std/Pool.rks
-POPCORN.RKS                   games/std/Popcorn.rks
-PSST.RKS                      games/std/PSST.rks
-PUSHER.RKS                    games/std/Pusher.rks
-Python1.rks                   games/std/Python1.rks
-RAIN.RKS                      games/std/Rain.rks
-RALLY.RKS                     games/std/Rally.rks
-RALLY2.RKS                    games/std/Rally2.rks
-REVERSI.RKS                   games/std/Reversi.rks
-REVERSI2.RKS                  games/std/Reversi2.rks
-RISEOUT.RKS                   games/std/Riseout.rks
-SABOTEUR.RKS                  games/std/Saboteur.rks
-SAMFOX.RKS                    games/std/Samfox.rks
-SCRAP2.RKS                    games/std/Scrap2.rks
-SCRAPPER.RKS                  games/std/Scrapper.rks
-SKACHKI.RKS                   games/std/Skachki.rks
-SKACHKI2.RKS                  games/std/Skachki2.rks
-SONATA.RKS                    games/std/Sonata.rks
-spatrol.rks                   games/std/SPatrol.rks
-SpKing.rks                    games/std/SpKing.rks
-SPKING2.RKS                   games/std/SpKing2.rks
-SQUARE.RKS                    games/std/Square.rks
-StarTrek.rks                  games/families/startrek/originals/StarTrek-std.rks
-STENA.RKS                     games/std/Stena.rks
-STENA2.RKS                    games/std/Stena2.rks
-SUPPITON.RKS                  games/std/Suppiton.rks
-TENNIS.RKS                    games/std/Tennis.rks
-TENNIS2.RKS                   games/std/Tennis2.rks
-TENNIS3.RKS                   games/std/Tennis3.rks
-TETRIS1.RKS                   games/std/Tetris1.rks
-TETRIS-M.RKS                  games/std/Tetris-m.rks
-TIP-TOP.RKS                   games/std/Tip-top.rks
-TIP-TOP2.RKS                  games/std/Tip-top2.rks
-TITAN.RKS                     games/std/Titan.rks
-TREASUR2.RKS                  games/std/Treasur2.rks
-TREASURE.RKS                  games/std/Treasure.rks
-TUTANKH.RKS                   games/std/Tutankh.rks
-UDAV.RKS                      games/std/Udav.rks
-VAMPIR.RKS                    games/std/Vampir.rks
-V-PEREHV.RKS                  games/std/V-perehv.rks
-WWAR.RKS                      games/std/WWAR.rks
-XONIX.RKS                     games/std/Xonix.rks
+# Игры для резидентного RAMFOS ABI в аппаратном режиме MX.
+MX/BEAT.EXE                   games/mx/beat.cpu
+MX/DESTROY.EXE                games/mx/destroy.cpu
+MX/DIGGER.EXE                 games/mx/digger.cpu
+MX/DUNGEON.EXE                games/mx/dungeon.cpu
+MX/FARMER.EXE                 games/mx/farmer.cpu
+MX/GOLD.EXE                   games/mx/gold.cpu
+MX/JET-SET.EXE                games/mx/jet-set.cpu
+MX/LODKA.EXE                  games/mx/lodka.cpu
+MX/MAGIE_.EXE                 games/mx/magie_.cpu
+MX/MOLE.EXE                   games/mx/mole.cpu
+MX/MOUSES.EXE                 games/mx/mouses.cpu
+MX/PACMAN2.EXE                games/mx/pacman2.cpu
+MX/PIKFAMA.EXE                games/mx/pikfama.cpu
+MX/POKER.EXE                  games/mx/poker.cpu
+MX/STENA2.EXE                 games/mx/stena2.cpu
+MX/SUP_TAN_.EXE               games/mx/sup_tan_.cpu
+MX/TUTANK.EXE                 games/mx/tutank.cpu
+MX/UDAV.EXE                   games/mx/udav.cpu
+MX/VAVILON.EXE                games/mx/vavilon.cpu
+MX/VOZD_BOY.EXE               games/mx/vozd_boy.cpu
+MX/WAR.EXE                    games/mx/war.cpu
+MX/XONIX_.EXE                 games/mx/xonix_.cpu
+MX/ZOO_.EXE                   games/mx/zoo_.cpu
+
+# Программы Монитора-2 для аппаратного режима STD.
+STD/ARCANOID.EXE              games/std/Arcanoid.rks
+STD/Ball.EXE                  games/std/Ball.rks
+STD/Ball.bat                  programs/Ball.bat
+STD/BKT.EXE                   games/std/BKT.rks
+STD/ADSKOK.EXE                games/families/adskok/repaired/Adskok.rks
+STD/ADVENTUR.EXE              games/mx/ADVENTUR.CPU
+STD/canball.EXE               games/std/Canball.rks
+STD/CIRCUS.EXE                games/std/Circus.rks
+STD/COOKY.EXE                 games/std/Cooky.rks
+STD/COPTER.EXE                games/std/Copter.rks
+STD/COSMAN.EXE                games/std/Cosman.rks
+STD/DEFENCE.EXE               games/std/Defence.rks
+STD/DRILLER.EXE               games/std/Driller.rks
+STD/DUSHMAN.EXE               games/std/Dushman.rks
+Exolon/EXREF.EXE              games/families/exolon/builds/Exolon-reference.exe
+Exolon/EXMX.EXE               games/families/exolon/builds/Exolon-mx.exe
+Exolon/EXMXOS2.EXE            games/families/exolon/builds/Exolon-mxos2.exe
+Exolon/EXRF.BAT               programs/ExolonRF.bat
+Exolon/EXBW.RKS               games/families/exolon/builds/Exolon-bw.rks
+Exolon/EX8.RKS                games/families/exolon/builds/Exolon-8color.rks
+STD/FOOTBALL.EXE              games/std/Football.rks
+STD/FISH_CAT.EXE              games/mx/FISH_CAT.CPU
+STD/GR_DEMO.EXE               games/std/Gr_demo.rks
+STD/HARRIER.EXE               games/std/Harrier.rks
+STD/HELICOPT.EXE              games/std/Helicopt.rks
+STD/JET-SET.EXE               games/families/jet-set/repaired/Jet-set.rks
+STD/Kamikaze.EXE              games/std/Kamikaze.rks
+STD/KLAD.EXE                  games/std/Klad.rks
+STD/KOLOBKI.EXE               games/std/Kolobki.rks
+STD/KOM13_1.EXE               games/families/kom13/repaired/Komanda13-part1.rks
+STD/KOM13_2.EXE               games/families/kom13/originals/Komanda13-part2.rks
+STD/KRESTNO.EXE               games/std/KrestNo.rks
+STD/KROT.EXE                  games/std/Krot.rks
+STD/LADDER.EXE                games/std/Ladder.rks
+STD/LAMP.EXE                  games/std/Lamp.rks
+STD/LINES.EXE                 games/families/lines/repaired/Lines.rks
+STD/MARS.EXE                  games/std/Mars.rks
+STD/MARS2.EXE                 games/std/Mars2.rks
+STD/MUSIC.EXE                 games/std/Music.rks
+STD/NARDY.EXE                 games/std/Nardy.rks
+STD/OCHKO.EXE                 games/std/Ochko.rks
+STD/PACMAN.EXE                games/std/Pacman.rks
+STD/PAKET.EXE                 games/std/Paket.rks
+STD/PANGO.EXE                 games/std/Pango.rks
+STD/PATROL.EXE                games/std/Patrol.rks
+STD/PENTAX.EXE                games/std/Pentax.rks
+STD/PEREGON.EXE               games/std/Peregon.rks
+STD/PILOT.EXE                 games/std/Pilot.rks
+STD/POGONYA.EXE               games/std/Pogonya.rks
+STD/POOL.EXE                  games/std/Pool.rks
+STD/POPCORN.EXE               games/std/Popcorn.rks
+STD/PSST.EXE                  games/std/PSST.rks
+STD/PUSHER.EXE                games/std/Pusher.rks
+STD/Python1.EXE               games/std/Python1.rks
+STD/RAIN.EXE                  games/std/Rain.rks
+STD/RALLY.EXE                 games/std/Rally.rks
+STD/REVERSI.EXE               games/std/Reversi.rks
+STD/RISEOUT.EXE               games/std/Riseout.rks
+STD/SABOTEUR.EXE              games/std/Saboteur.rks
+STD/SCRAPPER.EXE              games/std/Scrapper.rks
+STD/SKACHKI.EXE               games/std/Skachki.rks
+STD/SONATA.EXE                games/std/Sonata.rks
+STD/spatrol.EXE               games/std/SPatrol.rks
+STD/SpKing.EXE                games/std/SpKing.rks
+STD/SQUARE.EXE                games/std/Square.rks
+STD/StarTrek.EXE              games/families/startrek/originals/StarTrek-std.rks
+STD/STENA.EXE                 games/std/Stena.rks
+STD/SUPPITON.EXE              games/std/Suppiton.rks
+STD/TENNIS.EXE                games/std/Tennis.rks
+STD/TETRIS1.EXE               games/std/Tetris1.rks
+STD/TETRIS-M.EXE              games/std/Tetris-m.rks
+STD/TIP-TOP.EXE               games/std/Tip-top.rks
+STD/TITAN.EXE                 games/std/Titan.rks
+STD/TREASURE.EXE              games/std/Treasure.rks
+STD/VAMPIR.EXE                games/std/Vampir.rks
+STD/V-PEREHV.EXE              games/std/V-perehv.rks
+STD/WWAR.EXE                  games/std/WWAR.rks
 
 # Бенчмарки (без System/Read-only).
 BENCH/FontBen/README.TXT      benchmarks/fontben/Readme.txt
@@ -184,6 +190,7 @@ BENCH/FontBen/Engine6.dll     ../bin/ENGINE6.cpu                       0x2000
 BENCH/FontBen/EngineP.dll     ../bin/ENGINEP.cpu                       0x2000
 BENCH/FontBen/EngineW.dll     ../bin/ENGINEW.cpu                       0x2000
 BENCH/FontBen/OrionM1.dll     ../bin/ORIONM1.cpu                       0x2000
+BENCH/FontBen/Zidane.dll      ../bin/ZIDANE.cpu                        0x2000
 BENCH/FontBen/EngineQ.dll     ../bin/ENGINEQ.cpu                       0x2000
 BENCH/FontBen/Engine4.dll     ../bin/ENGINE4.cpu                       0x2000
 BENCH/FontBen/EngineM.dll     ../bin/ENGINEM.cpu                       0x2000

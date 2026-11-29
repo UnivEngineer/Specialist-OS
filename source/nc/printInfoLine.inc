@@ -269,7 +269,7 @@ ncStatusHeaderMagic:
         call mon2_cmp_hl_de
         jp nz,ncStatusNoPlatform
         ld a,(ncStatusHeader+IMAGE_MODE)
-        cp IMAGE_MODE_RF+1
+        cp IMAGE_MODE_MXRF+1
         jp nc,ncStatusNoPlatform
         ld b,a
         ld a,(ncStatusHeader+5)
@@ -295,7 +295,7 @@ ncStatusNoPlatform:
 ; Нарисовать только метку платформы в её колонке.
 ;
 ; вход:
-;   A = IMAGE_MODE_MX..IMAGE_MODE_RF. Статус активной панели уже выведен,
+;   A = IMAGE_MODE_MX..IMAGE_MODE_MXRF. Статус активной панели уже выведен,
 ;   цвет рамки установлен, инверсия выключена.
 ;
 ; выход:
@@ -335,6 +335,7 @@ ncStatusPlatforms:
         DB 'STD   ','ST'
         DB 'MON2  ','M2'
         DB 'RAMFOS','RF'
+        DB 'MXRF  ','MR'
 ncStatusImageMagic:
         MXOS_IMAGE_SIGNATURE
 ncStatusHeader: DS IMAGE_HEADER_SIZE,0

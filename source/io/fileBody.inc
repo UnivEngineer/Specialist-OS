@@ -7,23 +7,25 @@ fileBodyLoad:
     ld (fbRequest),hl
     ld de,FILE_BODY_IO.actual
     add hl,de
-    ld (hl),0
+    xor a
+    ld (hl),a
     inc hl
-    ld (hl),0
-    ld de,FILE_DESCRIPTOR.size+2
-    call fbField
+    ld (hl),a
+    ld de,FILE_DESCRIPTOR.size-FILE_BODY_IO.actual-1
+    add hl,de
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
     ld a,(hl)
     inc hl
     or (hl)
     jp nz,fbBad
-    dec hl
-    dec hl
-    ld d,(hl)
-    dec hl
-    ld e,(hl)
     push de
-    ld de,FILE_BODY_IO.header
-    call fbField
+    ASSERT FILE_BODY_IO.header == FILE_DESCRIPTOR.size+6
+    inc hl
+    inc hl
+    inc hl
     ld c,(hl)
     ld b,0
     inc hl
@@ -91,10 +93,8 @@ fbCopyDescriptor:
     pop hl
     call fbRead
     push af
-    push bc
     ld de,FILE_BODY_IO.actual
     call fbField
-    pop bc
     ld (hl),c
     inc hl
     ld (hl),b
@@ -119,57 +119,45 @@ fbCopyDescriptor:
     jp c,fbClose
     call fbRead
 fbClose:
+    ; Если чтение или поиск уже вернули ошибку, сохраняем именно её.
+    jp nc,fbCloseHandle
     push af
+    call fbCloseHandle
+    pop af
+    ret
+fbCloseHandle:
     ld a,FILE_OP_CLOSE
-    call fbCall
-    pop bc
-    push af
-    pop de
-    ld a,c
-    and 1
-    jp nz,fbFirstError
-    push de
-    pop af
-    ret
-fbFirstError:
-    push bc
-    pop af
-    ret
+    jp fbCall
 fbSeekError:
     call fbClose
 fbOpenError:
     pop bc
     pop hl
     ret
+;----------------------------------------------------------------------------
+; MXOS
+; Прочитать точное число байтов из открытого fbHandle.
+; вход: HL = буфер MAIN, BC = запрошенный размер.
+; выход: BC = считано, CF/A = результат. DE, HL и остальные флаги изменены.
+;----------------------------------------------------------------------------
 fbRead:
     ld (fbHandle+FH_BUFFER),hl
     ld h,b
     ld l,c
     ld (fbHandle+FH_COUNT),hl
-    ld (fbReadCount),hl
+    push bc
     ld a,FILE_OP_READ
     call fbCall
-    push af
     ld hl,(fbHandle+FH_COUNT)
     ld b,h
     ld c,l
-    ld hl,(fbHandle+FH_BUFFER)
-    add hl,bc
-    pop af
+    pop de
     ret c
-    push hl
-    ld hl,(fbReadCount)
-    ld a,h
-    cp b
+    call cmp_hl_de
     jp nz,fbShortRead
-    ld a,l
-    cp c
-    jp nz,fbShortRead
-    pop hl
     xor a
     ret
 fbShortRead:
-    pop hl
     ld a,DOS_ERR_BAD_IMAGE
     scf
     ret
@@ -177,49 +165,47 @@ fbCall:
     ld hl,fbHandle
     MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
     ret
-fbHandle    = BIOS_TEMP_BUFFER+128
-fbReadCount = io_vars.fbCursor  ; Two bytes; remaining two bytes are reserved.
+fbHandle = BIOS_TEMP_BUFFER+128
 
-; HL=приёмник, BC=число; нельзя затереть BIOS и параметры загрузки.
-; AF/DE разрушены; HL/BC сохранены. Собственный стек защищает вызывающий.
+;----------------------------------------------------------------------------
+; MXOS
+; Проверить допустимость буфера загрузки в MAIN.
+; вход: HL = начало, BC = число байтов, fbRequest = адрес запроса.
+; выход: CF=0, A=0 при допустимом буфере, иначе CF=1, A=DOS_ERR_ARGUMENT.
+; HL и BC сохранены. DE и остальные флаги изменены.
+;----------------------------------------------------------------------------
 fbRange:
     push hl
     add hl,bc
     jp c,fbRangeBad
-    ld (fbEnd),hl
-    ld de,0C000h
+    ; Исключающий конец C000h или SYSTEM_PROGRAM_END допустим.
+    ld de,0C001h
     call cmp_hl_de
-    jp c,fbRangeBelow
-    jp z,fbRangeBelow
-    pop hl
-    push hl
+    jp c,fbRangeCheckRequest
+    ld de,SYSTEM_PROGRAM_END+1
+    call cmp_hl_de
+    jp nc,fbRangeBad
+    ex (sp),hl
     ld a,h
     cp SYSTEM_PROGRAM_ADDR/256
+    ex (sp),hl
     jp c,fbRangeBad
-    ld hl,(fbEnd)
-    ld de,SYSTEM_PROGRAM_END
-    call cmp_hl_de
-    jp c,fbRangeBelow
-    jp nz,fbRangeBad
-fbRangeBelow:
-    pop hl
-    push hl
-    push hl
+fbRangeCheckRequest:
+    ex de,hl
     ld hl,(fbRequest)
     ex de,hl
-    pop hl
-    push hl
-    ld hl,(fbEnd)
     call cmp_hl_de
-    pop hl
     jp c,fbRangeGood
     jp z,fbRangeGood
+    ex (sp),hl
     push hl
     ld hl,FILE_BODY_IO
     add hl,de
     ex de,hl
     pop hl
     call cmp_hl_de
+    pop de
+    push hl
     jp c,fbRangeBad
 fbRangeGood:
     pop hl
@@ -249,6 +235,5 @@ fbField:
     add hl,de
     ret
 fbRequest = io_vars.fbRequest
-fbEnd     = io_vars.fbEnd
 
 fileBodyEnd:

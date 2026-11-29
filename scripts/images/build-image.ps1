@@ -355,7 +355,9 @@ if (-not $RunBuild) {
     if ($bootPath) { $inputs += $bootPath }
     if ($gameExeEntries.Count) { $inputs += $gameCatalogPath }
     if ($stagedBoot) { $inputs += $bootSetPath }
-    if ($stagedBoot -and -not $Prebuilt) { $inputs += @($errorBuilder, (Join-Path $repositoryRoot 'sdk/asm/abi/dos-errors.inc')) }
+    if ($stagedBoot -and -not $Prebuilt) {
+        $inputs += @($errorBuilder, (Join-Path $repositoryRoot 'sdk/asm/abi/dos-errors.inc'), (Join-Path $repositoryRoot 'sdk/asm/abi/memory.inc'))
+    }
     if ($hasNestedFiles) { $inputs += (Join-Path $PSScriptRoot 'nest-fat-image.py') }
     $inputs += @(foreach ($entry in $manifest) {
         $path = [IO.Path]::GetFullPath([IO.Path]::Combine($assetDirectory, $entry.Source))
@@ -496,13 +498,12 @@ try {
         if ($extension -eq 'exe' -and $manifestEntry.Source -match '^games[/\\]') {
             $game = $games[$manifestEntry.Source.Replace('\', '/')]
             $gameMode = $game.RunMode
-            if ($gameMode -notin @('AUTO','MX','STD','MON','RF','NATIVE')) {
+            if ($gameMode -notin @('AUTO','MX','STD','MON','RF','MXRF','NATIVE')) {
                 throw "Missing or invalid RunMode in the game catalog for $($manifestEntry.Source) at $($manifestEntry.Location)"
             }
-            $confirmedMx = $gameMode -eq 'MX' -and $game.Status -eq 'user-tested'
-            if ($Target -in @('Games2M','Games64k') -and -not $ManifestFile -and
-                $gameMode -notin @('RF','NATIVE') -and -not $confirmedMx) {
-                $gameMode = 'AUTO'
+            if ($Target -in @('Games2M','Games64k') -and -not $ManifestFile) {
+                if ($gameMode -eq 'RF') { $gameMode = 'MXRF' }
+                elseif ($gameMode -eq 'MON') { $gameMode = 'STD' }
             }
             $storedBytes = Convert-ExecutableFile $sourcePath $extension $loadAddress -GameMode $gameMode
         } elseif ($extension -in @('com', 'exe', 'dll', 'fnt', 'rks')) {

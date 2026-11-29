@@ -741,9 +741,14 @@ font4TransposeRow:
     ld de,FONT4_BASE
     ld bc,2048
     call bench_copy
+    IFDEF FONT_TAPE
+    ; На ленте 4000h — отдельный временный буфер распаковки 4×8.
+    ret
+    ELSE
     ld a,1
     ld (packedOverlay),a
     jp font4RestorePackedOverlay
+    ENDIF
 font4Format:        DB 0
 font4Remaining:     DB 0
 font4SingleCode:    DB 0

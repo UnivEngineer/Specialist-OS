@@ -105,7 +105,9 @@ def main():
             offset += 32 + len(data)
         assert logical[offset:offset + 3] != b'\xd3' * 3
     registry = json.loads((ROOT / 'assets/games/ramfos-candidates.json').read_text(encoding='utf-8'))
-    assert sorted(ids) == sorted(item['id'] for item in registry['entries'])
+    assert sorted(ids) == sorted(['MAGIE', *(item['id'] for item in registry['entries'])])
+    assert report['files'][0]['name'] == 'MAGIE.EXE' and report['files'][0]['page'] == 0
+    assert not any(seed[3 * 65536:4 * 65536])
     assert len(set(ids)) == len(ids)
     print(f"OK: 1 ROM, 16 RAM-страниц, {len(ids)} кандидата; заголовки, суммы, обратные ссылки, резерв проверки памяти, переход ROM -> RAMFOS")
 

@@ -26,7 +26,7 @@ def main():
     cs = symbols(base/'CLIENT.sym')
     live = symbols(ROOT/'bin/BIOS.sym')
     bios = (ROOT/'bin/IO.sys').read_bytes()
-    overlays = tuple(runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['read_bios_overlays'](ROOT/'bin'))
+    overlays = tuple(runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['read_fixed_bios_vectors'](ROOT/'bin'))
     bridge = (base/'MAINBIOS.bin').read_bytes()
     assert bios[bs['BANK_BIOS_GATE']-live['BIOS_IO_ADDR']:][:len(bridge)] == bridge, 'Rebuild BIOS and system image first'
     h = runpy.run_path(str(ROOT/'scripts/emu80/benchmark-disks.py'))

@@ -67,10 +67,10 @@ for kind in ('main','dos'):
   q,e,_=run(m,'mdRelease',hl=s['MODULE_TABLE'])
   assert e and q[s['MODULE_TABLE']:s['MODULE_TABLE']+128]==before,(kind,depth,'direct unload')
   count+=2
-# Header checksum covers all 32 bytes; reserved/mode/policy rejected even when checksum is recomputed.
+# Сумма включает длину имени монитора (байт 29). Имя проверяется при чтении файла.
 m=seed();good=header(m);q,e,_=run(m,'imageValidateHeader');assert not e;count+=1
 from executable import checksum
-for at,value in [(27,16),(29,1),(22,4),(26,5),(23,1),(28,2)]:
+for at,value in [(27,16),(22,4),(26,s['IMAGE_MODE_MXRF']+1),(23,1),(28,2)]:
  m=seed();h=bytearray(good);h[at]=value;h[30:32]=W(checksum(h[:30]));m[s['v_imageHeader']:s['v_imageHeader']+32]=h
  q,e,_=run(m,'imageValidateHeader');assert e,(at,value);count+=1
 # TRANSIENT still validates the fixed MAIN header and bypasses the allocation table.

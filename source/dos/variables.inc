@@ -173,6 +173,8 @@ dosWorkNext = dosDefaultsEnd + MAX_PATH-7
 
 ; arena
     IFDEF BANKED_DOS_BUILD
+dosWorkBeforeArena = dosWorkNext
+dosWorkNext = DOS_ARENA_WORK
     DOS_FIELD relocHoleSpan, 2
     DOS_FIELD relocHoleMask, 2
     DOS_FIELD relocHoleMain, 1
@@ -300,6 +302,11 @@ dosWorkNext = dosWorkNext + DISK_INFO
     DOS_FIELD copySkipped, 1
 
 ; fileHandle
+    IFDEF BANKED_DOS_BUILD
+dosArenaWorkEnd = dosWorkNext
+    ASSERT dosArenaWorkEnd <= DOS_BAT_BASE
+dosWorkNext = dosWorkBeforeArena
+    ENDIF
     DOS_FIELD v_handle, 2
     DOS_FIELD v_handleOp, 1
     DOS_FIELD v_handleLeft, 2
@@ -459,6 +466,8 @@ dosWorkNext = DOS_RESIDENT_WORK
     DOS_FIELD pressureRefusalName, 2
     DOS_FIELD pressureRefusalText, 2
     DOS_FIELD pressureRefusalBank, 1
+    DOS_FIELD dosLegacyRamfosError, 1
+    DOS_FIELD dosLegacyRamfosErrorOwner, 1
 
 ; memory-extra
     DOS_FIELD memoryFillSize, 2
@@ -482,6 +491,9 @@ dosWorkNext = DOS_RESIDENT_WORK
     DOS_FIELD mrOperation, 1
 
 ; memory
+    DOS_FIELD legacyPageOwner, 1
+    DOS_FIELD legacyLogicalPage, 1
+    DOS_FIELD legacyPageRecord, 2
     DOS_FIELD timerOwner, 1
     DOS_FIELD memoryRamOwner, 1
     DOS_FIELD memoryRamPages, 1
@@ -543,8 +555,7 @@ dosWorkNext = DOS_RESIDENT_WORK
 
 ; romproxy
     DOS_FIELD dosSystemRequest, 5
-dosResidentWorkEnd = dosWorkNext
-    ASSERT dosResidentWorkEnd <= DOS_ARENA_START
+dosResidentBeforeChanges = dosWorkNext
 dosWorkNext = dosWorkBeforeResident
     ENDIF
 
@@ -572,6 +583,10 @@ dosWorkNext = dosWorkNext + FILE_DESCRIPTOR
     ASSERT v_curFileDescr+FILE_DESCR_SIZE <= v_tmpFileDescr+FILE_DESCR_SIZE
 
 ; changes
+    IFDEF BANKED_DOS_BUILD
+dosWorkBeforeChanges = dosWorkNext
+dosWorkNext = dosResidentBeforeChanges
+    ENDIF
     DOS_FIELD cliChangeHook, 2
     DOS_FIELD cliChangeEpoch, 4
     DOS_FIELD cliDriveEpochs, 8*4
@@ -580,6 +595,11 @@ dosWorkNext = dosWorkNext + FILE_DESCRIPTOR
     DOS_FIELD directoryNewCluster, 2
     DOS_FIELD directoryNewSector, 2
     DOS_FIELD directorySectorsLeft, 2
+    IFDEF BANKED_DOS_BUILD
+dosResidentWorkEnd = dosWorkNext
+    ASSERT dosResidentWorkEnd <= DOS_ARENA_START
+dosWorkNext = dosWorkBeforeChanges
+    ENDIF
 
 ; moveDirectories
     DOS_FIELD cliMoveBudget, 2

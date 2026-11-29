@@ -4,9 +4,13 @@ RUN запускает COM, EXE, RKS и самостоятельные обра�
 
 ## Режимы
 
+Перед запуском RUN выводит аппаратный режим и профиль BIOS, а при полной подмене — путь к загружаемому ядру. DOS при нативном запуске EXE сообщает аппаратный режим MX и текущий профиль BIOS.
+
+
 | Команда | Ядро и аппаратура | Возврат |
 |---|---|---|
-| `RUN H:GAME.EXE` или `RUN H:GAME.EXE -MX` | MXOS2, BIOS RAMFOS, аппаратура MX. Без ключей используется записанный MODE. AUTO выбирает резидентный RAMFOS. | Нативный COM/EXE возвращается в DOS. Совместимый COM/EXE и RKS возвращаются через C000h. |
+| `RUN H:GAME.EXE` или `RUN H:GAME.EXE -MXOS` | MXOS2, BIOS RAMFOS, аппаратура MX. Без ключей используется записанный MODE. AUTO выбирает MXOS с резидентным RAMFOS ABI и KOI-8. -MX остаётся синонимом -MXOS. | Нативный COM/EXE возвращается в DOS. Совместимый COM/EXE и RKS возвращаются через C000h. |
+| `RUN H:GAME.EXE -MXRF` | Резидентный RAMFOS ABI, аппаратура MX, шрифт KOI-7. | Выход через C000h. |
 | `RUN H:GAME.RKS -STD` | MXOS2, BIOS Monitor-2, аппаратура STD, KOI-7. | RET или JMP C000h возвращает MX и оболочку. |
 | `RUN H:GAME.RKS -MON` | Полная подмена ядра штатным Monitor-2, аппаратура STD. | Reset. |
 | `RUN H:GAME.RKS -MON:C:\DOS\CUSTOM.MON` | Полная подмена ядра указанным совместимым монитором, аппаратура STD. | Reset. |

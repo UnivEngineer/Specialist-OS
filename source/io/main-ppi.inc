@@ -22,13 +22,20 @@ PPI_KEY_MODE = IO_KEYB_MODE
 ; 2013-12-12 Дизассемблировано vinxru
 ;----------------------------------------------------------------------------
 
+    IFNDEF PPI_STD
+ramfosOldBeep:
+    ENDIF
 beep:       ; Сохраняем все регистры. de не используется ниже
             push  af
             push  bc
             push  hl
 
             ; Частота и длительность сигнала
+    IFDEF PPI_STD
             ld    hl, (mon2_vars.beepFreq)
+    ELSE
+            ld    hl, (ramfos_oldBeep)
+    ENDIF
 
 beep_0:     ; Единицу на динамик
             ld    a, 0Bh

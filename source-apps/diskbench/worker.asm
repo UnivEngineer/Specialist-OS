@@ -1107,13 +1107,13 @@ v_elapsed:          DD 0
 v_setup:            DD 0
 v_last:             DW 0
 fileStats:          DW stats+20
-    IFNDEF WORKER_MAIN
+    IFDEF WORKER_BANK
 stats:              DS BENCH_MAIN_STATS_SIZE,0
     ENDIF
 descriptor:         DB "DISKBEN TMP",0
     DS 20,0
     ASSERT $-descriptor == FILE_DESCRIPTOR
-    IFNDEF WORKER_MAIN
+    IFDEF WORKER_BANK
 sectors: DS 24*4*2,0
     ENDIF
     IFDEF WORKER_MAIN
@@ -1142,7 +1142,12 @@ sectors = buffer+514
     IFDEF WORKER_DOS
 BUFFER_SECTORS = BENCH_DOS_BUFFER_KIB*4
 buffer = $
-IMAGE_BSS_SIZE = BUFFER_SECTORS*256+1
+; Как в MAIN, список LBA нужен только после FILE-фазы RAW-теста.
+sectors = buffer+514
+    ASSERT sectors+2*BUFFER_SECTORS <= buffer+1024
+; Отчёт переживает все передаваемые 8 КиБ даже при смещении буфера на байт.
+stats = buffer+BUFFER_SECTORS*256+1
+IMAGE_BSS_SIZE = BUFFER_SECTORS*256+1+BENCH_MAIN_STATS_SIZE
 IMAGE_MEM_END = buffer+IMAGE_BSS_SIZE
     ELSE
 BUFFER_SECTORS = 24*4

@@ -117,43 +117,7 @@ j_diskDriver:
 biosBankReturn:
     ; The installed renderer and system-owned font resources survive app exit.
     call biosMoveUseLow
-    call biosRecoverCopyTail
-    push af
-    call sysInstall
-    ld a,2
-    call glyphCacheService
-    xor a
-    ld (bankDepth),a
-    ld (bankPage),a
-    ld hl,BIOS_BANK_STACK_BOTTOM+64
-    ld (bankStackFloor),hl
-    ld hl,0
-    ld (bankOwner),hl
-    ld hl,BIOS_BANK_STACK_TOP
-    ld (bankServiceSP),hl
-    ld a,BIOS_PROFILE_DEFAULT
-    call biosSetProfile
-    pop af
-    or a
-    call nz,biosMemWarning
-    ld hl,biosResetDosContext
-    call bankCopyFar
-    jp c,biosLoadHalt
-    call bios_reset_sound
-    jp biosBootShellReady
-biosResetDosContext:
-    DB 0
-    DW biosEmptyDosContext
-    DB 1
-    DW bankOwner
-    DW 5
-biosEmptyDosContext:
-    DB 0,0,0
-    DW DOS_BANK_STACK_TOP
-    ASSERT bankHome == bankOwner+1
-    ASSERT bankDepth == bankOwner+2
-    ASSERT bankServiceSP == bankOwner+3
-
+    jp biosRecoverCopyTail
 bios_reset_sound:
     call ioResetSound
     ld hl,BIOS_BEEP_DURATION_DEFAULT*256+BIOS_BEEP_FREQ_DEFAULT

@@ -43,6 +43,7 @@ appEnter:
     ld a,(appDepth)
     inc a
     ld (appDepth),a
+    call legacyInvalidateCurrent
     pop hl
     pop de
     pop bc
@@ -95,6 +96,7 @@ appLeave:
     ld a,(appOwner)
     ld c,a
     call appReleaseOwner
+    call legacyReportOwner
     ld a,(appDepth)
     dec a
     ld (appDepth),a
@@ -138,6 +140,7 @@ appLeave:
 
 ; C=владелец. Освобождаем дочерние модули и обычные выделения.
 appReleaseOwner:
+    call legacyReleasePage
     call timerReleaseOwner
     call fileopsReleaseOwner
     ld hl,MODULE_TABLE

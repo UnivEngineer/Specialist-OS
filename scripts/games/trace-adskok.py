@@ -11,6 +11,7 @@ from campaign_guest import Guest, Image
 from campaign_media import DISK, ROOT, SYSTEM, read_tree, sha, trial_disk
 
 sys.path[:0] = [str(ROOT / "scripts/emu80"), str(ROOT / "scripts/images")]
+from executable import decode
 from game_inventory import GAMES, build_route, checksum, routes, source_record
 from mcp_pool import FLASH_PROTECTION, WorkerMachine
 
@@ -114,7 +115,7 @@ def launch_installed(guest, record):
     boot = guest.shell(reset=True)
     if not boot:
         raise RuntimeError("NC не загрузился")
-    command = "run H:ADSKOK.RKS -mon"
+    command = "run H:/STD/ADSKOK.EXE -mon"
     guest.line(command,"command")
     entry = record["entry"]
 
@@ -150,7 +151,8 @@ def run_variant(args, window, work, out, system, record, packed, kind, *, instal
     try:
         guest = Guest(slot, out, args.build, "MON", system, result)
         if installed:
-            if read_tree(disk)[0].get("ADSKOK.RKS")!=packed:
+            installed_exe = read_tree(disk)[0].get("STD/ADSKOK.EXE")
+            if not installed_exe or decode(installed_exe, "exe").data != packed[4:-2]:
                 raise RuntimeError("Образ Games2M содержит другой ADSKOK. Пересоберите Games2M.")
             launch_installed(guest,record)
         else:

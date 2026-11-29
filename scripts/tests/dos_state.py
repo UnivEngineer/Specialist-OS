@@ -26,3 +26,7 @@ def initialize_dos_state(memory, symbols, bundle=Path(__file__).resolve().parent
         start = symbols['DOS_RESIDENT_WORK']
         end = symbols['dosResidentWorkEnd']
         memory[start:end] = bytes(end - start)
+    if 'dosArenaWorkEnd' in symbols:
+        start = symbols['DOS_ARENA_WORK']
+        end = symbols['dosArenaWorkEnd']
+        memory[start:end] = bytes(end - start)

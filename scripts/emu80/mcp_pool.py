@@ -1,5 +1,6 @@
-﻿"""Аренда видимой Windows-машины Emu80 с собственными A:, C:, H: и MCP."""
+﻿"""Аренда Windows-машины Emu80 с собственными A:, C:, H: и MCP."""
 
+import configparser
 import hashlib
 import ctypes
 from ctypes import wintypes
@@ -36,8 +37,9 @@ class SlotBusy(RuntimeError):
 
 
 class WorkerMachine:
-    """Держит видимое окно до конца очереди работника или до ошибки связи."""
-    def __init__(self, size, port, artifact_root):
+    """Сохраняет экземпляр Emu80 между холодными стартами работника."""
+    def __init__(self, size, port, artifact_root, *, hidden=False):
+        self.hidden = hidden
         self.size, self.port, self.artifact_root = size, port, artifact_root
         self.stack = ExitStack()
         self.slot = None
@@ -45,7 +47,7 @@ class WorkerMachine:
     def start(self, *, disk, system, floppy):
         images = dict(disk=disk, system=system, floppy=floppy)
         if self.slot is None:
-            self.slot = self.stack.enter_context(lease(size=self.size,port=self.port,artifact_root=self.artifact_root,**images))
+            self.slot = self.stack.enter_context(lease(size=self.size,port=self.port,artifact_root=self.artifact_root,hidden=self.hidden,**images))
         else:
             self.slot.cold_boot(**images)
         return self.slot
@@ -89,6 +91,7 @@ class Slot:
     process: subprocess.Popen
     alternate: bool = False
     cold_boots: int = 0
+    hidden: bool = False
 
     @property
     def url(self):
@@ -105,7 +108,7 @@ class Slot:
 
     @property
     def hwnd(self):
-        return window_handle(self.pid)
+        return None if self.hidden else window_handle(self.pid)
 
     @property
     def platform(self):
@@ -230,7 +233,7 @@ def prepare(runtime, artifacts, disk, system, floppy):
 
 @contextmanager
 def lease(size=8, port=None, *, disk=None, system=None, floppy=None, timeout=120,
-          template=None, artifact_root=None):
+          template=None, artifact_root=None, hidden=False):
     """Ждёт свободный слот. Явный port может выбрать любой из 16 установленных портов."""
     if not 1 <= size <= MAX_SIZE or (port is not None and not FIRST_PORT <= port < FIRST_PORT + MAX_SIZE):
         raise ValueError("size 1..16, port 19781..19796")
@@ -291,9 +294,16 @@ def lease(size=8, port=None, *, disk=None, system=None, floppy=None, timeout=120
         temporary.write_text(json.dumps({"worker": os.getpid(), "config": config_arg}), encoding="utf-8")
         temporary.replace(marker)
         env = dict(os.environ, SPECIALIST_EMU80_MCP_PORT=str(number), QT_QPA_PLATFORM="windows")
+        if hidden:
+            config_qt = configparser.ConfigParser()
+            config_qt.read(runtime/"qt.conf", encoding="utf-8-sig")
+            plugins = runtime/config_qt.get("Paths","Plugins",fallback=".")/"platforms"
+            if not (plugins/"qoffscreen.dll").is_file():
+                raise RuntimeError(f"Нет плагина Qt для скрытого запуска: {plugins}")
+            env.update(QT_QPA_PLATFORM="offscreen", QT_QPA_PLATFORM_PLUGIN_PATH=str(plugins))
         args = [runtime / EXE, "--conf-file", config_arg, "--platform", "specialist-os"]
         process = subprocess.Popen(args, cwd=runtime, env=env)
-        slot = Slot(number, runtime, evidence, process)
+        slot = Slot(number, runtime, evidence, process, hidden=hidden)
         startup = time.monotonic() + 30
         while not slot.verify_owner():
             if process.poll() is not None or time.monotonic() >= startup:
@@ -309,7 +319,7 @@ def lease(size=8, port=None, *, disk=None, system=None, floppy=None, timeout=120
                 time.sleep(.1)
         (evidence / "slot.json").write_text(json.dumps(
             dict(port=number, pid=process.pid, runtime=str(runtime), executable=str(runtime / EXE),
-                 worker=os.getpid(), config=config_arg, hwnd=handle), indent=2), encoding="utf-8")
+                 worker=os.getpid(), config=config_arg, hwnd=handle, hidden=hidden), indent=2), encoding="utf-8")
         yield slot
     finally:
         if process is not None and process.poll() is None:

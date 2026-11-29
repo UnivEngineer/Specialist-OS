@@ -74,11 +74,16 @@ def check_pixels(memory, glyphs, width, name, koi):
             seed[inverse_flag:inverse_flag+2] = bytes([255*inverse])*2
             seed[0x9000:0xc000] = bytes([0xa5])*12288
             seed[0x8600:0x8600+len(text)+1] = text + b'\0'
-            for api, output in (('mon2_printCharOld', b'\x7f'), ('FONT_ENGINE_RAW', b'\x7f'),
-                                ('mon2_printStringOld', text), ('FONT_ENGINE_RAWZ', text),
+            for api, output in (('printChar', b'\x7f'), ('FONT_ENGINE_RAW', b'\x7f'),
+                                ('printChar', b'\xfe'), ('FONT_ENGINE_RAW', b'\xfe'),
+                                ('printStringZ', text), ('FONT_ENGINE_RAWZ', text),
                                 ('FONT_ENGINE_LIM', text)):
-                rendered, _, _ = run(seed,bs[api],af=0x7f00,bc=0x7f if len(output)==1 else len(text),hl=0x8600)
-                assert rendered[0x9000:0xc000] == expected_pixels(output,glyphs,x*2,width,inverse), (name,koi,x,inverse,api)
+                rendered, _, _ = run(seed, bs[api], af=output[0]<<8,
+                                     bc=output[0] if len(output)==1 else len(text), hl=0x8600)
+                glyph_codes = output
+                if koi == 7 and api in ('printChar', 'printStringZ'):
+                    glyph_codes = bytes(c & 0x7f if 0xe0 <= c < 0xff else c for c in output)
+                assert rendered[0x9000:0xc000] == expected_pixels(glyph_codes,glyphs,x*2,width,inverse), (name,koi,x,inverse,api)
                 assert rendered[cursor:cursor+2] == bytes([7,x+len(output)*width//2]), (name,api,'cursor')
 
 

@@ -15,7 +15,7 @@ from mcp_pool import WorkerMachine
 OUT = ROOT / "docs/compat/run-environments"
 ENTRY = 0x2000
 # Приложение читает строку аргументов по DE и возвращается через RET.
-BODY = bytes.fromhex("1A FE 58 C2 09 20 3E 01 C9 3E 00 C9")
+BODY = bytes.fromhex("1A FE 58 C2 09 20 3E 01 C9 3E 00 C9") + bytes(range(256)) * 6
 
 
 def trial(machine, files, disk, kind, option, profile, core):

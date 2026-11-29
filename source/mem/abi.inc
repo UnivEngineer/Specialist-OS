@@ -87,6 +87,7 @@ BANK_SCALAR_RETURN_PAIR = BANK_WINDOW+28
 ; Входы полной банковой DOS после локальной таблицы JMP.
 BANK_DOS_GATE        = DOS_BANK_CODE_ADDR + (dos_setShell-dos_dosBoot) + 3
 DOS_FAST_ERROR_ENTRY = BANK_DOS_GATE+12
+DOS_BIOS_RECOVERY_IMAGE = DOS_FAST_ERROR_ENTRY+3
 
 ; Две пары слов в MAIN: адрес обработчика BIOS и адрес возврата MEM.
 ; Номера 17h и 1Ah дают смещения 0Ch и 10h.

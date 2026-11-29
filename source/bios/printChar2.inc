@@ -43,10 +43,16 @@ printCharBody:
             ret
 
 ; ---------------------------------------------------------------------------
-; Вывод печатного кода в уже выбранной физической раскладке шрифта.
+; Для обычного вывода в KOI-7 старшие коды E0h–FEh остаются
+; псевдонимами кириллицы 60h–7Eh, как в RAMFOS. FFh уже содержит Ъ.
 
 printChar_real:
-            ; Символ для печати
+            ld a,(bios_upper.koi7)
+            and c
+            inc a
+            cp 0E1h
+            jp c,printChar_real2
+            add a,7Fh
             ld  c, a
 
 ; Шрифт уже находится в выбранной раскладке. На глиф нет проверки KOI.
@@ -104,8 +110,8 @@ printChar_esc80_exit:
 ; ---------------------------------------------------------------------------
 ; Печать символа в ESC-режиме
 
-printChar_esc:    ; Перейти если bios_upper.escMode=80h
-            ld    a, (bios_upper.escMode)
+printChar_esc:    ; A = bios_upper.escMode+1 со входа printCharBody.
+            dec   a
             cp    80h
             jp z, printChar_esc80
 

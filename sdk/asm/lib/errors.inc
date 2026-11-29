@@ -4,7 +4,7 @@
 ; Получить текст ошибки из C:\DOS\ERRORS.DAT или сформировать её код.
 ;
 ; вход:
-;   a = DOS_ERR_* из A при отказе FILEHANDLE, из FH_ERROR или из GET_ERROR.
+;   a = DOS_ERR_* или MEM_ERROR_*; для файлов код доступен в FH_ERROR и GET_ERROR.
 ;   Для FILEHANDLE сначала проверяют CF, для сохранённого FH_ERROR — ненулевой
 ;   код. Чтение с FH_EOF не является ошибкой. Используется локальный flHandle;
 ;   пользовательский FILE_HANDLE и буфер обмена при этом не нужны.
@@ -20,6 +20,7 @@
     ENDIF
 
 DOS_ERROR_RECORDS     = DOS_ERR_NO_MEDIA + 1
+MEM_ERROR_RECORDS     = MEM_ERROR_UNSUPPORTED - MEM_ERROR_BANK + 1
 DOS_ERROR_INDEX_BYTES = DOS_ERROR_RECORDS*3
 DOS_ERROR_TEXT_MAX    = 31
 dosErrorText:
@@ -31,7 +32,13 @@ dosErrorText:
     ld (dosTextDrive),a
     ld a,(dosTextCode)
     cp DOS_ERROR_RECORDS
+    jp c,dosTextIndexReady
+    sub MEM_ERROR_BANK
+    cp MEM_ERROR_RECORDS
     jp nc,dosTextFallback
+    add a,DOS_ERROR_RECORDS
+dosTextIndexReady:
+    ld (dosTextIndex),a
     call flClear
     ld hl,dosTextPath
     ld (flHandle+FH_BUFFER),hl
@@ -40,7 +47,7 @@ dosErrorText:
     ld a,FILE_OP_OPEN_PATH
     call flCall
     jp c,dosTextFallback
-    ld a,(dosTextCode)
+    ld a,(dosTextIndex)
     ld c,a
     add a,a
     add a,c
@@ -134,5 +141,6 @@ dosTextPath:            DB DOS_ERRORS_DRIVE,':',05Ch,'DOS',05Ch,'ERRORS.DAT',0
 dosTextUnavailable:     DB 'DOS error '
 dosTextHex:             DB '00h',0
 dosTextCode:            DB 0
+dosTextIndex:           DB 0
 dosTextDrive:           DB 0
 dosTextBuffer:          DS DOS_ERROR_TEXT_MAX+1,0

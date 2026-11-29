@@ -11,7 +11,7 @@ ENGINES = (
     'Rotate', 'Packed6K', 'Fast12K', 'Compact',
     'Cpm4', 'Cpm4Compact', 'Cpm4Fast',
     'Fast8', 'Fast8Row', 'Graph8', 'Graph8x2', 'Graph8x4', 'GraphP8K', 'Graph14K',
-    'K7Rotate', 'K7Packed', 'K7Hybrid',
+    'K7Rotate', 'K7Packed', 'K7Hybrid', 'FastK7',
 )
 AF, DE, SP = 0x5a97, 0x2468, 0x8fe0
 STUB, REFERENCE, DONE = 0x0100, 0x1000, 0x2000

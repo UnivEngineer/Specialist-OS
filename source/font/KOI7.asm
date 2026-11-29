@@ -1,7 +1,7 @@
 ; Движок KOI-7R 6×8. После распознавания управляющих кодов старший бит
 ; глифа отбрасывается. Вход псевдографики совпадает с RawLim.
 ; K7_MODE 0/1/2 выбирает Rotate/Packed/Hybrid без нижней резервации;
-; режим 3 использует стендовые таблицы по K7_LOWER. Attach возвращает
+; режим 3 хранит 2 КиБ в резиденте и 4 КиБ в страницах MAIN. Attach возвращает
 ; A=0, CF=0. Вход SET_FONT_ENCODING сохраняет регистры и флаги;
 ; раскладка остаётся KOI-7R.
     INCLUDE "../common/system.inc"
@@ -16,8 +16,29 @@ K7_TABLES = FONT_ADDR-0400h
 K7_RAW    = FONT_ADDR+0400h
     ENDIF
     IF K7_MODE == 3
-    ASSERT FONT_ENGINE_BASE == 02000h
+    IFDEF FONT_BENCH_MAIN
 K7_LOWER = 05000h
+    ELSE
+    DEFINE K7_DYNAMIC_LOWER
+K7_LOWER = 0                  ; Номер страницы относительно базы, полученной от MEM.
+    ENDIF
+    MACRO K7_LOAD_PAGE page
+    IFDEF K7_DYNAMIC_LOWER
+    IF (page) < 16
+    ld a,(k7LowerPages+(page))
+    ld h,a
+    ELSE
+    ld h,page
+    ENDIF
+    ELSE
+    ld h,page
+    ENDIF
+    ENDM
+    ENDIF
+    IFDEF K7_DYNAMIC_LOWER
+K7_LOWER_BYTES = 01000h
+    ELSE
+K7_LOWER_BYTES = 0
     ENDIF
     ORG FONT_ENGINE_BASE
     IFDEF FONT_BENCH_MAIN
@@ -38,7 +59,7 @@ K7_LOWER = 05000h
     DW FONT_ENGINE_TEXT_LIM
     ASSERT $ == FONT_ENGINE_HEADER
     DB "FNT1",FONT_ENGINE_VERSION,6,8,FONT_FORMAT_KOI7+K7_MODE
-    DW imageEnd-FONT_ENGINE_BASE,K7_RAW,0,initializerName
+    DW imageEnd-FONT_ENGINE_BASE,K7_RAW,K7_LOWER_BYTES,initializerName
     ASSERT $ == FONT_ENGINE_TEXT_LIM
     jp printStringLim
 initializerName: DB 'Init7.dll',0
@@ -107,6 +128,8 @@ imageEnd:
     ASSERT $ <= FONT_ENGINE_END
     ENDIF
     IF K7_MODE == 3
+    IFDEF FONT_BENCH_MAIN
     DS      K7_LOWER-$,0
     INCBIN  "../../bin/fonts/koi7-fast.bin",0,01000h
+    ENDIF
     ENDIF

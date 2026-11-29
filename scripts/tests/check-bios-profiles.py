@@ -19,6 +19,14 @@ def main():
     memory = bytearray(65536)
     install = runpy.run_path(str(Path(__file__).with_name("mem-image.py")))["install"]
     install(memory, symbols, BUILD, main=True)
+    # ticks предоставляет одну страницу. Помещаем эталоны по тем же адресам
+    # в ней и направляем исходную сторону двух FAR-дескрипторов на эту страницу.
+    packet = (BUILD / "BIOS.vectors.bin").read_bytes()
+    memory[:len(packet)] = packet
+    for name in ("biosMon2Copy", "biosRamfosCopy"):
+        memory[symbols[name]] = 0
+    for name in ("ramfosGetCursor", "ramfosSetCursor", "ramfosCursorIn", "ramfosCursorOut"):
+        assert 0xc000 <= symbols[name] < symbols["FONT_ENGINE_BASE"], name
     state = symbols["biosProfile"]
     low = symbols["biosCompatVectors"]
     monitor = symbols["BIOS_PROFILE_MON2"]
@@ -44,11 +52,13 @@ def main():
             body = b"\x31\x00\x80" + body + stop
             memory[0x2000:0x2000+len(body)] = body
             inp.write_bytes(memory)
-            subprocess.run([ticks, "-m8080", "-pc", "2000", "-end", "2080", "-counter",
-                            "2000000", "-output", str(out), str(inp)], check=True, capture_output=True, timeout=15)
+            result = subprocess.run([ticks, "-m8080", "-pc", "2000", "-end", "2080", "-counter",
+                                     "2000000", "-output", str(out), str(inp)],
+                                    check=True, capture_output=True, timeout=15)
             snapshot = out.read_bytes()
             assert int.from_bytes(snapshot[65542:65544], "little") == 0x2080
             memory[:] = snapshot[:65536]
+            return int(result.stdout)
 
         def switch(profile):
             execute(prefix + bytes([profile]) + call(symbols["mx_callRegs"]) +
@@ -72,6 +82,27 @@ def main():
             table = bytes(memory[low:symbols["biosCompatVectorsEnd"]])
             assert tables.setdefault(expected, table) == table, expected
 
+        # Изменение последнего операнда здесь различает повторную установку
+        # идентичных байтов и полное отсутствие записи при смене ABI.
+        memory[0xf85f] ^= 1
+        marker = memory[0xf85f]
+        switch(monitor)
+        switch(default)
+        assert memory[0xf85f] == marker
+        memory[0xf85f] ^= 1
+
+        # Перехватываем программирование таймера после чтения переменных BIOS.
+        timer = symbols["beepTimer"]
+        probe = bytes.fromhex("EB 22 00 70 60 69 22 02 70 C9")
+        saved = memory[timer:timer+len(probe)]
+        memory[timer:timer+len(probe)] = probe
+        for language, pitch in ((0, 0x10), (0xff, 0x20)):
+            memory[0xc62d] = language
+            memory[0xc64c:0xc64e] = bytes([7, 0x20])
+            execute(call(symbols["biosBeep"]))
+            assert memory[0x7000:0x7004] == bytes([7, pitch, 7, 7])
+        memory[timer:timer+len(probe)] = saved
+
         font = (BUILD / "fonts" / "Rotate.i80").read_bytes()
         address = symbols["FONT_ENGINE_BASE"]
         memory[address:address+len(font)] = font
@@ -92,14 +123,38 @@ def main():
         execute(bytes.fromhex("21 FF 8F") + call(symbols["bios_setMemTop"]) +
                 call(symbols["bios_getMemTop"]) + bytes.fromhex("22 00 70"))
         assert memory[0x7000:0x7002] == word(top) == bytes.fromhex("FF 8D")
-        for address in (top, top + 1):
-            previous = memory[address]
-            execute(b"\x21" + word(address) + bytes.fromhex("0E A5 AF") + call(0xf839) +
-                    b"\xf5")
-            assert bool(memory[0x7ffe] & 1) == (address > top)
-            assert memory[address] == (0xa5 if address == top else previous)
+        # Однобанковая модель исполняет настоящий BIOS и драйвер окна.
+        # Вместо DOS выдаём физическую страницу 6 и считаем запросы.
+        gate = symbols["mx_callRegs"]
+        mock = bytes.fromhex("E1 23 23 E5 21 10 70 34 06 06 AF C9")
+        saved_gate = memory[gate:gate+len(mock)]
+        memory[gate:gate+len(mock)] = mock
+        memory[0x7010] = 0
+        page = symbols["RAMFOS_PAGE_STATE"]
+        memory[page] = 0
+        write = bytes.fromhex("21 00 41 0E A5 AF") + call(0xf839)
+        read = bytes.fromhex("21 00 41 0E 00 AF") + call(0xf836)
+        execute(write)
+        assert memory[0x4100] == 0xa5 and memory[0x7010] == 1
+        assert memory[0xf837:0xf839] == word(symbols["RAMFOS_WINDOW_READ"])
+        assert memory[0xf83a:0xf83c] == word(symbols["RAMFOS_WINDOW_WRITE"])
+        setup = bytes.fromhex("21 00 41 0E A5 37")  # STC перед проверкой успешного CF.
+        baseline = execute(setup)
+        assert execute(setup + call(0xf836)) - baseline == 81
+        assert execute(setup + call(0xf839)) - baseline == 81
+        execute(read + bytes.fromhex("79 32 11 70"))
+        assert memory[0x7011] == 0xa5 and memory[0x7010] == 1
+        execute(bytes.fromhex("21 00 41 0E 5A 3E 01") + call(0xf839) + b"\xf5")
+        assert not memory[0x7ffe] & 1 and memory[0x4100] == 0x5a
+        assert memory[0xfffd] == 6 and memory[0x7010] == 1
+        tail = symbols["MEM_DATA_LIMIT"]
+        execute(b"\x21" + word(tail) + bytes.fromhex("0E 59 AF") + call(0xf839))
+        assert memory[tail] == 0x59
+        memory[gate:gate+len(mock)] = saved_gate
 
         switch(monitor)
+        assert memory[0xf837:0xf839] == word(symbols["ramfosReadAny"])
+        assert memory[0xf83a:0xf83c] == word(symbols["ramfosWriteAny"])
         for name, entry in rendering.items():
             assert bytes(memory[symbols[name]:symbols[name]+3]) == entry
         assert memory[0xc821] == memory[0xc82d] == 0xc9

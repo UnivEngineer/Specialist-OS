@@ -111,6 +111,7 @@ $components += @(
     @{ Directory = 'source-apps/fontbench'; Source = 'ENGINEP'; Extension = 'cpu'; Address = '0x2000' },
     @{ Directory = 'source-apps/fontbench'; Source = 'ENGINEW'; Extension = 'cpu'; Address = '0x2000' },
     @{ Directory = 'source-apps/fontbench'; Source = 'ORIONM1'; Extension = 'cpu'; Address = '0x2000' },
+    @{ Directory = 'source-apps/fontbench'; Source = 'ZIDANE'; Extension = 'cpu'; Address = '0x2000' },
     @{ Directory = 'source-apps/fontbench'; Source = 'ENGINEQ'; Extension = 'cpu'; Address = '0x2000' },
     @{ Directory = 'source-apps/fontbench'; Source = 'ENGINES'; Extension = 'cpu'; Address = '0x2000' },
     @{ Directory = 'source-apps/fontbench'; Source = 'ENGINE4'; Extension = 'cpu'; Address = '0x2000' },
@@ -156,10 +157,12 @@ $jobs = @(
     if ($IncludeGames) {
         & (Join-Path $PSScriptRoot 'build-almaz.ps1') -Describe -Force:$Force
         & (Join-Path $PSScriptRoot 'build-almaz2.ps1') All -PublishMxTimer -Describe -Force:$Force
+        & (Join-Path $PSScriptRoot 'build-exolon.ps1') -Publish -Describe -Force:$Force
     }
     if ($Target -ne 'MX') { @{ cwd = $repositoryRoot; args = $benchArgs; serial = $true } }
     foreach ($component in $components) { Get-ComponentJob $component }
     if ($Target -eq 'All') {
+        @{ cwd = $repositoryRoot; describe = @((Join-Path $repositoryRoot 'source-apps/fontbench/build-tape.py')) + $forceArgs; serial = $false }
         foreach ($component in $allExtras) { Get-ComponentJob $component }
     }
 )

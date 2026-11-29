@@ -33,6 +33,14 @@
       ]
     },
     {
+      "address": 49702,
+      "size": 7,
+      "files": [
+        "mon2-key-rows.inc"
+      ],
+      "abi": "mon2_readKeyRowsOld"
+    },
+    {
       "address": 49748,
       "size": 12,
       "files": [
@@ -85,6 +93,13 @@
       "abi": "mon2_keybTable"
     },
     {
+      "address": 50733,
+      "size": 1,
+      "files": [
+        "ramfos-language.inc"
+      ]
+    },
+    {
       "address": 50750,
       "size": 18,
       "files": [
@@ -104,9 +119,40 @@
       "files": [
         "jmps_c800.inc"
       ]
+    },
+    {
+      "address": 54272,
+      "size": 1,
+      "files": [
+        "ramfos-game-byte.inc"
+      ]
     }
   ],
   "units": [
+    {
+      "name": "ramfosSetCursor",
+      "files": [
+        "ramfos-cursor.inc"
+      ]
+    },
+    {
+      "name": "ramfosGetCursor",
+      "files": [
+        "ramfos-cursor-read.inc"
+      ]
+    },
+    {
+      "name": "ramfosText",
+      "files": [
+        "ramfos-text.inc"
+      ]
+    },
+    {
+      "name": "ramfosOldSound",
+      "files": [
+        "ramfos-oldbeep.inc"
+      ]
+    },
     {
       "name": "ramfosTape",
       "files": [

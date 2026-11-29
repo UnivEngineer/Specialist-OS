@@ -33,6 +33,8 @@ try {
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }
         'RAMFOS' {
+            & python -X utf8 (Join-Path $PSScriptRoot '../images/build-ramfos.py') @($(if ($Force) { '--force' }))
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & $buildImage MxRamfos32 -Force:$Force
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }

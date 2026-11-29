@@ -18,25 +18,23 @@ def component_groups():
             for region in ('bios','dos')}
     return manifest, groups
 
-def emit_main_overlays(inc, symbols):
-    # Только банковые участки. Метки переходов маппера исключены из интервалов.
-    slots = (
-        ('memBatchIO', 'memRouteCall', 'ramfos-cursor.inc'),
-        ('memBatchNext', 'memFixedGetCursor', 'ramfos-high-words.inc'),
-        ('bankFastPrepare', 'bankFastLanding', 'ramfos-oldbeep.inc'),
-        ('memPrintResumeInBank', 'MEM_SCREEN_RETURN', 'ramfos-text.inc'),
-        ('memPrintTyped', 'memPrintJumpMain', 'ramfos-low-words.inc'),
-    )
-    lines = ['biosMainOverlayStart:']
-    for index, (first, last, name) in enumerate(slots):
-        origin, limit = symbols[first], symbols[last]
-        start, end = f'biosMainOverlay{index}Start', f'biosMainOverlay{index}End'
-        lines += [f'    DB {end}-{start}', f'    DW 0{origin:04X}h',
-                  f'{start}:', f'    DISP 0{origin:04X}h',
-                  inc(ROOT/'source/bios'/name), f'    ASSERT $ <= 0{limit:04X}h',
-                  '    ENT', f'{end}:', f'    ASSERT {end} > {start}']
-    lines += ['    DB 0', 'biosMainOverlayEnd:',
-              '    ASSERT biosMainOverlayEnd-biosMainOverlayStart <= DOS_BIOS_OVERLAY_SIZE']
+def emit_vector_templates(inc):
+    # BOOT и восстановление записывают только исторические таблицы переходов.
+    # Порядок записей соответствует дескрипторам bankCopyFar в compat-profile.inc.
+    lines = ['biosVectorTemplatesStart:',
+             '    DEFINE BIOS_RAMFOS_HIGH_PREFIX', inc(ROOT/'source/bios/ramfos-vectors.inc'),
+             '    UNDEFINE BIOS_RAMFOS_HIGH_PREFIX']
+    lines += [inc(ROOT/'source/bios/ramfos-high-vectors.inc'),
+              '    ASSERT $-biosVectorTemplatesStart == 060h',
+              inc(ROOT/'source/bios/ramfos-vectors.inc')]
+    monitor = ('reboot3 getch t_tapeRead printChar t_tapeWrite input keyScan2 '
+               'printHexByte printStringZ keyScan2 getCursorPos 0 t_tapeLoad '
+               't_tapeSave calcCS 0 setMemTop getMemTop').split()
+    for target in monitor:
+        lines.extend(['    DB 0C9h', '    DW 0'] if target == '0' else [f'    jp {target}'])
+    lines += ['biosVectorTemplatesEnd:',
+              '    ASSERT biosVectorTemplatesEnd-biosVectorTemplatesStart == 060h+05Dh+036h',
+              '    ASSERT biosVectorTemplatesEnd-biosVectorTemplatesStart <= DOS_BIOS_VECTORS_SIZE']
     return lines
 
 
@@ -51,8 +49,10 @@ def main():
     out.mkdir(exist_ok=True)
     manifest, groups = component_groups()
     inc = h['include']
-    overlays = emit_main_overlays(inc, h['symbols'](out/'banked/LOCALBLOCK.sym'))
+    templates = emit_vector_templates(inc)
     bios_defaults = [inc(ROOT/'source/bios/initVars.inc')]
+    recovery = ['biosRecoveryImageStart:', '    DISP BIOS_TEMP_BUFFER',
+                inc(ROOT/'source/bios/recovery-stage.inc'), '    ENT', 'biosRecoveryImageEnd:']
     main_io = ['bankBiosImageStart:',
                inc(ROOT/'source/io/main-bios-gate.inc'),
                'bankBiosImageEnd:',
@@ -71,13 +71,15 @@ def main():
             lines += h['emit_unit']({**u,'files':[f]},f'{u["name"]}_{i}')
     lines += [inc(source/'native-syscalls.inc'),inc(source/'variables.inc'),'dosCoreEnd:','dosImageEnd = dosCoreEnd','    ASSERT $ <= DOS_CODE_END_MAX','    ORG 0C000h']
     for f in manifest['fixed']:
-        lines += [f'    ORG_PAD {h["number"](f["address"])}',*h['emit_fixed'](f)]
+        # Для измерения важны адреса ABI и длины блоков. Промежутки между
+        # фиксированными адресами заполняет второй проход после упаковки.
+        lines += [f'    DISP {h["number"](f["address"])}', *h['emit_fixed'](f), '    ENT']
     for u in groups['bios']:
         if u.get('same_page'): lines += ['    ALIGN 256,0FFh']
         for i,f in enumerate(u['files']):
             lines += h['emit_unit']({**u,'files':[f]},f'{u["name"]}_{i}')
     lines += [inc(ROOT/'source/bios'/f) for f in ('getch.inc','cmp_hl_de_2.inc')]
-    lines += ['    ORG BIOS_IO_ADDR', *main_io, *overlays, *bios_defaults]
+    lines += ['    ORG BIOS_IO_ADDR', *main_io, *templates, *bios_defaults, *recovery]
     probe=out/'System.measure.asm'
     probe.write_text('\n'.join(lines+['    END','']),encoding='utf-8')
     h['assemble'](probe,out/'System.measure.bin',[])
@@ -95,7 +97,7 @@ def main():
               'bankIoImageEnd = BIOS_BANK_IO_ADDR+3',
               'ioImageEnd:', '    ASSERT $ <= MEM_IMAGE_LOCAL_START',
               '    ASSERT BIOS_BANK_IO_BUFFER+261 <= MAIN_COMMAND_ADDR',
-              '    ASSERT BIOS_BANK_STACK_TOP <= BIOS_BANK_IO_BUFFER', *overlays, *bios_defaults]
+              '    ASSERT BIOS_BANK_STACK_TOP <= BIOS_BANK_IO_BUFFER', *templates, *bios_defaults, *recovery]
     layout='\n'.join(lines)+'\n'
     (out/'System.layout.inc').write_text('DOS_IMAGE_SUM = 0\n'+layout,encoding='utf-8')
     h['assemble'](ROOT/'source/bios/BIOS.asm',out/'System.linked.bin',[])
@@ -125,9 +127,10 @@ def main():
         (out/f'banked/MAINBIOS.{suffix}').write_bytes((out/f'System.linked.{suffix}').read_bytes())
     (out/'DOS.native.sys').write_bytes(dos)
     (out/'BIOS.sys').write_bytes(bios)
+    (out/'BIOS.recovery.bin').write_bytes(raw[sy['biosRecoveryImageStart']-dos_start:sy['biosRecoveryImageEnd']-dos_start])
     (out/'BIOS.defaults.bin').write_bytes(raw[sy['initVars']-dos_start:sy['initTextVarsEnd']-dos_start])
-    (out/'BIOS.main-overlay.bin').write_bytes(
-        raw[sy['biosMainOverlayStart']-dos_start:sy['biosMainOverlayEnd']-dos_start]
+    (out/'BIOS.vectors.bin').write_bytes(
+        raw[sy['biosVectorTemplatesStart']-dos_start:sy['biosVectorTemplatesEnd']-dos_start]
     )
     (out/'banked/MAINIO.bin').write_bytes(bytes([0xC3,sy['mainBlockIO']&255,sy['mainBlockIO']>>8]))
     (out/'banked/MAINIO.sym').write_bytes((out/'System.linked.sym').read_bytes())
