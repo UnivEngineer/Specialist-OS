@@ -48,4 +48,5 @@ sysDOSTable:
     DW fontConfigService
     DW moduleScope
     DW dosCommandBatch
+    DW fileExecOpen
 sysDOSCount = ($-sysDOSTable)/2

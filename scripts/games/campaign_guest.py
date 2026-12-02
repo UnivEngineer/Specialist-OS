@@ -48,6 +48,7 @@ class Guest(Bench):
         self.return_points = {}
         self.exit_seen = None
         self.mx_vectors = None
+        self.game_font_vectors = {}
         request = urllib.request.Request(self.url, json.dumps(dict(jsonrpc="2.0", id=0,
             method="tools/list", params={})).encode(), {"Content-Type":"application/json"})
         with urllib.request.urlopen(request, timeout=12) as response:
@@ -147,8 +148,16 @@ class Guest(Bench):
         self.tap("esc")
         self.advance(250)
         names = {" ": "space", ":": "colon", ".": "period", "-": "minus", "/": "slash"}
+        shifted = {"=": "minus", "_": "0"}
         for char in command.lower():
-            self.tap(names.get(char, char))
+            if char in shifted:
+                self.call('kbd_send', keys=['shift'], action='press')
+                try:
+                    self.tap(shifted[char])
+                finally:
+                    self.call('kbd_send', keys=['shift'], action='release')
+            else:
+                self.tap(names.get(char, char))
         typed = self.read(self.bios["CMD_LINE"], len(command))
         if typed.upper() != command.encode("ascii").upper():
             raise RuntimeError(f"Команда в NC отличается: {command!r}, {typed!r}")
@@ -172,7 +181,7 @@ class Guest(Bench):
             if actual == firmware[entry-0xc000:entry-0xc000+3]:
                 continue
             target = int.from_bytes(actual[1:],"little")
-            if actual[0] != 0xc3 or not self.bios["FONT_ENGINE_BASE"] <= target < self.bios["GLYPH_CACHE_END"]:
+            if actual[0] != 0xc3 or not self.bios["ctrlBootEnd"] <= target < self.bios["GLYPH_CACHE_END"]:
                 raise RuntimeError(f"Неизвестная привязка шрифта {name} к {target:04X}h")
             redirects[name] = target
         self.result["cold_font_bindings"] = redirects
@@ -209,6 +218,8 @@ class Guest(Bench):
         uses_stage = self.profile not in ("NATIVE", "MX") or (
             self.profile == "MX" and route["kind"].lower() == "rks"
         )
+        if "nativeDispatch" in self.run_syms:
+            uses_stage = self.profile != "NATIVE"
         if uses_stage:
             stop = self.loader_stop({stage:stage_matches, bad:lambda:in_run() and self.read(bad,4)==run_body[bad:bad+4]},12000)
             if stop == bad:
@@ -232,6 +243,19 @@ class Guest(Bench):
             if stop != entry:
                 raise Observation("RUN не передал управление побайтно сверенной нагрузке")
         regs = self.regs()
+        if self.profile in ("STD", "MXRF"):
+            profile = self.read(self.bios["biosProfile"], 1)[0]
+            self.result["resident_profile"] = profile
+            if profile != {"STD": 2, "MXRF": 1}[self.profile]:
+                self.result["launch"] = "unexpected_profile"
+                raise Observation(f"При входе BIOS активировал профиль {profile} вместо {self.profile}")
+            self.result["resident_ppi_vectors"] = self.read(self.bios["biosPpiVectors"], 9).hex()
+            if "biosProfileEncodingByte" in self.bios:
+                self.result["resident_encoding_selector"] = self.read(self.bios["biosProfileEncodingByte"], 1)[0]
+        if "nativeDispatch" in self.run_syms and self.profile not in ("MON", "RF"):
+            font = self.bios["FONT_BIOS_VECTORS"]
+            for name, offset in (("mon2_printCharOld", 4), ("mon2_printStringOld", 10)):
+                self.game_font_vectors[self.bios[name]] = b"\xc3" + self.read(font+offset, 2)
         sp = regs["sp"]
         ret = int.from_bytes(self.read(sp, 2), "little") if sp < 65535 else 0
         self.result.update(launch="entry_and_payload_verified", entry_sp=sp, stack_return=ret)
@@ -240,6 +264,8 @@ class Guest(Bench):
             self.return_points = {0xc800:"vector_C800", 0xc000:"vector_C000"}
         elif self.profile == "RF":
             self.return_points = {0xf800:"vector_F800", 0xf854:"vector_F854"}
+        elif self.profile == "MXRF":
+            self.return_points = {0xc000:"vector_C000"}
         if ret >= 0x8000 and ret not in self.return_points:
             self.return_points[ret] = "return_address"
         self.integrity("entry")
@@ -280,18 +306,27 @@ class Guest(Bench):
                     ("keyRow",0,1),("bankCaretVisible",0,1),("moveCore",1,2),
                     ("memFixedCallerSP",1,2),("memFixedVector",1,2),("biosProfile",0,1),
                     ("biosPpiVectors",0,9),("biosKeyRows",1,1),("biosCliExecError",0,1),
-                    ("j_diskDriver",1,2),("biosBootEntry",0,2),("biosBootWarm",0,1)):
+                    ("j_diskDriver",1,2),("biosBootWarm",0,1)):
                 start = self.bios[name]+offset
                 mutable.update(range(start,start+size))
-            ranges = split_ranges(ranges,mutable)
+            for name, offset, width in (("biosMove.compact223Partial",1,1), ("biosMove.compact223RestoreSP",1,2),
+                                        ("biosMoveBack.moveBackRestore",1,2), ("biosProfileEncodingByte",0,1)):
+                if name in self.bios:
+                    start = self.bios[name]+offset
+                    mutable.update(range(start,start+width))
             expected_vectors = dict(self.mx_vectors or {})
+            if not shell:
+                expected_vectors.update(self.game_font_vectors)
             if profile == "STD":
                 addr = self.bios["biosCompatVectors"]
                 extent = self.bios["biosCompatVectorsEnd"]-addr
                 table = (self.build/"BIOS.vectors.bin").read_bytes()[-0x36:]
                 expected_vectors[addr] = table.ljust(extent,b"\xc9")
             vectors = [(address,len(vector)) for address,vector in sorted(expected_vectors.items())]
+            mutable.update(i for addr,size in vectors for i in range(addr,addr+size))
+            ranges = split_ranges(ranges,mutable)
             reference = lambda addr,n: raw[addr-0xc000:addr-0xc000+n]
+        self.result.setdefault("integrity_view", {})[phase] = self.read(self.k["bankPage"], 1)[0]
         observations = []
         # Читаем связные области только раз за фазу; ВВ55 и регистры устройств
         # находятся за их границами. Соседние проверки сравниваются на одном стопе.

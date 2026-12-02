@@ -44,14 +44,14 @@ editorMainKeys:
         DW editorCopyMarked,editorMoveMarked,editorFindNext,editorDeleteMarked
 editorFileKeys:
         DW editorCycleTab,editorToggleEncoding,editorRequestNew,editorRequestLoad
-        DW editorWriteDocument,editorAppendDocument,editorUnusedFunction,editorUnusedFunction
+        DW editorWriteDocument,editorAppendDocument,editorUnusedFunction,editorToggleWrap
 editorUnusedFunction:
         RET
 editorKeyTable:
         DB 1Ah
-        DW keyHandler_Down
+        DW editorArrowDown
         DB 19h
-        DW keyHandler_Up
+        DW editorArrowUp
         DB 08h
         DW keyHandler_Left
         DB 18h

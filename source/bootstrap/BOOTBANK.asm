@@ -1,8 +1,10 @@
 ; Холодная загрузка: BIOS в main, DOS в физическую страницу ДОЗУ 0.
 ; Адреса файлов фиксированы сборщиком. FAT не нужен bootstrap.
-    INCLUDE "../../bin/bootstrap/config.inc"
+    INCLUDE "boot-layout.inc"
+    INCLUDE "bootstrap/config.inc"
+    INCLUDE "../common/version.inc"
     IFDEF ORIGINAL_MX
-    INCLUDE "../../bin/mx/imports.inc"
+    INCLUDE "mx/imports.inc"
     ASSERT BOOT_FONT_ROM+MX_ROM_FONT_BYTES <= BOOT_IO_ROM
     ENDIF
     ORG 02000h
@@ -19,7 +21,7 @@ stageImage:
 ;   сегментов в ROM уже заданы конфигурацией сборки.
 ;
 ; выход:
-;   Стартует BIOS по C000h в MAIN с установленным транспортом. На холодном пути
+;   Управление передаётся локальной ступени bootBiosStart с установленным транспортом. На холодном пути
 ;   загружается DOS; тёплый путь определяется состоянием памяти и ревизией. Возврат в
 ;   сектор загрузки не предусмотрен.
 ;----------------------------------------------------------------------------
@@ -39,11 +41,21 @@ stage:
     call drawBootLogo
 logoShown:
     ENDIF
-    ld hl,03000h
-    ld de,03000h+DOS_BYTES
+    ld hl,BOOT_BIOS_BASE
+    ld de,BOOT_BIOS_BASE+DOS_BYTES
     ld bc,0C000h
     call moveCore
 biosLoaded:
+    IFNDEF ORIGINAL_MX
+    ld hl,bootRomDriver
+    ld de,bootRomDriverEnd
+    ld bc,BOOT_DRIVER_BASE
+    call bootCopyCtrl
+    ENDIF
+    ld hl,bootCtrl
+    ld de,bootCtrlEnd
+    ld bc,BOOT_CTRL_BASE
+    call bootCopyCtrl
     ld hl,BOOT_IO_ROM
     ld de,BOOT_IO_ROM+BOOT_IO_BYTES
     ld bc,BOOT_IO_RAM
@@ -51,19 +63,29 @@ biosLoaded:
 ioLoaded:
     ; В слоте шрифта пропускаем заголовок DLL.
     ld hl,BOOT_FONT_ROM
-    ld de,BOOT_FONT_ROM+BOOT_FONT_BYTES
     IFDEF ORIGINAL_MX
+    ld de,BOOT_FONT_ROM+MX_DEFAULT_FONT_BYTES
     ld a,(mxRomBundle)
     or a
     jp z,mxFontSelected
     ld de,BOOT_FONT_ROM+MX_ROM_FONT_BYTES
 mxFontSelected:
+    ELSE
+    ld de,BOOT_FONT_ROM+BOOT_FONT_BYTES
     ENDIF
     ld bc,BOOT_FONT_RAM
     call moveCore
 fontLoaded:
     ld hl,bootFontName
     ld de,bootFontName+8
+    IFDEF ORIGINAL_MX
+    ld a,(mxRomBundle)
+    or a
+    jp z,mxFontNamed
+    ld hl,mxRomFontName
+    ld de,mxRomFontName+8
+mxFontNamed:
+    ENDIF
     ld bc,BOOT_FONT_NAME_RAM
     call moveCore
     call checkBootRam
@@ -173,15 +195,9 @@ installPages:
     call install
     pop af
     push af
-    ld de,dataForwardImage
-    ld hl,BOOT_DATA_FORWARD
-    ld bc,BOOT_DATA_FORWARD_BYTES
-    call install
-    pop af
-    push af
-    ld de,dataForwardWord
-    ld hl,BOOT_MOVE_OPERAND
-    ld bc,2
+    ld de,dataMoveImage
+    ld hl,BOOT_DATA_MOVE
+    ld bc,BOOT_DATA_MOVE_BYTES
     call install
     pop af
     jp installPages
@@ -209,8 +225,8 @@ installDosProfile:
     xor a
     call install
     ld de,BOOT_IO_ROM+BOOT_IO_BYTES
-    ld hl,BOOT_IO_KEYS
-    ld bc,BOOT_IO_KEY_BYTES
+    ld hl,BOOT_IO_BANK
+    ld bc,BOOT_IO_BANK_BYTES
     xor a
     call install
     ld de,localBlockImage
@@ -218,6 +234,13 @@ installDosProfile:
     ld bc,localBlockEnd-localBlockImage
     xor a
     call install
+    IFDEF ORIGINAL_MX
+    ld de,mxLinearRomMask
+    ld hl,MX_ROM_MASK
+    ld bc,1
+    xor a
+    call install
+    ENDIF
     ld de,dosKind
     ld hl,BOOT_MEM_KIND
     ld bc,1
@@ -255,6 +278,19 @@ installDosProfile:
     ld de,mainClientImage+BANK_MAIN_CLIENT_BYTES
     ld bc,BOOT_MAIN_CLIENT
     call moveCore
+    ld de,bootMainProfile
+    ld hl,MAIN_PATCH_DOS
+    ld bc,MAIN_CLIENT_PATCH_BYTES+MAIN_MOVE_PATCH_BYTES
+    xor a
+    call install
+    ld hl,bootMainProfile
+    ld de,bootMainProfile+MAIN_CLIENT_PATCH_BYTES
+    ld bc,bankLocalForward
+    call moveCore
+    ld hl,bootMainProfile+MAIN_CLIENT_PATCH_BYTES
+    ld de,bootMainProfileEnd
+    ld bc,bankMoveFullEntry
+    call moveCore
     call installBiosVectors
     ld hl,windowImage
     ld de,windowEnd
@@ -266,13 +302,23 @@ installDosProfile:
 bootDone:
     xor a
     ld (0FFFCh),a
-    ld hl,bootBiosStart
-    ld (biosBootEntry),hl
-    jp 0C000h
+    jp bootBiosStart
 bootFailed:
     halt
     jp bootFailed
 
+    IFDEF ORIGINAL_MX
+    ; Дискета доставляет неизменяемый эталон в промежутке между MEM и ступенью.
+bootMainProfile = BOOT_STAGE_BASE-0100h
+bootMainProfileEnd = bootMainProfile+MAIN_CLIENT_PATCH_BYTES+MAIN_MOVE_PATCH_BYTES
+    ASSERT BOOT_MEM_ROM+MEM_WINDOW_OFFSET+MEM_WINDOW_SIZE <= bootMainProfile
+    ASSERT bootMainProfileEnd <= BOOT_STAGE_BASE
+    ELSE
+bootMainProfile:
+    INCBIN "BIOS.main-profile.bin"
+bootMainProfileEnd:
+    ENDIF
+    ASSERT bootMainProfileEnd-bootMainProfile == MAIN_CLIENT_PATCH_BYTES+MAIN_MOVE_PATCH_BYTES
     INCLUDE "bios-vectors.inc"
     INCLUDE "bios-start.inc"
 
@@ -304,9 +350,34 @@ checkWarmPages:
     INCLUDE "splash.inc"
     ENDIF
     INCLUDE "memcpy.inc"
-bootFontName:    DB BOOT_SELECTED_BASENAME
+bootFontName:
+    IFDEF ORIGINAL_MX
+    DB 'Default '
+mxRomFontName: DB 'Rotate  '
+    ELSE
+    DB BOOT_SELECTED_BASENAME
+    ENDIF
+; Скопировать уже перемещённый CtrlMXOS из выполняемой ступени в MAIN.
+; HL/DE — начало/конец источника, BC — назначение. AF/BC/HL меняются.
+bootCopyCtrl:
+    ld a,(hl)
+    ld (bc),a
+    inc hl
+    inc bc
+    ld a,h
+    cp d
+    jp nz,bootCopyCtrl
+    ld a,l
+    cp e
+    jp nz,bootCopyCtrl
+    ret
+    IFNDEF ORIGINAL_MX
+bootRomDriver: INCBIN "bootstrap/RomMMX.bin"
+bootRomDriverEnd:
+    ENDIF
+bootCtrl:    INCBIN "bootstrap/CtrlMXOS.bin"
+bootCtrlEnd:
 pageCount:       DB 16
-dataForwardWord: DW BOOT_DATA_FORWARD
 ramFresh:        DB 1
 dosKind:         DB 2
     IFDEF ORIGINAL_MX
@@ -333,13 +404,13 @@ localBlockEnd   = localBlockImage+MEM_LOCAL_SIZE
 windowImage     = memImage+MEM_WINDOW_OFFSET
 windowEnd       = windowImage+MEM_WINDOW_SIZE
     ENT
-dataForwardStorage:
-    DISP BOOT_DATA_FORWARD
-    INCLUDE "../mem/data-forward.inc"
+dataMoveStorage:
+    DISP BOOT_DATA_MOVE
+    INCLUDE "../mem/data-move.inc"
     ENT
-dataForwardStorageEnd:
-dataForwardImage = BOOT_STAGE_BASE+dataForwardStorage-stageImage
-    ASSERT dataForwardStorageEnd-dataForwardStorage == BOOT_DATA_FORWARD_BYTES
+dataMoveStorageEnd:
+dataMoveImage = BOOT_STAGE_BASE+dataMoveStorage-stageImage
+    ASSERT dataMoveStorageEnd-dataMoveStorage == BOOT_DATA_MOVE_BYTES
 stageEnd:
     ASSERT stageEnd <= 03000h
     ; Холодный bootstrap временно занимает также свободную область RUN.

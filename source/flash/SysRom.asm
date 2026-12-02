@@ -1,6 +1,6 @@
 ; Read-only disk in the original MX linear system ROM (0000h..7FFFh/BFFFh).
     INCLUDE "../common/system.inc"
-    INCLUDE "../../bin/banked/transport-imports.inc"
+    INCLUDE "banked/transport-imports.inc"
 IMAGE_FLAGS = IMAGE_FLAG_DRIVER
     IFNDEF DRIVER_ORIGIN
 DRIVER_ORIGIN = 0

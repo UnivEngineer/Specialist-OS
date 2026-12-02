@@ -21,23 +21,27 @@ if a.font_body is None:
  if len(sources)!=1:raise ValueError('Boot font must name exactly one manifest entry')
  a.font_body=ROOT/'assets'/sources[0]
  if a.font_name is None:a.font_name=Path(names[0]).stem
-font_path=a.font_body.with_suffix('.i80') if a.font_body.suffix.lower()=='.cpu' else a.font_body
+font_path = a.font_body
 a.font_name = a.font_name or font_path.stem
 out = ROOT / 'bin/bootstrap'
+if not a.run_build and not a.fonts_ready:
+    subprocess.run([sys.executable, str(ROOT/'scripts/build/build-font-engines.py')], check=True)
+fmt = runpy.run_path(str(ROOT/'scripts/images/executable.py'))
+pairs = runpy.run_path(str(ROOT/'scripts/build/font-pairs.py'))
+font, font_files = pairs['boot_parts'](font_path, fmt)
 if not a.run_build:
-    if not a.fonts_ready:
-        subprocess.run([sys.executable, str(ROOT / 'scripts/build/build-font-engines.py')], check=True)
     options = ['Bootstrap', '--input-content', '--exclude', str(out), '--exclude', str(ROOT / 'bin/mx'), '--scan-output', str(out)]
     for source in ('BOOTBANK.asm', 'SECTOR.asm'):
         options.extend(('--asm', str(ROOT / 'source/bootstrap' / source)))
-    for product in ('BOOT.bin', 'sector.bin', 'boot-set.json'):
+    for product in ('BOOT.bin', 'sector.bin', 'boot-set.json', 'CtrlMXOS.bin', 'RomMMX.dll', 'RomMMX.bin', 'config.inc'):
         options.extend(('--output', str(out / product)))
-    for name in ('sdk/asm/formats/font.inc', 'source/bootstrap/splash.bin', 'scripts/build/build-boot-splash.py',
+    for name in ('sdk/asm/formats/font.inc', 'source/bootstrap/splash.bin', 'source/bootstrap/MMXROM.asm', 'bin/bios-copy-imports.inc', 'scripts/build/build-boot-splash.py',
                  'scripts/images/executable.py', 'scripts/images/cpu.py', 'assets/C-Flash-512k-MMX-System.txt',
-                 'assets/system-rom/boot-system.bin', 'bin/BIOS.sys', 'bin/BIOS.sym', 'bin/BIOS.defaults.bin', 'bin/BIOS.vectors.bin', 'bin/IO.sys', 'bin/MEM.sys', 'bin/DOS.sys',
+                 'assets/system-rom/boot-system.bin', 'bin/BIOS.sys', 'bin/fonts/CtrlMXOS.cpu', 'bin/fonts/CtrlMXOS.i80', 'bin/BIOS.sym', 'bin/BIOS.main-profile.bin', 'bin/BIOS.defaults.bin', 'bin/BIOS.vectors.bin', 'bin/IO.sys', 'bin/MEM.sys', 'bin/DOS.sys',
                  'bin/System.layout.json', 'bin/banked/TRANSPORT.sym', 'bin/banked/KERNEL.sym', 'bin/MEM.sym'):
         options.extend(('--input', str(ROOT / name)))
-    options.extend(('--input', str(font_path.absolute())))
+    for dependency in [*font_files, ROOT/'scripts/build/font-pairs.py', ROOT/'scripts/build/build-rom-driver.py', ROOT/'scripts/images/executable.py']:
+        options.extend(('--input', str(dependency.absolute())))
     if a.force:
         options.append('--force')
     command = [__file__, '--run-build', '--font-body', str(a.font_body.absolute()), '--font-name', a.font_name]
@@ -49,9 +53,6 @@ out.mkdir(parents=True, exist_ok=True)
 module = (ROOT / 'bin/DOS.sys').read_bytes()
 io = json.loads((ROOT / 'bin/System.layout.json').read_text('utf8'))['io']
 assert io['bytes'] + io['bankBytes'] == (ROOT / 'bin/IO.sys').stat().st_size
-font=font_path.read_bytes()
-if font[:4]==b'\xcd MX':
- font=runpy.run_path(str(ROOT/'scripts/images/executable.py'))['decode'](font,'fnt').data
 abi_source=(ROOT/'sdk/asm/formats/font.inc').read_text(encoding='utf-8')
 font_version=int(re.search(r'^FONT_ENGINE_VERSION\s*=\s*(\d+)',abi_source,re.M).group(1))
 if len(font)<48 or font[32:37]!=b'FNT1'+bytes([font_version]) or int.from_bytes(font[40:42],'little')!=len(font):
@@ -59,8 +60,22 @@ if len(font)<48 or font[32:37]!=b'FNT1'+bytes([font_version]) or int.from_bytes(
 if int.from_bytes(font[44:46],'little'):
  raise ValueError('Bootstrap font must be self-contained: MAIN prerender reservation is not supported; use Rotate/Compact and install another engine in AUTOEXEC')
 if len(font)>0x1480:raise ValueError('Boot font exceeds resident slot')
+(out/'BootFont.fnt').write_bytes(fmt['encode'](fmt['Image'](font, load=0xd800, entry=0xd800, flags=4), 'fnt'))
 (out/'config.inc').write_text(f'DOS_BYTES = {(ROOT/"bin/BIOS.sys").stat().st_size}\nMODULE_SECTORS = {(len(module)+255)//256}\nBOOT_PROBE = {int(a.probe)}\n',encoding='utf-8')
 symbols=dict(re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(ROOT/'bin/BIOS.sym').read_text(),re.M))
+ctrl_path = ROOT/'bin/fonts/CtrlMXOS.cpu'
+ctrl = fmt['decode'](ctrl_path.read_bytes(), 'cpu', path=ctrl_path)
+ctrl_base = int(symbols['ctrlArenaBase'], 16)
+ctrl_bytes = fmt['relocated_body'](ctrl, ctrl_base)
+driver_base = int(symbols['systemDriverBase'],16)
+assert driver_base == 0xc000+(ROOT/'bin/BIOS.sys').stat().st_size
+pack = runpy.run_path(str(ROOT/'scripts/build/pack-dos.py'))
+driver_tools = runpy.run_path(str(ROOT/'scripts/build/build-rom-driver.py'))
+driver_tools['boot_driver'](ROOT/'source/bootstrap/MMXROM.asm',out/'RomMMX',driver_base,int(symbols['systemDriverLimit'],16),pack,fmt)
+assert ctrl_base+len(ctrl_bytes) <= int(symbols['FONT_ENGINE_BASE'], 16)
+(out/'CtrlMXOS.bin').write_bytes(ctrl_bytes)
+with (out/'config.inc').open('a', encoding='utf8') as f:
+ f.write(f'BOOT_CTRL_BASE = 0{ctrl_base:04X}h\nBOOT_DRIVER_BASE = 0{driver_base:04X}h\n')
 ms=dict(re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(ROOT/'bin/MEM.sym').read_text(),re.M))
 # Два POP H / SHLD в первом полном блоке CPM32 имеют один образец с rev65.
 # Эти восемь байт не содержат состояния и доступны во всех DATA-хвостах.
@@ -74,17 +89,18 @@ if (not 0 <= data_delta <= data_size - len(signature)
         or mem_image[data_offset+data_delta:data_offset+data_delta+len(signature)] != signature):
  raise ValueError('Изменился образец DATA по FF0Eh, необходимый для сохранения B: при Reset')
 with (out/'config.inc').open('a',encoding='utf-8') as f:
- f.write(f'BOOT_STAGE_BASE = 08000h\nBOOT_STAGE_LIMIT = 0{int(symbols["STACK_BOTTOM"],16):04X}h\nBOOT_MEM_ROM = 07000h\n')
+ f.write(f'BOOT_STAGE_LIMIT = 0{int(symbols["STACK_BOTTOM"],16):04X}h\n')
  f.write(f'MEM_DATA_START = 0{int(symbols["MEM_DATA_START"],16):04X}h\n')
  f.write(f'BOOT_RAM_PROBE = 0{int(symbols["RAMD_PAGE_END"],16):04X}h\n')
- f.write(f'BOOT_MOVE_OPERAND = 0{int(symbols["bankMoveDirectOperand"],16):04X}h\n')
- f.write(f'BOOT_DATA_FORWARD = 0{int(symbols["bankMoveDataEntry"],16):04X}h\n')
- f.write(f'BOOT_DATA_FORWARD_BYTES = 0{int(symbols["bankMoveDataBytes"],16):04X}h\n')
+ f.write(f'bankDataMoveReturn = 0{int(symbols["bankDataMoveReturn"],16):04X}h\n')
+ f.write(f'bankMoveCountEntry = 0{int(symbols["bankMoveCountEntry"],16):04X}h\n')
+ f.write(f'BOOT_DATA_MOVE = 0{int(symbols["bankMoveDataEntry"],16):04X}h\n')
+ f.write(f'BOOT_DATA_MOVE_BYTES = 0{int(symbols["bankMoveDataBytes"],16):04X}h\n')
  f.write(f'BOOT_RAM_SIGNATURE = 0{ram_signature:04X}h\n')
  f.write(f'BOOT_COLOR_PORT = 0{int(symbols["IO_COLOR"],16):04X}h\n')
  f.write(f'BANK_MAIN_CLIENT_BYTES = {int(symbols["BANK_MAIN_CLIENT_BYTES"],16)}\n')
  f.write(f'BANK_MAIN_LOCAL_BYTES = {int(symbols["BANK_MAIN_LOCAL_BYTES"],16)}\n')
- f.write(f"BOOT_IO_BYTES = {io['bytes']}\nBOOT_IO_KEYS = {io['bankAddress']}\nBOOT_IO_KEY_BYTES = {io['bankBytes']}\nBOOT_IO_ROM = 06000h\n")
+ f.write(f"BOOT_IO_BYTES = {io['bytes']}\nBOOT_IO_BANK = {io['bankAddress']}\nBOOT_IO_BANK_BYTES = {io['bankBytes']}\nBOOT_IO_ROM = 06000h\n")
  for alias,key in [('BOOT_IO_RAM','BIOS_IO_ADDR'),('BOOT_LOCAL_BLOCK','MEM_IMAGE_LOCAL_START'),('BOOT_BANK_CLIENT','MEM_BANK_CLIENT_START'),('BOOT_BIOS_VECTORS_DOS','DOS_BIOS_VECTORS_ADDR'),('BOOT_MAIN_CLIENT','mx_callPacket'),('BOOT_MEM_KIND','MEM_BANK_KIND'),('BOOT_DOS_STACK_TOP','DOS_BANK_STACK_TOP'),('BOOT_DOS_STACK_BOTTOM','DOS_BANK_STACK_BOTTOM'),('BOOT_BIOS_STACK_TOP','BIOS_BANK_STACK_TOP')]:
   f.write(f'{alias} = 0{int(symbols[key],16):04X}h\n')
  f.write(f'BOOT_BIOS_STACK_FLOOR = 0{int(symbols["BIOS_BANK_STACK_BOTTOM"],16)+64:04X}h\n')
@@ -100,12 +116,13 @@ ts=dict(re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(ROOT/'bin/banked/TRANSPOR
 with (out/'config.inc').open('a',encoding='utf-8') as f:
  for alias,key in [('BIOS_BOOT_PAGES','biosBootPages'),('BIOS_BOOT_WARM','biosBootWarm'),('BIOS_BANKED','v_dosBanked'),('BIOS_DOS_READY','v_dosModuleReady')]:
   f.write(f'{alias} = 0{int(symbols[key],16):04X}h\n')
- for name in ('biosBootEntry', 'biosBootFinish', 'biosBootWarm', 'biosBootPages',
-              'biosBootRomBlocks', 'biosLoadHalt', 'biosVersion', 'biosVersionNumber',
-              'bios_reset_sound', 'biosSetProfile', 'BIOS_PROFILE_DEFAULT',
+ for name in ('MAIN_PATCH_DOS','MAIN_CLIENT_PATCH_BYTES','MAIN_MOVE_PATCH_BYTES','bankLocalForward','bankMoveFullEntry',
+              'biosBootFinish', 'biosBootWarm', 'biosBootPages',
+              'biosBootRomBlocks', 'biosLoadHalt',
+              'bios_reset_sound', 'biosApplyProfile', 'BIOS_PROFILE_DEFAULT',
               'mon2_vars', 'mon2_vars.cursorY', 'bios_upper.charGen',
-              'bios_upper.ramPageCount', 'MON2_VARIABLES', 'glyphCacheService', 'memcpy_bc_hl', 'FONT_ENGINE_INIT',
-              'COLOR_BIOS', 'IO_PAGE_RAM', 'IO_COLOR', 'v_diskInfo.totalSectors',
+              'bios_upper.ramPageCount', 'MON2_VARIABLES', 'glyphCacheService', 'memcpy_bc_hl', 'FONT_ENGINE_BASE',
+              'COLOR_BIOS', 'IO_PAGE_RAM', 'IO_COLOR',
               'v_drive', 'SYSTEM_DRIVE', 'sysInstall', 'setMemTop', 'printString',
               'printDecWord', 'BANK_DOS_GATE', 'bankCall', 'mx_callRegs',
               'MXOS_DOS_DRIVER_REFRESH', 'APP_MEMORY_END'):
@@ -135,8 +152,8 @@ with (out/'config.inc').open('a',encoding='utf-8') as f:
 subprocess.run(['python', str(ROOT/'scripts/build/build-boot-splash.py')], check=True)
 for name,source,defines in [('BOOT','BOOTBANK',[]),('legacy' ,'SECTOR',[]),('sector','SECTOR',['-DSTAGED_BOOT=1'])]:
  if name=='sector':
-  (out/'sector-config.inc').write_text(f'BOOT_COLOR_PORT = 0{int(symbols["IO_COLOR"],16):04X}h\nBOOT_STAGE_BASE = 08000h\nBOOT_STAGE_BYTES = {(out/"BOOT.bin").stat().st_size}\n',encoding='utf-8')
- subprocess.run([str(ROOT/'tasm/sjasmplus.exe'),'--i8080','-Wno-rdlow',*defines,f'--raw={out/name}.bin',f'--sym={out/name}.sym',f'--lst={out/name}.lst',(ROOT/f'source/bootstrap/{source}.asm').as_posix()],check=True)
+  (out/'sector-config.inc').write_text(f'BOOT_COLOR_PORT = 0{int(symbols["IO_COLOR"],16):04X}h\nBOOT_STAGE_BYTES = {(out/"BOOT.bin").stat().st_size}\n',encoding='utf-8')
+ subprocess.run([str(ROOT/'tasm/sjasmplus.exe'),'--i8080', f'--inc={ROOT / "bin"}','-Wno-rdlow',*defines,f'--raw={out/name}.bin',f'--sym={out/name}.sym',f'--lst={out/name}.lst',(ROOT/f'source/bootstrap/{source}.asm').as_posix()],check=True)
 assert (out/'legacy.bin').read_bytes()==(ROOT/'assets/system-rom/boot-system.bin').read_bytes()
 files = {'DOS/BOOT.SYS': out/'BOOT.bin', 'sector': out/'sector.bin',
          **{f'DOS/{name}.SYS': ROOT/f'bin/{name}.sys' for name in ('BIOS', 'IO', 'MEM', 'DOS')}}

@@ -6,6 +6,9 @@
 
     INCLUDE "files.inc"
 
+BOOT_VOLUME_LETTER = '^'  ; ^:\ — корень тома, с которого Bootstrap загрузил DOS.
+DRIVE_GET_BOOT     = 2    ; FILE_GET_SET_DRIVE, E=2: номер загрузочного тома в A.
+
 DIR_OP_GET      = 0  ; DE=кластер текущего каталога; 0 означает корень.
 DIR_OP_SET      = 1  ; DE=ранее полученный кластер каталога на текущем диске.
 DIR_OP_CHDIR    = 2  ; HL=буфер MAX_PATH, ASCIIZ; допускается префикс диска.
@@ -15,6 +18,10 @@ DIR_OP_COMMAND  = 5  ; HL=строка CD/CHDIR, A=FFh если команда �
 DIR_OP_RESOLVED = 6  ; DE=контекст последнего успешного fileNamePrepare, до выбора диска.
 DIR_OP_MKDIR    = 7  ; HL=путь, создать пустой каталог.
 DIR_OP_RMDIR    = 8  ; HL=путь, удалить пустой каталог.
+
+FONT_CONFIG_MATCH            = 8 ; HL=команда, B=1 для полного пути, A=1 при совпадении.
+FONT_CONFIG_SKIP_BOOT_DEFAULT = 9 ; A=1, если AUTOEXEC должен сохранить ранее выбранный шрифт.
+
 
 CLI_OP_COMMAND     = 0   ; DE=обработчик совпадений (0=отказ), HL=команда; FFh/CF=0 — внешняя команда; B: вывод/выход/контекст.
 CLI_OP_COPY        = 1   ; HL=FILE_COPY_REQUEST; буфер данных принадлежит DOS.
@@ -48,11 +55,11 @@ CLI_OP_ASSOCIATION = 10  ; HL=расширение ASCIIZ в буфере MAX_PA
 ;   B = 0FFh - физический BIOS/A: B=DISK_TECH_*, C=DISK_CAP_*, HL=0,
 ;              CF=0 при успехе; AF разрушается.
 ; Имена/описания не входят в физический ABI. Получение строк выбранного диска:
-;   LD B,0FFh / MXOS_CALL_REGS MXOS_DOS_RAW_IO -> CF=0, B=технология, C=возможности,
-;   HL=NEAR-адрес двух ASCIIZ: имя,0,описание,0, вместе <= 64 байт.
-; Источник — реестр DOS; межбанковому клиенту возвращается локальная копия.
-; Указатель результата не является постоянным: строку нужно скопировать,
-; если она требуется после следующих RAW_IO/замены драйвера. CF=1 — ошибка.
+; MXOS_DOS_RAW_IO для B=3/FFh: HL=буфер клиента (DISK_INFO / 64 байта)
+; либо 0 для ответа только в регистрах. CF=0, HL возвращён.
+; B=3: DE=ёмкость, BC=параметры физического размещения.
+; B=FFh: B=технология, C=возможности; в буфере две ASCIIZ-строки.
+; CF=1 — ошибка, буфер и регистровый результат не использовать.
 DISK_TECH_ROM             = 'O'
 DISK_TECH_RAM             = 'R'
 DISK_TECH_FLASH           = 'F'
@@ -104,7 +111,7 @@ DISK_NO_MEDIA  = DOS_ERR_NO_MEDIA-DOS_ERR_NO_DRIVER
     ASSERT DISK_INFO == 48
 
 ; Буфер командной строки основной памяти в режиме MX.
-CMD_LINE      = 0EE90h
+CMD_LINE      = 0EEC0h
 CMD_LINE_SIZE = 130
 
     ENDIF

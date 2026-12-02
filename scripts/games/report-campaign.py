@@ -409,15 +409,16 @@ def group_name(rec):
             "unknown":("Прочие архивы","unknown")}[path[2]]
 
 
-def single(out, result, t, record):
+def single(out, result, t, record, inventory):
     key = result["id"]
     evidence = "../"+str(Path(t["json"]).parent.as_posix())+"/"
     name = record["file"].removeprefix("assets/games/")
+    inventory_option = " --inventory '"+relative(inventory.resolve(), ROOT)+"'"
     lines = ["# "+name, "", f"Режим **{t['profile']}**. Команда гостя `{result.get('command','—')}`. "
              f"[Протокол MCP]({evidence}observation.json) · [попытки и итог](../{t['current']}).","",
              "## Воспроизведение","","```powershell",
-             *(["python -X utf8 scripts/games/replay-trial.py '"+relative(out/t["json"],ROOT)+"'"]
-               if t["fixture"] else ["python -X utf8 scripts/games/run-campaign.py --trial "+key+" --force"]),"```","",
+             *(["python -X utf8 scripts/games/replay-trial.py '"+relative(out/t["json"],ROOT)+"'"+inventory_option]
+               if t["fixture"] else ["python -X utf8 scripts/games/run-campaign.py --trial "+key+" --force"+inventory_option]),"```","",
              f"- Исходный файл `{record['sha256']}`.",
              f"- Контейнер `{t['container_sha256']}`, нагрузка `{t['payload_sha256']}`.",
              f"- Системная flash `{t['system_sha256']}`, активное ядро `{t['kernel_sha256']}`.",
@@ -531,13 +532,68 @@ def single(out, result, t, record):
     save(out/"cases"/(t["id"]+".md"), lines)
 
 
+def installed_report(out):
+    records = [read(path) for path in (out/"trials").glob("*/result.json")]
+    records = [record for record in records if record.get("installed")]
+    if not records:
+        raise ValueError(f"В {out} нет проб штатных игр H:")
+    records.sort(key=lambda record: (record["installed"].casefold(), record["profile"]))
+    summary = defaultdict(Counter)
+    rows = []
+    trials = []
+    for result in records:
+        trial = observe(out, result, {}, {})
+        name, profile = result["installed"], result["profile"]
+        stats = summary[profile]
+        stats["trials"] += 1
+        stats["entered"] += trial["launch"] == "entry_and_payload_verified"
+        stats["action"] += action(trial) == "действие на уровне"
+        stats["control_file"] += bool(trial["control_file"])
+        stats["infrastructure_error"] += trial["state"] == "infrastructure_error"
+        stats["game_exit"] += trial["launch"] == "entry_and_payload_verified" and trial["recovery"] == "game_exit"
+        stats["reset"] += trial["recovery"] == "reset"
+        mode = "штатный" if result.get("command", "").casefold() == ("run H:"+name).casefold() else "ключ RUN"
+        palette = "/".join(map(str, trial["colors"])) or "—"
+        outcome = "сбой стенда" if trial["state"] == "infrastructure_error" else stage(trial)
+        recovery = {"game_exit":"оболочка", "reset":"Reset", "reset_failed":"сбой после Reset"}.get(trial["recovery"], "—")
+        exit_mode = exit_label(trial["exit"])
+        if exit_mode != "?":
+            recovery = f"{exit_mode} → {recovery}"
+        rows.append((f'[{name}]({trial["json"]})', f"{profile}, {mode}", outcome, screen(trial),
+                     action(trial), palette, audio_label(trial), kernel_label(trial), recovery,
+                     "✓" if trial["control_file"] else "—"))
+        trials.append(dict(trial, installed=name, command=result.get("command"), mode_source=mode,
+                           integrity_view=result.get("integrity_view", {}),
+                           resident_profile=result.get("resident_profile"),
+                           resident_ppi_vectors=result.get("resident_ppi_vectors"),
+                           resident_encoding_selector=result.get("resident_encoding_selector")))
+    overview = [(name, stats["trials"], stats["entered"], stats["action"], stats["game_exit"],
+                 stats["reset"], stats["control_file"], stats["infrastructure_error"])
+                for name, stats in sorted(summary.items())]
+    lines = ["# Совместимость игр на H:", "",
+             "RUN открывает штатный файл. В парной пробе второй запуск задаёт альтернативный профиль ключом. "
+             "Ссылка на имени ведёт к протоколу, рядом с которым сохранены кадры и PCM. "
+             "Число цветов относится к снятым кадрам. Сигнал PCM подтверждает наличие звука. "
+             "Δ показывает расхождения с ожидаемыми байтами в видимой карте памяти. "
+             "Протокол содержит отдельно состояние до игры, во время игры и после восстановления.", "",
+             *table(("Профиль", "Проб", "Вход", "Действие", "Выход", "Reset", "TYPE", "Сбои стенда"), overview), "",
+             *table(("Файл на H:", "Режим", "Запуск", "Экран", "Ввод", "Цветов", "Звук", "Ядро", "Возврат", "TYPE"), rows), ""]
+    (out/"RESULTS.md").write_text("\n".join(lines), encoding="utf-8")
+    (out/"results.json").write_text(json.dumps(dict(summary=summary, trials=trials), ensure_ascii=False, indent=2)+"\n",
+                                    encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT/"docs/compat/game-campaign")
     parser.add_argument("--inventory", type=Path, default=ROOT/"docs/compat/game-inventory.json")
     parser.add_argument("--reference", type=Path, help="Каталог кампании для отдельной эталонной сборки")
+    parser.add_argument("--installed", action="store_true", help="Таблица проб по именам файлов Games2M")
     args = parser.parse_args()
     out = args.out.resolve()
+    if args.installed:
+        installed_report(out)
+        return
     audit = read(args.inventory)
     cards = read(ROOT/"assets/games/controls.json")["cards"]
     reviews = read(out/"reviews.json") if (out/"reviews.json").exists() else {}
@@ -610,7 +666,7 @@ def main():
                             trial["extra_object"] = extra["object"]
                         trial["rechecks"] = rechecks[key]
                         trials[key] = trial
-                        single(out,result,trial,lookup[result["file"]])
+                        single(out,result,trial,lookup[result["file"]],args.inventory)
                 t = trials.get(key)
                 mode = route_name(route)+"/"+profile
                 if not t:
@@ -732,22 +788,25 @@ def main():
                     candidate_system=t["system_sha256"],candidate_kernel=t["kernel_sha256"]))
     def catalog_count(check):
         return sum(any(key in trials and check(trials[key]) for key in rec["trials"]) for rec in files)
+    key_cards = {name for card in cards if card["action_keys"] for name in card["files"]}
+    catalog_with_keys = sum(rec["file"] in key_cards for rec in files)
     summary = dict(audit=audit["summary"], completed_pairs=len(trials), **counts, infrastructure_errors=len(errors),
                    without_card=sum(not any(rec["file"] in c["files"] for c in cards) for rec in files),
-                   catalog_with_action_keys=len({n for c in cards if c["action_keys"] for n in c["files"]}),
+                   catalog_with_action_keys=catalog_with_keys,
                    unresolved_variants=len({name for name,*_ in missing}), phase_differences=len(differences),
                    catalog_entered=catalog_count(lambda t:t["launch"]=="entry_and_payload_verified"),
                    catalog_action=catalog_count(lambda t:action(t)=="действие на уровне"),
                    primary_windows=len({(t["pid"],t["hwnd"]) for t in trials.values() if t["hwnd"]}),
                    primary_cold_starts=sum(bool(t["cold_boot"]) for t in trials.values()),
                    independently_repeated=sum(bool(t.get("independent")) for t in trials.values()),
-                   catalog_without_action_keys=len(files)-len({n for c in cards if c["action_keys"] for n in c["files"]}),
+                   catalog_without_action_keys=len(files)-catalog_with_keys,
                    exact_ret=sum(t["exit"]=="ret_instruction" for t in trials.values()),
                    modified_at_entry=sum(bool(t["entry_check"]) for t in trials.values()),
                    changed_media=sum(bool(t["media_changes"]) for t in trials.values()),
                    native_ramfos=dict(Counter(row["status"] for row in historical.values())),
                    historical_names=len(history),
-                   type_after=dict(Counter(t["recovery"] for t in trials.values() if t["control_file"])),
+                   type_after=dict(Counter(t["recovery"] if t["launch"]=="entry_and_payload_verified" else "without_entry"
+                                           for t in trials.values() if t["control_file"])),
                    launches=dict(Counter(t["launch"] for t in trials.values())),
                    controls=dict(Counter(action(t) for t in trials.values() if t["launch"]=="entry_and_payload_verified")))
     document(out/"results.json", dict(schema=1,summary=summary,catalog=files,trials=trials,comparisons=comparisons,
@@ -772,7 +831,7 @@ def main():
     for kind,runs in modes.items():
         if len(runs)>1:
             row = [runs[0]["source"].removeprefix("assets/games/"),kind.split("-",1)[0].upper()]
-            for profile in ("MON","STD","RF","MX","NATIVE"):
+            for profile in ("MON","STD","RF","MXRF","MX","MXOS","NATIVE"):
                 t = next((t for t in runs if t["profile"]==profile),None)
                 row.append(f"[{stage(t)}, {action(t)}](cases/{t['id']}.md)" if t else "—")
             mode_rows.append(row)
@@ -784,7 +843,7 @@ def main():
                         profile_observations.append((f"[{Path(t['source']).name}](cases/{t['id']}.md)",
                                                      t["id"].split("-",1)[0].upper()+"/"+t["profile"],action(t),note))
     save(out/"profiles.md",["# Один контейнер в разных средах","","Клавиши, ожидаемый ABI и состояние при возврате приведены в каждой пробе.","",
-                            *table(("Исходник","Формат","MON","STD","RF","MX","NATIVE"),mode_rows)])
+                            *table(("Исходник","Формат","MON","STD","RF","MXRF","MX","MXOS","NATIVE"),mode_rows)])
     save(out/"previously-uncovered.md", ["# Текущие файлы без точного совпадения в прежнем аудите","",
         *table(("Путь из каталога","Причина"),[(n.removeprefix("assets/games/"),
         "Отличается SHA-256" if lookup[n]["previous_audit"]=="changed_or_unreadable" else "Расширение "+Path(n).suffix)
@@ -797,10 +856,10 @@ def main():
         f"Вход с побайтно сверенной нагрузкой наблюдался в **{counts['entry']}** пробах. "
         f"Действие на уровне подтверждено в **{counts['action']}** пробах, данные контрольного файла прочитаны в **{counts['read']}**. "
         f"При подсчёте по именам каталога получено **{summary['catalog_entered']}** вариантов со входом и **{summary['catalog_action']}** с проверенным игровым действием.","",
-        "Текущая системная flash запускает игры через RUN. MON устанавливает Monitor-2 и карту STD, RF — адаптер RAMFOS и карту MX. "
-        "MX, STD и NATIVE проверены для соответствующих записей реестра. " +
+        "Текущая системная flash запускает игры через RUN. MON и RF загружают сменные ядра. "
+        "STD и MXRF используют резидентные профили BIOS. " +
         ("Результаты сопоставлены с отдельно указанной системной сборкой." if args.reference else
-         "Отдельная реализация будущего совместимого ядра пока отсутствует. Подтверждённых регрессий между реализациями нет."),"",
+         "Пробы относятся к выбранным средам на одной системной сборке."),"",
         f"[Все {len(files)} строк одной таблицей](catalog.md) · [машиночитаемые результаты](results.json) · [пропуски прежнего аудита ({len(audit['previously_uncovered'])})](previously-uncovered.md) · "
         f"[пробы с неполным подтверждением управления](unknown-controls.md) · [один контейнер в нескольких средах](profiles.md) · "
         f"[справочник клавиш]({relative(ROOT/'assets/games/playbook.md',out)}) · [команды стенда]({relative(ROOT/'scripts/games/README.md',out)}).","",
@@ -831,7 +890,8 @@ def main():
            "[Индекс четырёх запусков](paired/index.json) · [пересчёт кадров, масок и координат](paired/validation.json).",""] if validation else []),
         f"В справочнике указаны клавиши действия для **{summary['catalog_with_action_keys']}** имён. Несколько профилей и путей запуска могут давать разные результаты для одного имени. "
         f"У **{summary['catalog_entered']-summary['catalog_action']}** вариантов с побайтно подтверждённым входом пока нет подтверждённого действия на уровне ни в одном проверенном профиле.","",
-        "## Каталог","","Разделы сгруппированы по расположению исходников. В «Игры MX» входят все варианты из `assets/games/mx/`, в том числе запуски в RAMFOS и Monitor-2. Для каждого контейнера и среды есть отдельная строка. Состав штатного H: задают [манифест Games2M](../../../assets/H-Flash-2M-Games.txt) и [манифест Games64k](../../../assets/H-ROM-64k-Games.txt).","",*table(("Раздел","Строк в таблице, включая разные пути запуска"),
+        "## Каталог","","Разделы сгруппированы по расположению исходников. В «Игры MX» входят все варианты из `assets/games/mx/`, в том числе запуски в RAMFOS и Monitor-2. Для каждого контейнера и среды есть отдельная строка. "
+        f"Состав штатного H: задают [манифест Games2M]({relative(ROOT/'assets/H-Flash-2M-Games.txt',out)}) и [манифест Games64k]({relative(ROOT/'assets/H-ROM-64k-Games.txt',out)}).","",*table(("Раздел","Строк в таблице, включая разные пути запуска"),
             [(f"[{name}](catalog/{slug}.md)",len(rows)) for (name,slug),rows in groups.items()]),"",
         f"Исторические пути запуска проверены отдельно для **{len(history)}** имён. [Таблица оригинальных загрузчиков с протоколами](historical.md).","",
         "В графе «Реакция» отдельно указаны изменение игрового состояния, ввод в меню, текстовый ввод и изменение кадра. "
@@ -858,7 +918,8 @@ def main():
         or ["Кандидатов для повторной проверки между двумя сопоставимыми сборками в этом отчёте нет."]),"",
         "## Дефекты архивных игр, производных версий и контрольных сумм","",*table(("Вариант","Свидетельство"),defects),"",
         "## Расхождения в памяти во время игры","",*table(("Вариант","Среда","Различающиеся адреса"),differences),"",
-        "## Проверка оболочки","",f"Точный маркер прочитан после возврата в оболочку в **{summary['type_after'].get('game_exit',0)}** пробах и после аппаратного Reset в **{summary['type_after'].get('reset',0)}**. "
+        "## Проверка оболочки","",f"После подтверждённого входа точный маркер прочитан при возврате в оболочку в **{summary['type_after'].get('game_exit',0)}** пробах и после аппаратного Reset в **{summary['type_after'].get('reset',0)}**. "
+        f"Ещё в **{summary['type_after'].get('without_entry',0)}** пробах маркер прочитан без подтверждённого входа. "
         "Таблица ниже перечисляет исключения в основной очереди.","",
         *table(("Проба","Среда","Возврат"),[(f"[{t['source']}](cases/{key}.md)",t["profile"],t["recovery"]) for key,t in trials.items() if not t["control_file"]]),"",
         *(["У двух вариантов Peregon в MX при более раннем повторе после Reset команда TYPE выводила No media при исходных хешах носителей. В основной очереди маркер прочитан. [Ранние повторы на чистых слотах](peregon-recheck/trials/).",""] if (out/"peregon-recheck/trials").is_dir() else []),

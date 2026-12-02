@@ -351,7 +351,7 @@ def main(argv, *, cwd=None, batch_locked=False):
         z88dk = z88dk_directory()
         paths.extend(z88dk / name for name in ('bin', 'include', 'lib'))
     def input_state():
-        assembly = assembly_inputs(args.asm, args.exclude, args.inc, cwd)
+        assembly = assembly_inputs(args.asm, args.exclude, [ROOT / 'bin', *args.inc], cwd)
         options = dict(content=args.content or args.input_content, hashed=args.hash, inputs=True)
         records = snapshot(paths, args.exclude, **options)
         records.update(snapshot(assembly, args.exclude, files_only=True, **options))

@@ -71,12 +71,12 @@ try:
   predata=m.read(prebase,lower) if lower else b''
   if lower:assert predata==(R/('bin/fonts/'+tag+'.pre')).read_bytes(),(tag,'generated planes')
   if engine=='WIN8':font=(R/'source/monitor_win/originals/monitor_win.rom').read_bytes()[0x1800:0x2000]
-  elif width==8:font=(R/'assets/system-rom/fonts/8x8/Win8.pf').read_bytes()
+  elif width==8:font=(R/'assets/system-rom/fonts/8x8-KOI8.pf').read_bytes()
   elif width==4:
-   font=(R/'assets/system-rom/fonts/4x8/Cpm4.pf').read_bytes()
+   font=(R/'assets/system-rom/fonts/4x8-KOI8.pf').read_bytes()
   elif tag in ('Compact','SharedCompact'):
    src=(R/'bin/fonts/compact-font.bin').read_bytes();lookup=(R/'bin/fonts/compact-map.bin').read_bytes();font=bytes(src[lookup[c]*8+y] for c in range(256) for y in range(8))
-  else:font=bytes(b&63 for b in (R/'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes())
+  else:font=bytes(b&63 for b in (R/'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes())
   command('H:/Bench/FontBen/FontBen.com -E '+engine+' -P '+pre+' -Q'+(' -I' if inverse else ''),s['gridMeasured'])
   if lower:assert m.read(prebase,lower)==predata,(tag,'corpus preparation damaged resident table')
   corpus=m.read(s['gridText'],s['GRID_TEXT_BYTES']);refs=[oracle(corpus,font,width,r) for r in (False,True)]

@@ -14,7 +14,7 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def trial_disk(packed, kind, base=DISK):
+def trial_disk(packed, kind, base=DISK, *, installed=None):
     """Добавить пробу в свободные записи корня копии H:, при необходимости расширить корень."""
     original = base.read_bytes()
     image = bytearray(original)
@@ -29,8 +29,15 @@ def trial_disk(packed, kind, base=DISK):
     after = first
     if total != len(image) or sector < 64 or (entries * 32) % sector:
         raise ValueError("Неизвестная геометрия H:")
+    marker = ("READ-" + sha(packed)[:16].upper()).encode("ascii")
+    files = {"CHECK.TXT": marker}
+    existing, _ = read_tree(original)
+    if installed is None:
+        files = {"PROBE." + kind.upper(): packed, **files}
+    elif existing[installed] != packed:
+        raise ValueError("Установленная игра отличается от заданного контейнера")
     slots = [at for at in range(root, first, 32) if image[at] in (0, 0xe5)]
-    if len(slots) < 2:
+    if len(slots) < len(files):
         after += sector
         if any(word(fat + 2 * c) for c in range(2 + (total-after)//size, 2 + (total-first)//size)):
             raise ValueError("Последний кластер занят, расширение корня невозможно")
@@ -40,9 +47,6 @@ def trial_disk(packed, kind, base=DISK):
         slots.extend(range(first, after, 32))
     clusters = (total - after) // size
     free = iter(c for c in range(2, clusters+2) if not word(fat + c*2))
-    marker = ("READ-" + sha(packed)[:16].upper()).encode("ascii")
-    files = {"PROBE." + kind.upper(): packed, "CHECK.TXT": marker}
-    existing, _ = read_tree(original)
     if set(files).intersection(name.upper() for name in existing):
         raise ValueError("Служебное имя уже занято на H:")
     for i, (name, content) in enumerate(files.items()):

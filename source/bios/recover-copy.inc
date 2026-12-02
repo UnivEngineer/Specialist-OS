@@ -6,7 +6,7 @@ biosRecoverCopyTail:
     ld hl,biosRecoveryWindow
     ld de,biosRecoveryWindowEnd
     ld bc,BANK_WINDOW
-    call moveBiosLow
+    call moveCore
     ; Эталон сигнатуры находится в DOS; инструкции копировщика идут после неё.
     ld hl,DOS_BIOS_RECOVERY_IMAGE
     ld de,BIOS_TEMP_BUFFER

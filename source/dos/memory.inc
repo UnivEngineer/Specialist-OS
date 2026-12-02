@@ -18,12 +18,8 @@ memoryInitLoop:
     add hl,de
     dec b
     jp nz,memoryInitLoop
-    IFDEF MX_FLOPPY_BOOT
-    xor a                         ; RAMDISK сам запросит пул при установке из AUTOEXEC.
-    ELSE
     ld a,(bankPageCount)
     dec a
-    ENDIF
     ld (memoryRamPages),a
     xor a
     ld (memoryRamOwner),a
@@ -93,7 +89,7 @@ timerQuery:
     ret
 
 dosMemoryService:
-    cp MEM_OP_LEGACY_RAMFOS_PAGE+1
+    cp MEM_OP_RUN_CLAIM+1
     jp nc,memoryUnsupported
     push hl
     push de
@@ -118,11 +114,11 @@ dosMemoryService:
     dw memoryFill,memoryQuery,memoryDiskClaim,memoryRamDisk,memoryResident
     dw memoryMainClaim,memoryRegisterMain,memoryRetireMain
     IFDEF BANKED_DOS_BUILD
-    dw memoryBootTakeover,memoryLegacyPage
+    dw memoryBootTakeover,memoryLegacyPage,memoryRunClaim
     ELSE
-    dw memoryUnsupported,memoryUnsupported
+    dw memoryUnsupported,memoryUnsupported,memoryUnsupported
     ENDIF
-    ASSERT $-.ops == (MEM_OP_LEGACY_RAMFOS_PAGE+1)*2
+    ASSERT $-.ops == (MEM_OP_RUN_CLAIM+1)*2
     IFDEF BANKED_DOS_BUILD
     INCLUDE "legacy-page.inc"
 ; После возврата приложение может заменить верхний BIOS. Выход только через ROM.

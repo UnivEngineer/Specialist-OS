@@ -6,28 +6,42 @@ import re
 import runpy
 import sys
 
-from build_cache import main as cached_build
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).absolute().parents[2]
 OVERLAYS = {
     'ENUM': 'enumerate',
     'FILEOPS': 'fileops',
+    'FONTLOAD': 'fontload',
+    'FONTMODE': 'fontmode',
 }
 KERNEL = ROOT / 'bin/banked/KERNEL.sym'
 
 
-def build(name, output_dir=ROOT / 'bin', kernel=KERNEL, defines=()):
+def assemble_overlay(name, output, defines=()):
     component = OVERLAYS[name]
     pack = runpy.run_path(str(ROOT / 'scripts/build/pack-dos.py'))
-    cpu = runpy.run_path(str(ROOT / 'scripts/images/cpu.py'))
-    symbols = pack['symbols'](kernel)
-    host = ROOT / f'source/dos/{component}-host.inc'
+    symbols = pack['symbols'](KERNEL)
+    host_component = 'fontload' if name == 'FONTMODE' else component
+    host = ROOT / f'source/dos/{host_component}-host.inc'
     names = re.findall(r'^\s*DW (\S+)', host.read_text(encoding='utf-8'), re.M)
-    imports = output_dir / f'{component}-imports.inc'
-    imports.write_text(''.join(f'{symbol} = 0{symbols[symbol]:04X}h\n' for symbol in names), encoding='utf-8')
+    source = ROOT / f'source/{component}/{name}.asm'
+    header = ''.join(f'{key} = 0{symbols[key]:04X}h\n' for key in names)
+    if host_component == 'fontload':
+        for filename in ('ctrl-arena.inc', 'bios-imports.inc'):
+            header += pack['include'](ROOT / 'bin' / filename) + '\n'
+    with TemporaryDirectory() as scratch:
+        unit = Path(scratch) / source.name
+        unit.write_text(header + pack['include'](source) + '\n', encoding='utf-8')
+        pack['assemble'](unit, output, defines)
+    return symbols
 
-    output = output_dir / f'{name}.i80'
-    pack['assemble'](ROOT / f'source/{component}/{name}.asm', output, defines)
+
+def build(name):
+    output = ROOT / f'bin/{name}.i80'
+    symbols = assemble_overlay(name, output)
+    cpu = runpy.run_path(str(ROOT / 'scripts/images/cpu.py'))
+    pack = runpy.run_path(str(ROOT / 'scripts/build/pack-dos.py'))
     listing = output.with_suffix('.sym')
     meta = pack['symbols'](listing)
     origin = 0
@@ -38,6 +52,8 @@ def build(name, output_dir=ROOT / 'bin', kernel=KERNEL, defines=()):
 
 
 def main():
+    from build_cache import main as cached_build
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--force', action='store_true')
     parser.add_argument('--run-build', choices=OVERLAYS, help=argparse.SUPPRESS)
@@ -48,10 +64,11 @@ def main():
 
     os.chdir(ROOT)
     for name, component in OVERLAYS.items():
-        imports = ROOT / f'bin/{component}-imports.inc'
-        options = [name, '--input-content', '--asm', str(ROOT / f'source/{component}/{name}.asm'),
-                   '--exclude', str(imports), '--exclude', str(ROOT / 'bin/mx'), '--output', str(imports)]
-        for path in (KERNEL, ROOT / 'scripts/build/pack-dos.py', ROOT / 'scripts/images/cpu.py'):
+        options = [name, '--input-content', '--asm', str(ROOT / f'source/{component}/{name}.asm')]
+        if name in ('FONTLOAD', 'FONTMODE'):
+            for header in ('ctrl-arena.inc', 'bios-imports.inc'):
+                options.extend(('--input', str(ROOT / 'bin' / header)))
+        for path in (KERNEL, ROOT / ('source/dos/fontload-host.inc' if name == 'FONTMODE' else f'source/dos/{component}-host.inc'), ROOT / 'scripts/build/pack-dos.py', ROOT / 'scripts/images/cpu.py'):
             options.extend(('--input', str(path)))
         for extension in ('i80', 'cpu', 'lst', 'sym'):
             options.extend(('--output', str(ROOT / f'bin/{name}.{extension}')))

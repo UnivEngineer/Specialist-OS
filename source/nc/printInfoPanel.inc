@@ -11,6 +11,7 @@ printInfoPanel:
 pip_prepareInfo:
             xor a
             ld (pipHasVolume),a
+            ld (pipDiskState),a
             ; The info panel follows the opposite (active file) panel's drive.
             ld hl,state.panelB_drive
             ld a,(state.activePanel)
@@ -35,13 +36,23 @@ pip_infoDrive:
             ld (pipReservedPages),a
             ld b,3
             call ncDiskDriver
-            ld (vars.diskInfoPtr),hl
+            jp c,pip_readDriver
             ex de,hl
             ld (pipDiskBlocks),hl
             ex de,hl
-            ld bc,DISK_INFO.isValid
+            ; Следующий запрос RAW вернёт строки драйвера в тот же буфер.
+            ld bc,DISK_INFO.volumeLabel
             add hl,bc
+            ld de,pipGeometry
+            ld b,pipGeometryEnd-pipGeometry
+pip_copyGeometry:
             ld a,(hl)
+            ld (de),a
+            inc hl
+            inc de
+            dec b
+            jp nz,pip_copyGeometry
+            ld a,(pipGeometry+DISK_INFO.isValid-DISK_INFO.volumeLabel)
             ld (pipDiskState),a
             cp DISK_VALID
             jp nz,pip_readDriver
@@ -141,14 +152,7 @@ pip_fieldLimits:
             jp z,pip_printDiskError
             ld hl,(pipDiskBlocks)
             ex de,hl
-            ld hl,(vars.diskInfoPtr)
-            ld bc,DISK_INFO.blockSize
-            add hl,bc
-            ld c,(hl)
-            inc hl
-            ld b,(hl)
-            ld h,b
-            ld l,c
+            ld hl,(pipGeometry+DISK_INFO.blockSize-DISK_INFO.volumeLabel)
             call pip_unitsKiB
             ld a,120
             ld hl,aDiskTotal
@@ -207,8 +211,7 @@ pip_metadataCounted:
             ld a,(pipHasVolume)
             or a
             jp z,pip_drawDriver
-            call pip_volumeLabel
-            ex de,hl
+            ld de,pipGeometry
             ld hl,aVolumeLabel
             call pip_printDetail
             call pip_nextInfoRow
@@ -267,14 +270,7 @@ pip_freeSpaceLast:
     ENDIF
             MXOS_CALL_REGS MXOS_DOS_GET_DRIVE_FREE_SPACE
             ret c
-            ld hl,(vars.diskInfoPtr)
-            ld bc,DISK_INFO.clusterBytes
-            add hl,bc
-            ld c,(hl)
-            inc hl
-            ld b,(hl)
-            ld h,b
-            ld l,c
+            ld hl,(pipGeometry+DISK_INFO.clusterBytes-DISK_INFO.volumeLabel)
             call pip_unitsKiB
             ld a,130
             jp pip_printNumberOnly
@@ -360,11 +356,8 @@ pipFontText:            DS 28,0
     IF NC_BANKED
 pipFontName: DS 8,0
     ENDIF
-pip_volumeLabel:
-            ld hl,(vars.diskInfoPtr)
-            ld de,DISK_INFO.volumeLabel
-            add hl,de
-            ret
+pipGeometry:            DS DISK_INFO.clusterBytes+2-DISK_INFO.volumeLabel
+pipGeometryEnd:
 pipHasVolume:           DB 0
 pipDiskState:           DB 0
 pipMainFree:            DW 0

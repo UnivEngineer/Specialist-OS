@@ -120,5 +120,5 @@ sysInstall:
     ld (MEM_BANK_KIND),a
     ld a,MEM_EXEC_READY_VALUE
     ld (MEM_EXEC_READY),a
-    jp biosMoveUseMem
+    ret
 sysRawEnd:

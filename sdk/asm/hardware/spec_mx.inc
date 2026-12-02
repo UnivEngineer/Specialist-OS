@@ -47,7 +47,7 @@ IO_RESERV_U2_3 = 0FFF7h
 // U1 - регистр цвета
 IO_COLOR       = 0FFF8h  ; регистр цвета
 IO_RESERV_U1_1 = 0FFF9h  ; резерв
-IO_MX2_STD     = 0FFFAh  ; MX2, STD режим: D0 = выкл/вкл ПЗУ, D0 = 8/5 цветов
+IO_MX2_STD     = 0FFFAh  ; MX2: D0=0 включает ПЗУ STD, D1=1 выбирает 8 цветов
 IO_RESERV_U1_3 = 0FFFBh  ; резерв
 
 // U0 - регистр режима/страниц

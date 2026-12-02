@@ -20,7 +20,7 @@ def main():
                               'IO_PAGE_RAMD=0FFFDh\nNC_STATE_ADDR=0FFC0h\n'
                               f'    INCLUDE "{(HERE/(name+".inc")).as_posix()}"\n',
                               encoding='utf-8')
-        subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', '-Wno-rdlow',
+        subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', f'--inc={ROOT / "bin"}', '-Wno-rdlow',
                         f'--raw={OUT/name}.bin', f'--sym={OUT/name}.sym',
                         f'--lst={OUT/name}.lst', source.as_posix()], check=True)
 
@@ -44,7 +44,7 @@ def main():
         ('cpm-local32-aligned256', 'cpm-local.asm', ['CHUNK=32', 'ALIGNED=1']),
         ('cpm-local32-aligned-batch', 'cpm-local.asm', ['CHUNK=32', 'ALIGNED=2']),
     ]:
-        subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', '-Wno-rdlow',
+        subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', f'--inc={ROOT / "bin"}', '-Wno-rdlow',
                         *['-D'+value for value in defines], f'--raw={OUT/name}.bin',
                         f'--sym={OUT/name}.sym', f'--lst={OUT/name}.lst',
                         (HERE/source).as_posix()], check=True)

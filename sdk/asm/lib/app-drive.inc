@@ -16,9 +16,13 @@
 appProgramDrive:
     ld a,(APP_COMMAND_ADDR+1)
     cp ':'
-    ld a,(APP_COMMAND_ADDR)
-    jp z,appDriveUpper
     ld e,0
+    jp nz,appDriveQuery
+    ld a,(APP_COMMAND_ADDR)
+    cp BOOT_VOLUME_LETTER
+    jp nz,appDriveUpper
+    ld e,DRIVE_GET_BOOT
+appDriveQuery:
     MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
     add a,'A'
     ret

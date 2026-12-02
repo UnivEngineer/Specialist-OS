@@ -1,5 +1,5 @@
 ; Реестр физических устройств принадлежит DOS, а не сменным службам.
-; Запись: blocks, step, capabilities/technology, shift, kind, text[64], reserve[8].
+; Запись: blocks, step, capabilities/technology, shift, kind, text[64].
 ; BIOS A: регистрируется после установки; B: использует общий CPM32.
 ; H: поступает из одноразового инициализатора, единственная активная копия.
 registryBoot:
@@ -16,7 +16,19 @@ registryBoot:
     ld de,DOS_DRIVER_REGISTRY+DRIVER_RECORD_SIZE+8
     ld bc,registryRamNameEnd-registryRamName
     call moveBytesForward
-    IFDEF MX_FLOPPY_BOOT
+    ld hl,(bootFloppyEnd)
+    ld a,h
+    or l
+    jp z,.romBoot
+    xor a
+    ld (kernelBootVolume),a
+    ld (kernelFloppyDrive),a
+    ld a,9
+    ld (v_blockShifts),a
+    ld hl,diskDriver
+    ld (v_drives),hl
+    ld hl,diskDriverDummy
+    ld (v_drives+2*SYSTEM_DRIVE),hl
     ; BOOT устанавливает службу A: и сообщает её фактическую длину.
     ld hl,DOS_FLOPPY_ADDR
     ld (diFloppyStart),hl
@@ -28,19 +40,17 @@ registryBoot:
     call moveBytesForward
     xor a
     ret
-    ELSE
+.romBoot:
     ld a,SYSTEM_DRIVE
     ld hl,0
     jp dosDriverRefresh
-    ENDIF
-    IFDEF MX_FLOPPY_BOOT
+kernelBootVolume: DB SYSTEM_DRIVE
 bootFloppyEnd: DW 0
 bootFloppyRecord:
     DW 1440,0
     DB DISK_CAP_READ+DISK_CAP_WRITE+DISK_CAP_VERIFY,DISK_TECH_FLOPPY,9,DRIVER_KIND_FLOPPY
     DB "MX FDD",0,"VG93 720K DD",0
 bootFloppyRecordEnd:
-    ENDIF
 registryRamName: DB "BANK RAM",0,"CPM32; DOS RESERVED",0
 registryRamNameEnd:
 
@@ -50,10 +60,11 @@ registryRecord:
     ld h,0
     ld d,h
     ld e,l
+    ASSERT DRIVER_RECORD_SIZE == 9*8
+    add hl,hl
     add hl,hl
     add hl,hl
     add hl,de
-    add hl,hl
     add hl,hl
     add hl,hl
     add hl,hl
@@ -107,6 +118,11 @@ dosDriverRefresh:
     ld hl,KD_PATH
     jp registryTextReady
 registryUseBuiltin:
+    ld a,(kernelBootVolume)
+    or a
+    ld hl,registryLinearName
+    ld a,registryLinearEnd-registryLinearName
+    jp z,registryTextReady
     ld hl,registryRomName
     ld a,registryRomNameEnd-registryRomName
 registryTextReady:
@@ -116,15 +132,18 @@ registryTextReady:
     ld hl,0
     call dosSystemDriver
     ret c
-    ex de,hl
-    ld (DOS_DRIVER_REGISTRY+SYSTEM_DRIVE*DRIVER_RECORD_SIZE),hl
-    ld h,b
-    ld l,c
-    ld (DOS_DRIVER_REGISTRY+SYSTEM_DRIVE*DRIVER_RECORD_SIZE+2),hl
+    push de
+    push bc
     ld b,0FFh
     ld hl,0
     call dosSystemDriver
+    pop hl
+    pop de
     ret c
+    ; Публикация геометрии и флагов только после обоих успешных запросов.
+    ld (DOS_DRIVER_REGISTRY+SYSTEM_DRIVE*DRIVER_RECORD_SIZE+2),hl
+    ex de,hl
+    ld (DOS_DRIVER_REGISTRY+SYSTEM_DRIVE*DRIVER_RECORD_SIZE),hl
     ld h,b
     ld l,c
     ld (DOS_DRIVER_REGISTRY+SYSTEM_DRIVE*DRIVER_RECORD_SIZE+4),hl
@@ -135,19 +154,15 @@ registryTextReady:
 registryCopyLength:
     ld a,0
     call registryCopyText
-    IFDEF MX_FLOPPY_BOOT
     ld hl,diskDriver
     ld (v_drives+2*SYSTEM_DRIVE),hl
-    ENDIF
     ld a,SYSTEM_DRIVE
     call invalidateDriveCache
     jp dosClearError
 
-    IFDEF MX_FLOPPY_BOOT
-registryRomName:        DB "ROM48KS",0,"MX LINEAR ROM",0
-    ELSE
+registryLinearName:     DB "ROM48KS",0,"MX LINEAR ROM",0
+registryLinearEnd:
 registryRomName:        DB "ROM512KS",0,"BUILT-IN, READ ONLY",0
-    ENDIF
 registryRomNameEnd:
     ASSERT registryRomNameEnd-registryRomName <= 64
 
@@ -204,8 +219,6 @@ diVersionReady:
     ld a,(de)
     cp c
     jp z,blockArgument
-    ld a,c
-    ld c,a
     inc hl
     ld a,(hl)
     ld de,kernelExternalDrive

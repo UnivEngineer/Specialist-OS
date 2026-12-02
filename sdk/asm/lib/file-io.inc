@@ -79,6 +79,22 @@ flMode:
     ld a,FILE_OP_OPEN_PATH
     call flCall
     ret c
+    IFDEF FILE_IO_QUERY_PARENT
+    ld hl,(flRequest)
+    ld de,FILE_IO_QUERY_PARENT
+    ld a,h
+    cp d
+    jp nz,flParentReady
+    ld a,l
+    cp e
+    jp nz,flParentReady
+    ; Сохранить родителя, пока READ и CLOSE ещё не выбрали диск заново.
+    ld a,DIR_OP_RESOLVED
+    MXOS_CALL_REGS MXOS_DOS_DIRECTORY
+    ex de,hl
+    ld (flHandle+FH_SEEK),hl
+flParentReady:
+    ENDIF
     ld a,(flWrite)
     or a
     jp nz,flTransfer

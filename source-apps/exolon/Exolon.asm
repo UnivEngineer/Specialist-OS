@@ -204,7 +204,7 @@ file_end:
     IFDEF EXOLON_NATIVE
 ; Переносится в MAIN до перемещения сжатого потока поверх файла.
 planes_blob:
-        INCBIN "../../bin/exolon-planes.rle"
+        INCBIN "exolon-planes.rle"
 core_blob:
         DISP MED_ROWS+720
         INCLUDE "native-zx48.inc"

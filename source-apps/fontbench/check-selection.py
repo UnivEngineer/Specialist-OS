@@ -12,7 +12,7 @@ m=context['m'];x=context['x'];s=context['s'];n=context['n'];until=context['until
 O=R/'docs/bench/engine-grid'/('error' if failure else 'selection');O.mkdir(parents=True,exist_ok=True)
 context['O']=O
 context['h']['Matrix'].__init__.__globals__['OUT']=O
-font=(R/'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes()
+font=(R/'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
 f4=(R/'bin/FONTBEN.font4.bin').read_bytes()
 font4=bytes((f4[(c//2)*8+y]>>(0 if c&1 else 4))&15 for c in range(256) for y in range(8))
 def check_restored():

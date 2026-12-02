@@ -8,7 +8,7 @@ EXE H:\GAME.RKS B:\GAME.EXE -F:MAIN -B:0400 -BEGIN:0000
 EXE B:\GAME.EXE B:\GAME1.EXE -P:PRESERVE -END:7000
 ```
 
-Все числа шестнадцатеричные. Разделитель значения — `:` или `=`. Ключи: `-F:MAIN|BANK|DOS|LEGACY`, `-B:BSS`, `-L:load`, `-E:entry`, `-BEGIN:start`, `-END:exclusiveEnd`, `-HEAP:minBytes`, `-STACK:bytes`, `-P:EXCLUSIVE|PRESERVE|MANAGED`, `-MODE:AUTO|MX|STD|MON|RF`, `-CACHE:0|1`, `-RAW`, `-Y`. `-RAW` явно запрещает распознавание исходного контейнера.
+Все числа шестнадцатеричные. Разделитель значения — `:` или `=`. Ключи: `-F:MAIN|BANK|DOS|LEGACY`, `-B:BSS`, `-L:load`, `-E:entry`, `-BEGIN:start`, `-END:exclusiveEnd`, `-HEAP:minBytes`, `-STACK:bytes`, `-P:EXCLUSIVE|PRESERVE|MANAGED`, `-MODE:AUTO|MXOS|STD|MON|RF`, `-CACHE:0|1`, `-RAW`, `-Y`. `-RAW` явно запрещает распознавание исходного контейнера.
 
 Размер BSS неизвестного классического образа равен FFFFh и требует EXCLUSIVE. Для подтверждённого MAIN/BANK/DOS задайте известный BSS, например `-B:0`. BSS и остальные рабочие диапазоны резервируются, но DOS их не обнуляет. Загрузка всегда остаётся по фиксированному адресу: изменение `-L` не переносит абсолютные адреса внутри машинного кода.
 

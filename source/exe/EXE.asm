@@ -1472,7 +1472,7 @@ policies:
     DB IMAGE_POLICY_EXCLUSIVE,"EXCLUSIVE",0, IMAGE_POLICY_PRESERVE,"PRESERVE",0
     DB IMAGE_POLICY_MANAGED,"MANAGED",0, 0FFh
 modes:
-    DB IMAGE_MODE_AUTO,"AUTO",0, IMAGE_MODE_MX,"MX",0, IMAGE_MODE_STD,"STD",0
+    DB IMAGE_MODE_AUTO,"AUTO",0, IMAGE_MODE_MXOS,"MXOS",0, IMAGE_MODE_MXOS,"MX",0, IMAGE_MODE_STD,"STD",0
     DB IMAGE_MODE_MON,"MON",0, IMAGE_MODE_RF,"RF",0, 0FFh
 outputTypes:
     DB 1,".RKS",0, 0,".EXE",0, 0,".COM",0, 2,".DLL",0, 2,".FNT",0, 0FFh
@@ -1485,7 +1485,7 @@ usage:
     DB "EXE source target [-F=MAIN|BANK|DOS|LEGACY] [-Y]",10
     DB "-B=hex -L=hex -E=hex -BEGIN=hex -END=hex",10
     DB "-P=EXCLUSIVE|PRESERVE|MANAGED -HEAP=hex -STACK=hex",10
-    DB "-MODE=AUTO|MX|STD|MON|RF -CACHE=0|1 -RAW",10
+    DB "-MODE=AUTO|MXOS|STD|MON|RF -CACHE=0|1 -RAW",10
     DB "All numbers are hexadecimal. Source is preserved.",10,0
 invalidCommandText:     DB "Invalid arguments",10,0
 samePathText:           DB "Source and target must differ",10,0

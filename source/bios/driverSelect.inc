@@ -1,6 +1,11 @@
-; Выбор реализации прежнего физического ABI, без дополнительного диспетчера.
-    IF DISK_DRIVER_CHECKED
-        INCLUDE "driverChecked.inc"
-    ELSE
-        INCLUDE "driver.inc"
-    ENDIF
+; Физический запрос к неназначенному диску. B=3 возвращает нулевую
+; ёмкость, остальные операции завершаются ошибкой. AF, BC, DE, HL рабочие.
+diskDriverDummy:
+    ld a,b
+    cp 3
+    ld bc,0
+    ld de,0
+    ld hl,0
+    ret z
+    scf
+    ret

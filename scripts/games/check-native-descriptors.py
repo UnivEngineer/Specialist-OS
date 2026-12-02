@@ -145,7 +145,7 @@ def kernel_anchors(monitor):
     return [(0xC800, 0x630, 32), (0xF800, 0x1020, 96)]
 
 
-def configure(slot, fixture, profile_dir, profiles, monitor, stock):
+def configure(slot, fixture, profile_dir, profiles, monitor, stock, mono=False):
     directory = prepare_platform(slot, fixture / "platform")
     path = directory / "spmx.conf"
     config = path.read_text(encoding="utf-8")
@@ -160,6 +160,11 @@ def configure(slot, fixture, profile_dir, profiles, monitor, stock):
             raise ValueError("Профиль не содержит ожидаемый адресный объект загрузчика")
         # Загрузчик меняет страницу CPU, а монитор и тело должны попасть в RAM страницы 0.
         config = config.replace(initial, "loader.addrSpace = &ramPage")
+    if mono:
+        initial = "crtRenderer.colorMode = mx\n"
+        if config.count(initial) != 1:
+            raise ValueError("Не найдена настройка растра MX для диагностического просмотра")
+        config = config.replace(initial, "crtRenderer.colorMode = mono\n")
     source = kernel_path(fixture, monitor)
     (directory / monitor).write_bytes(source.read_bytes())
     path.write_text(config, encoding="utf-8")
@@ -229,6 +234,41 @@ def run_entry(machine, folder, fixture, case, stock):
     return dict(record, outcome=outcome)
 
 
+def replay_input(machine, folder, record, args):
+    events = record.setdefault("input", [])
+
+    def capture(name, state):
+        if not state.get("breaked"):
+            raise RuntimeError("MCP потерял остановку процессора при воспроизведении ввода")
+        raster = machine.read(0x9000, 0x3000)
+        event = dict(frame=name, pc=state_pc(state), sp=state["registers"]["sp"]["dec"], raster_sha256=sha(raster))
+        frame(machine, folder, record, name)
+        return event
+
+    if args.input_at is not None:
+        machine.call("bp_set", addr=args.input_at, type="exec")
+        try:
+            state = machine.call("emu_run_for", ms=args.wait_ms)
+        finally:
+            machine.call("bp_clear")
+        events.append(capture("before-input", state))
+        if state_pc(state) != args.input_at:
+            record["input_obstacle"] = f"За {args.wait_ms} мс гость не дошёл до {args.input_at:04X}h"
+            return
+    else:
+        events.append(capture("before-input", machine.call("emu_run_for", ms=args.wait_ms)))
+
+    for index, key in enumerate(args.key, 1):
+        machine.call("kbd_send", keys=[key], action="press")
+        try:
+            machine.call("emu_run_for", ms=args.hold_ms)
+        finally:
+            machine.call("kbd_send", keys=[key], action="release")
+        state = machine.call("emu_run_for", ms=args.settle_ms)
+        events.append(dict(key=key, hold_ms=args.hold_ms, settle_ms=args.settle_ms,
+                           **capture(f"input-{index:02d}", state)))
+
+
 def run_campaign(args, files, cases, coverage=None):
     fixture, hashes = save_fixture(args.out, files)
     attempt = args.out / ("attempt-" + uuid.uuid4().hex[:12])
@@ -249,16 +289,23 @@ def run_campaign(args, files, cases, coverage=None):
                 elif monitor not in RELOCATED and monitor not in RESET_ROM:
                     record = dict(case, outcome="unsupported_monitor")
                 else:
-                    configure(slot, fixture, profile_dir, profiles, monitor, args.stock)
-                    record = run_entry(switch_to_native(slot), folder, fixture, case, args.stock)
+                    configure(slot, fixture, profile_dir, profiles, monitor, args.stock, args.mono)
+                    machine = switch_to_native(slot)
+                    record = run_entry(machine, folder, fixture, case, args.stock)
             except Exception as error:
                 record = dict(case, outcome="loader_error", error=str(error))
+            if args.key and record["outcome"] in ("descriptor_verified", "payload_verified_monitor_unconfirmed"):
+                try:
+                    replay_input(machine, folder, record, args)
+                except Exception as error:
+                    record["input_obstacle"] = str(error)
             record.update(pid=slot.pid, hwnd=owner["hwnd"], emulator_sha256=emulator_sha256)
             path = folder / "result.json"
             write_json(path, record)
             results.append(dict(**case, outcome=record["outcome"], protocol=path.relative_to(args.out).as_posix()))
             print(f"{index}/{len(cases)} {case['cpu']} {case['load']:04X}/{case['entry']:04X} {record['outcome']}", flush=True)
     manifest = dict(loader="SpecMxFileLoader", platform="spmx", stock_loader_mapping=args.stock,
+                    renderer="mono" if args.mono else "mx",
                     emulator_sha256=emulator_sha256, fixture=fixture.relative_to(args.out).as_posix(),
                     fixture_sha256=hashes, profiles=profiles, cases=results,
                     counts=dict(Counter(row["outcome"] for row in results)))
@@ -276,9 +323,21 @@ def main():
     parser.add_argument("--port", type=int, choices=range(19781, 19797))
     parser.add_argument("--stock", action="store_true", help="Оставить исходную настройку ROM и адресного объекта загрузчика")
     parser.add_argument("--file", action="append", default=[], help="Проверить названные дескрипторы CPU")
+    parser.add_argument("--mono", action="store_true", help="Показать однобитный растр без цветовых атрибутов")
+    parser.add_argument("--key", action="append", default=[], help="Клавиша MCP после подтверждения загрузки, опцию можно повторять")
+    parser.add_argument("--input-at", type=lambda value: int(value, 0), help="Адрес инструкции перед первым вводом")
+    parser.add_argument("--wait-ms", type=int, default=2000, help="Время гостя до ввода или ожидания указанного PC")
+    parser.add_argument("--hold-ms", type=int, default=200, help="Длительность удержания клавиши во времени гостя")
+    parser.add_argument("--settle-ms", type=int, default=500, help="Время гостя после отпускания клавиши")
     parser.add_argument("--inventory", type=Path, help="Проверить пары из реестра, которых нет в архивном индексе")
     parser.add_argument("--archive-index", type=Path, default=OUT / "index.json")
     args = parser.parse_args()
+    if args.key and (not args.file or args.inventory):
+        parser.error("Для пробы ввода укажите дескриптор через --file")
+    if args.input_at is not None and not 0 <= args.input_at <= 0xFFFF:
+        parser.error("Адрес --input-at должен быть в диапазоне 0000h–FFFFh")
+    if any(not 1 <= value <= 60000 for value in (args.wait_ms, args.hold_ms, args.settle_ms)):
+        parser.error("Длительности проб должны лежать в диапазоне 1–60000 мс")
     if args.inventory and (args.stock or args.file):
         parser.error("Дополнение реестра запускается в частном профиле для всех несовпадений")
     args.out = (args.out or (CATALOG_OUT if args.inventory else STOCK_OUT if args.stock else OUT)).resolve()

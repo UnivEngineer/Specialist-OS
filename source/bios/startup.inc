@@ -6,17 +6,8 @@ biosLoadDosImage:
     ret
 v_dosModuleReady: DB 0
 
-; C000h: первый вход из bootstrap или программный перезапуск.
+; C000h: программный перезапуск. При Reset bootstrap входит в свою ступень напрямую.
 reboot1:
-    ld hl,(biosBootEntry)
-    ld a,h
-    or a
-    jp z,reboot3
-    xor a
-    ld (biosBootEntry+1),a
-    jp (hl)
-biosBootEntry: DW 0
-
 reboot3:
     di
     ; В STD F7FCh возвращает отображение MX. В MX сохраняем байт RAM по F7FCh.
@@ -33,7 +24,5 @@ biosLoadFailure:
 biosLoadHalt:
     jp biosLoadHalt
 
-biosVersion:        DB "BIOS "
-biosVersionNumber:  DB MXOS_VERSION,'.',MXOS_REVISION,'.',VERSION_BUILD,10,0
 biosLoadError:      DB "DOS LOAD ERROR",10,0
 

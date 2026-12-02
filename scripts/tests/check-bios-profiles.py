@@ -19,6 +19,16 @@ def main():
     memory = bytearray(65536)
     install = runpy.run_path(str(Path(__file__).with_name("mem-image.py")))["install"]
     install(memory, symbols, BUILD, main=True)
+    # Этот стенд проверяет аппаратные векторы одной MAIN. Файловый вызов
+    # профиля отдельно исполняется с настоящей DOS в check-ramfos-profile.py.
+    boot = (BUILD/'BIOS.boot.bin').read_bytes()
+    memory[0xc000:0xc000+len(boot)] = boot
+    address = symbols['FONT_ENGINE_BASE']
+    font = (BUILD/'fonts/Rotate.i80').read_bytes()
+    memory[address:address+len(font)] = font
+    op = b'\xcd'+symbols['mx_callRegs'].to_bytes(2,'little')+symbols['MXOS_DOS_FONT_CONFIG'].to_bytes(2,'little')
+    at = memory.index(op,symbols['biosSetProfile'],symbols['biosApplyProfile'])
+    memory[at:at+len(op)] = bytes.fromhex('af 00 00 00 00')
     # ticks предоставляет одну страницу. Помещаем эталоны по тем же адресам
     # в ней и направляем исходную сторону двух FAR-дескрипторов на эту страницу.
     packet = (BUILD / "BIOS.vectors.bin").read_bytes()
@@ -32,7 +42,8 @@ def main():
     monitor = symbols["BIOS_PROFILE_MON2"]
     default = symbols["BIOS_PROFILE_DEFAULT"]
     query = symbols["BIOS_PROFILE_QUERY"]
-    assert default == symbols["BIOS_PROFILE_RAMFOS"]
+    rf = symbols["BIOS_PROFILE_RAMFOS"]
+    assert default == symbols["BIOS_PROFILE_MXOS"]
     assert symbols["bios_init"] == symbols["mon2_reboot"] == 0xc800
     assert symbols["mon2_init"] == 0xc000 and symbols["bios_reboot"] == 0xf800
     prefix = bytes.fromhex("01 34 12 11 78 56 21 BC 9A 3E")
@@ -64,14 +75,14 @@ def main():
             execute(prefix + bytes([profile]) + call(symbols["mx_callRegs"]) +
                     word(symbols["MXOS_BIOS_PROFILE"]) + suffix)
 
-        for requested in (default, 0, monitor, query, 0xfe, default, monitor, default, query):
+        for requested in (default, 0, monitor, query, 0xfe, rf, monitor, default, query):
             previous = memory[state]
             switch(requested)
             assert memory[0x7ffa:0x8000] == bytes.fromhex("BC 9A 78 56 34 12"), requested
-            valid = requested in (default, monitor, query)
+            valid = requested in (default, rf, monitor, query)
             assert bool(memory[0x7ff8] & 1) != valid, requested
             assert memory[0x7ff9] == (previous if valid else symbols["DOS_ERR_ARGUMENT"]), requested
-            expected = requested if requested in (default, monitor) else previous
+            expected = requested if requested in (default, rf, monitor) else previous
             assert memory[state] == expected, requested
             if expected == default:
                 assert memory[0xf803:0xf824] == memory[low+3:low+0x24]
@@ -81,6 +92,21 @@ def main():
                 assert memory[0xf800:0xf860] == high
             table = bytes(memory[low:symbols["biosCompatVectorsEnd"]])
             assert tables.setdefault(expected, table) == table, expected
+
+        for profile in (monitor, rf):
+            switch(profile)
+            reads = [0xc377, 0xc806, 0xc824, 0xf806]
+            writes = [0xc3d0, 0xc80c, 0xf80c, symbols['printer']]
+            if profile == monitor:
+                reads.append(0xc827)
+            else:
+                writes.extend((0xc827, 0xc83f, 0xc842, 0xc857, 0xc85a))
+            for entry in reads+writes:
+                # XRA A перед MVI A очищает CF; сравниваем результат и остальные регистры.
+                execute(b'\xaf'+prefix+b'\x55'+call(entry)+suffix)
+                assert memory[0x7ffa:0x8000] == bytes.fromhex('BC 9A 78 56 34 12')
+                assert memory[0x7ff9] == (0x3f if entry in reads else 0x55), hex(entry)
+                assert bool(memory[0x7ff8]&1) == (entry in reads), hex(entry)
 
         # Изменение последнего операнда здесь различает повторную установку
         # идентичных байтов и полное отсутствие записи при смене ABI.

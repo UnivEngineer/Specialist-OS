@@ -24,7 +24,7 @@ def verify_mem_profiles(m,page,BIN,b,k,ls,s,symbols):
    at=ls['MEM_FORWARD_RESTORE']+1-client_start
    expected[at:at+2]=actual[at:at+2]  # SP последнего прямого MOVE.
   if bank==0:
-   for address,body in overlays:
+   for address,body in (*overlays,*main_profile):
     if client_start<=address<client_start+len(expected):
      start=address-client_start
      expected[start:start+len(body)]=body
@@ -47,16 +47,13 @@ def verify_mem_profiles(m,page,BIN,b,k,ls,s,symbols):
  for address,length in variable:
   start=address-data_start
   expected[start:start+length]=actual[start:start+length]
- if 'mdDataForwardTemplate' in k:
-  offset=k['mdDataForwardTemplate']-k['DOS_CODE_START']
+ if 'mdDataMoveTemplate' in k:
+  offset=k['mdDataMoveTemplate']-k['DOS_CODE_START']
   length=k['bankMoveDataBytes']
   start=k['bankMoveDataEntry']-data_start
   expected[start:start+length]=(BIN/'DOS.sys').read_bytes()[offset:offset+length]
-  start=k['bankMoveDirectOperand']-data_start
-  expected[start:start+2]=k['bankMoveDataEntry'].to_bytes(2,'little')
-  for address in (ts['bankMoveHome']+1,s['moveDataOverlayReturn']+1):
-   start=address-data_start
-   expected[start:start+2]=actual[start:start+2]
+  start=ts['bankMoveHome']+1-data_start
+  expected[start:start+2]=actual[start:start+2]
  if warm and 'checkBootRam' in s:
   expected[s['BOOT_RAM_PROBE']-data_start]=0xA6
  elif warm and 'installDosProfile' in s:
@@ -72,7 +69,7 @@ p.add_argument('--bundle',type=Path,help='Frozen directory with bin/, System.bin
 p.add_argument('--runtime',type=Path,default=ROOT/'.local/monitor2-001');p.add_argument('--port',type=int,default=19781)
 a=p.parse_args();a.report.mkdir(parents=True,exist_ok=True)
 BIN=(a.bundle/'bin') if a.bundle else ROOT/'bin'
-FONT=(a.bundle/'FONT.PF') if a.bundle else ROOT/'assets/system-rom/fonts/6x8/KOI8.pf'
+FONT=(a.bundle/'FONT.PF') if a.bundle else ROOT/'assets/system-rom/fonts/6x8-KOI8.pf'
 h=runpy.run_path(str(ROOT/'scripts/emu80/benchmark-disks.py'));g=h['Matrix'].__init__.__globals__;g['RUNTIME']=a.runtime.resolve();g['OUT']=a.report.resolve()
 g['mcp_owner']=lambda:h['shell'](f'$p=Get-NetTCPConnection -State Listen -LocalPort {a.port} -ErrorAction SilentlyContinue; if($p){{$p[0].OwningProcess}};exit 0')
 x=h['Matrix']();m=x.m;m.url=f'http://127.0.0.1:{a.port}/mcp';s=h['symbols'](BIN/'bootstrap/BOOT.sym');b=h['symbols'](BIN/'BIOS.sym');k=h['symbols'](BIN/'banked/KERNEL.sym');n=h['symbols'](BIN/'NC.sym');ls=h['symbols'](BIN/'banked/LOCALBLOCK.sym');rows=[]
@@ -84,12 +81,20 @@ nc_page=0
 local=(BIN/'banked/LOCALBLOCK.bin').read_bytes()
 overlay_file=BIN/'BIOS.vectors.bin'
 overlays=tuple(runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['read_fixed_bios_vectors'](BIN)) if overlay_file.exists() else ()
+main_profile=tuple(runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['read_main_copy_profile'](BIN,b)) if 'MAIN_CLIENT_PATCH_BYTES' in b else ()
 def verify_overlays():
  if not overlays:return
  page(1)
  expected=overlay_file.read_bytes()
  assert m.read(b['DOS_BIOS_VECTORS_ADDR'],len(expected))==expected
+ if main_profile:
+  assert m.read(b['MAIN_PATCH_DOS'],b['DOS_MAIN_PROFILE_SIZE'])==b''.join(body for _,body in main_profile)
  page(0)
+ for address,body in main_profile:
+  actual=m.read(address,len(body))
+  # Эти два операнда меняет фиксированный экранный вызов в MAIN.
+  mutable={b[name]+offset for name in ('memFixedCallerSP','memFixedVector') for offset in (1,2)}
+  assert all(v==body[i] for i,v in enumerate(actual) if address+i not in mutable),hex(address)
  for address,body in overlays:
   assert m.read(address,len(body))==body,hex(address)
 def nc():
@@ -109,7 +114,7 @@ try:
  ramfos_sentinel=bytes((0xA5^i) for i in range(ramfos_range))
  for mode in ('cold','warm'):
   if ramfos_range:
-   m.write(b['MEM_BANK_CLIENT_START'],ramfos_sentinel)
+   page(2);m.write(b['MEM_BANK_CLIENT_START'],ramfos_sentinel);page(0)
   m.stop_at(s['stage'])
   m.call('emu_reset')
   m.until(s['stage'],40);ticks={}
@@ -129,11 +134,13 @@ try:
     page(0)
    if label=='bootDone':
     if ramfos_range:
-     assert m.read(b['MEM_BANK_CLIENT_START'],ramfos_range)==ramfos_sentinel
+     assert m.read(b['MEM_BANK_CLIENT_START'],ramfos_range)==(BIN/'BIOS.vectors.bin').read_bytes()[:ramfos_range]
+     page(2);assert m.read(b['MEM_BANK_CLIENT_START'],ramfos_range)==ramfos_sentinel;page(0)
     verify_overlays()
   linear=(FONT).read_bytes()
   font=bytes(linear[c*8+y] for y in range(8) for c in range(256))
-  assert m.read(b['FONT_ADDR'],len(font))==font
+  font_at=int.from_bytes(m.read(s['BOOT_FONT_RAM']+42,2),'little')
+  assert m.read(font_at,len(font))==font
   state=nc();ticks['nc']=state['cpu_ticks']
   ceiling=b.get('APP_MEMORY_END',0x8c00)
   if nc_page and 'memoryPublishedEnd' in k:
@@ -150,13 +157,14 @@ try:
   if mode=='cold' and 'checkBootRam' in s:m.write(s['BOOT_RAM_PROBE'],b'\xA6')
   page(0)
   # Следующий Reset обязан восстановить обе части внешнего шрифта.
-  m.write(b['FONT_ADDR'],b'\xA5');m.write(b['FONT_ADDR']+len(font)-1,b'\x5A')
+  m.write(font_at,b'\xA5');m.write(font_at+len(font)-1,b'\x5A')
   row=dict(mode=mode,ticks=ticks,biosMs=(ticks['biosLoaded']-ticks['stage'])/2000,dosAndProbeMs=(ticks['dosLoaded']-ticks['biosLoaded'])/2000,bootMs=(ticks['nc']-ticks['stage'])/2000,dosReloaded=mode=='cold');rows.append(row);print(row,flush=True);m.screenshot(a.report/(mode+'.png'))
  # Программные входы сохраняют BIOS; выбор оболочки принадлежит DOS.
  cli=h['symbols'](BIN/'CLI.sym')
  t=h['symbols'](BIN/'banked/TRANSPORT.sym')
- marker=b['biosVersion']+5;original=m.read(marker,1);m.write(marker,b'9')
- driver=m.read(b['SYSTEM_FLASH_ADDR'],16)
+ marker=b['biosLoadError'];original=m.read(marker,1);m.write(marker,b'9')
+ driver_address=m.main_system_driver(b)
+ driver=m.read(driver_address,16)
  for shell in ('NC','CLI'):
   if shell=='CLI':
    page(nc_page)
@@ -169,7 +177,7 @@ try:
    # Изолированная проверка ABI; возврат реального COM проверяет system-019.
    m.stop_at(target);start=m.call('cpu_state')['cpu_ticks']
    page(0)
-   for address,body in overlays:
+   for address,body in (*overlays,*main_profile):
     m.write(address,bytes(value^0xff for value in body))
    if std:m.write(0xFFFF,b'\0')
    m.call('regs_set',pc=entry,sp=0x8FDF)
@@ -179,7 +187,7 @@ try:
     assert m.read(0,32)==binary
    page(0)
    assert m.read(marker,1)==b'9','Software restart reloaded BIOS'
-   assert m.read(b['SYSTEM_FLASH_ADDR'],16)==driver
+   assert m.main_system_driver(b)==driver_address and m.read(driver_address,16)==driver
    verify_overlays()
    page(1);assert m.read(k['v_shell'],1)==bytes([shell=='CLI'])
    assert m.read(0xA800,17)==b'DOS survives warm'
@@ -193,13 +201,13 @@ try:
  # После аппаратного Reset штатный AUTOEXEC явно запускает NC.COM.
  # Архивные комплекты без банкового NC возвращаются в выбранную CLI.
  reset_shell='NC' if core else 'CLI'
- m.write(b['SYSTEM_FLASH_ADDR'],b'\x76')
+ m.write(driver_address,b'\x76')
  m.stop_at(nc_target if core else cli['cliPrompt']);m.call('emu_reset')
  if core:nc()
  else:
   m.until(cli['cliPrompt'],120,page=0)
   assert m.read(0,32)==(BIN/'CLI.i80').read_bytes()[:32]
- page(0);assert m.read(marker,1)==original and m.read(b['SYSTEM_FLASH_ADDR'],16)==driver
+ page(0);assert m.read(marker,1)==original and m.read(m.main_system_driver(b),16)==driver
  page(1);assert m.read(k['v_shell'],1)==bytes([reset_shell=='CLI'])
  assert m.read(0xA800,17)==b'DOS survives warm'
  page(2);assert m.read(0xE000,17)==b'RAM disk survives';page(0)

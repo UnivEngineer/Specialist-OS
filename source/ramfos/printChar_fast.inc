@@ -26,43 +26,9 @@ printCharAll:	ld hl, (v_cursorPos)
 
 ; ---------------------------------------------------------------------------
 
-printChar_int:	
-    IF NO_PRINTER == 0
-		; Если включен эхо режим на принтер
-		ld a, (v_printerEcho)
-		cp 0D2h
-		call z, doPrinterEcho
-    ENDIF
-		; hl - положение курсора в пикселях		
-		ld hl, (v_cursorPos)
-
-		; Служебные символы
-		ld a, c ; Символ		
-		cp 1Fh
-		jp z, clearScreen
-
-		; Если символ >0x1F, пропускаем проверки ниже
-		jp nc, fast
-
-		cp 18h
-		jp z, cursorRight
-		cp 8
-		jp z, cursorLeft
-		cp 19h
-		jp z, cursorUp
-		cp 1Ah
-		jp z, cursorDown
-		cp 0Ch
-		jp z, loc_CE4B
-		cp 0Ah
-		jp z, cursorCrLf
-		cp 1Bh
-		jp z, printChar_esc
-		cp 7
-		jp z, keySound
-		cp 0Dh
-		jp z, saveCursorPosX0
-				
+    DEFINE RF_CLEAR_SCREEN clearScreen
+    INCLUDE "console-dispatch.inc"
+    UNDEFINE RF_CLEAR_SCREEN
 fast:		 ; Если меньше 0x60, переходим к печати
 		cp 60h
 		jp c, printChar_0
@@ -264,44 +230,5 @@ drawCharDbl2:	inc b
 
 ; ---------------------------------------------------------------------------
 
-printChar_esc:	ld hl, printChar_esc1
-		jp setEscMode
-		
-; ---------------------------------------------------------------------------
-
-printChar_esc1:	 ; Обработка первого символа ESC-последовательности
-
-		; Если символ Y, перейти к обработке второго символа
-		ld a, c
-		cp 'Y'
-		ld hl, printChar_esc2
-		jp z, setEscMode
-
-		ld hl, (v_cursorPos)
-		call	printChar_0
-
-setEscMode0:	ld hl, printChar_int
-setEscMode:	ld (printChar_pol+1), hl
-		ret
-
-; ---------------------------------------------------------------------------
-
-printChar_esc2:	 ; Вычесть из буквы 20h
-		ld a, c
-		sub 20h
-		ld (v_escRow), a
-		ld hl, printChar_esc3
-		jp setEscMode
-
-; ---------------------------------------------------------------------------
-
-printChar_esc3:	 ; Вычесть из буквы 20h
-		ld a, c
-		sub 20h
-		ld l, a
-		ld a, (v_escRow)
-		ld h, a
-		call	setCursorPos
-		jp setEscMode0
-		
+    INCLUDE "console-esc.inc"
 v_inverse2:	DB 0

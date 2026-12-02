@@ -72,7 +72,7 @@ def main():
     m.call('bp_set', addr=0x8100, type='exec')
     image_path = args.runtime / 'specialist-os/flash-disk.bin'
     expected = bytes(range(256)) * 2
-    source = (ROOT / 'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes()
+    source = (ROOT / 'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
     names = [(b'COPYCHK TXT', expected), (b'NCCOPY  FNT', source)]
     if not args.verify_only:
         # Предыдущие секторные тесты могли оставить другой драйвер и активный H:.

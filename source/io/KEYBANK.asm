@@ -1,9 +1,20 @@
 ; MX keyboard. Only an edge, a due repeat, or a requested caret change enters MAIN.
     INCLUDE "../common/system.inc"
     INCLUDE "timer-hardware.inc"
-    INCLUDE "../../bin/banked/transport-imports.inc"
-    INCLUDE "../../bin/banked/key-imports.inc"
-    ORG IO_BANK_KEYS
+    INCLUDE "banked/transport-imports.inc"
+    INCLUDE "banked/key-imports.inc"
+    ORG BANK_MOVE_BACKWARD
+    INCLUDE "../mem/local-backward.inc"
+    ASSERT moveBytesBackward == BANK_MOVE_BACKWARD
+keyClickSettle:
+    ld a,16
+.wait:
+    dec a
+    jp nz,.wait            ; Дать ВИ53 принять новый отсчёт на фронте CLK2.
+    pop hl
+    ret
+    ASSERT $ <= IO_BANK_KEYS
+    DS IO_BANK_KEYS-$,0
     jp keyGet
     jp keyPoll
     jp keyRaw
@@ -116,11 +127,10 @@ keyPresent:
     ld (IO_KEYB_A),a
     ld a,(IO_KEYB_B)
     or 3
-    push af
-    xor a
-    ld (IO_KEYB_A),a
-    pop af
     cp 0FFh
+    push af
+    call keyMode82
+    pop af
     ret
 
 keyRaw:
@@ -154,18 +164,19 @@ keySample:
     call keyPresent
     jp z,keyReleased
     ld a,(hl)
-    cp 0FFh
+    inc a
     jp z,keyNew
     ; Test just the previously held physical switch. If it was replaced
     ; between two polls, dispatch the new press without waiting for repeat.
     push hl
-    ld de,IO_KEY_STATE.column
+    ld de,IO_KEY_STATE.column+1
     add hl,de
     ld a,(hl)
-    ld (IO_KEYB_A),a
-    inc hl
-    ld a,(hl)
     ld (IO_KEYB_C),a
+    dec hl
+    ld a,(hl)
+    ld (IO_KEYB_A),a         ; Тот же порядок выбора столбца, что и в сканере MAIN.
+    inc hl
     inc hl
     ld a,(IO_KEYB_B)
     and (hl)
@@ -289,6 +300,5 @@ keyClick:
     ld hl,IO_TIMER_CH2      ; reload mode 0, OUT2 goes low until terminal count
     ld (hl),KEY_CLICK_TICKS
     ld (hl),0
-    pop hl
-    ret
+    jp keyClickSettle
     INCLUDE "pit-tail.inc"

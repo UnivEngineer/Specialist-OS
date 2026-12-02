@@ -78,14 +78,15 @@ try:
         x.install('FlashSys');assert image.read_bytes()==before
         size(0,kib*1024,0)
         s=syms(ROOT/'bin/FlashSys.sym')
-        assert x.m.read(s['v_halfPage'],1)==bytes([128 if kib==128 else 0])
+        entry=x.m.main_system_driver(SYSTEM)
+        assert x.m.read(entry+s['v_halfPage']-s['Driver'],1)==bytes([128 if kib==128 else 0])
         info=x.func(SYSTEM['sysDiskDriver'],bc=0xFF00)['registers']['hl']['dec']
         assert x.m.read(info,48).split(b'\0')[1]==f'{kib}K mapped'.encode()
         check_sectors(0,image,[127,128,255,256,kib*4-1])
         rows.append(dict(driver='FlashSys',physicalKiB=kib,pageBytes=128 if kib==128 else 256,idDoesNotWrite=True,readWriteVerified=True,boundsRejected=True));save();print(rows[-1],flush=True)
     # /WE запрещён: software ID недоступен, старые драйверы/данные сохраняются.
     x.start('no-software-id',locked=True,disk_locked=True)
-    for name,drive,address in [('FlashSys',0,SYSTEM['SYSTEM_FLASH_ADDR']),('Flash',7,SYSTEM['DISK_DRIVER_ADDR']),('FlashFst',7,SYSTEM['DISK_DRIVER_ADDR'])]:
+    for name,drive,address in [('FlashSys',SYSTEM['SYSTEM_DRIVE'],x.m.main_system_driver(SYSTEM)),('Flash',7,SYSTEM['DISK_DRIVER_ADDR']),('FlashFst',7,SYSTEM['DISK_DRIVER_ADDR'])]:
         # H: без установленного драйвера не обязан монтироваться.
         x.select(0);old=x.m.read(x.ds['v_drives']+drive*2,2);resident=x.m.read(address,512)
         x.m.write(0,(ROOT/f'bin/{name}.i80').read_bytes());state=x.func(0)

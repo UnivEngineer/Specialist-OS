@@ -13,16 +13,19 @@ glyphCacheService:
     dec a
     jp nz,glyphCacheBad
     ld hl,(FONT_ENGINE_HEADER+8)
-    ld de,FONT_ENGINE_BASE
+    ex de,hl
+    ld hl,(fontImageOrigin)
     add hl,de
     ld (GLYPH_CACHE_START),hl
-    ld hl,GLYPH_CACHE_END
+    ld hl,(fontCacheCeiling)
     ld (GLYPH_CACHE_LIMIT),hl
     jp glyphCacheInvalidate
 glyphCacheFull:
-    ld hl,GLYPH_CACHE_END
+    ld hl,(fontCacheCeiling)
 glyphCacheSet:
-    ld de,GLYPH_CACHE_END
+    ex de,hl
+    ld hl,(fontCacheCeiling)
+    ex de,hl
     call cmp_hl_de
     jp c,glyphCacheBelowEnd
     jp nz,glyphCacheBad

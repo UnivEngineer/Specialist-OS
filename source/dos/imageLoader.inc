@@ -15,7 +15,9 @@ imageOpenModule:
 imageOpenKind:
     ld (relocAccepted),a
     ENDIF
-    call imageOpenHeader
+    call imageReadHeader
+    ret c
+    call imageValidateHeader
     ret c
 imageOpenLength:
     ld a,(v_imageHeader+29)
@@ -36,77 +38,55 @@ imageOpenLength:
     ENDIF
 imageBodyLength:
     ld hl,(v_tmpFileDescr+10)
-    jp imageLength
 imageLength:
     ld a,h
     or l
     jp z,imageError
     add hl,de
     jp c,imageError
-    push hl
+    ex de,hl
     ld hl,(v_tmpFileDescr+28)
-    ex de,hl
-    pop hl
     call cmp_hl_de
     jp nz,imageError
-    ld hl,(v_tmpFileDescr+6)
-    push hl
     ld hl,(v_tmpFileDescr+10)
     ex de,hl
-    pop hl
+    ld hl,(v_tmpFileDescr+6)
     add hl,de
     jp c,imageError
-    push hl
+    ld b,h
+    ld c,l
+    ex de,hl
     ld hl,(v_tmpFileDescr+8)
-    ex de,hl
-    pop hl
     call cmp_hl_de
-    jp c,imageError
-    jp z,imageError
+    jp nc,imageError
+    ex de,hl
     ld hl,(v_tmpFileDescr+6)
     ex de,hl
     call cmp_hl_de
     jp c,imageError
-    ; Reserve the entire declared interval, including workspace below load.
+    ; Рабочая память перед телом тоже входит в объявленный интервал.
     ld hl,(v_imageHeader+IMAGE_MEMORY_BEGIN)
-    push hl
-    ld hl,(v_tmpFileDescr+6)
-    ex de,hl
-    pop hl
-    call cmp_hl_de
-    jp c,imageBeginReady
-    jp nz,imageError
-imageBeginReady:
-    ld hl,(v_tmpFileDescr+6)
-    push hl
-    ld hl,(v_tmpFileDescr+10)
-    ex de,hl
-    pop hl
-    add hl,de
-    push hl
-    ld hl,(v_tmpFileDescr+IMAGE_BSS)
-    ex de,hl
-    pop hl
+    ld a,e
+    sub l
     ld a,d
-    and e
+    sbc a,h
+    jp c,imageError
+    ld hl,(v_tmpFileDescr+IMAGE_BSS)
+    ld a,h
+    and l
     inc a
+    ld d,b
+    ld e,c
     jp z,imageEndCheck
     add hl,de
     jp c,imageError
+    ex de,hl
 imageEndCheck:
-    push hl
     ld hl,(v_imageHeader+IMAGE_MEMORY_END)
-    ex de,hl
-    pop hl
     call cmp_hl_de
-    jp c,imageRequirements
-    jp nz,imageError
-imageRequirements:
+    jp c,imageError
     ex de,hl
-    push hl
     ld hl,(v_imageHeader+IMAGE_MIN_HEAP)
-    ex de,hl
-    pop hl
     add hl,de
     jp c,imageError
 imageResult:
@@ -119,13 +99,23 @@ imageResult:
     or a
     ret
     IFDEF BANKED_DOS_BUILD
-; CF=1 при ошибке чтения или проверки заголовка. При CF=0 значение A=0
-; обозначает нативный образ, A=1 передаёт запуск программы совместимости в RUN.
+;----------------------------------------------------------------------------
+; MXOS
+; Открыть COM/EXE и определить способ запуска.
+; вход: HL = дескриптор файла, диск и каталог уже выбраны.
+; выход: CF=1, A = ошибка; CF=0, A=0 для нативного образа с проверенным
+; заголовком, A=1 для v2, который должен проверить и загрузить RUN.
+; AF/BC/DE/HL рабочие, заголовок и курсор живут до следующего файлового запроса.
+;----------------------------------------------------------------------------
 imageClassify:
     ld a,1
     ld (relocAccepted),a
-    call imageOpenHeader
+    call imageReadHeader
     ret c
+imageClassifyReady:
+    ld a,(v_imageHeader+4)
+    cp 2
+    jp nz,imageNative
     ld a,(v_imageHeader+5)
     or a
     jp z,imageLegacy
@@ -135,33 +125,89 @@ imageClassify:
     cp IMAGE_MODE_STD
     jp nc,imageLegacy
 imageNative:
+    call imageValidateHeader
+    ret c
     xor a
     ret
 imageLegacy:
+    call imageCheckIdentity
+    ret c
+    ; Политика памяти, версия API и допустимые опции остаются контрактом DOS.
+    ; Сумму заголовка v2 проверит RUN перед исполнением совместимого тела.
+    call imageCommonHeader
+    ret c
     ld a,1
-    or a
     ret
 
-imageOpenExec:
-    call imageClassify
-    ret c
-    or a
+;----------------------------------------------------------------------------
+; MXOS
+; Продолжить открытый RUN поток, проверив префикс общим валидатором DOS.
+; вход: kdRegs.DE = FILE_EXEC_PREFIX в kdPage, выбран том имени программы.
+; выход: как imageClassify. Заголовок v3 дочитывается с позиции 32.
+;----------------------------------------------------------------------------
+imageClassifyOpen:
+    ld hl,(kdRegs+2)
+    ld de,v_imageHeader
+    ASSERT FILE_EXEC_PREFIX <= IMAGE_RELOC_HEADER
+    ld bc,FILE_EXEC_PREFIX
+    call kdFetch
+    jp c,imageError
+    ld a,(v_drive)
+    ld hl,v_imageHeader+FILE_EXEC_PREFIX.drive
+    cp (hl)
     jp nz,imageError
+    ld hl,v_imageHeader+FILE_EXEC_PREFIX.firstCluster
+    ld de,v_tmpFileDescr+FILE_DESCRIPTOR.firstCluster
+    ld bc,6
+    call moveBytesForward
+    ld hl,(v_tmpFileDescr+30)
+    ld a,h
+    or l
+    jp nz,imageError
+    inc a
+    ld (relocAccepted),a
+    ld hl,IMAGE_HEADER_SIZE
+    ld (v_streamOffset),hl
+    ld hl,(v_tmpFileDescr+26)
+    ex de,hl
+    call imageReadExtension
+    ret c
+    call imageCopyPrefix
+    jp imageClassifyReady
+
+; Завершить открытие проверенного нативного COM/EXE из v_curFileDescr.
+; Выход соответствует imageOpen, курсор тела сохраняется.
+imageOpenExecPrepared:
     ld a,(v_curFileDescr+FILE_DESCRIPTOR.ext)
+    push af
+    call imageOpenLength
+    jp nc,.font
+    pop bc
+    ret
+.font:
+    ld a,(v_imageHeader+IMAGE_OPTIONS)
+    and IMAGE_OPTION_FONT_FAST+IMAGE_OPTION_FONT_FREE
+    call nz,keFontPreference
+    pop af
     cp 'E'
-    jp nz,imageOpenLength
-    ld a,BIOS_PROFILE_QUERY
-    MXOS_CALL_REGS MXOS_BIOS_PROFILE
-    cp BIOS_PROFILE_MON2
-    ld hl,keLaunchText
-    jp nz,keAnnounce
-    ld hl,keLaunchMon2
-keAnnounce:
-    call mon2_printStringOld
-    jp imageOpenLength
+    ld a,0
+    ld (keMainReportFont),a
+    jp nz,.done
+    ld a,(v_tmpFileDescr+5)
+    cp IMAGE_FLAG_MAIN
+    ld a,1
+    jp nz,.announce
+    ld (keMainReportFont),a
+    inc a
+.announce:
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_LAUNCH_FONT
+.done:
+    or a
+    ret
     ENDIF
 
-imageOpenHeader:
+; HL = дескриптор; CF=0 означает, что прочитаны заголовок и курсор тела.
+imageReadHeader:
     call fileLoadInfo
     ret c
     ld hl,(v_tmpFileDescr+30)
@@ -174,10 +220,12 @@ imageOpenHeader:
     jp c,imageError
     call imageReadPrefix
     ret c
+imageCopyPrefix:
     ld de,v_tmpFileDescr
     ld bc,16
     call moveBytesForward
-    jp imageValidateHeader
+    or a
+    ret
 
 imageError:
     ld a,DOS_ERR_BAD_IMAGE
@@ -195,6 +243,7 @@ imageReadPrefix:
     call fatStream
     ret c
     IFDEF BANKED_DOS_BUILD
+imageReadExtension:
     ld a,(v_imageHeader+4)
     cp IMAGE_RELOC_VERSION
     jp nz,imagePrefixDone
@@ -286,10 +335,9 @@ imageCheckSum:
 ; v_imageHeader использует временный хвост dosModuleName (dosModule.inc).
 imageMagic:
     MXOS_IMAGE_SIGNATURE
-    DB 0
 
 ; Full header remains separate from the FAT descriptor and its stream cursor.
-imageValidateHeader:
+imageCheckIdentity:
     ld hl,v_imageHeader
     ld de,imageMagic
     ld b,4
@@ -310,6 +358,10 @@ imageMagicLoop:
     jp nz,imageError
 imageVersionReady:
     inc hl
+    ret
+imageValidateHeader:
+    call imageCheckIdentity
+    ret c
     ld a,(hl)
     cp IMAGE_FLAG_MAIN
     jp z,imageFlagsReady
@@ -317,7 +369,8 @@ imageVersionReady:
     jp nc,imageError
 imageFlagsReady:
     IFDEF BANKED_DOS_BUILD
-    ld a,(v_imageHeader+4)
+    dec hl
+    ld a,(hl)
     cp IMAGE_RELOC_VERSION
     jp nz,imageFixedHeader
     call relocCheckHeader
@@ -356,10 +409,13 @@ imageMemoryPolicyReady:
     jp nz,imageError
 imageApiReady:
     ld a,(v_imageHeader+IMAGE_OPTIONS)
-    cp 2
+    cp IMAGE_OPTION_FONT_FREE
+    jp z,.optionsReady
+    cp IMAGE_OPTION_REUSABLE
     jp z,imageError
-    cp 4
+    cp IMAGE_OPTION_FONT_FAST+1
     jp nc,imageError
+.optionsReady:
     ld a,(v_imageHeader+IMAGE_MODE)
     cp IMAGE_MODE_MXRF+1
     jp nc,imageError

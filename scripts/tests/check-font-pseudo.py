@@ -10,17 +10,17 @@ exec(compile(runner.read_text(encoding='utf-8').split('cases=')[0], str(runner),
 bios, run, base, word = [model[k] for k in ('bs', 'run', 'base', 'w')]
 
 variants = (
-    ('Cpm4', 4, '4x8/Cpm4.pf'),
-    ('Cpm4Compact', 4, '4x8/Cpm4.pf'),
-    ('Cpm4Fast', 4, '4x8/Cpm4.pf'),
-    ('Rotate', 6, '6x8/KOI8.pf'),
-    ('Packed6K', 6, '6x8/KOI8.pf'),
-    ('Fast12K', 6, '6x8/KOI8.pf'),
-    ('Compact', 6, '6x8/KOI8.pf'),
-    ('Fast8', 8, '8x8/Win8.pf'),
-    ('Graph8x4', 8, '8x8/Win8.pf'),
-    ('GraphP8K', 8, '8x8/Win8.pf'),
-    ('Graph14K', 8, '8x8/Win8.pf'),
+    ('Cpm4', 4, '4x8-KOI8.pf'),
+    ('Cpm4Compact', 4, '4x8-KOI8.pf'),
+    ('Cpm4Fast', 4, '4x8-KOI8.pf'),
+    ('Rotate', 6, '6x8-KOI8.pf'),
+    ('Packed6K', 6, '6x8-KOI8.pf'),
+    ('Fast12K', 6, '6x8-KOI8.pf'),
+    ('Compact', 6, '6x8-KOI8.pf'),
+    ('Fast8', 8, '8x8-KOI8.pf'),
+    ('Graph8x4', 8, '8x8-KOI8.pf'),
+    ('GraphP8K', 8, '8x8-KOI8.pf'),
+    ('Graph14K', 8, '8x8-KOI8.pf'),
 )
 font_dir = ROOT / 'bin/fonts'
 start = 0xD800
@@ -67,7 +67,7 @@ def seed(name):
     lower = 0x7000 - size if size else 0
     if size:
         m[lower:lower + size] = (font_dir / (name + '.pre')).read_bytes()
-    m, _, _ = run(m, bios['FONT_ENGINE_INIT'], de=lower)
+    m, _, _ = run(m, bios['FONT_ENGINE_BASE'], de=lower)
     return m
 
 

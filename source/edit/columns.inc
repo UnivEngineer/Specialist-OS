@@ -207,6 +207,11 @@ editorGoalDone:
 ; Return HL=logical text iterator, DE=buffer end, C=unused width, B destroyed.
 ; Skip whole tabs before the slice; expand only the visible part into spaces.
 editorPrepareRow:
+        LD B,A
+        LD A,(editorWrapResume)
+        OR A
+        JP NZ,editorWrapResumeRow
+        LD A,B
         PUSH HL
         LD E,A
         LD D,0
@@ -352,6 +357,9 @@ editorPrepareGlyphPhase:
         JP NZ,editorPrepareCopy
         JP editorPrepareDone
 editorPrepareDone:
+        LD A,(editorWrap)
+        OR A
+        CALL NZ,editorWrapSaveIterator
         LD A,(editorEncodingDigit)
         CP '7'
         CALL Z,editorRenderKoi7

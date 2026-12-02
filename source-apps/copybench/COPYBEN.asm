@@ -362,10 +362,13 @@ v_last:             DW 0
 directTicks:        DD 0
 blockTicks:         DD 0
 byteTicks:          DD 0
-oldWindow:          DS 32,0
-oldMainTail:        DS 192,0
-oldBankTail:        DS 192,0
     INCLUDE "text.inc"
-    INCLUDE "../../bin/COPYBEN.variants.inc"
+    INCLUDE "COPYBEN.variants.inc"
 programEnd:
-    ASSERT programEnd <= 02000h
+; Снимки заполняются перед первой подменой окна и хвостов страниц.
+oldWindow       = programEnd
+oldMainTail     = oldWindow+32
+oldBankTail     = oldMainTail+192
+otherTail       = oldBankTail+192
+IMAGE_BSS_SIZE  = otherTail+192-programEnd
+    ASSERT programEnd+IMAGE_BSS_SIZE <= 02000h

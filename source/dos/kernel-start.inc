@@ -20,19 +20,19 @@ dosBoot:
     ASSERT $ == DOS_FAST_ERROR_ENTRY
     jp kdLeafGetError
     ASSERT $ == DOS_BIOS_RECOVERY_IMAGE
-    INCBIN "../../bin/BIOS.recovery.bin"
+    INCBIN "BIOS.recovery.bin"
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Холодный запуск файлового ядра и выбор системного тома A:.
+; Холодный запуск файлового ядра и выбор загрузочного тома.
 ;
 ; вход:
 ;   Образ DOS загружен, транспорт и стек установлены. memoryRamFresh
-;   содержит признак состояния RAM-диска, переданный загрузчиком.
+;   содержит признак состояния RAM-диска. Bootstrap передал число банков и границу службы A:.
 ;
 ; выход:
-;   cf = 0: a = 0, выбран A:, v_dosModuleReady = 1, AUTOEXEC разрешён.
-;   cf = 1: a = ошибка подготовки драйверов или выбора A:.
+;   cf = 0: a = 0, выбран загрузочный том, v_dosModuleReady = 1, AUTOEXEC разрешён.
+;   cf = 1: a = ошибка подготовки драйверов или выбора загрузочного тома.
 ;   Начальное состояние памяти, модулей и кэша установлено заново.
 ;   bc, de, hl и прочие флаги не сохраняются.
 ;----------------------------------------------------------------------------
@@ -44,17 +44,28 @@ kernelCold:
     ld a,1
     ld (v_bootAutoexec),a
     xor a
+    ld (fontModeScope),a
+    ld (fontModeTier),a
     ld (fontConfigValid),a
     ld (fontConfigPending),a
     ld (fontConfigRestoring),a
+    ld a,(bankPageCount)
+    dec a
+    jp nz,.shellReady
+    ld hl,0
+    ld (residentShellKey),hl
+.shellReady:
     call memoryInit
     call moduleInit
     call registryBoot
     ret c
+    ld a,(kernelBootVolume)
+    add a,'A'
+    ld (v_cliPath),a
 kernelNoFlash:
     ld hl,kernelVersion
     call bankDosPrintString
-    ld a,BOOT_VOLUME
+    ld a,(kernelBootVolume)
     call fileChangeDrive
     ret c
     ld a,1
@@ -80,8 +91,21 @@ dosInitVariables:
     ld de,dosWorkStart
     ld bc,dosDefaultsEnd-dosWorkStart
     call moveBytesForward
+    ld hl,v_cliPath
+    ld bc,MAX_PATH
+    call cliZero
+    ld hl,dosInitialPath
+    ld de,v_cliPath
+    ld bc,7
+    call moveBytesForward
     ld hl,DOS_RESIDENT_WORK
     ld bc,dosResidentWorkEnd-DOS_RESIDENT_WORK
+    call cliZero
+    ld hl,dosFileState
+    ld bc,dosFileStateEnd-dosFileState
+    call cliZero
+    ld hl,dosStreamWork
+    ld bc,dosStreamEnd-dosStreamWork
     call cliZero
     ld hl,DOS_ARENA_WORK
     ld bc,dosArenaWorkEnd-DOS_ARENA_WORK

@@ -35,7 +35,7 @@ generate:
     inc hl
     inc hl
     push hl
-    ld hl,FONT_ENGINE_HEADER-FONT_ENGINE_BASE+7
+    ld hl,32+7
     add hl,de
     ld a,(hl)
     cp FONT_FORMAT_KOI7+3
@@ -47,7 +47,15 @@ generate:
     ld l,a
     ex de,hl
     ; Во второй половине каждой верхней страницы хранится исходный глиф.
-    ld bc,FONT_ADDR-FONT_ENGINE_BASE+128
+    push hl
+    ld bc,42
+    add hl,bc
+    ld c,(hl)
+    inc hl
+    ld b,(hl)
+    ld hl,128-FONT_ENGINE_BASE
+    add hl,bc
+    pop bc
     add hl,bc
     push hl
     MACRO BUILD_PAIR middle

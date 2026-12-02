@@ -68,13 +68,10 @@ cliDriveOnly:
     or a
     jp nz,cliContextChanged
     ld hl,(cliArgs)
-    ld a,(hl)
-    and 0DFh
-    sub 'A'
-    call fileChangeDrive
+    call directoryDrive
     ret c
     jp cliContextChanged
-    IFDEF MX_FLOPPY_BOOT
+    IFDEF BANKED_DOS_BUILD
 ; SYSROM C: публикует существующую службу BIOS в файловой системе MX.
 cliSysRom:
     call cliOnePath
@@ -725,7 +722,13 @@ cliTypePrint:
     or c
     jp nz,cliTypePrint
     jp cliTypeLoop
-; HL=остаток -> BC=min(256,остаток), остаток уменьшен.
+;----------------------------------------------------------------------------
+; MXOS
+; Разрешить путь команды и подставить ассоциацию для файлов данных.
+; вход: HL = строка команды, текущий диск и каталоги вызывающего.
+; выход: CF=0, HL = CMD_LINE, для банкового DOS C=1 при прямом COM/EXE.
+; При CF=1 A = ошибка; AF/BC/DE/HL рабочие. Диск и каталоги восстановлены.
+;----------------------------------------------------------------------------
 cliResolveExternal:
     call cliCopyLine
     ret c
@@ -766,6 +769,7 @@ cliTryExtension:
     ld bc,3
     call cliCopyBytes
     ld (cliExtPtr),hl
+cliTryFile:
     ld hl,cliRequest.source
     call fileLoadInfo
     jp nc,cliFoundExtension
@@ -774,12 +778,9 @@ cliTryExtension:
     jp nz,cliResolveFail
     jp cliTryExtension
 cliTryExplicit:
-    ld hl,cliRequest.source
-    call fileLoadInfo
-    jp nc,cliFoundExtension
-    ld a,(v_dosError)
-    cp DOS_ERR_NOT_FOUND
-    jp nz,cliResolveFail
+    ld hl,cliExtensionsEnd
+    ld (cliExtPtr),hl
+    jp cliTryFile
 cliSearchNextDirectory:
     call cliCanSearchSystem
     jp c,cliResolveNotFound
@@ -862,17 +863,14 @@ cliFoundCopy:
     call cliEmit
     ret c
     ld hl,cliRequest.source+8
+    ld c,3
+cliFoundAppendExt:
     ld a,(hl)
     call cliEmit
     ret c
     inc hl
-    ld a,(hl)
-    call cliEmit
-    ret c
-    inc hl
-    ld a,(hl)
-    call cliEmit
-    ret c
+    dec c
+    jp nz,cliFoundAppendExt
 cliFoundReady:
     xor a
     ld (de),a
@@ -886,22 +884,19 @@ cliResolveAssociation:
     ld de,aCom
     ld c,3
     call stricmp
-    jp z,cliCheckNativeImage
+    jp z,cliExecutable
     ld hl,cliRequest.source+8
     ld de,aExe
     ld c,3
     call stricmp
     jp nz,cliFindAssociation
-cliCheckNativeImage:
-    ld hl,cliRequest.source
+cliExecutable:
     IFDEF BANKED_DOS_BUILD
-    call imageClassify
-    jp c,cliResolveFail
-    or a
-    jp z,cliAssociationAbsent
-    ld hl,cliRunPath
-    jp cliPreparePrefix
+    call cliAssociationAbsent
+    ld c,1
+    ret
     ELSE
+    ld hl,cliRequest.source
     call imageOpen
     jp c,cliResolveFail
     ld a,(v_tmpFileDescr+5)
@@ -915,6 +910,16 @@ cliFindAssociation:
     call fileAssociation
     jp c,cliNoAssociation
 cliPreparePrefix:
+    call cliBuildPrefix
+    jp cliResolveFinish
+    IFDEF BANKED_DOS_BUILD
+; Собрать команду RUN из разрешённого пути и исходных аргументов CLI.
+; вход: cliPath1/cliTail действительны после cliResolveExternal.
+; выход: CF=0, HL = CMD_LINE; CF=1, A = ошибка. AF/BC/DE/HL рабочие.
+cliResolveRun:
+    ld hl,cliRunPath
+    ENDIF
+cliBuildPrefix:
     ld de,CMD_LINE
     ld b,MAX_PATH-1
 cliResolvePrefix:
@@ -944,6 +949,12 @@ cliNoAssociation:
 cliAssociationAbsent:
     ld de,CMD_LINE
     ld b,MAX_PATH-1
+    call cliResolvePath
+cliResolveFinish:
+    call cliFileDone
+    ld c,0
+    ld hl,CMD_LINE
+    ret
 cliResolvePath:
     ld hl,cliPath1
     call cliEmitString
@@ -953,9 +964,6 @@ cliResolvePath:
     ret c
     xor a
     ld (de),a
-    xor a
-    call cliFileDone
-    ret c
     ld hl,CMD_LINE
     ret
 cliResolveNotFound:
@@ -974,15 +982,13 @@ cliEmitString:
     inc hl
     jp cliEmitString
 cliEmit:
-    ld c,a
-    ld a,b
     or a
+    inc b
+    dec b
     jp z,blockArgument
-    ld a,c
     ld (de),a
     inc de
     dec b
-    or a
     ret
 
 ; Внутренние буферы модуля не принадлежат приложению; публичная проверка

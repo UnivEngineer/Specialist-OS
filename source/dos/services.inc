@@ -55,6 +55,7 @@ moduleLoad:
 moduleCall:
 moduleUnload:
 fileExecNative:
+fileExecOpen:
 residentService:
 enumService:
 fileopsService:

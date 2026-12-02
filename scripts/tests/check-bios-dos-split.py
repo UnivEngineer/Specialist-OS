@@ -8,7 +8,8 @@ S={k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(ROOT/'b
 W=lambda n:n.to_bytes(2,'little')
 base=bytearray(65536)
 runpy.run_path(str(Path(__file__).with_name('mem-image.py')))['install'](base,S,main=True)
-for name,start in [('DOS.native.sys',0x4000),('fonts/Rotate.i80',S['FONT_ENGINE_BASE'])]:
+for name,start in [('DOS.native.sys',0x4000),('bootstrap/CtrlMXOS.bin',S['ctrlArenaBase']),
+                   ('bootstrap/RomMMX.bin',S['systemDriverBase']),('fonts/Rotate.i80',S['FONT_ENGINE_BASE'])]:
  data=(ROOT/'bin'/name).read_bytes();base[start:start+len(data)]=data
 base[S['mon2_vars']:S['mon2_vars']+S['MON2_VARIABLES']]=(ROOT/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
 text_vars=(ROOT/'bin/BIOS.defaults.bin').read_bytes()[S['MON2_VARIABLES']:]

@@ -17,9 +17,13 @@ def load_at(source, stem, origin_symbol, base, kind="dll"):
     with TemporaryDirectory() as temp:
         raw = Path(temp) / 'body.bin'
         sym = Path(temp) / 'body.sym'
-        subprocess.run([ROOT / 'tasm/sjasmplus.exe', '--i8080', '-Wno-rdlow',
-                        f'-D{origin_symbol}={base}', f'--raw={raw}', f'--sym={sym}',
-                        source.name], cwd=source.parent, check=True, capture_output=True)
+        linker = runpy.run_path(str(ROOT / 'scripts/build/build-overlays.py'))
+        if stem in linker['OVERLAYS']:
+            linker['assemble_overlay'](stem, raw, [f'{origin_symbol}={base}'])
+        else:
+            subprocess.run([ROOT / 'tasm/sjasmplus.exe', '--i8080', f'--inc={ROOT / "bin"}', '-Wno-rdlow',
+                            f'-D{origin_symbol}={base}', f'--raw={raw}', f'--sym={sym}',
+                            source.name], cwd=source.parent, check=True, capture_output=True)
         assert body == raw.read_bytes()[:len(body)], (source, hex(base))
         symbols = {key: int(value, 16) for key, value in re.findall(
             r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)', sym.read_text('utf8'), re.M)}

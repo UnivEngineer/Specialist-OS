@@ -246,7 +246,7 @@ class Matrix:
                 self.m.tap('enter')
                 self.m.until(target,120,page=0)
             cli_command('FONT 6X8/ROTATE',cli['cliInput'])
-            assert self.m.read(0xD827,1)==b'\x00'
+            assert self.m.read(nc['FONT_ENGINE_HEADER']+7,1)==b'\x00'
             cli_command('C:/DOS/NC_MN.COM',nc['mainLoop'])
             assert self.m.read(0,4)==nc_binary.read_bytes()[:4]
         else:

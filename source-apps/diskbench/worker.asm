@@ -13,10 +13,11 @@ IMAGE_FLAGS = IMAGE_FLAG_MAIN
 IMAGE_MEMORY_POLICY = IMAGE_POLICY_MANAGED
 IMAGE_API           = 2
     ELSE
-    ORG DOS_BANK_DRIVER_ADDR
     IFDEF WORKER_DOS
+    ORG DOS_ARENA_START
 IMAGE_FLAGS = IMAGE_FLAG_DRIVER
     ELSE
+    ORG DOS_BANK_DRIVER_ADDR
 IMAGE_FLAGS = IMAGE_FLAG_BANK
     ENDIF
     ENDIF
@@ -61,7 +62,7 @@ workerEntry:
     ld a,(config+10)
     cp 2
     jp nc,chainInvalid
-    ld hl,buffer
+    ld h,high buffer
     ld l,a
     ld (dataBuffer),hl
     ld (bufferAddress),hl
@@ -69,17 +70,18 @@ workerEntry:
     MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
     ret c
     ld b,3
+    ld hl,0                     ; Нужна только ёмкость из регистров.
     MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret c
     ex de,hl
     ld (capacity),hl
     ld b,0FFh
+    ex de,hl                    ; DOS вернула HL=0, строки драйвера не нужны.
     MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret c
-    ld a,c
-    ld (caps),a
-    ld a,b
-    ld (technology),a
+    ld h,b
+    ld l,c
+    ld (caps),hl
     ld a,(config+5)
     ld (sectorPages),a
     ld hl,stats
@@ -1107,15 +1109,9 @@ v_elapsed:          DD 0
 v_setup:            DD 0
 v_last:             DW 0
 fileStats:          DW stats+20
-    IFDEF WORKER_BANK
-stats:              DS BENCH_MAIN_STATS_SIZE,0
-    ENDIF
 descriptor:         DB "DISKBEN TMP",0
     DS 20,0
     ASSERT $-descriptor == FILE_DESCRIPTOR
-    IFDEF WORKER_BANK
-sectors: DS 24*4*2,0
-    ENDIF
     IFDEF WORKER_MAIN
 txtPass:            DB 10,"MAIN: Pass ",0
 txtScreenBuffer:    DB 10,"HIGH USES SCREEN BUFFER",10,0
@@ -1126,7 +1122,9 @@ txtPass: DB 10,"DOS:  Pass ",0
 txtPass: DB 10,"BANK: Pass ",0
     ENDIF
     ENDIF
-    ALIGN 256
+    IFNDEF WORKER_BANK
+    ALIGN 256                   ; База буфера DOS и верхняя граница MAIN.
+    ENDIF
 ; RAW использует один сектор в начале рабочего буфера.
 workerCodeEnd:
     IFDEF WORKER_MAIN
@@ -1154,6 +1152,11 @@ BUFFER_SECTORS = 24*4
 ; EXEC-банк целиком принадлежит DLL; нижняя область свободна от её тела.
 buffer = 02000h
     ASSERT buffer+BUFFER_SECTORS*256+1 <= DOS_BANK_DRIVER_ADDR
+; Рабочие области заполняют clearStats и сбор списка LBA.
+stats          = workerCodeEnd
+sectors        = stats+BENCH_MAIN_STATS_SIZE
+IMAGE_BSS_SIZE = BENCH_MAIN_STATS_SIZE+2*BUFFER_SECTORS
+IMAGE_MEM_END  = workerCodeEnd+IMAGE_BSS_SIZE
     ENDIF
     ENDIF
     IFDEF WORKER_MAIN
@@ -1165,7 +1168,7 @@ IMAGE_MEM_END = workerCodeEnd
     IFDEF WORKER_DOS
 workerEnd = IMAGE_MEM_END
     ELSE
-workerEnd = $
+workerEnd = IMAGE_MEM_END
     ENDIF
     ENDIF
     IFDEF WORKER_MAIN

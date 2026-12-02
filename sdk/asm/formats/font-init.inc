@@ -15,6 +15,9 @@ FONT_INIT_END      = 05800h
 FONT_IMPORT_ADDR   = 04000h
 FONT_INIT_IMPORT   = 0
 FONT_INIT_GENERATE = 1
+FONT_INIT_RESIDENT = 2      ; Init6/InitA: engine указывает на установленное тело, растр берётся по абсолютному адресу из FNT1.
+
+FONT_INIT_RESIDENT_IMPORT = 3 ; Init6/InitA: flat в MAIN, запись по физическому адресу растра.
 
     STRUCT FONT_INIT_REQUEST
 engine DW 0     ; Staged engine BODY, not its native executable header.

@@ -18,7 +18,7 @@ def main():
     call=lambda name:b'\xcd'+word(sym[name])
     base=bytearray(65536)
     data=(ROOT/'bin/FONTLAB.i80').read_bytes();base[:len(data)]=data
-    data=(ROOT/'bin/BIOS.sys').read_bytes();base[0xc000:0xc000+len(data)]=data
+    data=(ROOT/'bin/BIOS.boot.bin').read_bytes();base[0xc000:0xc000+len(data)]=data
     checks=0
     def run(text, options=(7,7,3,63,0,0,0), bad=False, null=False, engines=7):
         nonlocal checks

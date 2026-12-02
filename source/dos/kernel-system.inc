@@ -22,6 +22,8 @@ dosRawIO:
     UNDEFINE DWC_NO_ERROR_FLAG
     ENDMODULE
 krRaw:
+    ld hl,(kdRegs)
+    ld (kdClientObject),hl
     ld a,(kdRegs+5)
     ld (krOperation),a
     cp RAW_OP_PREPARE
@@ -38,8 +40,6 @@ krRaw:
     cp 2
     jp nc,kdBad
 krRawBuffer:
-    ld hl,(kdRegs)
-    ld (kdClientObject),hl
     call krBlockSize
     call kiRange
     jp c,kdBad
@@ -138,28 +138,27 @@ krFlush:
     call kdCapture
     jp kdFinish
 krSize:
-    ld b,3
-    call j_diskDriver
+    call registrySize
     call kdCapture
     ld hl,v_diskInfo
     ld bc,DISK_INFO
-    ld de,MAIN_DISK_INFO
     jp krStoreInfo
 krInfo:
-    ld b,0FFh
-    call j_diskDriver
+    call registryInfo
     call kdCapture
     ld hl,(kdRegs)
     ld bc,64
-    ld de,MAIN_DRIVER_INFO
 krStoreInfo:
-    ; Стабильная копия до следующего RAW_IO; окно ROM-моста её не затирает.
-    push de
+    ; Адрес буфера задаёт клиент. При нуле достаточно регистрового ответа.
+    ex de,hl
+    ld hl,(kdClientObject)
+    ld a,h
+    or l
+    jp z,kdRestorePointer
+    ex de,hl
     call kdStore
-    pop hl
     jp c,kdBad
-    ld (kdRegs),hl
-    jp kdFinish
+    jp kdRestorePointer
 
 ;----------------------------------------------------------------------------
 ; MXOS

@@ -42,6 +42,9 @@ biosRecoveryFlag:
     inc de
     dec b
     jp nz,.highVector
+    DEFINE MAIN_PATCH_READ BANK_WINDOW
+    INCLUDE "../common/main-copy-profile.inc"
+    UNDEFINE MAIN_PATCH_READ
     call sysInstall
     ld a,2
     call glyphCacheService
@@ -56,7 +59,8 @@ biosRecoveryFlag:
     ld (bankServiceSP),hl
 biosBankReturnFinish:
     ld a,BIOS_PROFILE_DEFAULT
-    call biosSetProfile
+    call biosApplyProfile
+    call biosClearReturnScreen
     pop af
     or a
     call nz,biosMemWarning
@@ -65,27 +69,6 @@ biosBankReturnFinish:
     jp c,biosLoadHalt
     call bios_reset_sound
     jp biosBootShellReady
-biosResetDosContext:
-    DB 0
-    DW biosEmptyDosContext
-    DB 1
-    DW bankOwner
-    DW 5
-biosEmptyDosContext:
-    DB 0,0,0
-    DW DOS_BANK_STACK_TOP
-    ASSERT bankHome == bankOwner+1
-    ASSERT bankDepth == bankOwner+2
-    ASSERT bankServiceSP == bankOwner+3
-
-; Вход после восстановления локальных контекстов. Выход: AF/BC/HL разрушены.
-biosMemWarning:
-    ld hl,biosMemWarningText
-    call printString
-    jp getch
-biosMemWarningText:
-    DB 0Ah,"STD I/O IN MX. KEY?",0Ah,0
-
 ; HL=общий адрес main/DOS, DE=длина>0. Никаких стековых команд в банке DOS.
 biosRecoverRange:
     call BANK_WINDOW

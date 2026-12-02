@@ -2,7 +2,7 @@
 ; FONT.PF: линейные глифы 256x8, шесть бит выровнены вправо.
 ; Фаза X mod 8 = 2 читает шрифт напрямую, без кеша и генерации.
     IFNDEF FONT_ENGINE_DLL
-    INCLUDE "../../../bin/FONTBEN.renderer.entries.inc"
+    INCLUDE "FONTBEN.renderer.entries.inc"
     ENDIF
 
 ; C=код; все регистры/флаги сохранены, координаты как у SHIFT MODE=1.

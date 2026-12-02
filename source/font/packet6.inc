@@ -9,6 +9,18 @@
 ; после каждой четвёрки DE продвигается на три столбца до правого края.
 ; При раннем выходе внешний RawLim вычитает реальный сдвиг HL, не квоту.
 tryGroup:
+    IFDEF FONT_TALL
+    ld a,(mon2_vars.cursorY)
+    cp 7
+    jp z,.top
+    inc a
+    jp nz,tryGroupBody
+    jp tallEdgeGroup
+.top:
+    ld a,255
+    jp tallEdgeGroup
+tryGroupBody:
+    ENDIF
     ld (text),hl
     ld hl,scan
     ld (scanRoute+1),hl
@@ -31,6 +43,13 @@ checkEsc:
     ld a,(bios_upper.escMode)
     inc a
     jp nz,emptyGroup
+    IFDEF FONT_TALL
+    ld a,(bios_upper.koi7)
+    or a
+    jp z,stateReady
+    ld hl,scanKoiText
+    ld (scanRoute+1),hl
+    ENDIF
 stateReady:
     ld hl,(mon2_vars.cursorY)
     ld a,h
@@ -39,6 +58,16 @@ stateReady:
     ld a,l
     cp 7
     jp c,emptyGroup
+    IFDEF FONT_ROTATE_SHARED
+    ld a,(mon2_vars.inverse)
+    or a
+    ld a,0
+    jp z,previousPolarity
+    ld a,02Fh                    ; CMA на 8080.
+previousPolarity:
+    cp 0
+    call nz,patchPolarity
+    ELSE
     ld hl,groupNormalDown
     ld de,groupInverseDown
 selectInverse:
@@ -50,6 +79,7 @@ selectInverse:
     ex de,hl
 routeReady:
     ld (route+1),hl
+    ENDIF
     ld hl,(mon2_vars.cursorY)
     ld a,h
     cp 181
@@ -89,10 +119,12 @@ routeReady:
 endReady:
     ld (normalDownLimit+1),a
     ld (normalUpLimit+1),a
+    IFNDEF FONT_ROTATE_SHARED
     ld (inverseDownLimit+1),a
     ld (inverseUpLimit+1),a
+    ENDIF
     ld a,l
-    sub 7
+    sub FONT_TOP_OFFSET
     ld e,a
 route: jp groupNormalDown
 scanGroup:
@@ -157,6 +189,29 @@ scanLow:
 scanDone:
     ld (text),hl
     ret
+    IFDEF FONT_TALL
+; Для текстового входа KOI7 старшие E0h–FEh — алиасы 60h–7Eh.
+; RAW проходит через обычный сканер и использует физический код.
+scanKoiText:
+    ld bc,codes
+.byte:
+    ld a,(hl)
+    cp 20h
+    jp c,abortScan
+    inc a
+    cp 0E1h
+    dec a                     ; Сохранить CF: FFh вернулся через 00h.
+    jp c,.put
+    and 7Fh
+.put:
+    ld (bc),a
+    inc bc
+    inc hl
+    ld a,c
+    cp low (codes+4)
+    jp nz,.byte
+    jp scanDone
+    ENDIF
 abortScan:
     pop hl
     jp noGroup

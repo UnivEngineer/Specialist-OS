@@ -17,13 +17,13 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     sym = lambda name: {k: int(v, 16) for k, v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)', (ROOT / 'bin' / f'{name}.sym').read_text(), re.M)}
     s, io = sym('FONTCOM'), sym('IO')
-    font = (ROOT / 'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes()
+    font = (ROOT / 'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
     packed = (ROOT / 'bin/FONTKOI.packed.bin').read_bytes()
     packed = bytearray(packed)
     for c in range(256):
         struct.pack_into('<H', packed, 32 + c * 2, struct.unpack_from('<H', packed, 32 + c * 2)[0] + 0x4b90)
     base = bytearray((i * 37 + (i >> 8) * 13) & 255 for i in range(65536))
-    for name, address in [('FONTCOM.i80', 0), ('BIOS.sys', 0xc000), ('IO.main.bin', 0xf000)]:
+    for name, address in [('FONTCOM.i80', 0), ('BIOS.boot.bin', 0xc000), ('IO.main.bin', 0xf000)]:
         data = (ROOT / 'bin' / name).read_bytes()
         base[address:address + len(data)] = data
     # В COM фаза 4 на старте занята парсером; entry восстанавливает её до тестов.

@@ -12,12 +12,12 @@ from dos_state import initialize_dos_state
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/images'))
-from executable import HIGH8, WORD16, Image, checksum, encode, relocated_body
+from executable import HIGH8, WORD16, Image, checksum, decode, encode, relocated_body
 
 TICKS = Path('D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe')
 FILE = 0xD000
-FIXTURE = 0xE000
-STOP = 0xE400
+FIXTURE = 0xE500
+STOP = 0xE600
 STACK = 0xE700
 
 
@@ -83,6 +83,7 @@ copy:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--kernel', type=Path, default=ROOT / 'bin/banked/KERNEL.bin')
+    parser.add_argument('--dll', type=Path, help='Дополнительный образ для гостевого загрузчика v3')
     args = parser.parse_args()
     s = symbols(args.kernel.with_suffix('.sym'))
     initial = bytearray(65536)
@@ -111,7 +112,8 @@ def main():
             first = base + model.load
             arena = s['DOS_ARENA_START']
             end = s['DOS_BANK_MODULE_END']
-            memory[arena:end + 1] = b'\x5a' * (end + 1 - arena)
+            # По исключающей границе начинаются рабочие поля самого загрузчика.
+            memory[arena:end] = b'\x5a' * (end - arena)
             seed, output = directory / 'seed.bin', directory / 'out.bin'
             seed.write_bytes(memory)
             routine = labels['fixedOnly' if fixed else 'load']
@@ -122,7 +124,7 @@ def main():
             assert actual[65542:65546] == word(STOP) + word(STACK), (name, 'PC/SP')
             assert bool(actual[65536] & 1) == error, (name, actual[65536:65542].hex())
             assert actual[arena:first] == memory[arena:first], (name, 'до тела')
-            assert actual[first + len(model.data):end + 1] == memory[first + len(model.data):end + 1], (name, 'после тела')
+            assert actual[first + len(model.data):end] == memory[first + len(model.data):end], (name, 'после тела')
             if error:
                 assert actual[65537] == s['DOS_ERR_BAD_IMAGE'], (name, 'код ошибки')
             else:
@@ -134,6 +136,10 @@ def main():
         empty = replace(image, relocations=())
         for name, model in [('WORD16', image), ('HIGH8', high), ('Пустая таблица', empty)]:
             run(name, encode(model, 'dll'), model)
+        if args.dll:
+            packed = args.dll.read_bytes()
+            assert FILE + len(packed) <= FIXTURE, 'Образ перекрывает тестовую программу'
+            run(args.dll.name, packed, decode(packed, 'dll'))
         fixed_image = Image(data, load=0xa120, entry=0xa141, flags=1, bss=17)
         run('Обычное чтение v2', encode(fixed_image, 'com'), fixed_image, fixed=True)
         run('Модуль v2', encode(fixed_image, 'dll'), fixed_image)

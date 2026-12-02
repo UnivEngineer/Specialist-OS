@@ -131,5 +131,5 @@ batch:
     ret
 shiftPairs: DB 0
 masks: DB 0FCh,0,03Fh,0,00Fh,0C0h,003h,0F0h
-font: INCBIN "../../assets/system-rom/fonts/6x8/KOI8.pf"
+font: INCBIN "../../assets/system-rom/fonts/6x8-KOI8.pf"
 

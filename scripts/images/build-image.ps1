@@ -34,6 +34,11 @@ if ($Target -eq 'MxRamfos32') {
 }
 $assetDirectory = Join-Path $repositoryRoot "assets"
 $imageDirectory = Join-Path $repositoryRoot "images"
+if ($Target -eq 'MxRom32' -and -not $Prebuilt -and -not $RunBuild) {
+    $packFlags = if ($Force) { @('--force') } else { @() }
+    & python -X utf8 (Join-Path $repositoryRoot 'scripts/build/build-mx-monitors.py') @packFlags
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+}
 $sectorSize = 256
 $sectorsPerCluster = 1
 $mxFloppy = $Target -eq 'MxFloppy'
@@ -140,8 +145,18 @@ function Get-Manifest {
             continue
         }
         $fields = @($entry -split '\s+')
+        $explicitMode = $null
+        if ($fields.Count -ge 3 -and $fields[-1] -match '^MODE=(.*)$') {
+            $explicitMode = $Matches[1].ToUpperInvariant()
+            if ($fields[0] -like '*.rks') {
+                if ($explicitMode -ne 'STD') { throw "RKS requires MODE=STD at ${Path}:${lineNumber}; use EXE for another mode" }
+            } elseif ($fields[0] -notlike '*.exe' -or $explicitMode -notmatch '^(AUTO|MXOS|MX|MXRF|STD|MON(:.+)?|RF|NATIVE)$') {
+                throw "Invalid EXE mode at ${Path}:${lineNumber}: $($fields[-1])"
+            }
+            $fields = @($fields[0..($fields.Count - 2)])
+        }
         if ($fields.Count -lt 2 -or $fields.Count -gt 4) {
-            throw "Invalid manifest entry at ${Path}:${lineNumber}: expected ImageName Source [LoadAddress [Attributes]]"
+            throw "Invalid manifest entry at ${Path}:${lineNumber}: expected ImageName Source [LoadAddress [Attributes]] [MODE=value]"
         }
         $source = $fields[1]
         if ($source -eq "{AUTOEXEC}") {
@@ -162,7 +177,7 @@ function Get-Manifest {
                 default { throw "Invalid attributes at ${Path}:${lineNumber}: use R, S or RS" }
             }
         }
-        [pscustomobject]@{ ImageName = $fields[0]; Source = $source; LoadAddress = $address; Format = $format; Attributes = $attributes; Location = "${Path}:${lineNumber}" }
+        [pscustomobject]@{ ImageName = $fields[0]; Source = $source; LoadAddress = $address; Format = $format; Attributes = $attributes; Mode = $explicitMode; Location = "${Path}:${lineNumber}" }
     }
     if ($null -eq $volumeLabel) {
         throw "Missing @label in manifest: $Path"
@@ -200,7 +215,7 @@ switch ($Target) {
         # Физические позиции BOOT/BIOS/DOS задаются отдельными проверками ниже.
         if ($BootFont) { $manifestData.BootFont = $BootFont.Replace('\', '/') }
         if (-not $manifestData.BootFont) { throw 'System manifest requires @bootfont path/to/engine.fnt' }
-        $early = @('DOS/BOOT.SYS','DOS/BIOS.SYS','DOS/IO.SYS','DOS/MEM.SYS','DOS/DOS.SYS',$manifestData.BootFont,'DOS/FORMAT.COM','AUTOEXEC.BAT','DOS/NC.COM')
+        $early = @('DOS/BOOT.SYS','DOS/BIOS.SYS','DOS/IO.SYS','DOS/MEM.SYS','DOS/DOS.SYS','FONTS/6x8/Default.fnt','DOS/FORMAT.COM','AUTOEXEC.BAT','DOS/NC.COM')
         foreach ($name in $early) {
             if (@($allEntries | Where-Object { $_.ImageName -eq $name }).Count -ne 1) { throw "System boot requires exactly one $name" }
         }
@@ -222,7 +237,7 @@ switch ($Target) {
         # Стабильный порядок загрузочных файлов; первая страница обязательна лишь для DOS.
         if ($BootFont) { $manifestData.BootFont = $BootFont.Replace('\', '/') }
         if (-not $manifestData.BootFont) { throw 'System manifest requires @bootfont path/to/engine.fnt' }
-        $early = @('DOS/BOOT.SYS','DOS/BIOS.SYS','DOS/IO.SYS','DOS/MEM.SYS','DOS/DOS.SYS',$manifestData.BootFont,'DOS/FORMAT.COM','AUTOEXEC.BAT','DOS/NC.COM')
+        $early = @('DOS/BOOT.SYS','DOS/BIOS.SYS','DOS/IO.SYS','DOS/MEM.SYS','DOS/DOS.SYS','FONTS/6x8/Default.fnt','DOS/FORMAT.COM','AUTOEXEC.BAT','DOS/NC.COM')
         foreach ($name in $early) {
             if (@($allEntries | Where-Object { $_.ImageName -eq $name }).Count -ne 1) { throw "System boot requires exactly one $name" }
         }
@@ -256,7 +271,10 @@ switch ($Target) {
     }
     "Games2M" {
         $manifestPath = Join-Path $assetDirectory "H-Flash-2M-Games.txt"
-        if ($ManifestFile) { $manifestPath = (Resolve-Path -LiteralPath $ManifestFile).Path }
+        if ($ManifestFile) {
+            $manifestPath = (Resolve-Path -LiteralPath $ManifestFile).Path
+            $nestedTarget = [IO.Path]::GetFileNameWithoutExtension($manifestPath)
+        }
         $manifestData = Get-Manifest $manifestPath
         $manifest = @($manifestData.Entries)
         $bootPath = Join-Path $repositoryRoot "assets\system-rom\boot-flash.bin"
@@ -275,14 +293,15 @@ switch ($Target) {
         $makeBootDisk = $false
     }
     { $mxRom } {
-        $manifestPath = Join-Path $assetDirectory 'C-ROM-32k-MX-System.txt'
+        $romSizeKB = if ($Target -eq 'MxRom48') { 48 } else { 32 }
+        $manifestPath = Join-Path $assetDirectory "C-ROM-${romSizeKB}k-MX-System.txt"
         $manifestData = Get-Manifest $manifestPath
         $manifest = @($manifestData.Entries)
-        $volumeSize = if ($Target -eq 'MxRom48') { 48KB } else { 32KB }
+        $volumeSize = $romSizeKB * 1KB
         $maxFiles = 16
         $imageFormat = 'Raw'
         $bootPath = Join-Path $repositoryRoot 'bin/mx/rom-sector.bin'
-        $romName = [IO.Path]::GetFileNameWithoutExtension($manifestPath).Replace('-32k-', ('-{0}k-' -f ($volumeSize / 1KB)))
+        $romName = [IO.Path]::GetFileNameWithoutExtension($manifestPath)
         $outputPath = Join-Path $imageDirectory "$romName.bin"
         $makeBootDisk = $false
     }
@@ -308,7 +327,7 @@ switch ($Target) {
 
 $volumeLabel = $manifestData.VolumeLabel
 $gameExeEntries = @($manifest | Where-Object {
-    $_.Source -match '^games[/\\]' -and $_.ImageName -match '\.exe$'
+    -not $_.Mode -and $_.Source -match '^games[/\\]' -and $_.ImageName -match '\.exe$'
 })
 $gameCatalogPath = Join-Path $assetDirectory 'games/catalog.csv'
 
@@ -322,7 +341,14 @@ if ($stagedBoot) {
     $fontEntries = @($manifest | Where-Object { $_.ImageName -eq $bootFontName })
     if ($fontEntries.Count -ne 1) { throw "Bootstrap requires exactly one $bootFontName" }
     $fontSource = Join-Path $assetDirectory $fontEntries[0].Source
-    $fixedBootFiles[$bootFontName] = 0x4800
+    $bootSnapshot = $fontEntries[0]
+    if ($bootFontName -ne 'FONTS/6x8/Default.fnt') {
+        $bootSnapshot = $fontEntries[0].PSObject.Copy()
+        $bootSnapshot.ImageName = 'DOS/BootFont.fnt'
+        $bootSnapshot.Source = '../bin/bootstrap/BootFont.fnt'
+        $manifest = @($bootSnapshot) + $manifest
+    }
+    $fixedBootFiles[$bootSnapshot.ImageName] = 0x4800
     $bootstrapArgs = @('--font-body', $fontSource, '--font-name', [IO.Path]::GetFileNameWithoutExtension($bootFontName))
     if ($BootstrapProbe) { $bootstrapArgs += '--probe' }
     if (-not $RunBuild -and -not $Prebuilt) {
@@ -495,7 +521,9 @@ try {
 
         $baseName = [IO.Path]::GetFileNameWithoutExtension($sourceName)
         $loadAddress = Get-LoadAddress $manifestEntry.LoadAddress
-        if ($extension -eq 'exe' -and $manifestEntry.Source -match '^games[/\\]') {
+        if ($extension -eq 'exe' -and $manifestEntry.Mode) {
+            $storedBytes = Convert-ExecutableFile $sourcePath $extension $loadAddress -GameMode $manifestEntry.Mode
+        } elseif ($extension -eq 'exe' -and $manifestEntry.Source -match '^games[/\\]') {
             $game = $games[$manifestEntry.Source.Replace('\', '/')]
             $gameMode = $game.RunMode
             if ($gameMode -notin @('AUTO','MX','STD','MON','RF','MXRF','NATIVE')) {
@@ -528,14 +556,14 @@ try {
         $fileCount++
 
         if ($stagedBoot -and $fixedBootFiles.ContainsKey($sourceName)) {
-            if ($sourceName -eq $bootFontName) {
+            if ($sourceName -eq $bootSnapshot.ImageName) {
                 if ((Get-ImageHash $storedBytes 32) -ne $bootSet.fontHash) { throw "Boot font does not match $bootSetPath" }
             } elseif ((Get-ImageHash $storedBytes) -ne $bootSet.files.$sourceName) { throw "$sourceName does not match $bootSetPath" }
             $fixedAddress = $fixedBootFiles[$sourceName]
             $limit = switch ($sourceName) { 'DOS/BOOT.SYS' { 0x3000 }; 'DOS/BIOS.SYS' { 0x4800 }; 'DOS/IO.SYS' { 0x7000 }; 'DOS/MEM.SYS' { 0x8000 }; 'DOS/DOS.SYS' { 0x18000 } }
-            if ($sourceName -eq $bootFontName) { $limit = 0x6000 }
+            if ($sourceName -eq $bootSnapshot.ImageName) { $limit = 0x6000 }
             if ($fixedAddress -lt $dataStartSector * $sectorSize -or $fixedAddress + $originalSize -gt $limit) { throw "Fixed bootstrap slot overflow: $sourceName" }
-            if ($sourceName -eq $bootFontName -and $loadAddress -ne 0xD800) { throw 'Boot font must load at D800h' }
+            if ($sourceName -eq $bootSnapshot.ImageName -and $loadAddress -ne 0xD800) { throw 'Boot font must load at D800h' }
             if ($sourceName -eq 'DOS/IO.SYS' -and $loadAddress -ne 0xF000) { throw 'Invalid IO load range' }
             if ($sourceName -eq 'DOS/BIOS.SYS' -and ($loadAddress -ne 0xC000 -or $loadAddress+$originalSize -gt 0xF000)) { throw 'Invalid BIOS load range' }
             if ($sourceName -eq 'DOS/DOS.SYS') {

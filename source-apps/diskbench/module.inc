@@ -446,7 +446,6 @@ bank_module_error:
 
     DEFINE FILE_IO_HANDLE_ONLY
     INCLUDE "../../sdk/asm/lib/file-io.inc"
-    DEFINE DOS_ERRORS_DRIVE BOOT_VOLUME_LETTER
     INCLUDE "../../sdk/asm/lib/errors.inc"
     ELSE
 bank_module_error:

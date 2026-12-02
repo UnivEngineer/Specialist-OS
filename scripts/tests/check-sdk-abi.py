@@ -94,6 +94,7 @@ assert s["MODULE_TARGET_MAIN"]==0 and s["MODULE_TARGET_BANK"]==1
 assert "#define MXOS_MODULE_MAIN 0" in header and "#define MXOS_MODULE_BANK 1" in header
 
 assert s["MXOS_DOS_FILE_EXEC_NATIVE"]==0x229
+assert s["MXOS_DOS_FILE_EXEC_OPEN"] == 0x230
 for name,value in dict(DRIVER=1,BANK=2,MAIN=4).items():
  assert s["IMAGE_FLAG_"+name]==value
  assert f"#define MXOS_IMAGE_FLAG_{name} 0x{value:02X}" in header
@@ -134,7 +135,8 @@ assert s['IMAGE_HEADER_SIZE']==32 and s['MODULE_RECORD_SIZE']==16
 assert '#define MXOS_IMAGE_HEADER_SIZE 32' in header
 assert s['MXOS_DOS_FONT_CONFIG']==0x22d
 for name,value in dict(EXCLUSIVE=0,PRESERVE=1,MANAGED=2).items():assert f'#define MXOS_IMAGE_POLICY_{name} {value}' in header
-for name,value in dict(AUTO=0,MX=1,STD=2,MON=3,RF=4).items():assert f'#define MXOS_IMAGE_MODE_{name} {value}' in header
+for name,value in dict(AUTO=0,MXOS=1,STD=2,MON=3,RF=4).items():assert f'#define MXOS_IMAGE_MODE_{name} {value}' in header
+assert '#define MXOS_IMAGE_MODE_MX MXOS_IMAGE_MODE_MXOS' in header
 for macro,symbol in [('MXOS_RELOC_IMAGE_HEADER_SIZE','IMAGE_RELOC_HEADER'),
                      ('MXOS_RELOC_IMAGE_VERSION','IMAGE_RELOC_VERSION'),
                      ('MXOS_RELOC_WORD16','IMAGE_RELOC_WORD16'),('MXOS_RELOC_HIGH8','IMAGE_RELOC_HIGH8')]:
@@ -142,6 +144,7 @@ for macro,symbol in [('MXOS_RELOC_IMAGE_HEADER_SIZE','IMAGE_RELOC_HEADER'),
 
 # Размер и смещения вычисляет целевой C-компилятор с реальным заголовком SDK.
 checks={'sizeof(MXOS_IMAGE_HEADER)':s['IMAGE_HEADER_SIZE'],
+        'sizeof(MXOS_FILE_EXEC_PREFIX)':s['FILE_EXEC_PREFIX'],
         'sizeof(MXOS_RELOC_IMAGE_HEADER)':s['IMAGE_RELOC_HEADER'],
         'sizeof(MXOS_CALL_PACKET)':10}
 for field,symbol in [('reloc_kind','MODE'),('align_log2','ALIGN'),('reloc_count','COUNT'),
@@ -188,7 +191,8 @@ with tempfile.TemporaryDirectory() as temp:
  ramfos_sentinel=bytes([0x76])*(ramfos_end-ramfos_start)
  memory[ramfos_start:ramfos_end]=ramfos_sentinel
  runpy.run_path(str(R/'scripts/tests/mem-image.py'))['install'](memory,bios,main=True)
- assert memory[ramfos_start:ramfos_end]==ramfos_sentinel
+ expected_vectors=(R/'bin/BIOS.vectors.bin').read_bytes()[:ramfos_end-ramfos_start]
+ assert memory[ramfos_start:ramfos_end]==expected_vectors
  for address in range(ramfos_end,bios['mx_setMemTop']+3,3):
   assert memory[address]==0xc3,hex(address)
  # CPU-стенд возвращает один байт из MMIO при каждом из двух чтений канала.

@@ -8,11 +8,8 @@ kcMove:
     ld hl,cliMoveRequest
 kcPrepare:
     ld (kdEntry),hl
-    ld hl,(kdRegs)
-    ld (kdClientObject),hl
-    ld de,KD_OBJECT
     ld bc,FILE_COPY_REQUEST
-    call kdFetch
+    call kdFetchObject
     jp c,kcBad
     ld hl,(KD_OBJECT+FILE_COPY_REQUEST.onExists)
     ld (kcHook),hl

@@ -5,16 +5,12 @@ fileopsService:
     cp FILEOPS_SKIP_PREPARE+1
     jp nc,kdBad
     ld (fileopsOp),a
-    ld hl,(kdRegs)
-    ld (kdClientObject),hl
-    ld de,KD_OBJECT
-    ld a,(fileopsOp)
     or a
     ld bc,5                   ; Handle and answer only; remaining input is BEGIN-only.
     jp nz,fileopsFetch
     ld bc,FILEOPS_JOB
 fileopsFetch:
-    call kdFetch
+    call kdFetchObject
     jp c,kdBad
     ld a,(fileopsOp)
     or a
@@ -123,16 +119,13 @@ fileopsNoPath:
     ld (KD_OBJECT+FILEOPS_JOB.request+FILE_COPY_REQUEST.buffer),hl
     ld (KD_OBJECT+FILEOPS_JOB.request+FILE_COPY_REQUEST.bufferSize),hl
     ld (KD_OBJECT+FILEOPS_JOB.request+FILE_COPY_REQUEST.onExists),hl
-    ld hl,(kdClientObject)
-    ex de,hl
-    ld hl,KD_OBJECT
     ld bc,FILEOPS_JOB.request ; Common reply is the compact 26-byte header.
     ld a,(KD_OBJECT+FILEOPS_JOB.state)
     cp FILEOPS_CONFIRM
     jp nz,fileopsReply
     ld bc,FILEOPS_JOB         ; The current descriptors are needed for a conflict.
 fileopsReply:
-    call kdStore
+    call kdStoreObject
     jp c,kdBad
     xor a
     call kdCapture

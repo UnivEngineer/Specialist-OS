@@ -3,6 +3,7 @@
     SECTION code_clib
     INCLUDE "mxos_syscall_ids.inc"
     PUBLIC _mxos_file_call
+    PUBLIC _mxos_boot_drive
     PUBLIC _mxos_current_drive
 
 ;----------------------------------------------------------------------------
@@ -43,8 +44,13 @@ _mxos_file_call:
 ;   hl = номер диска из a, начиная с нуля для A:. Старший байт равен нулю.
 ;----------------------------------------------------------------------------
 
+; mxos_boot_drive возвращает тем же способом номер загрузочного тома.
+_mxos_boot_drive:
+    ld de,2
+    jp mxosGetDrive
 _mxos_current_drive:
     ld de,0
+mxosGetDrive:
     call mx_callRegs
     defw MXOS_DOS_FILE_GET_SET_DRIVE
     ld l,a

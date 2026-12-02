@@ -1,1 +1,0 @@
-RUN H:/STD/Ball.EXE -MX -KOI7

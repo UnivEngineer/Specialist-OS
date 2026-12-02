@@ -52,7 +52,10 @@ def main():
     templates = emit_vector_templates(inc)
     bios_defaults = [inc(ROOT/'source/bios/initVars.inc')]
     recovery = ['biosRecoveryImageStart:', '    DISP BIOS_TEMP_BUFFER',
-                inc(ROOT/'source/bios/recovery-stage.inc'), '    ENT', 'biosRecoveryImageEnd:']
+                inc(ROOT/'source/bios/recovery-stage.inc'), '    ENT', inc(ROOT/'source/bios/mem-mapped.inc'), 'biosRecoveryImageEnd:']
+    boot_ctrl = ['systemDriverBase:', '    DS SYSTEM_DRIVER_CAPACITY,0', 'systemDriverLimit:',
+                 'runWorkspace:', '    DS RUN_WORKSPACE_SIZE,0', 'ctrlArenaBase:',
+                 '    MODULE ctrlBoot', inc(ROOT/'source/ctrl/mxos.inc'), '    ENDMODULE', 'ctrlBootEnd:']
     main_io = ['bankBiosImageStart:',
                inc(ROOT/'source/io/main-bios-gate.inc'),
                'bankBiosImageEnd:',
@@ -78,6 +81,7 @@ def main():
         if u.get('same_page'): lines += ['    ALIGN 256,0FFh']
         for i,f in enumerate(u['files']):
             lines += h['emit_unit']({**u,'files':[f]},f'{u["name"]}_{i}')
+    lines += boot_ctrl
     lines += [inc(ROOT/'source/bios'/f) for f in ('getch.inc','cmp_hl_de_2.inc')]
     lines += ['    ORG BIOS_IO_ADDR', *main_io, *templates, *bios_defaults, *recovery]
     probe=out/'System.measure.asm'
@@ -90,7 +94,7 @@ def main():
         lines += h['emit_unit'](u,u['name'])
     lines += [inc(source/'native-syscalls.inc'),inc(source/'variables.inc'),'dosCoreEnd:','dosImageEnd = dosCoreEnd','    ASSERT $ <= DOS_CODE_END_MAX']
     lines += [h['emit_plan'](bios_plan,manifest['fixed']).replace('    ORG 0C000h','    ORG_PAD 0C000h',1),
-              'biosLowEnd:', '    ASSERT $ <= FONT_ENGINE_BASE',
+              'biosLowEnd:', *boot_ctrl, '    ASSERT $ <= FONT_ENGINE_BASE',
               '    ORG_PAD BIOS_IO_ADDR', *main_io,
               '    ASSERT $ <= BIOS_BANK_GATE_END',
               'bankIoImageStart = BIOS_BANK_IO_ADDR',
@@ -113,6 +117,7 @@ def main():
     raw=(out/'System.linked.bin').read_bytes()
     assert raw[:len(dos)]==dos, 'РљРѕРЅС‚СЂРѕР»СЊРЅР°СЏ СЃСѓРјРјР° РЅРµ РґРѕР»Р¶РЅР° РјРµРЅСЏС‚СЊ DOS'
     bios=raw[0xC000-dos_start:sy['biosLowEnd']-dos_start]
+    (out/'BIOS.boot.bin').write_bytes(raw[0xC000-dos_start:sy['ctrlBootEnd']-dos_start])
     io=raw[sy['BIOS_IO_ADDR']-dos_start:sy['ioImageEnd']-dos_start]
     key_imports = ('bankKeyEvent', 'bankCursorSet')
     key_imports += ('ioKeyScan2',)
@@ -127,7 +132,8 @@ def main():
         (out/f'banked/MAINBIOS.{suffix}').write_bytes((out/f'System.linked.{suffix}').read_bytes())
     (out/'DOS.native.sys').write_bytes(dos)
     (out/'BIOS.sys').write_bytes(bios)
-    (out/'BIOS.recovery.bin').write_bytes(raw[sy['biosRecoveryImageStart']-dos_start:sy['biosRecoveryImageEnd']-dos_start])
+    (out/'BIOS.recovery.bin').write_bytes(raw[sy['biosRecoveryImageStart']-dos_start:sy['mainClientPatch']-dos_start])
+    (out/'BIOS.main-profile.bin').write_bytes(raw[sy['mainClientPatch']-dos_start:sy['biosRecoveryImageEnd']-dos_start])
     (out/'BIOS.defaults.bin').write_bytes(raw[sy['initVars']-dos_start:sy['initTextVarsEnd']-dos_start])
     (out/'BIOS.vectors.bin').write_bytes(
         raw[sy['biosVectorTemplatesStart']-dos_start:sy['biosVectorTemplatesEnd']-dos_start]
@@ -137,9 +143,22 @@ def main():
     # Internal linked entry: the flash installer is rebuilt with this BIOS.
     (out/'bios-copy-imports.inc').write_text(
         '; Generated internal BIOS copy entry; not a fixed public ABI.\n'
-        f'bios_copyForward = 0{sy["moveBytesForward"]:04X}h\n', encoding='utf-8')
-    (out/'bios-move-switch.inc').write_text(f'biosMoveUseLow = 0{sy["biosMoveUseLow"]:04X}h\n', encoding='utf-8')
+        f'bios_copyForward = 0{sy["moveBytesForward"]:04X}h\n'
+        f'romBlocks = 0{sy["biosBootRomBlocks"]:04X}h\n'
+        f'romInfo = 0{sy["v_diskInfo"]:04X}h\n'
+        f'systemDriverEntry = 0{sy["v_drives"]+2*sy["SYSTEM_DRIVE"]:04X}h\n'
+        f'systemDriverBase = 0{sy["systemDriverBase"]:04X}h\n', encoding='utf-8')
+    (out/'ctrl-arena.inc').write_text(f'CTRL_BASE = 0{sy["ctrlArenaBase"]:04X}h\nCTRL_NORMAL_END = 0{sy["ctrlBootEnd"]:04X}h\nCTRL_VECTOR = 0{sy["printCharBody"]:04X}h\n', 'ascii')
     imports = {
+        'biosUiCopyRect': 'uiCopyRect',
+        'biosBindFont': 'fontBind',
+        'biosCtrlBase': 'ctrlArenaBase',
+        'biosRunWorkspace': 'runWorkspace',
+        'biosFontCtrlKind': 'fontControlKind',
+        'biosProfileEncoding': 'biosProfileEncodingByte',
+        'biosRamfosEncoding': 'ramfos_koi7',
+        'biosCheckRfLayout': 'biosCanKeepRf',
+        'biosFontCacheCeiling': 'fontCacheCeiling',
         'biosEngineControl': 'printCharBody',
         'biosEngineNewLine': 'printChar_c0A',
         'biosEnginePosition': 'calcCursorAd_0',
@@ -156,17 +175,20 @@ def main():
         (out/f'{stem}.sym').write_bytes((out/'System.linked.sym').read_bytes())
         (out/f'{stem}.lst').write_bytes((out/'System.linked.lst').read_bytes())
     report=dict(bios=dict(start=0xC000,end=0xC000+len(bios),bytes=len(bios)),
+                controlArena=dict(start=sy['ctrlArenaBase'],bootEnd=sy['ctrlBootEnd'],end=sy['FONT_ENGINE_END']),
                 fontEngine=dict(start=sy['FONT_ENGINE_BASE'],end=sy['FONT_ENGINE_END']),
-                io=dict(start=sy['BIOS_IO_ADDR'],end=sy['ioImageEnd'],bytes=len(io),bankAddress=sy['IO_BANK_KEYS'],bankBytes=len(keybank)),
+                io=dict(start=sy['BIOS_IO_ADDR'],end=sy['ioImageEnd'],bytes=len(io),bankAddress=sy['BANK_MOVE_BACKWARD'],bankBytes=len(keybank)),
                 diskBuffer=dict(start=sy['BIOS_DISK_BUFFER'],end=sy['BIOS_DISK_BUFFER_END']),
                 temporaryBuffer=dict(start=sy['BIOS_TEMP_BUFFER'],end=sy['BIOS_TEMP_BUFFER_END']),
+                runWorkspace=dict(start=sy['runWorkspace'],end=sy['ctrlArenaBase']),
+                runLoader=dict(start=sy['MAIN_COMMAND_ADDR'],end=sy['MAIN_COMMAND_ADDR']+sy['CMD_LINE_SIZE']),
                 upperReserve=dict(start=sy['FONT_ADDR']+sy['FONT_BYTES'],end=sy['BIOS_BANK_STACK_BOTTOM']),
                 glyphCache=dict(start=sy['FONT_ADDR']+sy['FONT_BYTES'],end=sy['GLYPH_CACHE_END']),
                 dos=dict(start=dos_start,end=sy['dosCoreEnd'],bytes=len(dos)),
                 units={k:[u['name'] for u in v] for k,v in groups.items()},windows=manifest['fixed'],
                 blocks=[dict(name=b['block']['key'],address=b['address'],size=b['block']['size'])
                         for b in sorted(bios_plan['placed'],key=lambda b:b['address'])
-                        if b['block']['key'] not in ('fileBodyAdapter','rawLocalAdapter','glyphCacheAdapter','bankedBoot')]
+                        if b['block']['key'] not in ('rawLocalAdapter','glyphCacheAdapter','bankedBoot')]
                        + [dict(name='bankBiosGateway', address=sy['bankBiosImageStart'],
                                size=sy['bankBiosImageEnd']-sy['bankBiosImageStart']),
                           dict(name='mainPpi', address=sy['bankBiosImageEnd'],
@@ -175,8 +197,6 @@ def main():
                                size=sy['ioImageEnd']-sy['io_pitRead']),
                           dict(name='bankDiskBridge', address=sy['bankIoImageStart'],
                                size=sy['bankIoImageEnd']-sy['bankIoImageStart']),
-                          dict(name='fileBodyLoader', address=sy['fileBodyLoad'],
-                               size=sy['fileBodyEnd']-sy['fileBodyLoad']),
                           dict(name='bankedBoot',address=sy['biosBootFinish'],size=sy['ioTablesStart']-sy['biosBootFinish']),
                           dict(name='rawMain',address=sy['sysRawRoute'],size=sy['sysRawEnd']-sy['sysRawRoute']),
                           dict(name='glyphCache',address=sy['glyphCacheService'],size=sy['glyphCacheEnd']-sy['glyphCacheService']),

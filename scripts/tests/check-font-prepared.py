@@ -15,7 +15,7 @@ def call(m,entry,a=0,hl=0):
 font=bytes((i*73+i//8*17)&255 for i in range(2048))
 for name,mode in [('Rotate',0),('Packed6K',1),('Fast12K',2)]:
  m=bytearray(65536)
- for addr,file in [(0xc000,'bin/BIOS.sys'),(0,'bin/FONT.i80'),(0x5000,'bin/fonts/Init6.i80')]:
+ for addr,file in [(0xc000,'bin/BIOS.boot.bin'),(0,'bin/FONT.i80'),(0x5000,'bin/fonts/Init6.i80')]:
   data=(R/file).read_bytes();m[addr:addr+len(data)]=data
  body=(R/f'bin/fonts/{name}.i80').read_bytes();stage=S['staging']+H;m[stage:stage+len(body)]=body
  m[0x4000:0x4800]=font;m[S['initContext']:S['initContext']+6]=W(stage)+W(0x4000)+W(0x6400)
@@ -28,7 +28,7 @@ for name,mode in [('Rotate',0),('Packed6K',1),('Fast12K',2)]:
   assert m[0x6400:0x6400+len(planes)]==planes,name
  print(name,'import and generation PASS')
 # Parser and direct-load descriptor: no PRE scratch buffer, exact size checked.
-for args in [b'-FILE',b'-IMPORT A:/FONTS/6x8/KOI8.pf',b'-IMPORT A:/MyFont.pf -OUT B:/Custom.fnt']:
+for args in [b'-FILE',b'-IMPORT A:/FONTS/6x8-KOI8.pf',b'-IMPORT A:/MyFont.pf -OUT B:/Custom.fnt']:
  m=bytearray(65536);data=(R/'bin/FONT.i80').read_bytes();m[:len(data)]=data;m[0x4000:0x4000+len(args)+1]=args+b'\0';m[S['argTail']:S['argTail']+2]=W(0x4000)
  m,cf=call(m,S['parseOption']);assert not cf,args
  if args==b'-FILE':assert m[S['useFile']]==1
@@ -37,7 +37,7 @@ print('Parser PASS')
 
 for actual,expected_error in [(10240,0),(10239,1)]:
  m=bytearray(65536)
- for addr,file in [(0xc000,'bin/BIOS.sys'),(0,'bin/FONT.i80')]:
+ for addr,file in [(0xc000,'bin/BIOS.boot.bin'),(0,'bin/FONT.i80')]:
   data=(R/file).read_bytes();m[addr:addr+len(data)]=data
  for addr in [S['fileReadAll'],S['mx_callRegs']]:m[addr:addr+2]=b'\xaf\xc9'
  m[S['mx_callRegs']:S['mx_callRegs']+6]=bytes.fromhex('E3 23 23 E3 AF C9')
@@ -55,13 +55,16 @@ files=runpy.run_path(str(R/'scripts/tests/check-nested-image.py'))['read_tree'](
 for size,engine,initializer in [('6x8','Rotate','Init6'),('8x8','Rotate','InitA')]:
  for damage in [None,'header','payload']:
   m=bytearray(65536)
-  for addr,file in [(0xc000,'bin/BIOS.sys'),(0,'bin/FONT.i80')]:
+  for addr,file in [(0xc000,'bin/BIOS.boot.bin'),(0,'bin/FONT.i80')]:
    data=(R/file).read_bytes();m[addr:addr+len(data)]=data
   m[S['fileReadAll']:S['fileReadAll']+2]=b'\xaf\xc9'
   m[S['mx_callRegs']:S['mx_callRegs']+6]=bytes.fromhex('E3 23 23 E3 AF C9')
-  body=files[f'FONTS/{size}/{engine}.fnt'];at=S['staging'];m[at:at+len(body)]=body
+  at=S['staging']
+  core=(R/f'bin/fonts/{size}/{engine}.i80').read_bytes()
+  m[at+H:at+H+len(core)]=core
   word_at=lambda at,v:m.__setitem__(slice(at,at+2),W(v))
-  word_at(S['imageBytes'],len(body)-H)
+  word_at(at+6,0xd800)
+  word_at(S['imageBytes'],len(core))
   path=f'A:\\FONTS\\{size}\\{engine}.fnt\0'.encode();m[S['path']:S['path']+len(path)]=path
   dll=files[f'FONTS/{size}/{initializer}.dll'];base=S['FONT_INIT_ADDR']-H
   m[base:base+len(dll)]=dll;word_at(S['initializerIO']+6,len(dll))
@@ -77,7 +80,7 @@ def checksum(data):
  return (((prefix+(prefix>>8))&255)<<8)|(total&255)
 for output in [b'B:\\Custom',b'B:\\Custom.fnt',b'A:\\FONTS\\6x8\\Custom']:
  m=bytearray(65536)
- for addr,file in [(0xc000,'bin/BIOS.sys'),(0,'bin/FONT.i80')]:
+ for addr,file in [(0xc000,'bin/BIOS.boot.bin'),(0,'bin/FONT.i80')]:
   data=(R/file).read_bytes();m[addr:addr+len(data)]=data
  for addr in [S['fileWriteAll'],S['fileReadAll'],S['mx_callRegs'],S['mon2_printStringOld']]:m[addr:addr+2]=b'\xaf\xc9'
  m[S['mx_callRegs']:S['mx_callRegs']+6]=bytes.fromhex('E3 23 23 E3 AF C9')

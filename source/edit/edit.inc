@@ -39,6 +39,9 @@ keyHandler_DocumentHome:
 synchronizeTopAndRedraw:
         CALL editorToolbar
         CALL drawStatusBar
+        LD A,(editorWrap)
+        OR A
+        JP NZ,editorInvalidateWrap
 synchronizeTopLoop:
         LD HL,(v_topLine)
         EX DE,HL
@@ -50,6 +53,9 @@ synchronizeTopLoop:
 ; Paint only text and its old tail, rounded to complete four-glyph packets.
 clearAndDrawPage:
 drawPage:
+        LD A,(editorWrap)
+        OR A
+        JP NZ,editorInvalidateWrap
         LD A,(editorPageRetained)
         LD C,A
         XOR A
@@ -91,6 +97,9 @@ redrawPreservingCursor:
         CALL drawPage
         JP restoreCursor
 keyHandler_Down:
+        LD A,(editorWrap)
+        OR A
+        JP NZ,nextCurrentLine
         CALL editorSaveVerticalGoal
         LD HL,editorFinishVerticalMove
         PUSH HL
@@ -126,6 +135,9 @@ editorLengthsUp:
         LD BC,09000h+EDITOR_TEXT_TOP
         JP editorScrollRow
 keyHandler_Up:
+        LD A,(editorWrap)
+        OR A
+        JP NZ,previousCurrentLine
         CALL editorSaveVerticalGoal
         LD HL,editorFinishVerticalMove
         PUSH HL
@@ -260,11 +272,15 @@ drawPaddingLoop:
         DEC C
         JP NZ,drawPaddingLoop
 drawBufferReady:
+        LD A,(editorWrap)
+        OR A
+        JP NZ,drawRowPrepared
         CALL nextLine
     IF EDIT_BANKED
         CALL ebObserveBottom
     ENDIF
         CALL editorRecordRowWidth
+drawRowPrepared:
         PUSH HL
         PUSH AF
         LD HL,(mon2_vars.cursorY)
@@ -326,7 +342,7 @@ editorRowPrinted:
         POP BC
         RET
     IF EDIT_BANKED
-editorRowBuffer = EDIT_TAGS+EDIT_CACHE_MAX_ROWS*8
+editorRowBuffer = EDIT_TEXT_WORK
         ASSERT editorRowBuffer+96 <= EDIT_BANK_STATE
     ELSE
 editorRowBuffer: DS 96,32
@@ -396,11 +412,15 @@ selectionTestDone:
 keyHandler_Right:
         CALL editorResetGoal
 moveRightWithinLine:
+        LD A,(editorWrap)
+        OR A
+        JP NZ,editorWrapRight
         CALL editorLineLength
         EX DE,HL
         LD HL,(v_column)
         CALL compareHLDE
         JP C,editorMoveRightChar
+editorMoveNextLine:
         CALL keyHandler_Down
         RET Z
         JP keyHandler_Home
@@ -861,6 +881,9 @@ editorReturnToUndoLine:
         LD A,1
         LD (editorUndoRelocated),A
 editorRevealCurrentLine:
+        LD A,(editorWrap)
+        OR A
+        RET NZ
         LD HL,(v_currentLine)
         EX DE,HL
         LD HL,(v_topLine)
@@ -944,6 +967,9 @@ editorRedrawEditedLine:
         LD (editorPartialRow),A
         RET
 editorRedrawLine:
+        LD A,(editorWrap)
+        OR A
+        JP NZ,editorInvalidateWrap
         CALL saveCursor
         COLOR COLOR_TEXT
         LD HL,(v_currentLine)

@@ -373,12 +373,12 @@ bench_copy:
     or c
     jp nz,bench_copy
     ret
-font4Source: INCBIN "../../bin/FontBen-tape.4bit"
+font4Source: INCBIN "FontBen-tape.4bit"
 FONT_CORPUS_SIZE = ROWS*COLUMNS
     INCLUDE "corpus.inc"
     ASSERT $ <= 02800h
     DS 02800h-$,0
-tapeFont: INCBIN "../../assets/system-rom/fonts/6x8/KOI8.pf"
+tapeFont: INCBIN "../../assets/system-rom/fonts/6x8-KOI8.pf"
     ASSERT tapeFont == 02800h  ; Линейный шрифт ядер MON2 и RF CORE.
     ASSERT $ == 03000h
     ASSERT PAGED_PRE_BASE+5*2048 == TAPE_ZIDANE_FONT

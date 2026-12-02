@@ -7,8 +7,8 @@
     INCLUDE "../common/version.inc"
     INCLUDE "../mem/diskabi.inc"
     INCLUDE "../mem/abi.inc"
-    INCLUDE "../../bin/banked/transport-imports.inc"
-    INCLUDE "../../bin/banked/flash-imports.inc"
+    INCLUDE "banked/transport-imports.inc"
+    INCLUDE "banked/flash-imports.inc"
 ; Локальные данные не должны пересекать общий хвост и стек F400h–F7FFh.
     DEFINE CMD_LINE DOS_BANK_CMD_ADDR
 BANK_KERNEL_CACHE = DOS_BANK_CACHE_ADDR
@@ -20,7 +20,7 @@ bankKernelCommand = DOS_BANK_CMD_ADDR
     DEFINE mon2_getchOld bankDosGetch
     ORG DOS_CODE_START
 dosCoreStart:
-    INCLUDE "../../bin/banked/kernel-layout.inc"
+    INCLUDE "banked/kernel-layout.inc"
     INCLUDE "kernel-drivers.inc"
     INCLUDE "kernel-bios.inc"
     INCLUDE "kernel-dispatch.inc"

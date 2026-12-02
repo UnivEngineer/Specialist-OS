@@ -11,7 +11,7 @@ def call(m,entry,a=0,bc=0,hl=0,de=0):
 
 C={k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(R/'bin/fonts/Compact.sym').read_text(),re.M)}
 m=bytearray(65536)
-for at,file in [(0xc000,'bin/BIOS.sys'),(0xd800,'bin/fonts/Compact.i80')]:
+for at,file in [(0xc000,'bin/BIOS.boot.bin'),(0xd800,'bin/fonts/Compact.i80')]:
  data=(R/file).read_bytes();m[at:at+len(data)]=data
 m[S['mon2_vars']:S['mon2_vars']+S['MON2_VARIABLES']]=(R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
 m[S['bios_upper.escMode']]=255
@@ -22,7 +22,7 @@ font+=bytes(8)
 present=set(range(0x20,0x80))|set(range(0xc0,0x100))|{0xa3,0xb3}
 assert all(lookup[c]==lookup[0x7f] for c in range(256) if c not in present)
 assert font[lookup[0x7f]*8:lookup[0x7f]*8+8]==bytes([63,33,33,33,33,33,63,0])
-source=(R/'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes()
+source=(R/'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
 assert all(font[lookup[c]*8:lookup[c]*8+8]==source[c*8:c*8+8] for c in present if c!=0x7f)
 text=bytes(range(256));m[0x1000:0x1100]=text
 for koi in (0,1,0):

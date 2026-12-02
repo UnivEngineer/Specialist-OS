@@ -1,6 +1,8 @@
 ; Загрузчик исполняет программу в main либо отдельном EXEC-банке.
 ; Внешний FILE_EXEC получает строку клиента. Вызов приложения допускает
 ; новые запросы DOS; состояние внешнего диспетчера лежит на стеке DOS.
+fileExecOpen:
+fileExecNative:
 keRequest:
     ld hl,(kdRegs)
     call kdFetchLine
@@ -9,7 +11,13 @@ keRequest:
     cp MXOS_DOS_FILE_EXEC_NATIVE & 0FFh
     ld hl,KD_PATH
     jp z,keNativeRequest
+    cp MXOS_DOS_FILE_EXEC_OPEN & 0FFh
+    jp z,keOpenedRequest
     call fileExec
+    jp keRequestDone
+keOpenedRequest:
+    ld c,2
+    call keExternalRouted
     jp keRequestDone
 keNativeRequest:
     call keExternal
@@ -18,8 +26,33 @@ keRequestDone:
     call kdCapture
     jp kdFinish
 
-fileExecNative:
 keExternal:
+    ld c,0
+; HL = команда; C = 0 прямой путь, 1 ассоциации CLI, 2 открытый образ RUN.
+keExternalRouted:
+    ld a,(fontModeScope)
+    push af
+    xor a
+    ld (fontModeScope),a
+    call keExecute
+    push af
+    ld a,(fontModeScope)
+    or a
+    jp z,.restored
+    ld d,a
+    ld e,FONT_CONFIG_RESTORE
+    call loadFontProfile
+    jp nc,.restored
+    pop bc                      ; Сообщить ошибку восстановления вызывающей оболочке.
+    push af
+.restored:
+    pop bc
+    pop af
+    ld (fontModeScope),a
+    push bc
+    pop af
+    ret
+keExecute:
     ld a,(v_drive)
     push af
     ld de,CMD_LINE
@@ -45,21 +78,24 @@ keCommandCopied:
     ld de,v_curFileDescr
     call fileNamePrepare
     jp c,keDone
+    ld b,c
     ld de,aBat
     push hl
     call cmpFileExt
-    pop hl
     jp z,keBat
     ; Явное расширение тоже проверяется: DLL и прочие файлы не приложения.
-    push hl
     call cmpFileExt
-    pop hl
     jp z,keNativeExtension
-    push hl
     call cmpFileExt
-    pop hl
     jp nz,keExtensionDenied
 keNativeExtension:
+    push bc
+    call keClassify
+    pop bc
+    pop hl
+    jp c,keDone
+    or a
+    jp nz,keRouteLegacy
     ; Аргументы переводятся в системную строку main до загрузки тела.
     ld de,CMD_LINE
     call sub_hl_de
@@ -73,8 +109,7 @@ keNativeExtension:
     ld (kdPage),a
     call kdStore
     jp c,keLoadError
-    ld hl,v_curFileDescr
-    call imageOpenExec
+    call imageOpenExecPrepared
     jp c,keLoadError
     ld a,(v_imageHeader+4)
     cp IMAGE_RELOC_VERSION
@@ -84,6 +119,13 @@ keNativeExtension:
     jp z,keDriver
     call imageError
     jp keLoadError
+; B выбирает источник заголовка; диск и каталог уже установлены.
+keClassify:
+    ld a,b
+    cp 2
+    jp z,imageClassifyOpen
+    ld hl,v_curFileDescr
+    jp imageClassify
 keFixedImage:
     cp IMAGE_FLAG_BANK
     jp z,keBank
@@ -102,60 +144,80 @@ keMainStackReady:
     ; Основная память до системного стека; верхние драйверы — явные области.
     push hl
     push de
-    ld hl,(v_imageHeader+IMAGE_MEMORY_END)
-    push de
-    push hl
     ld hl,(v_imageHeader+IMAGE_MIN_HEAP)
     ex de,hl
-    pop hl
+    ld hl,(v_imageHeader+IMAGE_MEMORY_END)
     add hl,de
-    pop de
     jp c,keRangeError
+    pop de
+    push de
     ld a,d
     cp high APP_MEMORY_END
-    push hl
-    ld hl,(memorySystemEnd)
-    push af
-    ld a,(v_imageHeader+IMAGE_POLICY)
-    or a
-    jp nz,kePreserveFont
-    ld hl,APP_MEMORY_END
-kePreserveFont:
-    pop af
-    ex de,hl
-    pop hl
-    jp c,keCheckEnd
-    cp SYSTEM_PROGRAM_ADDR/256
-    jp c,keRangeError
-    ld de,SYSTEM_PROGRAM_END
+    jp nc,keUpperRange
+    ld de,APP_MEMORY_END
 keCheckEnd:
+    ex de,hl
     call cmp_hl_de
-    jp c,keRangeOk
-    jp z,keRangeOk
-    ld a,d
-    cp SYSTEM_PROGRAM_END/256
-    jp z,keRangeError
-    pop de                  ; imageOpen entry and load address saved above
+    jp nc,keRangeOk
+    pop de
     pop hl
     ld hl,keMainShortText
     MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING_BANK
     ld a,MEM_ERROR_NOMEM
     call dosSetError
     jp keLoadError
+; Загрузчик обрабатывает предпочтение до записи тела приложения в MAIN.
+keFontPreference:
+    push hl
+    push de
+    push bc
+    ld de,FONT_CONFIG_FREE
+    cp IMAGE_OPTION_FONT_FREE
+    jp z,.apply
+    dec e
+.apply:
+    ld hl,0
+    ld (fontModeFloor),hl
+    call loadFontProfile
+    call nc,fontTrackMode
+    pop bc
+    pop de
+    pop hl
+    ret
 keMainShortText: DB 'Not enough RAM',10,0
+keUpperRange:
+    cp SYSTEM_PROGRAM_ADDR/256
+    jp c,keRangeError
+    ld de,SYSTEM_PROGRAM_END+1
+    call cmp_hl_de
+    jp nc,keRangeError
+    ; Конец тела, BSS и минимальной кучи должен уместиться под растром.
+    push bc
+    push hl
+    xor a
+    MXOS_CALL_REGS MXOS_BIOS_GLYPH_CACHE
+    ex de,hl
+    pop de
+    pop bc
+    call cmp_hl_de
+    jp c,keRangeError
 keRangeOk:
     pop hl
     push bc
     push hl
-    call moduleMainClaim
-    jp c,keMainClaimFailed
-    call keCacheClaim
+    call keMainClaim
     pop hl
     pop bc
     jp nc,keCacheClaimed
     pop bc
     jp keLoadError
 keCacheClaimed:
+    ld a,(keMainReportFont)
+    or a
+    jp z,.reserve
+    xor a                       ; MAIN claim уже подобрал движок, который помещается в память.
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_LAUNCH_FONT
+.reserve:
     push hl
     push bc
     call keReserveImage
@@ -186,11 +248,6 @@ keMainLoadFailed:
     ld hl,(keCacheToken)
     call keCacheRelease
     pop af
-    jp keLoadError
-keMainClaimFailed:
-    pop hl
-    pop bc
-    pop bc
     jp keLoadError
 keImageReady:
     ; BC=вход в main, DE=аргументы; callback восстанавливает этот пакет.
@@ -252,13 +309,11 @@ keBankStackReady:
     ld de,DOS_BANK_STACK_BOTTOM
     add hl,de
     push hl
-    xor a
+    ld a,1
     ld (kdBusy),a
-    ld hl,CMD_LINE
     call keCommandCount
-    ld a,MODULE_TARGET_BANK
-    push bc                 ; Длина хранится отдельно на время вложенного запроса.
-    MXOS_CALL_REGS MXOS_DOS_MODULE_LOAD
+    push bc                 ; Длина хранится отдельно на время загрузки.
+    call moduleLoadBankOpened
     pop bc
     jp c,keLoadError
     push hl                 ; handle переживает любые вложенные вызовы.
@@ -343,6 +398,7 @@ keCommandCount:
     ld b,0
     ret
 keCommandSize: DB 0
+keMainReportFont: DB 0
 
 keDriver:
     ld hl,(v_imageHeader+IMAGE_BSS)
@@ -424,6 +480,19 @@ keRangeError:
     pop hl
     call blockArgument
     jp keLoadError
+; Путь к контейнеру и аргументы CLI ещё действительны. Снимаем диск
+; исходной команды и передаём управление обычной нативной загрузке RUN.
+keRouteLegacy:
+    dec b
+    call nz,imageError
+    jp nz,keDone
+    call cliResolveRun
+    jp c,keDone
+    pop af
+    call fileSelectDrive
+    jp c,dosIoError
+    ld c,0
+    jp keExecute
 keLoadError:
     pop hl
 keDone:
@@ -438,9 +507,12 @@ keDone:
 keExtensionDenied:
     ld a,DOS_ERR_UNSUPPORTED
     call dosSetError
-    scf
-    jp keDone
+    jp keLoadError
 keBat:
+    ld a,b
+    cp 2
+    jp z,keExtensionDenied
+    pop hl
     ; execBat ожидает аргументы на вершине стека и возвращается сюда.
     ld de,keBatDone
     push de
@@ -451,22 +523,24 @@ keBatDone:
 
 ; Верхняя утилита занимает часть арены: токен прежнего конца остаётся
 ; в локальном стеке DOS на время её исполнения, включая вложенные запуски.
-keCacheClaim:
+keMainClaim:
     push hl
     ld hl,0
     ld (keCacheToken),hl
     pop hl
     ld a,h
     cp SYSTEM_PROGRAM_ADDR/256
-    jp c,keCacheNoClaim
+    jp c,moduleMainClaim
+    ; Верхняя утилита занимает только окно кэша, включая рабочую область перед кодом.
+    ld hl,(v_imageHeader+IMAGE_MEMORY_BEGIN)
+    ld a,h
+    cp SYSTEM_PROGRAM_ADDR/256
+    jp c,blockArgument
     ld a,1
     MXOS_CALL_REGS MXOS_BIOS_GLYPH_CACHE
     ret c
     ex de,hl
     ld (keCacheToken),hl
-    ex de,hl
-keCacheNoClaim:
-    xor a
     ret
 keCacheRelease:
     ld a,h
@@ -631,6 +705,3 @@ keRetireAll:
     ld hl,0
     ld (appImage),hl
     ret
-
-keLaunchText: DB 10,"DOS MX/RAMFOS",10,0
-keLaunchMon2: DB 10,"DOS MX/MONITOR-2",10,0

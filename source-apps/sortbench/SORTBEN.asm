@@ -1,8 +1,9 @@
 ; Independent MAIN index-sort benchmark. DOS and output are outside PIT intervals.
     INCLUDE "../../sdk/asm/mxos.inc"
     INCLUDE "../../sdk/asm/formats/font.inc"
-IMAGE_FLAGS = IMAGE_FLAG_MAIN
-PIT_HZ      = 2000000
+IMAGE_FLAGS   = IMAGE_FLAG_MAIN
+IMAGE_MEM_END = 08B00h          ; Верх рабочей области и собственный стек.
+PIT_HZ        = 2000000
     DEFINE SORTBEN_STANDALONE
     ORG 0
     jp start
@@ -34,10 +35,10 @@ start:
     add hl,sp
     ld (savedSP),hl
     call mx_getMemTop
-    ld de,08AFFh
+    ld de,IMAGE_MEM_END-1
     call math.sub_hl_de
     jp c,noMemory
-    ld sp,08B00h
+    ld sp,IMAGE_MEM_END
     ld hl,REPORT
     ld (reportEnd),hl
     xor a

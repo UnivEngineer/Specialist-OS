@@ -11,7 +11,7 @@ def call(m,entry,a=0,bc=0,hl=0,de=0):
 
 def seed(name):
  m=bytearray(65536)
- for at,file in [(0xc000,'bin/BIOS.sys'),(0xd800,f'bin/fonts/{name}.i80')]:
+ for at,file in [(0xc000,'bin/BIOS.boot.bin'),(0xd800,f'bin/fonts/{name}.i80')]:
   data=(R/file).read_bytes();m[at:at+len(data)]=data
  m[S['mon2_vars']:S['mon2_vars']+S['MON2_VARIABLES']]=(R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
  m[S['bios_upper.escMode']]=255
@@ -20,8 +20,8 @@ def seed(name):
   data=(R/f'bin/fonts/{name}.pre').read_bytes();m[lower:lower+len(data)]=data
  return call(m,S['FONT_ENGINE_INIT'],de=lower)
 
-source4='assets/system-rom/fonts/4x8/Cpm4.pf'
-for name,width,source in [('Fast8',8,'assets/system-rom/fonts/8x8/Win8.pf'),('Cpm4',4,source4),
+source4='assets/system-rom/fonts/4x8-KOI8.pf'
+for name,width,source in [('Fast8',8,'assets/system-rom/fonts/8x8-KOI8.pf'),('Cpm4',4,source4),
                           ('Cpm4Compact',4,source4),('Cpm4Fast',4,source4)]:
  m=seed(name);font=(R/source).read_bytes()
  for inv in (0,1,255):

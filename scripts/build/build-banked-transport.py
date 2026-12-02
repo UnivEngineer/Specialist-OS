@@ -16,7 +16,7 @@ def main():
         f'MAIN_PRINT_TARGET = 0{int(previous.get("biosMemPrintMain","0"),16):04X}h\n'
         f'MAIN_MEM_TOP_TARGET  = 0{int(previous.get("v_memTop","0"),16):04X}h\n')
     for name in ('WINDOW', 'TRANSPORT'):
-        subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', '-Wno-rdlow',
+        subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', f'--inc={ROOT / "bin"}', '-Wno-rdlow',
                         f'--lst={OUT/name}.lst', f'--sym={OUT/name}.sym',
                         f'--raw={OUT/name}.bin', (ROOT/f'source/mem/{name}.asm').as_posix()], check=True)
     sy = {k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',
@@ -28,24 +28,24 @@ def main():
     (OUT/'fast.bin').write_bytes(payload[length:])
     transport.write_bytes(payload[:length])
     (OUT/'transport-imports.inc').write_text('; Генерируемые адреса внутреннего транспорта.\n'+''.join(
-        f'{name} = 0{sy[name]:04X}h\n' for name in ('bankCopyMoveRemote','moveForwardDispatch','moveDataForward','moveDataForwardEnd','bankMoveToRam','bankMoveToMain','bankMxRegsDos','bankFastPrepare','bankFastBiosSP','bankFastLanding','bankFastDos','bankFastReturn','bankLocalChecked','bankLocalBlockBad','bankQueueBefore','bankQueueBind','bankPublishSP','bankQueueResetImage','bankCall','bankCallPacket','bankCallback','bankModuleCallback','bankCopyFar','bankCopyEnter','bankCopySector','bankCopyPhysical','bankCopyBytes','bankCopyQuads','bankCopyPrepared','bankCopyRequest','bankCopyOK','bankCopyError','bankCopyPair','bankCopyPageCheck','bankCopyRange','bankCopyReturn','bankCopyClone','bankCopySP','bankCopyRest','bankCopyTail','bankCopyLocalParams','bankCopySourcePair','bankCopyDestPair','bankCopyReturnPair','bankCopyCount','bankPageCount','bankPage','bankOwner','bankHome','bankDepth','bankServiceSP','bankStackFloor')),encoding='utf-8')
+        f'{name} = 0{sy[name]:04X}h\n' for name in ('bankCopyMoveRemote','bankMoveToRam','bankMoveToMain','bankMxRegsDos','bankFastPrepare','bankFastBiosSP','bankFastLanding','bankFastDos','bankFastReturn','bankLocalChecked','bankLocalBlockBad','bankQueueBefore','bankQueueBind','bankPublishSP','bankQueueResetImage','bankCall','bankCallPacket','bankCallback','bankModuleCallback','bankCopyFar','bankCopyEnter','bankCopySector','bankCopyPhysical','bankCopyBytes','bankCopyQuads','bankCopyPrepared','bankCopyRequest','bankCopyOK','bankCopyError','bankCopyPair','bankCopyPageCheck','bankCopyRange','bankCopyReturn','bankCopyClone','bankCopySP','bankCopyRest','bankCopyTail','bankCopyLocalParams','bankCopySourcePair','bankCopyDestPair','bankCopyReturnPair','bankCopyCount','bankPageCount','bankPage','bankOwner','bankHome','bankDepth','bankServiceSP','bankStackFloor')),encoding='utf-8')
     with (OUT/'transport-imports.inc').open('a',encoding='utf-8') as stream:
         for name in ('bankTextCopy32','bankTextChecked','bankTextCopyPartial'):
             stream.write(f'{name} = 0{sy[name]:04X}h\n')
         stream.write(f'bankNearForward = 0{sy["compact223Forward"]:04X}h\n')
         stream.write(f'bankLocalForward = 0{sy["MEM_LOCAL_FORWARD"]:04X}h\n')
-        stream.write(f'bankMoveRevision = {sy["MEM_RUNTIME_REVISION"]}\n')
+        stream.write(f'bankMoveCountEntry = 0{sy["moveCoreCount"]:04X}h\n')
         stream.write(f'bankMoveFullEntry = 0{sy["moveCore"]:04X}h\n')
-        stream.write(f'bankMoveDataEntry = 0{sy["moveDataForward"]:04X}h\n')
-        stream.write(f'bankMoveDataBytes = {sy["moveDataForwardEnd"]-sy["moveDataForward"]}\n')
-        stream.write(f'bankMoveDirectOperand = 0{sy["moveForwardDispatch"]+1:04X}h\n')
+        stream.write(f'bankMoveDataEntry = 0{sy["moveCore"]:04X}h\n')
+        stream.write(f'bankMoveDataBytes = {sy["moveDataEnd"]-sy["moveCore"]}\n')
+        stream.write(f'bankDataMoveReturn = 0{sy["bankDataMoveReturn"]:04X}h\n')
         stream.write(f'bankUnifiedCore = 0{sy["moveCore"]:04X}h\n')
         stream.write(f'BANK_COPY_DATA_BYTES = {sy["bankDataTailEnd"]-sy["MEM_DATA_START"]}\n')
         stream.write(f'BANK_TRANSPORT_BYTES = {(OUT/"TRANSPORT.bin").stat().st_size}\n')
         stream.write(f'BANK_COPY_GUARD_ADDR = 0{sy["bankKeyboardSignature"]:04X}h\n')
     for name in ('DISKIO','FLASHDRV','FASTDRV','ROMDRV','LOCALBLOCK'):
         folder='source/mem' if name == 'LOCALBLOCK' else 'source/bootstrap/tests'
-        subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', '-Wno-rdlow',
+        subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', f'--inc={ROOT / "bin"}', '-Wno-rdlow',
                         f'--lst={OUT/name}.lst', f'--sym={OUT/name}.sym',
                         f'--raw={OUT/name}.bin', (ROOT/f'{folder}/{name}.asm').as_posix()], check=True)
     # Одна сборка разрешает ссылки LOCAL <-> TEXT без фиксированных перемычек.
@@ -68,7 +68,7 @@ def main():
         stream.write(f'BANK_MAIN_LOCAL_BYTES = {int(cs["MEM_IO_SYSTEM"],16)-int(cs["MEM_IMAGE_LOCAL_START"],16)}\n')
     for kind in range(3):
         name = f'LOCALDRV{kind}'
-        subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', '-Wno-rdlow',
+        subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', f'--inc={ROOT / "bin"}', '-Wno-rdlow',
                         f'-DLOCAL_KIND={kind}', f'--lst={OUT/name}.lst',
                         f'--sym={OUT/name}.sym', f'--raw={OUT/name}.bin',
                         (ROOT/'source/mem/LOCALDRV.asm').as_posix()], check=True)
@@ -86,7 +86,7 @@ def main():
         cs=symbols(OUT/'LOCALBLOCK.sym')
         stream.write(f'LOCAL_DRIVER_KIND = 0{cs["localDriverKind"]:04X}h\n')
 
-    subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', '-Wno-rdlow',
+    subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', f'--inc={ROOT / "bin"}', '-Wno-rdlow',
                     f'--lst={ROOT/"bin/MEM.lst"}', f'--sym={ROOT/"bin/MEM.sym"}',
                     f'--raw={ROOT/"bin/MEM.sys"}', (ROOT/'source/mem/MEM.asm').as_posix()], check=True)
 

@@ -99,7 +99,7 @@ try:
   payload=elite if font=='Rotate' else short
   command('A:'+a.editor_base+' '+('H:/ELITE.TXT' if font=='Rotate' else 'B:/ELITE16.TXT'),s['editorStatusLoop'])
   assert doc()==payload,(font,'file content')
-  assert int.from_bytes(m.read(s['FONT_ENGINE_LIM']+1,2),'little')>=0xd800
+  assert int.from_bytes(m.read(s['FONT_ENGINE_LIM']+1,2),'little')>=sy(a.shell_dir/'BIOS.sym')['ctrlBootEnd']
   m.screenshot(O/(font+'-loaded.png'))
   modern='editorMainKeys' in s
   measure(font,'down' if modern else 'f3','editorPageDown',modifier='rpt' if modern else None);m.screenshot(O/(font+'-pagedown.png'))

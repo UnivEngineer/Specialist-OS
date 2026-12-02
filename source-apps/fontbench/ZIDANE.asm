@@ -148,5 +148,5 @@ batch:
 font = TAPE_ZIDANE_FONT
     ELSE
 font:
-    INCBIN "../../bin/FONTBEN.shifts.bin",0,0800h
+    INCBIN "FONTBEN.shifts.bin",0,0800h
     ENDIF

@@ -30,7 +30,11 @@ fileExecKeepShellDrive:
             cp 0FFh
             jp nz,fileExecBuiltinDone
             call cliResolveExternal
+    IFDEF BANKED_DOS_BUILD
+            jp nc,keExternalRouted
+    ELSE
             jp nc,fileExecExternal
+    ENDIF
             ; Ошибка контейнера — статус загрузчика, без BAD COMMAND/ожидания.
             cp DOS_ERR_BAD_IMAGE
             jp z,dosSetError
@@ -148,7 +152,7 @@ execImageOpen:
             jp c,execCheckEnd
             cp SYSTEM_PROGRAM_ADDR >> 8
             jp c,execRangeError
-            cp SYSTEM_FLASH_ADDR >> 8
+            cp (SYSTEM_PROGRAM_END+255) >> 8
             ld de,SYSTEM_PROGRAM_END
             jp c,execCheckEnd
             pop de

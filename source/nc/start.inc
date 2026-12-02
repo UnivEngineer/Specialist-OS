@@ -43,6 +43,9 @@ ncStartupBannerReady:
             ld      (vars.savedSelectedA), a
             ld      (vars.savedSelectedB), a
             call    ncCatalogInit
+            ld e,DRIVE_GET_BOOT
+            MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
+            ld (state.panelA_drive),a
             call    initRightDrive
             call    ncConfigLoad
 

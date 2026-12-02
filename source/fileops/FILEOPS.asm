@@ -2,11 +2,6 @@
     INCLUDE "../common/system.inc"
     DEFINE BANKED_DOS_BUILD 1
 KD_OBJECT = DOS_BANK_OBJECT_ADDR
-    IFDEF MX_FLOPPY_BOOT
-    INCLUDE "../../bin/mx/fileops-imports.inc"
-    ELSE
-    INCLUDE "../../bin/fileops-imports.inc"
-    ENDIF
     IFNDEF OVERLAY_ORIGIN
 OVERLAY_ORIGIN = 0
     ENDIF

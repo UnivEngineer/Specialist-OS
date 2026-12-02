@@ -64,8 +64,8 @@ ramfosPageBind:
     jp nc,.rejected
     ld b,a
     ld a,(biosProfile)
-    dec a
-    jp nz,.rejected
+    cp BIOS_PROFILE_MON2
+    jp z,.rejected
     ld a,(RAMFOS_PAGE_STATE)
     or a
     jp nz,.rejected
@@ -82,7 +82,7 @@ ramfosPageBind:
     ld hl,ramfosPageDriver
     ld de,ramfosPageDriverEnd
     ld bc,BANK_WINDOW
-    call moveBiosLow
+    call moveCore
     pop bc
     ld a,b
     ld (RAMFOS_WINDOW_READ+ramfosReadSelector-ramfosPageDriver),a

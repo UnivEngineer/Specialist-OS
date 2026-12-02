@@ -5,11 +5,11 @@
 ; take HL/C=bounded run and preserve BC/DE/HL. No duplicate saves in helpers.
 ; Saving/restoring only public JMPs would miss COMMAND and *_MAIN MXOS_CALL_REGS slots.
 engineSave:
-    ld hl,(0D816h)
+    ld hl,(FONT_ENGINE_SCALAR+1)
     ld (savedModuleScalar),hl
     ld hl,(FONT_ENGINE_ENCODING+1)
     ld (savedEncoding),hl
-    ld a,(0D825h)
+    ld a,(FONT_ENGINE_HEADER+5)
     ld (savedWidth),a
     ld hl,mon2_printCharOld
     ld de,originalChar
@@ -45,9 +45,9 @@ engineInstall:
     and 80h
     jp z,engineInstallLegacy
     ld a,(engineWidth)
-    ld (0D825h),a
+    ld (FONT_ENGINE_HEADER+5),a
     ld hl,(directScalar)
-    ld (0D816h),hl
+    ld (FONT_ENGINE_SCALAR+1),hl
     ld hl,(directEncoding)
     ld (FONT_ENGINE_ENCODING+1),hl
     ld de,directTargets
@@ -61,9 +61,9 @@ engineInstallLegacy:
     jp writeSlots
 engineRestore:
     ld a,(savedWidth)
-    ld (0D825h),a
+    ld (FONT_ENGINE_HEADER+5),a
     ld hl,(savedModuleScalar)
-    ld (0D816h),hl
+    ld (FONT_ENGINE_SCALAR+1),hl
     ld hl,(savedEncoding)
     ld (FONT_ENGINE_ENCODING+1),hl
     ld de,savedSlots
@@ -279,6 +279,22 @@ hookDone:
     pop bc
     pop af
     ret
+; Исторические ядра принимают символ. Длина и регистровый контракт — адаптер стенда.
+hookTextLim:
+    push af
+    push bc
+    push de
+.next:
+    ld a,b
+    or c
+    jp z,hookDone
+    push bc
+    ld c,(hl)
+    call hookChar
+    pop bc
+    inc hl
+    dec bc
+    jp .next
 hookMode:       DB 0
 hookLeft:       DB 0
 hookRemaining:  DW 0
@@ -294,12 +310,14 @@ hookSlots:
     HOOK_SLOT mon2_printStringOld,MXOS_BIOS_PRINT_STRING_Z,MXOS_BIOS_PRINT_STRING_Z_MAIN
     HOOK_SLOT FONT_ENGINE_RAWZ,MXOS_BIOS_PRINT_STRING_RAW_Z,MXOS_BIOS_PRINT_STRING_RAW_Z_MAIN
     HOOK_SLOT FONT_ENGINE_LIM,MXOS_BIOS_PRINT_STRING_RAW_LIM,MXOS_BIOS_PRINT_STRING_RAW_LIM_MAIN
+    HOOK_SLOT FONT_ENGINE_TEXT_LIM,MXOS_BIOS_PRINT_STRING_LIM,MXOS_BIOS_PRINT_STRING_LIM_MAIN
 HOOK_SLOTS = ($-hookSlots)/2
 hookTargets:
     DW hookChar,hookRaw
 hookStringZTargets:
     DW hookZ,hookZ,hookZ
     DW hookRawZ,hookRawZ,hookRawZ,hookLim,hookLim,hookLim
+    DW hookTextLim,hookTextLim,hookTextLim
     ASSERT $-hookTargets == 2*HOOK_SLOTS
 savedSlots: DS 2*HOOK_SLOTS,0
 bounds6:
@@ -326,6 +344,8 @@ directOpen:
     ld c,1
     call directEntry
     ld c,1
+    call directEntry
+    ld c,3
     call directEntry
     ld c,3
     call directEntry

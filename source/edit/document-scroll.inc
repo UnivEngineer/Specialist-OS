@@ -152,6 +152,14 @@ editorApplyScrollLayout:
     jp redrawPreservingCursor
 
 editorSetScrollLayout:
+    ld a,(editorWrap)
+    or a
+    jp z,editorScrollLayoutPlain
+    ld a,(editorScreenColumns)
+    ld b,a
+    ld c,48
+    jp editorBarWidthReady
+editorScrollLayoutPlain:
     ld hl,(editorBarV.total)
     ld de,EDITOR_ROWS+1
     call compareHLDE
@@ -203,6 +211,9 @@ editorBarTopReady:
     jp editorPaintBar
 
 editorDrawDocumentBars:
+    ld a,(editorWrap)
+    or a
+    jp nz,editorHideHorizontal
     ld a,(editorCopyWidth)
     cp 48
     call nz,editorDrawVerticalBar

@@ -119,8 +119,9 @@ drive_selected:
     MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
     jp c,error
     ld b,3
+    ld hl,benchDriveInfo
     call raw_driver
-    ld (v_info),hl
+    jp c,error
     ld a,d
     or e
     jp z,error
@@ -472,7 +473,7 @@ benchMapped:
 ; До обращения к неизвестному драйверу выбираем безопасный режим чтения.
 detect_driver:
     ld b,0FFh
-    ld hl,0
+    ld hl,benchDriverInfo
     call raw_driver
     jp c,detect_unknown
     ld a,h
@@ -500,7 +501,7 @@ detect_unknown:
 ; Вывести сводку настроек теста до начала измерения.
 ;
 ; вход:
-;   v_drive, v_info и v_driverInfo описывают выбранный том.
+;   v_drive, benchDriveInfo и v_driverInfo описывают выбранный том.
 ;   Геометрия проверена. Размер файла и v_budget заданы.
 ;
 ; выход:
@@ -534,9 +535,7 @@ summaryCaller:
     call bench_printChar
     ld hl,txtLabel
     call puts
-    ld hl,(v_info)
-    ld de,DISK_INFO.volumeLabel
-    add hl,de
+    ld hl,benchDriveInfo+DISK_INFO.volumeLabel
     call puts
     ld hl,txtType
     call puts
@@ -1084,7 +1083,6 @@ v_layout:        DB LAYOUT_SIMPLE
 v_drive:         DB 0
 v_technology:    DB 0
 v_caps:          DB 0
-v_info:          DW 0
 v_driverInfo:    DW 0
 v_writeMode:     DB 1
 v_budget:        DB 0

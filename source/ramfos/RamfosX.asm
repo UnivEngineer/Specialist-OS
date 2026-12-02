@@ -1,0 +1,2 @@
+    DEFINE RAMFOS_MX_ADAPTER
+    INCLUDE "ramfos.asm"

@@ -14,10 +14,12 @@ INDCATORS_SEP = 11h
 
 printIndicatorsInt:	
 		; Если дата хранится в ОЗУ, проверяется, введена ли дата
+    IFNDEF RF_FIXED_DATE
     IF DATE_IN_RAM
 		ld a, (v_header2_saved)
 		cp 8Bh
 		call nz, inputDate
+    ENDIF
     ENDIF
 		; Установка положения курсора (0 стока 45 столбец)
 		ld hl, 8708h
@@ -43,15 +45,32 @@ printIndicatorsInt:
 		call	printCharA
 
 		; Выводим скорость записи на ленту
-		ld a, (v_tapeMode)
+    IFDEF RF_NO_DEVICES
+        ld a,'0'
+    ELSE
+        ld a, (v_tapeMode)
+    ENDIF
 		call	printCharA
 
 		; Выводим режим эхопечати
-		ld a, (v_printerEcho)
+    IFDEF RF_NO_DEVICES
+        xor a
+    ELSE
+        ld a, (v_printerEcho)
+    ENDIF
 		call	printCharA
 
 		; Выводим CAPS LOCK
+    IFDEF RF_FIXED_DATE
+        ld a,(v_rusLat)
+        ld l,a
+        ld a,(mon2_vars.keyLocks)
+        rlca
+        and 1
+        ld h,a
+    ELSE
 		ld hl, (v_rusLat)
+    ENDIF
 		dec h
 		ld a, 0Bh
 		jp m, loc_C9D5
@@ -161,24 +180,7 @@ printIndicatorsEnd:
 ; 2013-11-01 Дизассемблировано и доработано vinxru
 ;----------------------------------------------------------------------------
 
-clearTopLine:	
-    IF COLOR_SUPPORT
-		; Цвет по умолчанию
-		ld a, INIT_SCREEN_COLOR
-		call	setColor
-    ENDIF
-
-		; Реальная очистка верхней строки
-		call	clearTopLine2
-
-		; Устанавливаем курсор в верхнюю строку
-		ld hl, 8
-		ld (v_cursorPos), hl
-
-		; ?
-		ld hl, 140Ah
-		ld (v_topLineHeight), hl
-
+    INCLUDE "console-top.inc"
 ;----------------------------------------------------------------------------
 ; RAMFOS
 ; Вывод идникаторов в верхнюю строку с сохранением курсора, цвета и инверсии

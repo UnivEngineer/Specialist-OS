@@ -12,7 +12,7 @@ from executable import Image, checksum, decode, encode, parse_cpu
 
 ROOT = Path(__file__).resolve().parents[2]
 GAMES = ROOT / 'assets/games'
-MODES = {'AUTO': 0, 'MX': 1, 'STD': 2, 'MON': 3, 'RF': 4}
+MODES = {'AUTO': 0, 'MXOS': 1, 'MX': 1, 'STD': 2, 'MON': 3, 'RF': 4, 'MXRF': 5}
 LAFAN = GAMES / 'lafan-directory.csv'
 
 
@@ -175,7 +175,7 @@ def payload(rec):
     return data
 
 
-def route_bytes(rec, kind, recipe):
+def route_bytes(rec, kind, recipe, manifest_mode=None):
     raw = (ROOT / rec['file']).read_bytes()
     if sha(raw) != rec['sha256']:
         raise ValueError('Изменился архивный файл ' + rec['file'])
@@ -192,19 +192,25 @@ def route_bytes(rec, kind, recipe):
     if sha(image.data) != rec['payload_sha256']:
         raise ValueError('Изменилась пара CPU/I80 ' + rec['file'])
     if recipe in ('manifest', 'manifest_auto') and kind == 'exe':
-        mode = 'AUTO' if recipe == 'manifest_auto' else rec['catalog']['RunMode']
+        mode = manifest_mode or ('AUTO' if recipe == 'manifest_auto' else rec['catalog']['RunMode'])
+        mode, _, monitor = mode.partition(':')
         if mode == 'NATIVE':
             if image.flags != 4:
                 raise ValueError('NATIVE требует флаг MAIN')
-        elif mode in MODES and not image.flags:
-            image = replace(image, mode=MODES[mode] if not image.monitor else MODES["MON"])
+            if manifest_mode:
+                image = replace(image, mode=0, monitor='')
+        elif mode in MODES and (not image.flags or (image.flags == 4 and mode in ('STD','MON','RF','MXRF'))):
+            if manifest_mode:
+                image = replace(image, mode=MODES[mode], monitor=(monitor or image.monitor) if mode == 'MON' else '')
+            else:
+                image = replace(image, mode=MODES[mode] if not image.monitor else MODES["MON"])
         else:
             raise ValueError('Конфликт режима реестра с заголовком')
     return encode(image, kind)
 
 
 def build_route(record, route):
-    data = route_bytes(record, route['kind'], route['recipe'])
+    data = route_bytes(record, route['kind'], route['recipe'], route.get('manifest_mode'))
     if sha(data) != route['sha256']:
         raise ValueError('Байты маршрута RUN отличаются от инвентаризации')
     return data
@@ -219,7 +225,8 @@ def manifests():
                 continue
             if Path(words[0]).suffix.lower() not in ('.rks', '.exe', '.com'):
                 continue
-            result[('assets/' + words[1]).lower()].append((manifest.name, words[0]))
+            mode = words[-1][5:].upper() if words[-1].upper().startswith('MODE=') else None
+            result[('assets/' + words[1]).lower()].append((manifest.name, words[0], mode))
     return result
 
 
@@ -227,23 +234,23 @@ def routes(rec, disk_entries):
     requests = []
     fmt = rec['format']
     if fmt == 'rks':
-        requests.append(('rks', 'original', None, None))
+        requests.append(('rks', 'original', None, None, None))
     elif fmt == 'mxos':
-        requests.append((Path(rec['file']).suffix[1:].lower(), 'original', None, None))
+        requests.append((Path(rec['file']).suffix[1:].lower(), 'original', None, None, None))
     elif fmt == 'tape_rks':
-        requests.append(('rks', 'after_tape_header', None, None))
+        requests.append(('rks', 'after_tape_header', None, None, None))
     elif not disk_entries:
         kind = 'rks' if rec['entry'] == rec['load'] else 'exe'
-        requests.append((kind, 'repacked', None, None))
+        requests.append((kind, 'repacked', None, None, None))
     mode = rec['catalog']['RunMode']
-    confirmed_mx = mode == 'MX' and rec['catalog']['Status'] == 'user-tested'
-    for manifest_name, disk_name in disk_entries:
+    for manifest_name, disk_name, override in disk_entries:
         kind = Path(disk_name).suffix[1:].lower()
-        recipe = 'manifest'
-        if (manifest_name in ('H-Flash-2M-Games.txt', 'H-ROM-64k-Games.txt')
-                and kind == 'exe' and mode not in ('AUTO', 'RF', 'NATIVE') and not confirmed_mx):
-            recipe = 'manifest_auto'
-        requests.append((kind, recipe, manifest_name, disk_name))
+        selected = None
+        if kind == 'exe':
+            selected = override or mode
+            if not override and manifest_name in ('H-Flash-2M-Games.txt', 'H-ROM-64k-Games.txt'):
+                selected = {'RF': 'MXRF', 'MON': 'STD'}.get(mode, mode)
+        requests.append((kind, 'manifest', manifest_name, disk_name, selected))
     # У исходного ленточного/LIK-заголовка и файла из MX-DOS свой путь
     # распознавания в RUN. Сохраняем отказ загрузчика отдельно от игры,
     # запущенной с тем же телом в проверочном RKS/EXE.
@@ -254,13 +261,15 @@ def routes(rec, disk_entries):
         archive = Path(rec['file'])
         archive_kind = (archive.with_suffix('') if archive.suffix == '.bin' else archive).suffix[1:].lower()
     if archive_kind:
-        requests.append((archive_kind, 'archive_as_named', None, None))
+        requests.append((archive_kind, 'archive_as_named', None, None, None))
     found = {}
-    for kind, recipe, manifest_name, disk_name in requests:
-        digest = sha(route_bytes(rec, kind, recipe))
+    for kind, recipe, manifest_name, disk_name, selected in requests:
+        digest = sha(route_bytes(rec, kind, recipe, selected))
         key = f'{kind}-{digest}'
         if key not in found:
             found[key] = dict(id=key, kind=kind, sha256=digest, recipe=recipe, disk_name=disk_name, disk_names=[])
+            if selected:
+                found[key]['manifest_mode'] = selected
         if disk_name:
             found[key]['disk_names'].append(dict(manifest=manifest_name, name=disk_name))
             if found[key]['disk_name'] is None:
@@ -301,6 +310,11 @@ def select_profiles(rec, registry):
             offer('MON', 'Входы Monitor-2 или адреса ВВ55 в STD')
         if mode == 'AUTO' and hardware & {'mx_ppi', 'mx_pit', 'mx_color', 'mx_page'}:
             offer('MX', 'Доступ к аппаратным регистрам MX')
+    offered = {trial['profile'] for trial in trials}
+    if 'MON' in offered and (legacy or rec['catalog']['Platform'] in ('STD', 'STD+MON')):
+        offer('STD', 'Резидентный Monitor-2 на той же аппаратуре STD')
+    if 'RF' in offered and rec['load'] + rec['payload_bytes'] <= 0xc000:
+        offer('MXRF', 'Нижняя нагрузка RAMFOS допускает проверку с резидентным ABI')
     if not trials:
         offer('MON', 'Разведочная проба Monitor-2; родная среда пока неизвестна')
     return trials

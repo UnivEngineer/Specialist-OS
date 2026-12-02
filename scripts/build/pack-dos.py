@@ -55,7 +55,7 @@ def emit_fixed(item):
 
 
 def assemble(source, output, defines):
-    command = [str(ASSEMBLER), '--i8080', '-Wno-rdlow', *['-D'+d for d in defines],
+    command = [str(ASSEMBLER), '--i8080', f'--inc={ROOT / "bin"}', '-Wno-rdlow', *['-D'+d for d in defines],
                f'--raw={output}', f'--sym={output.with_suffix(".sym")}',
                f'--lst={output.with_suffix(".lst")}', Path(source).as_posix()]
     subprocess.run(command, cwd=SOURCE, check=True)

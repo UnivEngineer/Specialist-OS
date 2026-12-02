@@ -1,6 +1,6 @@
     INCLUDE "../common/system.inc"
     INCLUDE "abi.inc"
-    INCLUDE "../../bin/banked/main-io-import.inc"
+    INCLUDE "banked/main-io-import.inc"
     ORG BANK_LANDING
 ; Тело копируется в каждый исполняемый банк и в основную память.
 ; Раскладки локальных стековых кадров: BANK_CALLER_* / BANK_CALLEE_* в abi.inc.
@@ -302,6 +302,12 @@ bankCopyLocalParams:
     DS 0FF00h-$,0
     ENDIF
     INCLUDE "copytail.inc"
+; DATA исполняет MOVE только из bankCopyMoveRemote. Возврат лежит по
+; фиксированному адресу частного стека, независимо от направления переноса.
+bankDataMoveReturn:
+    ld sp,bankCopyLocalParams+6
+    ret
+    ASSERT $ <= RAMD_PAGE_END
 hotEnd:
     ASSERT $ <= MEM_EXEC_READY
     IF $ < MEM_EXEC_READY

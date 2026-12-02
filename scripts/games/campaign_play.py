@@ -7,6 +7,12 @@ ALMAZ_RF = {
     "3ff4b12a3a213edfd11a076a375231bcb56ebe51b630aec4a06ec22a9c0eee52",
 }
 OCHKO = "74b00cb4caa7d4384d34a7f94d3f53c590f3f6ee316e45bb1079c7f8c2110ba5"
+BURAN_UP = {
+    "7fe73ea47dbf6e04c5287f71cd7eeef8fbef8408e99fb73eafc7d5bbf658867c",
+    "3e67785e83523a4cee267d629e5587b8d4350a0b86f2fbe7eed57b392448f0fd",
+    "95435f4c04c1466a5f4ffed40694cc61819d34cb5a86bd323eb415c683f4bc39",
+    "471e61f6702042ffc007b7b408297108c546a6198a679c4bd185361654260e66",
+}
 
 
 def gate(g, pc, ms=12000):
@@ -124,6 +130,29 @@ def ochko(g):
                     action_proof=dict(players=1, bank=100, bet=10, input_statements=[first,second,third,fourth]))
 
 
+def buran_ramfos(g):
+    g.points()
+    g.advance(18000)
+    g.frame("title")
+    for key in ("0", "1"):
+        g.key(key, 500, 1700)
+    g.advance(2000)
+    g.frame("before")
+    g.advance(160)
+    g.frame("idle")
+    before = g.read(0x8808, 1)[0]
+    action_to(g, "up", 0x0431, 600)
+    g.call("debug_step", mode="into")
+    after = g.read(0x8808, 1)[0]
+    g.points()
+    g.advance(160)
+    g.frame("after")
+    if (before, after) != (0, 1):
+        raise Observation("На первом поле не подтверждён счётчик пуска ракеты по 8808h")
+    g.result.update(playable="verified", input="verified", action_proof={
+        "game_object": "Ракета Бурана", "address": 0x8808, "pc": 0x0431, "before": before, "after": after})
+
+
 def play(g, record, card):
     h = record["payload_sha256"]
     g.points(*g.return_points)
@@ -133,10 +162,12 @@ def play(g, record, card):
     known_budi2 = record["file"].endswith(("/Budi2-std.exe", "/Budi2-std-fff8.exe")) and g.read(0x3a1,5)==bytes.fromhex("cd1bc8fe20")
     if (h == BUDI or known_budi2) and g.profile in ("MON","STD"):
         budi(g)
-    elif h in ALMAZ_RF and g.profile == "RF":
+    elif h in ALMAZ_RF and g.profile in ("RF", "MXRF"):
         almaz(g)
-    elif h == OCHKO and g.profile == "MON":
+    elif h == OCHKO and g.profile in ("MON", "STD"):
         ochko(g)
+    elif h in BURAN_UP and g.profile in ("RF", "MXRF") and card and card["start_keys"] == ["0", "1"]:
+        buran_ramfos(g)
     else:
         if g.watch_exit(g.advance(2400)):
             g.frame("before")
@@ -176,9 +207,10 @@ def play(g, record, card):
         return
     g.integrity("playing")
     for key in (card["exit_keys"] if card else ["clear"]):
-        if h in ALMAZ_RF and g.profile == "RF":
-            action_to(g, key, 0xf800, 5000)
-            g.watch_exit(0xf800)
+        if h in ALMAZ_RF and g.profile in ("RF", "MXRF"):
+            address = 0xf800 if g.profile == "RF" else 0xc000
+            action_to(g, key, address, 5000)
+            g.watch_exit(address)
             break
         if g.watch_exit(g.key(key, 400, 300)):
             break

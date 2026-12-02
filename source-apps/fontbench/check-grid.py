@@ -97,11 +97,11 @@ def oracle(text,raw):
         xp+=width
         if xp>=384:xp=0;y+=10
     return image,bytes([y,xp//2])
-font=(R/'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes()
+font=(R/'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
 if engine=='WIN8':
     font=(R/'source/monitor_win/originals/monitor_win.rom').read_bytes()[0x1800:0x2000]
 elif engine=='ROW8':
-    font=(R/'assets/system-rom/fonts/8x8/Win8.pf').read_bytes()
+    font=(R/'assets/system-rom/fonts/8x8-KOI8.pf').read_bytes()
 assert len(font)==2048
 if engine.startswith('4'):
     source=(R/'bin/FONTBEN.font4.bin').read_bytes()
@@ -170,6 +170,6 @@ try:
     m.call('bp_clear');m.call('emu_run_for',ms=250);m.stop_at(n['mainLoop']);m.tap('enter');m.until(n['mainLoop'],120,page=0)
     m.screenshot(O/'returned.png')
     assert read_report(size)==report,'RAM report readback'
-    (O/'results.json').write_text(json.dumps(dict(bitmap='PASS',stages=stages,results=results,reportBytes=size,fileReadback='PASS',allocations='no leaks',modules='unloaded',prerenderBase=int.from_bytes(initial_pre,'little'),returnedToNC=True,cpuHz=2000000,pitHz=2000000,binarySha256={f:hashlib.sha256((R/f).read_bytes()).hexdigest() for f in ('bin/BIOS.sys','bin/IO.sys','bin/MEM.sys','bin/FONTCOM.i80','bin/FONTGRID.i80','images/C-Flash-512k-MMX-System-Emu80.bin')}),indent=2)+'\n')
+    (O/'results.json').write_text(json.dumps(dict(bitmap='PASS',stages=stages,results=results,reportBytes=size,fileReadback='PASS',allocations='no leaks',modules='unloaded',prerenderBase=int.from_bytes(initial_pre,'little'),returnedToNC=True,cpuHz=2000000,pitHz=2000000,binarySha256={f:hashlib.sha256((R/f).read_bytes()).hexdigest() for f in ('bin/BIOS.boot.bin','bin/IO.sys','bin/MEM.sys','bin/FONTCOM.i80','bin/FONTGRID.i80','images/C-Flash-512k-MMX-System-Emu80.bin')}),indent=2)+'\n')
     print(engine,'GRID PASS',flush=True)
 finally:x.stop()

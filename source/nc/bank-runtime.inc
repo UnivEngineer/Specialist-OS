@@ -843,7 +843,6 @@ ncBankInputPoll:
     cp (hl)
     call nz,ncBankInputShift
     ld hl,ncInputState
-    ld d,(hl)              ; Previous raw key, preserved by io_bankKeyPoll.
     call io_bankKeyPoll
     jp nz,ncBankInputKey   ; F1 is zero in A, but NZ denotes an event.
     call ncStatusIdle
@@ -875,11 +874,11 @@ ncBankInputKey:
     pop de
     pop bc
     ret
-; CF=Ctrl, A=decoded key, D=previous raw key. One unit is 32.768 ms with the interval clock.
-; A panel step includes a MAIN graphics batch. Keep the extra held-key
-; wait short enough that it does not dominate a step without scrolling.
-NC_PANEL_REPEAT_FIRST = 8
-NC_PANEL_REPEAT_NEXT  = 1
+; CF=Ctrl, A=код клавиши. Длительность тика ВИ53 — 32,768 мс.
+; Стрелки в файловой панели используют штатный порог первого повтора.
+; Последующие повторы ограничены примерно десятью шагами в секунду.
+NC_PANEL_REPEAT_FIRST = KEY_REPEAT_FIRST
+NC_PANEL_REPEAT_NEXT  = 3
 ncBankPanelRepeat:
     ret c
     cp 008h               ; Left
@@ -892,10 +891,10 @@ ncBankPanelArrow:
     ld hl,ncDamageMask
     or (hl)               ; Large overlays such as help use the redraw path.
     ret nz
-    ld a,(ncInputState.lastKey)
-    cp d
+    ld a,(ncInputState.repeatCount)
+    cp KEY_REPEAT_FIRST
     ld a,NC_PANEL_REPEAT_FIRST
-    jp nz,ncBankSetRepeat
+    jp z,ncBankSetRepeat
     ld a,NC_PANEL_REPEAT_NEXT
 ncBankSetRepeat:
     ld (ncInputState.repeatCount),a
@@ -943,8 +942,10 @@ ncBankSyncCursor:
     pop af
     ret
 ncBankDiskInfo:
+    ld hl,ncBankDiskInfoBuffer
     MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret
+ncBankDiskInfoBuffer: DS 64,0
 ncBankCompare EQU cqCompare
     MODULE ncBankCopy
     INCLUDE "../common/memcpy_bc_hl.inc"

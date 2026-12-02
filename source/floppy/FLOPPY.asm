@@ -40,7 +40,7 @@ registration:
 description: DB "MX FDD",0,"VG93 720K DD",0
 
 serviceImage:
-    INCBIN "../../bin/FLOPPYSVC.bin"
+    INCBIN "FLOPPYSVC.bin"
 serviceEnd:
     RELOCATE_END
 IMAGE_BODY_SIZE  = $-driverBody

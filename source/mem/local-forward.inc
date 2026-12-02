@@ -16,11 +16,11 @@ compact223Page:
 compact223Block:
         ASSERT $ == MEM_FORWARD_BLOCK
         DUP 16
-        pop     de
-        ld      (hl), e
-        inc     hl
-        ld      (hl), d
-        inc     hl
+            pop     de
+            ld      (hl), e
+            inc     hl
+            ld      (hl), d
+            inc     hl
         EDUP
 compact223BlockEnd:
         dec     c

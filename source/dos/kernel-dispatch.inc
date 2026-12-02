@@ -91,24 +91,8 @@ kdPacketLoop:
     ld a,1
     ld (kdBusy),a
     ld a,(kdFunction)
-    cp MXOS_DOS_MODULE_SCOPE & 255
-    jp z,moduleScope
-    cp MXOS_DOS_COMMAND_BATCH & 255
-    jp z,dosCommandBatch
-    cp MXOS_DOS_ENUMERATE & 0FFh
-    jp z,enumService
-    cp MXOS_DOS_FILEOPS & 0FFh
-    jp z,fileopsService
-    cp MXOS_DOS_RESIDENT & 0FFh
-    jp z,residentService
     cp MXOS_DOS_MODULE_LOAD & 0FFh
-    jp z,moduleLoad
-    cp MXOS_DOS_MODULE_CALL & 0FFh
-    jp z,moduleCall
-    cp MXOS_DOS_MODULE_UNLOAD & 0FFh
-    jp z,moduleUnload
-    cp MXOS_DOS_FILE_EXEC_NATIVE & 0FFh
-    jp z,keRequest
+    jp nc,kdPacketService
     cp MXOS_DOS_MEMORY & 0FFh
     jp z,kdLocal
     ld a,(kdPage)
@@ -137,8 +121,15 @@ kdExternalScalar:
 kdLocal:
     ; Локальные драйверы получают те же номера, но исходные NEAR-указатели.
     ld a,(kdFunction)
+    call kdLocalAddress
+    jp kdInvokeScalar
+kdPacketService:
+    ; От MODULE_LOAD и выше обе страницы передают пакет kdRegs.
     cp (kdLocalEnd-kdLocalTable)/2
     jp nc,kdUnsupported
+    call kdLocalAddress
+    jp (hl)
+kdLocalAddress:
     add a,a
     ld e,a
     ld d,0
@@ -148,6 +139,7 @@ kdLocal:
     inc hl
     ld d,(hl)
     ex de,hl
+    ret
 kdInvokeScalar:
     ld (kdEntry),hl
 kdDirectoryScalar:
@@ -259,11 +251,8 @@ kdHandle:
     cp FILE_OP_OPEN_AT+1
     jp nc,kdBad
     ld (kdOperation),a
-    ld hl,(kdRegs)
-    ld (kdClientObject),hl
-    ld de,KD_OBJECT
     ld bc,FILE_HANDLE
-    call kdFetch
+    call kdFetchObject
     jp c,kdBad
     ld a,(kdOperation)
     cp FILE_OP_READ
@@ -388,11 +377,8 @@ kdHandleDone:
     ld hl,(kdTotal)
     ld (KD_OBJECT+FH_COUNT),hl
 kdHandleReturn:
-    ld hl,(kdClientObject)
-    ex de,hl
-    ld hl,KD_OBJECT
     ld bc,FILE_HANDLE
-    call kdStore
+    call kdStoreObject
     jp c,kdBad
     ld hl,(kdResult)
     ld (kdRegs+6),hl
@@ -589,6 +575,16 @@ kdReadTerminated:
     or a
     ret
 
+;----------------------------------------------------------------------------
+; MXOS
+; Скопировать объект запроса из банка клиента, сохранив адрес для ответа.
+; вход: kdRegs.HL — адрес клиента, BC — длина в байтах до размера KD_OBJECT.
+; выход: как kdFetch, при CF=0 объект лежит в KD_OBJECT; AF/DE/HL рабочие.
+;----------------------------------------------------------------------------
+kdFetchObject:
+    ld hl,(kdRegs)
+    ld (kdClientObject),hl
+    ld de,KD_OBJECT
 ; HL=источник клиента, DE=локальный приёмник, BC=длина.
 kdFetch:
     call kdRange
@@ -620,6 +616,16 @@ kdFetchFar:
     ld a,DOS_IO_PAGE
     ld (kdCopy+3),a
     jp kdCopyCount
+;----------------------------------------------------------------------------
+; MXOS
+; Вернуть локальный объект по адресу, сохранённому kdFetchObject.
+; вход: BC — длина ответа в KD_OBJECT, kdPage — исходная страница.
+; выход: как kdStore, CF=1 при ошибке диапазона или обмена; AF/DE/HL рабочие.
+;----------------------------------------------------------------------------
+kdStoreObject:
+    ld hl,(kdClientObject)
+    ex de,hl
+    ld hl,KD_OBJECT
 ; HL=локальный источник, DE=приёмник клиента, BC=длина.
 kdStore:
     ex de,hl
@@ -731,11 +737,10 @@ kdExternalTable:
     KD_EXTERNAL MXOS_DOS_SET_SHELL,             setShell,           1
     KD_EXTERNAL MXOS_DOS_RAW_IO,                krRaw,              0
     KD_EXTERNAL MXOS_DOS_DRIVER_REFRESH,        dosDriverRefresh,   1
-    KD_EXTERNAL MXOS_DOS_FONT_CONFIG,           kdFontConfig,       0
 kdExternalEnd:
     ASSERT (kdExternalEnd-kdExternalTable)/2 <= 128
 kdLocalTable:
-    INCLUDE "../../bin/banked/kernel-services.inc"
+    INCLUDE "banked/kernel-services.inc"
 kdLocalEnd:
 kdRegs           = DOS_REQUEST_SCRATCH+0
 kdEntry          = DOS_REQUEST_SCRATCH+8

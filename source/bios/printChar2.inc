@@ -1,6 +1,6 @@
 ;+---------------------------------------------------------------------------
 ; MXOS
-; Вывод символа на экран (или принтер)
+; Вывод символа на экран
 ;
 ; вход:
 ;  с - символ
@@ -39,7 +39,9 @@ printCharBody:
 
             ; Далее ESC. Включаем режим обработки ESC последовательности (bios_upper.escMode=0)
             xor a
-            ld  (bios_upper.escMode), a
+
+storeEscMode:
+            ld (bios_upper.escMode),a
             ret
 
 ; ---------------------------------------------------------------------------
@@ -59,14 +61,8 @@ printChar_real:
 ; RawHelper принимает C, все 256 кодов допустимы.
 printCharRawHelper:
 printChar_real2:  
-            ld hl,(bios_upper.charGen)
-fontScalarCall: call FONT_ENGINE_SCALAR
-            ld hl,(mon2_vars.cursorY)
-            ld a,h
-            cp 192
-            ret c
-            jp printChar_c0A
-
+            ld a,c
+            jp FONT_ENGINE_RAW
 ; ---------------------------------------------------------------------------
 ; Обработка режима ESC+F
 
@@ -104,8 +100,8 @@ printChar_esc80_2:
 
 printChar_esc80_exit:
             dec   a
-            ld    (bios_upper.escMode),a
-            ret
+
+            jp storeEscMode
 
 ; ---------------------------------------------------------------------------
 ; Печать символа в ESC-режиме
@@ -133,10 +129,6 @@ printChar_esc:    ; A = bios_upper.escMode+1 со входа printCharBody.
             dec   a
             jp z, printChar_esc2
 
-            ; Перейти если bios_upper.escMode==3
-            dec   a
-            jp z, printChar_esc3
-
             ; Выйти
             ret
 
@@ -162,8 +154,8 @@ printChar_esc1:   ; Если код меньше 20h или больше 20h + 2
 
 loc_C693:   ; Следующий символ будет обработан в printChar_esc2
             ld    a, 2
-            ld    (bios_upper.escMode),a
-            ret
+
+            jp storeEscMode
 
 ; ---------------------------------------------------------------------------
 ; Обработка ESC+Y
@@ -208,11 +200,11 @@ printCharEscOther:
             cp    'F'-'A'
             jp    z,printChar_eF
             cp    'H'-'A'
-            jp    z,printChar0C
+            jp    z,printChar_c0C
             cp    'I'-'A'
             jp    z,printChar_eI
             cp    'P'-'A'
-            jp    z,printChar_eP
+            ret   z                   ; ESC P поглощается для совместимости
             cp    'Y'-'A'
             jp    z,setEscMode_eY
             jp    printChar2
@@ -222,65 +214,19 @@ printCharEscControls:
 
 setEscMode_eY:    ; Следующий символ будет обработан в printChar_esc1 
             ld    a, 1
-            ld    (bios_upper.escMode),a
-            ret
+
+            jp storeEscMode
 
 ; ---------------------------------------------------------------------------
-
-printChar0C:
-            ld    c, 0Ch
-            jp    printChar2
-
-; ---------------------------------------------------------------------------
-; Обработка ESP+P. Вклчюение режима эхопечати на принтере
-
-printChar_eP:
-            ld    a, 3
-            ld    (bios_upper.escMode),a
-            ret
-
-; ---------------------------------------------------------------------------
-
-printChar_esc3:
-            ; Выходим, из режима, если код нулевой
-            ld    a, c
-            or    a
-            ret z 
-
-            ; Печать на принтере
-            call  printer
-
-            ; Печать на экране
-            call  printChar2
-
-            ; Находимся в этом режиме до кода 0 или ESC
-            ld    a, 3
-            ld    (bios_upper.escMode),a
-            ret
 
 ; ---------------------------------------------------------------------------
 ; Продолжение обработки ESC+I. Перемещение курсора вверх с прокруткой экрана
 
-printChar_eI_2:
-            ; Если cursorY > 18, перемещаем курсор вверх и выходим
-            cp    19
-            jp nc,  printChar2
-
-            ; Устанаваливаем mon2_vars.cursorY=8
-            ld    a, 8
-            ld    (mon2_vars.cursorY),a
-            ret
-
-; ---------------------------------------------------------------------------
-; Обработка ESC+I. Перемещение курсора вверх с прокруткой экрана
-
 printChar_eI:
-            ; Используется дальше функцией printChar2
-            ld    c, 19h
-
-            ; Прокручиваем экран вних, только если mon2_vars.cursorY == 8.
-            ; иначе переходим на printChar_eI_2
-            ld    a, (mon2_vars.cursorY)
-            cp    8
-            jp nz,  printChar_eI_2
-
+            ld a,l
+            cp 8
+            jp z,ctrlScrollDown
+            cp 19
+            jp nc,printChar_c19
+            ld l,8
+            jp saveVCursor

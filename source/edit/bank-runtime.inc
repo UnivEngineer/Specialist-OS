@@ -688,17 +688,31 @@ ebIdleSlice:
     jp z,ebPollKey
     push bc
     push de
-    ld a,(hexActive)
-    or a
-    jp z,ebIdleText
-    call hexPrefetchRow
-    jp ebIdleDone
-ebIdleText:
-    call ebPrefetch
-ebIdleDone:
+    call ebIdlePrefetch
     pop de
     pop bc
     jp ebPollKey
+
+; Общая фоновая задача выбирает менеджер следующего экранного ряда.
+ebIdlePrefetch:
+    ld a,(ebCacheRows)
+    cp EDITOR_ROWS+2
+    ret c
+    ld a,(hexActive)
+    or a
+    jp nz,hexPrefetchRow
+    ld a,(editorWrap)
+    or a
+    jp nz,ebWrapPrefetch
+    jp ebPrefetch
+
+; A = смещение, C = ширина, HL = начало строки. Выход editorPrepareRow,
+; а ebRowOp описывает источник глифов для общего текстового вывода.
+ebPrepareRow:
+    push af
+    xor a
+    ld (ebRowOp),a
+    jp ebPrepareCachedRow
 ebInputReady:
     push af
     ld a,(ebCaretVisible)
@@ -770,7 +784,8 @@ ebEncoding:
     MXOS_CALL_REGS MXOS_BIOS_SET_FONT_ENCODING
     ret
 ebMemTop:
-    ld hl,EDITOR_MEMORY_END-1
+    ld hl,(ebCacheTagBase)
+    dec hl
     ret
     MODULE ebCopy
     INCLUDE "../common/memcpy_bc_hl.inc"

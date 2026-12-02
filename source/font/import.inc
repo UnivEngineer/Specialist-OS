@@ -17,6 +17,10 @@ optionToken:
     ret c
     push hl
     ld hl,optionName
+    ld de,optReload
+    call equalOption
+    jp z,gotReload
+    ld hl,optionName
     ld de,optFile
     call equalOption
     jp z,gotFile
@@ -30,6 +34,11 @@ optionToken:
     jp z,gotOut
     pop hl
     jp badImage
+gotReload:
+    ld a,1
+    ld (forceReload),a
+    pop hl
+    jp nextOption
 gotFile:
     ld a,1
     ld (useFile),a
@@ -143,7 +152,9 @@ initDirectoryPrefix:
 initName:
     push de
     ld hl,(staging+IMAGE_HEADER_SIZE+46)
-    ld de,FONT_ENGINE_BASE
+    ex de,hl
+    ld hl,(staging+6)
+    ex de,hl
     call mon2_cmp_hl_de
     jp c,initBad
     call biosEngineSubtract
@@ -229,6 +240,81 @@ initMagic:
     jp nz,initMagic
     xor a
     ret
+; FIN1 принимает FNT со смещениями от номинальной базы. На время вызова
+; перевести указатель активного глифа в ту же позицию промежуточной копии.
+prepareInitRaster:
+    ld hl,(staging+IMAGE_HEADER_SIZE+42)
+    ld (physicalRaster),hl
+    ex de,hl
+    ld hl,(staging+6)
+    ld a,(splitImage)
+    or a
+    jp z,.native
+    ld hl,(fontPair.prefixBytes)
+.native:
+    ex de,hl
+    call mon2_cmp_hl_de
+    jp c,badImage
+    call biosEngineSubtract
+    ld de,FONT_ENGINE_BASE
+    add hl,de
+    jp c,badImage
+    ld (staging+IMAGE_HEADER_SIZE+42),hl
+    ld a,(splitImage)
+    or a
+    jp z,alignNativeStaging
+    ld hl,(fontPair.rasterTarget)
+    ld de,staging+IMAGE_HEADER_SIZE
+    call biosEngineSubtract
+    ex de,hl
+    ld hl,(staging+IMAGE_HEADER_SIZE+42)
+    add hl,de
+    ld (staging+IMAGE_HEADER_SIZE+42),hl
+    ret
+; FIN1 работает с выровненными плоскостями. У полного файла начало может
+; быть XX80h: сдвигаем временное тело с перекрытием до его родной фазы.
+alignNativeStaging:
+    ld a,(staging+6)
+    or a
+    ret z
+    ld e,a
+    ld d,0
+    ld hl,staging+IMAGE_HEADER_SIZE
+    add hl,de
+    ld (initContext),hl
+    ld hl,(imageBytes)
+    ld b,h
+    ld c,l
+    push de
+    ld de,staging+IMAGE_HEADER_SIZE-1
+    add hl,de
+    pop de
+    push hl
+    add hl,de
+    ex de,hl
+    pop hl
+.copy:
+    ld a,(hl)
+    ld (de),a
+    dec hl
+    dec de
+    dec bc
+    ld a,b
+    or c
+    jp nz,.copy
+    ret
+restoreNativeStaging:
+    ld hl,(initContext)
+    ld de,staging+IMAGE_HEADER_SIZE
+    call mon2_cmp_hl_de
+    ret z
+    push hl
+    ld hl,(imageBytes)
+    ld b,h
+    ld c,l
+    pop hl
+    jp moveBytesForwardForFont
+physicalRaster: DW 0
 importFont:
     ld a,(outputPath)
     or a
@@ -254,6 +340,8 @@ importOutputChecked:
     xor a
     call FONT_INIT_ADDR
     ret
+forceReload:        DB 0
+optReload:          DB '-RELOAD',0
 optFile:            DB '-FILE',0
 optImport:          DB '-IMPORT',0
 optOut:             DB '-OUT',0

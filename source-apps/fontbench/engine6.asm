@@ -2,12 +2,13 @@
     INCLUDE "../../source/common/system.inc"
     DEFINE FONT_ENGINE_DLL
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
-    ORG 02000h
+; Нижние таблицы строятся при initialize в объявленной рабочей памяти MAIN.
+IMAGE_MEM_BEGIN = 02000h
+    ORG 06000h
 entry: jp initialize
 descriptor: DB 6,4
     DW monitor.scalar,serialBIOS,stageReset
     DW monitor.body     ; historical printString uses the unwrapped pixel body
-    DS 06000h-$,0
 
 ;----------------------------------------------------------------------------
 ; MXOS

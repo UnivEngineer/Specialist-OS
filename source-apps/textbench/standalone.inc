@@ -15,6 +15,7 @@ bench_init:
     ld (mon2_vars.inverse),a
     dec a
     ld (bios_upper.escMode),a
+    IFNDEF TEXTBEN_BANK_DLL
     call mx_getMemTop
     IFDEF FONT_NATIVE_GRID
     ld de,035FFh ; controller + temporary corpus, below resident tables
@@ -23,6 +24,7 @@ bench_init:
     ENDIF
     call mon2_cmp_hl_de
     jp c,bench_no_memory
+    ENDIF
     ld a,TIMER_RAW
     MXOS_CALL_REGS MXOS_DOS_TIMER
     jp c,bench_no_timer
@@ -37,10 +39,12 @@ bench_init:
 bench_no_timer:
     call bench_release_timer
     ld hl,noTimer
+    IFNDEF TEXTBEN_BANK_DLL
     jp bench_error
 bench_no_memory:
     ld hl,noMemory
 bench_error:
+    ENDIF
     call puts
     scf
     ret
@@ -150,5 +154,7 @@ v_elapsed:      DD 0
 v_setup:        DD 0
 v_last:         DW 0
 noTimer:        DB 'PIT timer unavailable',13,10,0
+    IFNDEF TEXTBEN_BANK_DLL
 noMemory:       DB 'Need main RAM through 84FFh',13,10,0
+    ENDIF
 keyText:        DB 13,10,'Press Enter to return',13,10,0

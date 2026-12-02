@@ -1,5 +1,5 @@
 ; Дополнительные старые варианты в освобождённой копии исходной фазы.
-    INCLUDE "../../../bin/FONTBEN.bios.entries.inc"
+    INCLUDE "FONTBEN.bios.entries.inc"
     DEFINE FONTBEN_EMBED_OPT
     DEFINE OPT_DRAW_ORIGIN 03800h
     MODULE legacyOpt

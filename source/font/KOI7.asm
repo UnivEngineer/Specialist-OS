@@ -4,8 +4,10 @@
 ; режим 3 хранит 2 КиБ в резиденте и 4 КиБ в страницах MAIN. Attach возвращает
 ; A=0, CF=0. Вход SET_FONT_ENCODING сохраняет регистры и флаги;
 ; раскладка остаётся KOI-7R.
+    DEFINE FONT_MODULE
     INCLUDE "../common/system.inc"
-    INCLUDE "../../bin/bios-imports.inc"
+    INCLUDE "bios-imports.inc"
+    INCLUDE "geometry.inc"
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
     DEFINE FONT_KOI7
     IF K7_MODE == 0 || K7_MODE == 3
@@ -40,7 +42,12 @@ K7_LOWER_BYTES = 01000h
     ELSE
 K7_LOWER_BYTES = 0
     ENDIF
+    IFDEF FONT_SPLIT
+    ORG ENGINE_LINK_ORIGIN
+    ELSE
     ORG FONT_ENGINE_BASE
+    ENDIF
+fontModuleStart:
     IFDEF FONT_BENCH_MAIN
     jp benchInitialize
     ELSE
@@ -56,10 +63,10 @@ K7_LOWER_BYTES = 0
     jp service
     jp printStringRawLim ; fixed KOI-7R has no pseudographic extension
     ASSERT $ == FONT_ENGINE_TEXT_EXT
-    DW FONT_ENGINE_TEXT_LIM
+    DW fontModuleStart+48
     ASSERT $ == FONT_ENGINE_HEADER
     DB "FNT1",FONT_ENGINE_VERSION,6,8,FONT_FORMAT_KOI7+K7_MODE
-    DW imageEnd-FONT_ENGINE_BASE,K7_RAW,K7_LOWER_BYTES,initializerName
+    DW imageEnd-fontModuleStart,K7_RAW,K7_LOWER_BYTES,initializerName
     ASSERT $ == FONT_ENGINE_TEXT_LIM
     jp printStringLim
 initializerName: DB 'Init7.dll',0
@@ -98,18 +105,20 @@ scalar:
     INCLUDE "koi7-install.inc"
     ENDIF
 codeEnd:
+    IFNDEF FONT_SPLIT
     ASSERT $ <= K7_TABLES
     DS K7_TABLES-$,0
     IF K7_MODE == 0
-    INCBIN "../../bin/fonts/koi7-rotate.bin"
+    INCBIN "fonts/koi7-rotate.bin"
     ELSE
     IF K7_MODE == 1
-    INCBIN "../../bin/fonts/koi7-packed.bin"
+    INCBIN "fonts/koi7-packed.bin"
     ELSE
     IF K7_MODE == 2
-    INCBIN "../../bin/fonts/koi7-hybrid.bin"
+    INCBIN "fonts/koi7-hybrid.bin"
     ELSE
-    INCBIN "../../bin/fonts/koi7-fast.bin",01000h,0800h
+    INCBIN "fonts/koi7-fast.bin",01000h,0800h
+    ENDIF
     ENDIF
     ENDIF
     ENDIF
@@ -130,6 +139,6 @@ imageEnd:
     IF K7_MODE == 3
     IFDEF FONT_BENCH_MAIN
     DS      K7_LOWER-$,0
-    INCBIN  "../../bin/fonts/koi7-fast.bin",0,01000h
+    INCBIN  "fonts/koi7-fast.bin",0,01000h
     ENDIF
     ENDIF

@@ -3,9 +3,6 @@
     {
       "name": "Specialist-OS",
       "path": "."
-    },
-    {
-      "path": "../Specialist-OS-bios"
     }
   ],
   "extensions": {

@@ -30,25 +30,32 @@ biosShellPrompt: DB 'Shell path: ',0
 ; The regular shell paths are explicit native images; a missing one returns
 ; silently instead of badCommand's print/wait path.
 biosTryShell:
-    push hl
-    call printStringZ
-    ld c,10
-    call printChar
-    pop hl
+    call biosPrintBootCommand
     MXOS_CALL_REGS MXOS_DOS_FILE_EXEC_NATIVE
     ret
 
 ; Restore a selected FONT profile only when a destructive launch/Reset marked
 ; it pending. This executes once before the shell, never during glyph output.
 biosRestoreFont:
+    ld a,(fontControlKind)
+    cp FONT_CONFIG_CTRL_MXOS
+    jp z,.prepare
+    ld a,BIOS_PROFILE_MXOS
+    call biosSetProfile
+    ret c
+.prepare:
     ld hl,MAIN_COMMAND_ADDR
     ld a,1
     MXOS_CALL_REGS MXOS_DOS_FONT_CONFIG
     ret c
     or a
-    ret z
+    jp z,.encoding
     ld hl,MAIN_COMMAND_ADDR
     call biosBootExec
     ld a,2
     MXOS_CALL_REGS MXOS_DOS_FONT_CONFIG
-    ret
+    ret c
+.encoding:
+    ld a,(biosProfileEncodingByte)
+    ld (ramfos_koi7),a
+    jp FONT_ENGINE_ENCODING

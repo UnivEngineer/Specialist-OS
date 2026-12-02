@@ -4,11 +4,8 @@ enumService:
     cp ENUM_CLOSE+1
     jp nc,kdBad
     ld (eqOperation),a
-    ld hl,(kdRegs)
-    ld (kdClientObject),hl
-    ld de,KD_OBJECT
     ld bc,ENUM_REQUEST
-    call kdFetch
+    call kdFetchObject
     jp c,kdBad
     ld hl,0
     ld (KD_OBJECT+ENUM_REQUEST.count),hl
@@ -139,11 +136,8 @@ eqPublish:
     xor a
 eqError:
     push af
-    ld hl,(kdClientObject)
-    ex de,hl
-    ld hl,KD_OBJECT
     ld bc,ENUM_REQUEST
-    call kdStore
+    call kdStoreObject
     pop bc
     jp c,kdBad
     push bc

@@ -1,6 +1,6 @@
 ; Самостоятельная консоль MXOS. Общие команды выполняет DOS в своей странице.
     INCLUDE "../common/system.inc"
-    INCLUDE "../../bin/bios-imports.inc"
+    INCLUDE "bios-imports.inc"
 IMAGE_FLAGS         = IMAGE_FLAG_MAIN
 IMAGE_MEMORY_POLICY = IMAGE_POLICY_TRANSIENT
     ORG 0000h
@@ -103,7 +103,6 @@ cliShowError:
     jp cliPrompt
 cliPromptPath: DS MAX_PATH,0
     INCLUDE "overwrite.inc"
-    DEFINE DOS_ERRORS_DRIVE BOOT_VOLUME_LETTER
     INCLUDE "../../sdk/asm/lib/errors.inc"
     INCLUDE "input.inc"
     INCLUDE "history.inc"

@@ -60,7 +60,7 @@ foreach ($v in $variants) {
         $asm = "$src/Std.asm"
         if ($v.Mode -eq 'Std8') { $defs += '-DEXOLON_STD8' }
     }
-    & $assembler --i8080 -Wno-rdlow @defs "--raw=$prefix.i80" "--sym=$prefix.sym" "--lst=$prefix.lst" ($asm.Replace('\','/'))
+    & $assembler --i8080 "--inc=$root/bin" -Wno-rdlow @defs "--raw=$prefix.i80" "--sym=$prefix.sym" "--lst=$prefix.lst" ($asm.Replace('\','/'))
     if ($LASTEXITCODE) { throw "Assembly failed for $($v.Mode)" }
     if ($v.Mode -eq 'Reference' -and (Get-FileHash "$prefix.i80").Hash -ne $mxHash) { throw 'Reference differs' }
     $descriptor = switch ($v.Mode) {

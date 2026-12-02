@@ -1,11 +1,11 @@
-; Исполняемый модуль: профиль, стек и возврат устанавливает загрузчик DOS.
+; Банковый участник TextBen и совместимый BANK COM для старого FontLab.
     INCLUDE "../../sdk/asm/mxos.inc"
-; Адрес не совпадает с управляющим циклом main, что упрощает отладку.
+    INCLUDE "../../sdk/asm/formats/relocations.inc"
+    IF FONT_TEST
     ORG 04000h
 entry:
     jp nativeEntry
 moduleEntry:
-    IF FONT_TEST
     cp 080h
     jp nc,gridBank
     ld (action),a
@@ -104,6 +104,15 @@ lineRequest: DB 0
     DB 0
     DW 0,50
     ELSE
+    ORG 0
+    RELOCATE_START
+;----------------------------------------------------------------------------
+; MXOS. Измерить один проход TextBen в банке EXEC.
+; вход: C = 0 для посимвольного вывода, 1 для строки, DE = число строк >= 1.
+; Таймер настроен и захвачен TextBen перед MODULE_CALL.
+; выход: CF=0, DE:HL = число тиков. AF и BC рабочие.
+;----------------------------------------------------------------------------
+entry:
     ld a,c
     ld (mode),a
     ex de,hl
@@ -143,7 +152,15 @@ text:           DB '0123456789 ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghij',13,10,0
     DEFINE GRID_BANK_CORPUS 02000h
     DEFINE GRID_BANK_SCRATCH nativeControl+8
     INCLUDE "../fontbench/grid-bank.inc"
-    ENDIF
     INCLUDE "native-entry.inc"
+    ENDIF
     INCLUDE "module-timing.inc"
+    IF FONT_TEST
     ASSERT $ < 05000h
+    ELSE
+    RELOCATE_END
+IMAGE_BODY_SIZE   = $-entry
+IMAGE_RELOC_KIND  = IMAGE_RELOC_WORD16
+IMAGE_ALIGN_LOG2  = 0
+    RELOCATE_TABLE entry
+    ENDIF

@@ -1,0 +1,16 @@
+# Системное ПЗУ Специалиста-MX. При сбросе процессор переходит в первый кластер BOOT.SYS.
+@label MX BOOT
+
+# Имя FAT 8.3       Источник относительно assets/  Адрес RAW  Атрибуты
+BOOT.SYS          ../bin/mx/loader.bin       0       R
+BIOS.SYS          ../bin/BIOS.sys            0       R
+ROTATE.FNT        ../bin/fonts/Graph8x4.cpu  0       R
+IO.SYS            ../bin/IO.sys              0       R
+MEM.SYS           ../bin/MEM.sys             0       R
+TEST-MX.COM       ../bin/TESTMX.cpu
+TEST-SCR.COM      ../bin/test-scr.cpu
+DOSTEST.BAT       system-rom/dostest.bat
+DOSTEST.TXT       system-rom/dostest.txt
+DOS/MONITOR2.MON  ../bin/Monitor2X.mon       0xC000  RS
+DOS/RAMFOS.MON    ../bin/RamfosX.mon         0xC000  RS
+DOS/SP580.MON     ../bin/SP580.mon           0xC000  RS

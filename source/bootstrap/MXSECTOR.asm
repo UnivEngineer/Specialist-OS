@@ -1,6 +1,7 @@
 ; Линейное ПЗУ MX. После переноса загрузчик работает в верхнем ОЗУ,
 ; доступном в MAIN и при подключённом ПЗУ.
     INCLUDE "../common/system.inc"
+    INCLUDE "mx-profile.inc"
     IFDEF MX_BOOT_MINIMAL
     ORG 0000h
     ELSE
@@ -131,13 +132,13 @@ tryMedia:
     call equal
     ret nz
     ld a,(4)
-    cp 41                     ; entry at 8000h must be covered
+    cp (BOOT_STAGE_BASE-BOOT_BIOS_BASE)/512+1
     ret c
-    cp 48                     ; exclusive limit 8E00h
+    cp (MX_STAGE_LIMIT-BOOT_BIOS_BASE)/512+1
     ret nc
     ld c,a
     ld de,2
-    ld hl,03000h
+    ld hl,BOOT_BIOS_BASE
 .next:
     push bc
     call readSector
@@ -149,7 +150,7 @@ tryMedia:
     dec c
     jp nz,.next
     ex de,hl
-    ld hl,03000h
+    ld hl,BOOT_BIOS_BASE
     ld bc,0
 .sum:
     ld a,(hl)
@@ -168,7 +169,7 @@ tryMedia:
     ret nz
     ld a,(bootMedium)
     rrca                    ; CF=1 для flash, CF=0 для дискеты
-    jp 08000h
+    jp BOOT_STAGE_BASE
 equal:
     ld a,h
     cp d
@@ -189,7 +190,7 @@ readSector:
     ret
 bootMedium: DB 0
 bootMessage:
-    INCBIN "../../bin/mx/prompt.bin"
+    INCBIN "mx/prompt.bin"
 bootMessageEnd:
 BOOT_MESSAGE_COLS   = (bootMessageEnd-bootMessage)/8
 BOOT_MESSAGE_X      = (48-BOOT_MESSAGE_COLS)/2

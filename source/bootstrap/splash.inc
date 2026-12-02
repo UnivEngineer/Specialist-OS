@@ -1,7 +1,7 @@
 ; Historical Specialist MX2 bitmap from RAMFOS-master/logo.inc (vinxru, 2013).
 ; White letters: independent column RLE streams. Red superscript 2: raw bitmap.
 ; Empty top/bottom rows are omitted; the boot sector already cleared the screen.
-    INCLUDE "../../bin/bootstrap/splash-config.inc"
+    INCLUDE "bootstrap/splash-config.inc"
 drawBootLogo:
     ld a,0F0h
     ld (BOOT_COLOR_PORT),a
@@ -78,8 +78,8 @@ drawBootLogoText:
     jp nz,.column
     ret
 bootLogoText:
-    INCBIN "../../bin/bootstrap/splash-text.rle"
+    INCBIN "bootstrap/splash-text.rle"
 bootLogoDigit:
-    INCBIN "../../bin/bootstrap/splash-digit.bin"
+    INCBIN "bootstrap/splash-digit.bin"
 bootLogoEnd:
     ASSERT bootLogoEnd-bootLogoDigit == 2*BOOT_LOGO_DIGIT_HEIGHT

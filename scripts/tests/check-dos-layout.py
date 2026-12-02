@@ -20,10 +20,15 @@ def main():
     end = dos['dosWorkEnd']
     assert (work, end) == (layout['dos']['variablesStart'], layout['dos']['variablesEnd'])
     assert dos['kernelEnd'] <= work == dos['DOS_VARIABLES_ADDR']
-    assert work < dos['dosDefaultsEnd'] < dos['dosZeroEnd'] == dos['memoryRamFresh'] == end-1
-    assert end <= dos['DOS_BANK_DATA_ADDR'] == dos['cliIoBuffer'] == dos['cliAssociationBuffer']
+    assert work < dos['dosDefaultsEnd'] < dos['dosZeroEnd'] == dos['memoryRamFresh'] == dos['mxBootCookie']-1 == end-7
+    assert end <= dos['DOS_ARENA_START']
+    assert dos['kernelEnd'] <= dos['DOS_BANK_DATA_ADDR'] == dos['cliIoBuffer'] == dos['cliAssociationBuffer']
     assert dos['dosDefaultsEnd']-work == dos['kernelEnd']-dos['dosColdDefaults']
-    assert all(work <= dos[name] < end for name in ('v_cliPath','v_tmpFileDescr','v_cacheCount','v_dosModuleReady'))
+    assert work <= dos['v_cacheCount'] < end
+    assert dos['DOS_BANK_DRIVER_END'] == dos['DOS_FONT_ORIGINAL'] == dos['DOS_ARENA_WORK']-14
+    assert end <= dos['v_cliPath'] and dos['v_cliPath'] + dos['MAX_PATH'] == dos['DOS_ARENA_START']
+    assert dos['dosFileState'] <= dos['v_tmpFileDescr'] < dos['dosFileStateEnd']
+    assert dos['DOS_ARENA_WORK'] <= dos['v_dosModuleReady'] < dos['dosArenaWorkEnd']
     assert dos['DOS_ARENA_WORK'] <= dos['v_diskInfo'] < dos['dosArenaWorkEnd'] <= dos['BAT_BUFFER']
     assert image[:3]==b'\xC3'+dos['dosBoot'].to_bytes(2,'little')
     assert len(binary)==layout['bios']['bytes']
@@ -31,7 +36,7 @@ def main():
     assert len(io)==layout['io']['bytes']+layout['io']['bankBytes']
     assert io[layout['io']['bytes']:]==(ROOT/'bin/banked/KEYBANK.bin').read_bytes()
     assert io[:layout['io']['bytes']]==(ROOT/'bin/IO.main.bin').read_bytes()
-    assert layout['io']['bankAddress']==dos['IO_BANK_KEYS']
+    assert layout['io']['bankAddress']==dos['BANK_MOVE_BACKWARD']
     assert layout['io']['bankAddress']+layout['io']['bankBytes']==dos['MEM_IMAGE_LOCAL_START']
     assert layout['io']['end']==bios['MEM_IMAGE_LOCAL_START']
     assert io[layout['io']['bytes']-15:layout['io']['bytes']]==io[-15:]
@@ -59,7 +64,10 @@ def main():
     at=offset+bios['MEM_MAIN_IO_BRIDGE']-address
     assert mem[at:at+3]==b'\xc3'+bios['mainBlockIO'].to_bytes(2,'little')
     assert bios['LOCAL_DRIVER_END']-bios['LOCAL_DRIVER_ADDR']>=412
-    assert bios['SYSTEM_FLASH_END']<=bios['LOCAL_DRIVER_ADDR']
+    assert bios['biosLowEnd'] == bios['systemDriverBase']
+    assert bios['systemDriverLimit'] - bios['systemDriverBase'] == bios['SYSTEM_DRIVER_CAPACITY']
+    assert bios['systemDriverLimit'] == bios['runWorkspace']
+    assert bios['runWorkspace'] + bios['RUN_WORKSPACE_SIZE'] == bios['ctrlArenaBase']
     assert bios['biosLowEnd']<=bios['FONT_ADDR']
     assert bios['io_vars']+bios['IO_VARIABLES']<=bios['STD_IO_ADDR']
     assert bios['FONT_ADDR']+len((ROOT/'bin/fonts/Compact.pf').read_bytes())<bios['FONT_ARENA_END']
@@ -75,7 +83,8 @@ def main():
             assert binary[offset:offset+3]==b'\xC3'+bios[item['target']].to_bytes(2,'little')
     spans=[(0,0x100,'vectors'),(dos['dosCoreStart'],dos['kernelEnd'],'image'),(work,end,'DOS variables'),(dos['MEM_IMAGE_LOCAL_START'],dos['MEM_BANK_CLIENT_START'],'local-block')]
     for address,size,name in [('DOS_BANK_DATA_ADDR',dos['DOS_BANK_DATA_SIZE'],'exchange'),('DOS_BANK_OBJECT_ADDR',128,'object'),('MEM_ALLOC_TABLE',192,'allocations'),('MODULE_TABLE',128,'modules'),('DOS_IMAGE_CONTEXT_ADDR',83,'image-context'),('DOS_IMAGE_HEADER_ADDR',dos['IMAGE_RELOC_HEADER'],'image-header'),('DOS_FONT_STATE_ADDR',169,'font-state'),('DOS_MODULE_GUARD_ADDR',9,'module-release-guard'),('DOS_PARTIAL_RECORD',64,'partial-record'),('DOS_CLI_PATH1',128,'path1'),('DOS_CLI_PATH2',128,'path2'),('DOS_REQUEST_SCRATCH',42,'request-scratch'),
-                              ('DOS_BANK_PATH_ADDR',128,'path'),('DOS_DRIVER_REGISTRY',640,'registry'),
+                              ('DOS_BANK_PATH_ADDR',128,'path'),('DOS_DRIVER_REGISTRY',8*dos['DRIVER_RECORD_SIZE'],'registry'),
+                              ('dosFileState',dos['dosFileStateEnd']-dos['dosFileState'],'file state'),
                               ('DOS_DRIVER_IMAGE',576,'driver-image'),('DOS_BANK_CACHE_ADDR',8192,'cache'),
                               ('DOS_BANK_CACHE_TABLE',512,'cache-table'),
                               ('DOS_BANK_PARTIAL_ADDR',512,'partial'),
@@ -83,11 +92,13 @@ def main():
                               ('DOS_CACHE_BOOT_ADDR',512,'BPB'),
                               ('DOS_BANK_CMD_ADDR',130,'command'),('DOS_BANK_COMPAT_ADDR',33,'variables'),
                               ('DOS_RESIDENT_WORK',dos['dosResidentWorkEnd']-dos['DOS_RESIDENT_WORK'],'resident and memory variables'),
-                              ('DOS_ARENA_WORK',dos['DOS_ARENA_WORK_SIZE'],'filesystem variables'),
+                              ('DOS_CLI_ENV_PATH',dos['MAX_PATH'],'PATH'),('DOS_FONT_ORIGINAL',14,'saved font name'),('DOS_ARENA_WORK',dos['DOS_ARENA_WORK_SIZE'],'filesystem variables'),
+                              ('DOS_MAIN_PROFILE_ADDR',dos['DOS_MAIN_PROFILE_SIZE'],'MAIN BIOS code template'),
                               ('DOS_ARENA_START',dos['DOS_BANK_MODULE_END']-dos['DOS_ARENA_START'],'DLL and installer arena'),('BAT_BUFFER',dos['BAT_BUFFER_SIZE'],'BAT'),
-                              ('IO_BANK_KEYS',layout['io']['bankBytes'],'local keyboard'),('DOS_BANK_STACK_BOTTOM',dos['DOS_BANK_STACK_TOP']-dos['DOS_BANK_STACK_BOTTOM'],'stack'),('MEM_BANK_CLIENT_START',0x800,'tail')]:
+                              ('BANK_MOVE_BACKWARD',layout['io']['bankBytes'],'local MOVE and keyboard'),('DOS_BANK_STACK_BOTTOM',dos['DOS_BANK_STACK_TOP']-dos['DOS_BANK_STACK_BOTTOM'],'stack'),('MEM_BANK_CLIENT_START',0x800,'tail')]:
         spans.append((dos[address],dos[address]+size,name))
-    assert dos['DOS_BANK_DRIVER_END'] == dos['DOS_BANK_MODULE_END'] == dos['DOS_ARENA_WORK']
+    assert dos['DOS_BANK_DRIVER_END'] == dos['DOS_BANK_MODULE_END'] == dos['DOS_FONT_ORIGINAL']
+    assert dos['DOS_RUN_ARGS'] == dos['DOS_BANK_CMD_ADDR'] and dos['CMD_LINE_SIZE'] >= 128
     assert dos['DOS_ARENA_WORK'] + dos['DOS_ARENA_WORK_SIZE'] == dos['BAT_BUFFER']
     assert dos['BAT_INPUT'] == dos['BAT_HANDLE'] + dos['FILE_HANDLE']
     assert dos['BAT_INPUT'] + dos['BAT_READ_SIZE'] == dos['DOS_CLI_PATH2']

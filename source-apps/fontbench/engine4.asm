@@ -2,11 +2,12 @@
     INCLUDE "../../sdk/asm/mxos.inc"
     DEFINE FONT_ENGINE_DLL
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
-    ORG 02000h
+; Нижние таблицы строятся при initialize в объявленной рабочей памяти MAIN.
+IMAGE_MEM_BEGIN = 02000h
+    ORG 06000h
 entry: jp initialize
 descriptor: DB 4,2
     DW font4ScalarHelper,font4Batch,empty
-    DS 06000h-$,0
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -38,7 +39,7 @@ bench_copy:
     or c
     jp nz,bench_copy
     ret
-font4Source: INCBIN "../../bin/FONTBEN.font4.bin"
+font4Source: INCBIN "FONTBEN.font4.bin"
     INCLUDE "engines/font4.inc"
     ASSERT $ <= 07C00h
 end:

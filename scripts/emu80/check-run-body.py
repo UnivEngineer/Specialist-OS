@@ -5,8 +5,8 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts/images'))
 from executable import Image,encode
 h=runpy.run_path(str(ROOT/'scripts/emu80/benchmark-disks.py'))
-parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--defaults-only','--menu-only',dest='defaults_only',action='store_true');parser.add_argument('--high-only',action='store_true');parser.add_argument('--upper-only',action='store_true');parser.add_argument('--runtime',type=Path,default=ROOT/'.local/rom-pio-19782');parser.add_argument('--port',type=int,default=19782);args=parser.parse_args()
-OUT=ROOT/'docs/run-body-041';OUT.mkdir(parents=True,exist_ok=True)
+parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--defaults-only','--menu-only',dest='defaults_only',action='store_true');parser.add_argument('--high-only',action='store_true');parser.add_argument('--upper-only',action='store_true');parser.add_argument('--runtime',type=Path,default=ROOT/'.local/rom-pio-19782');parser.add_argument('--port',type=int,default=19782);parser.add_argument('--report',type=Path,default=ROOT/'docs/run-body-041');args=parser.parse_args()
+OUT=args.report.resolve();OUT.mkdir(parents=True,exist_ok=True)
 g=h['Matrix'].__init__.__globals__;g['RUNTIME']=args.runtime.resolve();g['OUT']=OUT
 def symbols(name):
  return {key:int(value,16) for key,value in re.findall(
@@ -23,8 +23,11 @@ raw[fat+4:]=bytes(len(raw)-fat-4)
 slots=[i for i in range(root,start,32) if raw[i] in (0,0xe5,0xff)]
 free=[c for c in range(2,(len(raw)-start)//sector+2) if w(fat+c*2)==0]
 fixtures={}
-compact_size=(ROOT/'bin/fonts/Cpm4Compact.i80').stat().st_size
-high_load=max(r['SYSTEM_PROGRAM_ADDR'],(r['FONT_ENGINE_BASE']+compact_size+127)&~127)
+# У RotateK7 страницы глифов начинаются с границы, записанной в FNP2.
+preset=(ROOT/'bin/fonts/6x8/RotateK7.fnt').read_bytes()
+high_limit=struct.unpack_from('<H',preset,r['IMAGE_HEADER_SIZE']+15)[0]
+high_load=r['SYSTEM_PROGRAM_ADDR']
+assert high_load<high_limit<=r['SYSTEM_PROGRAM_END']
 
 def allocate(count, fragmented=False):
  step=2 if fragmented else 1
@@ -33,10 +36,13 @@ def allocate(count, fragmented=False):
  for cluster in chain:free.remove(cluster)
  return chain
 
-for i,(name,load) in enumerate([('UCOM.COM',0),('UEXE.EXE',0),('URKS.RKS',0),('UHIGH.EXE',high_load),('UBAD.RKS',0),('URFH.EXE',0xd300)]):
- size=min(1025,r['SYSTEM_PROGRAM_END']-load) if name=='UHIGH.EXE' else 1025 if load else 4097
+for i,(name,load) in enumerate([('UCOM.COM',0),('UEXE.EXE',0),('URKS.RKS',0),('UHIGH.EXE',high_load),('UBAD.RKS',0),('URFH.EXE',0xd300),('USPILL.EXE',high_load),('UNATIVE.EXE',high_load+16),('UHEAP.EXE',high_load)]):
+ size=high_limit-load if high_load<=load<high_limit else 1025 if load else 4097
  payload=bytes([0x3e,0x40+i,0x32,0,0x88,0xc9])+bytes((j*19+7)&255 for j in range(size-6))
- packed=bytearray(encode(Image(payload,load,load,flags=4 if name=='UCOM.COM' else 0),name.split('.')[1]))
+ native=name in ('UCOM.COM','UNATIVE.EXE','UHEAP.EXE')
+ packed=bytearray(encode(Image(payload,load,load,flags=4 if native else 0,
+                               memory_begin=high_load if name=='UNATIVE.EXE' else load,
+                               min_heap=int(name in ('USPILL.EXE','UHEAP.EXE'))),name.split('.')[1]))
  if name=='UBAD.RKS':packed[-1]^=1
  fixtures[name]=(payload,load,0x40+i)
  count=(len(packed)+sector-1)//sector;chain=allocate(count,name.endswith('RKS'))
@@ -78,13 +84,16 @@ def keyboard(text,line_address):
    finally:m.call('kbd_send',keys=['shift'],action='release')
   else:tap(keys.get(c,c.lower()))
  assert m.read(line_address,len(text)).upper()==text.upper().encode(),text
-def command(text, staged=True):
+def command(text, staged=True, worker=False):
  keyboard(text,s['CMD_LINE'])
  m.screenshot(OUT/'command.png')
  m.stop_at(r['start']);tap('enter');m.until(r['start'],120,page=0)
  assert m.read(0,32)==(ROOT/'bin/RUN.i80').read_bytes()[:32]
- target=r['RUN_LOAD_STAGE'] if staged else r['nativeForward']
+ target=symbols('MonLoad')['MON_LOAD_STAGE'] if worker else r['RUN_LOAD_STAGE'] if staged else r['nativeForward']
  m.stop_at(target);m.until(target,120,page=0)
+ if staged and not worker:
+  assert 0xc000<=r['RUN_BODY_HANDLE']<r['RUN_STAGE_SP']<=target<0xf000
+  assert m.call('cpu_state')['registers']['sp']['dec']==r['RUN_FILE_SP']
 def returned():
  m.stop_at(n['mainLoop'])
  poll=nc_core['ncBankInputPoll']
@@ -112,28 +121,30 @@ def console():
 try:
  x.start('run-body',disk=image)
  font_before=m.read(s['FONT_ADDR'],s['FONT_BYTES'])
- cases=[('UEXE.EXE','MX'),('URKS.RKS','MX'),('RUNTEST/DEEP.EXE','MX')] if args.defaults_only else [('UCOM.COM','MX'),('UEXE.EXE','MX'),('UEXE.EXE','STD'),('URKS.RKS','MX'),('URKS.RKS','MON'),('UEXE.EXE','RF'),('UHIGH.EXE','MX')]
+ cases=[('UEXE.EXE','MX'),('URKS.RKS','STD'),('RUNTEST/DEEP.EXE','MX')] if args.defaults_only else [('UCOM.COM','MX'),('UEXE.EXE','MX'),('UEXE.EXE','STD'),('URKS.RKS','MX'),('URKS.RKS','MON'),('UEXE.EXE','RF'),('UHIGH.EXE','MX')]
  if args.high_only:cases=[('URFH.EXE','RF')]
  if args.upper_only:cases=[('UHIGH.EXE','MX')]
  for name,mode in cases:
   payload,load,tag=fixtures[name]
   if name=='UHIGH.EXE':
    console()
-   keyboard('C:/DOS/FONT.COM 4X8/COMPACT',cli['CMD_LINE'])
+   keyboard('C:/FONTS/FONT.COM 6X8/ROTATEK7',cli['CMD_LINE'])
    m.stop_at(cli['cliInput']);tap('enter');m.until(cli['cliInput'],120,page=0)
    cache_start=int.from_bytes(m.read(s['GLYPH_CACHE_START'],2),'little')
    assert cache_start<=load and load+len(payload)<=r['SYSTEM_PROGRAM_END']
    cli_main()
-   resident_font=m.read(s['FONT_ADDR'],cache_start-s['FONT_ADDR'])
+   assert int.from_bytes(m.read(s['GLYPH_CACHE_LIMIT'],2),'little')==high_limit
+   resident_font=m.read(high_limit,1024)
   text=f'C:/DOS/RUN.COM H:/{name}'+('' if args.defaults_only else f' -{mode}')
   staged=name!='UCOM.COM' or mode!='MX'
-  command(text,staged)
-  if staged:
-   request=m.read(r['RUN_BODY_REQUEST'],r['FILE_BODY_IO'])
-   header=r['FILE_BODY_IO.header'];tail=r['FILE_BODY_IO.tail']
-   expected=(4,2) if name.endswith('RKS') else (r['IMAGE_HEADER_SIZE'],0)
-   assert (request[header],request[tail])==expected,(name,request.hex())
-  if mode=='RF':
+  worker=mode=='MON' or mode=='RF' and load<0xd300
+  command(text,staged,worker)
+  if staged and not worker:
+   handle=m.read(r['RUN_BODY_HANDLE'],r['FILE_HANDLE'])
+   expected=4 if name.endswith('RKS') else r['IMAGE_HEADER_SIZE']
+   assert struct.unpack_from('<I',handle,r['FH_POSITION'])[0]==expected,(name,handle.hex())
+   assert struct.unpack_from('<H',handle,r['FH_COUNT'])[0]==len(payload)
+  if mode=='RF' and not worker:
    rf_entry=r['RAMFOS_BRIDGE']+r['rfAfterCopy']-r['foreignBridge']
    m.stop_at(rf_entry);m.until(rf_entry,120)
    ramfos=(ROOT/'bin/RAMFOS.mon').read_bytes();assert m.read(0xc000,0x1300)==ramfos[:0x1300];assert m.read(0xf800,0x7e0)==ramfos[0x1300:]
@@ -143,23 +154,43 @@ try:
    assert int.from_bytes(m.read(s['GLYPH_CACHE_LIMIT'],2),'little')==load,'upper utility did not claim cache'
   if mode=='MX':
    if name=='UHIGH.EXE':
-    assert m.read(s['FONT_ADDR'],len(resident_font))==resident_font
+    assert m.read(high_limit,len(resident_font))==resident_font
    else:assert m.read(s['FONT_ADDR'],len(font_before))==font_before
   if mode=='STD':
    assert m.read(s['bios_upper.koi7'],1)==b'\xff'
   if mode=='MON':assert m.read(0xc000,4096)==(ROOT/'bin/Monitor2.mon').read_bytes()
   m.screenshot(OUT/(name.replace('/','-')+'-'+mode+'.png'))
   if mode in ('MON','RF'):
-   foreign_shell=r['RAMFOS_MONITOR'] if mode=='RF' else 0xc800
-   m.stop_at(foreign_shell);m.until(foreign_shell,120,page=0)
-   m.call('emu_reset')
+   foreign_shell=(symbols('RamfosX')['compatReturn'] if worker else r['RAMFOS_MONITOR']) if mode=='RF' else 0xc800
+   # В сменном ядре адрес переменной bankPage уже принадлежит монитору.
+   m.stop_at(foreign_shell);m.until(foreign_shell,120)
+   if mode!='RF' or not worker:m.call('emu_reset')
   profile=returned()
   if mode=='STD':
    assert m.read(s['FONT_ADDR'],len(font_before))==font_before,'font not restored after STD'
   if name=='UHIGH.EXE':
-   assert int.from_bytes(m.read(s['GLYPH_CACHE_LIMIT'],2),'little')==s['GLYPH_CACHE_END'],'cache not restored'
+   assert int.from_bytes(m.read(s['GLYPH_CACHE_LIMIT'],2),'little')==high_limit,'cache not restored'
   row=dict(file=name,mode=mode,payloadBytes=len(payload),entryReached=True,returnedNC=True,returnProfile=profile)
   rows.append(row);print(row,flush=True)
+ if any(name=='UHIGH.EXE' for name,_ in cases):
+  checks=[('C:/DOS/RUN.COM H:/USPILL.EXE -MX',r['badImage'],0,False),
+          ('H:/UHEAP.EXE',symbols('banked/KERNEL')['keRangeError'],1,False),
+          ('H:/UNATIVE.EXE',fixtures['UNATIVE.EXE'][1],0,True)]
+  for line,target,page,entry in checks:
+   m.write(0x8800,b'\0')
+   keyboard(line,s['CMD_LINE'])
+   m.stop_at(target)
+   tap('enter')
+   m.until(target,120,page=page)
+   if entry:
+    assert m.read(target,len(fixtures['UNATIVE.EXE'][0]))==fixtures['UNATIVE.EXE'][0]
+    assert int.from_bytes(m.read(s['GLYPH_CACHE_LIMIT'],2),'little')==high_load
+   profile=returned()
+   assert m.read(0x8800,1)==bytes([fixtures['UNATIVE.EXE'][2] if entry else 0]),line
+   assert m.read(high_limit,1024)==resident_font,line
+   assert int.from_bytes(m.read(s['GLYPH_CACHE_LIMIT'],2),'little')==high_limit,line
+   rows.append(dict(command=line,entryReached=entry,rasterPreserved=True,returnProfile=profile))
+   print(line,'PASS',flush=True)
  if not args.defaults_only and not args.high_only and not args.upper_only:
   command('C:/DOS/RUN.COM H:/UBAD.RKS -MX')
   m.write(0x8800,b'\0');profile=returned();assert m.read(0x8800,1)!=bytes([fixtures['UBAD.RKS'][2]])

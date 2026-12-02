@@ -92,6 +92,7 @@ class Slot:
     alternate: bool = False
     cold_boots: int = 0
     hidden: bool = False
+    profile: str = "specialist-os"
 
     @property
     def url(self):
@@ -103,7 +104,7 @@ class Slot:
 
     @property
     def media_dir(self):
-        base = self.runtime / "specialist-os"
+        base = self.runtime / self.profile
         return base / "cold" if self.alternate else base
 
     @property
@@ -112,10 +113,12 @@ class Slot:
 
     @property
     def platform(self):
-        return "specialist-os-cold" if self.alternate else "specialist-os"
+        return "specialist-os-cold" if self.alternate else self.profile
 
     def cold_boot(self, *, disk, system, floppy):
         """Пересоздать гостевую машину из подготовленных носителей в том же Qt-окне."""
+        if self.profile != "specialist-os":
+            raise ValueError("Переключение носителей в работающем процессе доступно для MMX")
         if not self.verify_owner():
             raise ConnectionError("Перед холодной загрузкой изменился владелец MCP")
         handle = self.hwnd
@@ -171,7 +174,8 @@ def recover(runtime):
         return
     previous = json.loads(marker.read_text(encoding="utf-8"))
     expected = str(runtime / EXE)
-    args = ["--conf-file", previous["config"], "--platform", "specialist-os"]
+    platform = previous.get("platform", "specialist-os")
+    args = ["--conf-file", previous["config"], "--platform", platform]
     for proc in psutil.process_iter(["name"]):
         try:
             if (proc.info["name"].lower() == EXE.lower()
@@ -183,7 +187,7 @@ def recover(runtime):
             continue
     # Старый файл конфигурации принадлежит одноразовой аренде.
     config = (runtime / previous["config"]).resolve()
-    if config.parent == runtime / "specialist-os" and config.name.startswith("lease-"):
+    if config.parent == runtime / platform and config.name.startswith("lease-"):
         config.unlink(missing_ok=True)
     marker.unlink()
 
@@ -231,12 +235,42 @@ def prepare(runtime, artifacts, disk, system, floppy):
             shutil.copyfile(source, deployment / target)
 
 
+def prepare_mx(runtime, artifacts, rom, floppy):
+    rom = Path(rom).resolve()
+    size = rom.stat().st_size
+    if size not in (2048, 32768, 49152):
+        raise ValueError(f"Недопустимый размер системного ПЗУ MX: {rom}")
+    kib = size // 1024
+    settings = runtime / "_settings"
+    settings.mkdir(exist_ok=True)
+    (settings / "emu80.ini").write_text(
+        "[system]\nshowHelp=no\n[specialist-mx]\nkbdLayout.layout=smart\n", encoding="ascii")
+    argv = ["powershell.exe", "-NoProfile", "-File", ROOT / "scripts/emu80/run-mx.ps1",
+            "-EmulatorDirectory", runtime, "-RomKiB", str(kib), "-PrepareOnly", "-Mute"]
+    with (artifacts / "prepare.log").open("wb") as log:
+        subprocess.run(argv, stdout=log, stderr=subprocess.STDOUT, check=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    deployment = runtime / "specialist-mx"
+    rom_name = "C-ROM-2k-MX-boot.bin" if kib == 2 else f"C-ROM-{kib}k-MX-System.bin"
+    shutil.copyfile(rom, deployment / rom_name)
+    floppy = Path(floppy or ROOT / "images/A-Floppy-720k-MX-System.img")
+    if floppy.stat().st_size != 737280:
+        raise ValueError(f"Недопустимый размер дискеты MX: {floppy}")
+    shutil.copyfile(floppy, deployment / "floppy720-test.img")
+    lines = (deployment / f"launch{kib}.conf").read_text(encoding="utf-8").splitlines()
+    index = next(i for i, line in enumerate(lines) if line.startswith("@FLOPPY"))
+    lines[index] = '@FLOPPY = "specialist-mx/floppy720-test.img"'
+    return "\n".join(lines) + "\n"
+
+
 @contextmanager
 def lease(size=8, port=None, *, disk=None, system=None, floppy=None, timeout=120,
-          template=None, artifact_root=None, hidden=False):
+          template=None, artifact_root=None, hidden=False, mx_rom=None):
     """Ждёт свободный слот. Явный port может выбрать любой из 16 установленных портов."""
     if not 1 <= size <= MAX_SIZE or (port is not None and not FIRST_PORT <= port < FIRST_PORT + MAX_SIZE):
         raise ValueError("size 1..16, port 19781..19796")
+    if mx_rom is not None and (disk is not None or system is not None):
+        raise ValueError("Системное ПЗУ MX применяется с дискетой A:, без образов MMX")
     ports = [port] if port is not None else range(FIRST_PORT, FIRST_PORT + size)
     template = Path(template or os.environ.get("SPECIALIST_EMU80_POOL_TEMPLATE",
                                                 INSTALL / "pool-template")).resolve()
@@ -274,24 +308,30 @@ def lease(size=8, port=None, *, disk=None, system=None, floppy=None, timeout=120
         evidence = artifacts / str(number) / token
         evidence.mkdir(parents=True)
         install(runtime, template)
-        prepare(runtime, evidence, disk, system, floppy)
-        if flash_protection(runtime/"specialist-os")!=FLASH_PROTECTION:
-            raise RuntimeError("Исходные флаги защиты AT29 расходятся со штатным профилем")
-        config = runtime / "specialist-os" / f"lease-{token}.conf"
-        shutil.copyfile(config.with_name("launch.conf"), config)
-        alt = config.with_name("cold.conf")
-        rel = "specialist-os/cold/"
-        alt.write_text(config.read_text("utf-8")+"\n"+f'systemFlash.image = "{rel}system-flash.bin"\n'
-                       + f'flashDisk.image = "{rel}flash-disk.bin"\n'
-                       + f'diskA.fileName = "{rel}floppy720-test.img"\n', encoding="utf-8")
+        profile = "specialist-os" if mx_rom is None else "specialist-mx"
+        config = runtime / profile / f"lease-{token}.conf"
+        if mx_rom is None:
+            prepare(runtime, evidence, disk, system, floppy)
+            if flash_protection(runtime/"specialist-os")!=FLASH_PROTECTION:
+                raise RuntimeError("Исходные флаги защиты AT29 расходятся со штатным профилем")
+            shutil.copyfile(config.with_name("launch.conf"), config)
+        else:
+            config.write_text(prepare_mx(runtime, evidence, mx_rom, floppy), encoding="utf-8")
         base_conf = (template/"emu80.conf").read_bytes()
-        specs = (f'\nconfig.addPlatform = "Specialist-OS", "specialist-os/{config.name}", "specialist-os"\n'
-                 f'config.addPlatform = "Specialist-OS cold", "specialist-os/{alt.name}", "specialist-os-cold"\n')
+        specs = f'\nconfig.addPlatform = "Specialist-OS", "{profile}/{config.name}", "{profile}"\n'
+        if mx_rom is None:
+            alt = config.with_name("cold.conf")
+            rel = "specialist-os/cold/"
+            alt.write_text(config.read_text("utf-8")+"\n"+f'systemFlash.image = "{rel}system-flash.bin"\n'
+                           + f'flashDisk.image = "{rel}flash-disk.bin"\n'
+                           + f'diskA.fileName = "{rel}floppy720-test.img"\n', encoding="utf-8")
+            specs += f'config.addPlatform = "Specialist-OS cold", "specialist-os/{alt.name}", "specialist-os-cold"\n'
         (runtime/"emu80.conf").write_bytes(base_conf+specs.encode("ascii"))
         marker = runtime / "owner.json"
         config_arg = config.relative_to(runtime).as_posix()
         temporary = marker.with_suffix(".tmp")
-        temporary.write_text(json.dumps({"worker": os.getpid(), "config": config_arg}), encoding="utf-8")
+        temporary.write_text(json.dumps({"worker": os.getpid(), "config": config_arg, "platform": profile}),
+                             encoding="utf-8")
         temporary.replace(marker)
         env = dict(os.environ, SPECIALIST_EMU80_MCP_PORT=str(number), QT_QPA_PLATFORM="windows")
         if hidden:
@@ -301,9 +341,9 @@ def lease(size=8, port=None, *, disk=None, system=None, floppy=None, timeout=120
             if not (plugins/"qoffscreen.dll").is_file():
                 raise RuntimeError(f"Нет плагина Qt для скрытого запуска: {plugins}")
             env.update(QT_QPA_PLATFORM="offscreen", QT_QPA_PLATFORM_PLUGIN_PATH=str(plugins))
-        args = [runtime / EXE, "--conf-file", config_arg, "--platform", "specialist-os"]
+        args = [runtime / EXE, "--conf-file", config_arg, "--platform", profile]
         process = subprocess.Popen(args, cwd=runtime, env=env)
-        slot = Slot(number, runtime, evidence, process, hidden=hidden)
+        slot = Slot(number, runtime, evidence, process, hidden=hidden, profile=profile)
         startup = time.monotonic() + 30
         while not slot.verify_owner():
             if process.poll() is not None or time.monotonic() >= startup:

@@ -81,8 +81,9 @@ def main():
         m.subroutine(SYSTEM['installDriver'], af=0, hl=syms['diskDriver'])
         select(0)
     if args.phase == 'boot':
-        assert m.read(SYSTEM['FONT_ADDR'], 2048) == (ROOT / 'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes()
-        assert m.read(SYSTEM['SYSTEM_FLASH_ADDR'],8)==m.resident_bytes('FlashSys')[:8]
+        assert m.read(SYSTEM['FONT_ADDR'], 2048) == (ROOT / 'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
+        driver = m.main_system_driver(SYSTEM)
+        assert m.read(driver,8)==m.resident_bytes('FlashSys',driver)[:8]
         assert m.read(SYSTEM['DISK_DRIVER_ADDR'],8)==m.resident_bytes('Flash')[:8]
         # Запускаем высоко размещённый AUTOEXEC непосредственно встроенным драйвером.
         select(1)

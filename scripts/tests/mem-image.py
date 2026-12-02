@@ -9,6 +9,15 @@ def read_fixed_bios_vectors(bin_dir):
     yield 0xf800, data[:0x60]
 
 
+def read_main_copy_profile(bin_dir, symbols):
+    """Верхние экранные входы MAIN, установленные поверх банкового MOVE."""
+    image = (bin_dir/'BIOS.main-profile.bin').read_bytes()
+    split = symbols['MAIN_CLIENT_PATCH_BYTES']
+    assert len(image) == split + symbols['MAIN_MOVE_PATCH_BYTES']
+    yield symbols['bankLocalForward'], image[:split]
+    yield symbols['bankMoveFullEntry'], image[split:]
+
+
 def install(memory, symbols, bin_dir=None, *, main=False):
     if bin_dir is None:
         bin_dir = Path(__file__).resolve().parents[2] / 'bin'
@@ -28,6 +37,13 @@ def install(memory, symbols, bin_dir=None, *, main=False):
         if main and address == symbols['MEM_IMAGE_LOCAL_START']:
             size = symbols['BANK_MAIN_LOCAL_BYTES']
         memory[address:address+size]=data[offset:offset+size]
+    if main and 'MAIN_CLIENT_PATCH_BYTES' in symbols:
+        for address, body in read_main_copy_profile(bin_dir, symbols):
+            memory[address:address+len(body)] = body
+    elif not main and 'BANK_MOVE_BACKWARD' in symbols:
+        body = (bin_dir/'banked/KEYBANK.bin').read_bytes()
+        address = symbols['BANK_MOVE_BACKWARD']
+        memory[address:address+len(body)] = body
     if main and (bin_dir / 'BIOS.vectors.bin').exists():
         for address, body in read_fixed_bios_vectors(bin_dir):
             memory[address:address+len(body)] = body

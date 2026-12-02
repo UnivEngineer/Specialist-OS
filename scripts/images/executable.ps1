@@ -40,7 +40,7 @@ function Convert-ExecutableFile {
         [string]$Path,
         [ValidateSet('com','exe','dll','fnt','rks')][string]$Format,
         [int]$LoadAddress=0,
-        [ValidateSet('AUTO','MX','STD','MON','RF','MXRF','NATIVE')][string]$GameMode
+        [ValidatePattern('^(AUTO|MXOS|MX|STD|MON(:.+)?|RF|MXRF|NATIVE)$')][string]$GameMode
     )
     try {
         $data=[IO.File]::ReadAllBytes($Path);$kind=[IO.Path]::GetExtension($Path).ToLowerInvariant()
@@ -121,7 +121,7 @@ function Convert-ExecutableFile {
         $heap=Read-ImageNumber 'MIN_HEAP' 0;$stack=Read-ImageNumber 'STACK' 0
         $policy=if($fields.ContainsKey('POLICY') -and $fields.POLICY -in @('EXCLUSIVE','PRESERVE','MANAGED','TRANSIENT')){@{EXCLUSIVE=0;PRESERVE=1;MANAGED=2;TRANSIENT=3}[$fields.POLICY]}else{Read-ImageNumber 'POLICY' $(if($nativeDefaults){2}else{0})}
         $api=Read-ImageNumber 'API' $(if($nativeDefaults){2}else{0})
-        $modes = @{AUTO=0;MX=1;STD=2;MON=3;RF=4;MXRF=5}
+        $modes = @{AUTO=0;MXOS=1;MX=1;STD=2;MON=3;RF=4;MXRF=5}
         $mode=if($fields.ContainsKey('MODE') -and $modes.ContainsKey($fields.MODE)){$modes[$fields.MODE]}else{Read-ImageNumber 'MODE' 0}
         if ($monitor -and ($mode -ne 3 -or $flags -notin @(0,4))) { throw 'Named monitor requires a fixed MAIN COM/EXE' }
         if ($cpuMonitor -and $flags -in @(0,4) -and $null -eq $relocKind) {
@@ -132,10 +132,16 @@ function Convert-ExecutableFile {
             if ($Format -ne 'exe') { throw 'GameMode requires EXE output' }
             if ($GameMode -eq 'NATIVE') {
                 if ($flags -ne 4) { throw 'NATIVE requires a source with IMAGE_FLAG_MAIN' }
+                $mode = 0
+                $monitor = ''
             } else {
-                if ($flags) { throw 'RUN modes require a source with flags=0' }
+                if ($GameMode -match '^MON:(.+)$') {
+                    $monitor = $Matches[1]
+                    $GameMode = 'MON'
+                }
+                if ($flags -and -not ($flags -eq 4 -and $GameMode -in @('STD','MON','RF','MXRF'))) { throw 'Incompatible RUN mode for image flags' }
                 $mode = $modes[$GameMode]
-                if ($GameMode -in @('MX','STD','MXRF')) { $monitor = '' }
+                if ($GameMode -ne 'MON') { $monitor = '' }
             }
         }
         [byte[]]$monitorBytes=@()
@@ -144,7 +150,7 @@ function Convert-ExecutableFile {
             $monitorBytes=Get-MonitorBytes $monitor
             $mode=3
         }
-        $options=Read-ImageNumber 'CACHEABLE' 0
+        $options=(Read-ImageNumber 'CACHEABLE' 0) -bor (Read-ImageNumber 'FONT_OPTION' 0)
         if ($null -ne $relocKind) {
             Test-RelocatableTarget $Format $flags
             if ($options -eq 3 -and $flags -notin @(0,4)) {throw 'REUSABLE requires MAIN-compatible placement'}
@@ -162,7 +168,7 @@ function Convert-ExecutableFile {
             if($bss -lt 0 -or $bss -gt 65535 -or $begin -lt 0 -or $begin -gt $load -or $end -lt $load+$size -or $end -gt 65535 -or ($bss -ne 65535 -and $load+$size+$bss -gt $end)){throw 'Invalid image memory interval'}
             if($policy -notin @(0,1,2,3) -or ($bss -eq 65535 -and $policy -ne 0)){throw 'Invalid image memory policy'}
             if($policy -eq 3 -and ($Format -notin @('com','exe') -or $flags -ne 4 -or $null -ne $relocKind -or $heap -or $options)){throw 'TRANSIENT requires a fixed MAIN executable without minimum heap or cache flags'}
-            if($heap -lt 0 -or $heap -gt 65535 -or $stack -lt 0 -or $stack -gt 65535 -or $api -notin @(0,2) -or $mode -notin @(0,1,2,3,4,5) -or $options -notin @(0,1,3)){throw 'Invalid image requirements'}
+            if($heap -lt 0 -or $heap -gt 65535 -or $stack -lt 0 -or $stack -gt 65535 -or $api -notin @(0,2) -or $mode -notin @(0,1,2,3,4,5) -or $options -notin @(0,1,3,4,8)){throw 'Invalid image requirements'}
         }
         if($Format -eq 'rks') {
             if($flags){throw 'RKS cannot represent executable flags'}

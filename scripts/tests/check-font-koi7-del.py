@@ -29,7 +29,7 @@ def seed(name):
         lower = (font_bin / f'{name}.pre').read_bytes()
         assert len(lower) == lower_size
         memory[lower_base:lower_base+lower_size] = lower
-    memory, _, _ = run(memory, bs['FONT_ENGINE_INIT'], de=lower_base)
+    memory, _, _ = run(memory, bs['FONT_ENGINE_BASE'], de=lower_base)
     return memory, lower_base, lower_size
 
 
@@ -39,7 +39,7 @@ def original_glyphs(width, name):
         lookup = (font_bin/'compact-map.bin').read_bytes()
         return tuple(data[i*8:i*8+8] for i in lookup)
     folder = ROOT/'assets/system-rom/fonts'
-    filename = {4: '4x8/Cpm4.pf', 6: '6x8/KOI8.pf', 8: '8x8/Win8.pf'}[width]
+    filename = {4: '4x8-KOI8.pf', 6: '6x8-KOI8.pf', 8: '8x8-KOI8.pf'}[width]
     data = (folder/filename).read_bytes()
     return tuple(data[i:i+8] for i in range(0,len(data),8))
 

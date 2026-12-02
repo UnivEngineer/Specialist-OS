@@ -5,6 +5,7 @@ import hashlib
 import http.client
 import json
 import re
+import struct
 from urllib.parse import urlsplit
 import urllib.request
 from pathlib import Path
@@ -75,11 +76,23 @@ class Machine:
     def install_flash(self, name):
         return self.install_flash_binary((ROOT / 'bin' / (name + '.i80')).read_bytes())
 
+    def main_system_driver(self, bios):
+        """Прочитать действующий физический вход C: из таблицы в MAIN."""
+        address = bios['v_drives'] + 2 * bios['SYSTEM_DRIVE']
+        return int.from_bytes(self.read(address, 2), 'little')
+
     @staticmethod
-    def resident_bytes(name):
+    def resident_bytes(name, base=None):
         syms = dict((k,int(v,16)) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',
                     (ROOT/'bin'/(name+'.sym')).read_text(),re.M))
-        return (ROOT/'bin'/(name+'.i80')).read_bytes()[syms['resident_file']:syms['resident_file_end']]
+        binary = (ROOT/'bin'/(name+'.i80')).read_bytes()
+        end = syms['resident_file_end']
+        body = bytearray(binary[syms['resident_file']:end])
+        if base is not None and 'fixupsEnd' in syms:
+            for (offset,) in struct.iter_unpack('<H', binary[end:syms['fixupsEnd']]):
+                address, = struct.unpack_from('<H', body, offset)
+                struct.pack_into('<H', body, offset, base + address)
+        return bytes(body)
 
     def subroutine(self, address, **registers):
         self.write(0x8000, bytes((0xCD, address & 255, address >> 8, 0xC3, 0, 0x81)))

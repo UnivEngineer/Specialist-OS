@@ -11,14 +11,16 @@ output_image=Path(scratch.name)/'output.bin'
 symbols=lambda name:{k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(R/f'bin/{name}.sym').read_text(encoding='utf-8'),re.M)}
 s=symbols('FONTCOM');bs=symbols('BIOS')
 w=lambda n:(n&65535).to_bytes(2,'little')
-font=(R/'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes()
+font=(R/'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
 f4=(R/'bin/FONTBEN.font4.bin').read_bytes()
 font4=bytes((f4[(c//2)*8+y]>>(0 if c&1 else 4))&15 for c in range(256) for y in range(8))
 base=bytearray(65536)
-for name,at,ext in [('BIOS',0xC000,'sys'),('IO',0xF000,'sys'),('FONTCOM',0,'i80')]:
+for name,at,ext in [('BIOS',0xC000,'boot.bin'),('IO',0xF000,'sys'),('FONTCOM',0,'i80')]:
     data=(R/f'bin/{name}.{ext}').read_bytes();base[at:at+len(data)]=data
-base[bs['mon2_vars']:bs['mon2_vars']+bs['MON2_VARIABLES']]=base[bs['initVars']:bs['initVarsEnd']]
-base[bs['bios_upper.charGen']:bs['bios_upper.charGen']+9]=base[bs['initTextVars']:bs['initTextVarsEnd']]
+defaults=(R/'bin/BIOS.defaults.bin').read_bytes()
+first=bs['MON2_VARIABLES']
+base[bs['mon2_vars']:bs['mon2_vars']+first]=defaults[:first]
+base[bs['bios_upper.charGen']:bs['bios_upper.charGen']+len(defaults)-first]=defaults[first:]
 resident=(R/'bin/fonts/Rotate.i80').read_bytes()
 base[bs['FONT_ENGINE_BASE']:bs['FONT_ENGINE_BASE']+len(resident)]=resident
 base[bs['bios_upper.escMode']]=255
@@ -38,8 +40,11 @@ def run(mem,entry,af=0xA597,bc=0x1357,hl=0x8600,de=0x2468):
 base,_,_=run(base,bs['FONT_ENGINE_INIT'],de=0)
 def put(mem,key,value):mem[s[key]:s[key]+2]=w(value)
 def init(module,variant,pre,width):
-    mem=bytearray(base);data=(R/f'bin/{module}.i80').read_bytes();mem[0x2000:0x2000+len(data)]=data
-    mem,regs,_=run(mem,0x2000,af=variant<<8,bc=pre<<8)
+    mem=bytearray(base)
+    data=(R/f'bin/{module}.i80').read_bytes()
+    load,entry=(int(line,16) for line in (R/f'bin/{module}.cpu').read_text().splitlines()[:2])
+    mem[load:load+len(data)]=data
+    mem,regs,_=run(mem,entry,af=variant<<8,bc=pre<<8)
     assert not regs[0]&1,('init',module,variant,pre)
     if module=='ENGINEQ' and pre:
         rows=bytes(font[c*8+y]&63 for y in range(8) for c in range(256))

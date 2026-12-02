@@ -1,6 +1,5 @@
 ; Bootstrap уже установил транспорт и образ DOS; повторного чтения DOS нет.
 biosBootFinish:
-    ld hl,biosAutoexecPath
     call biosBootExec
 biosBootShellReady:
     ld c,0
@@ -11,21 +10,14 @@ biosBootShellReady:
 ; Имя загрузочного сценария выводится до запуска. Ошибка не скрывается,
 ; но не мешает входу в оболочку (B: может отсутствовать).
 biosBootExec:
-    push hl
-    call printStringZ
-    ld c,0Ah
-    call printChar
-    pop hl
+    call biosPrintBootCommand
     MXOS_CALL_REGS MXOS_DOS_FILE_EXEC
     ret nc
 biosBootCommandFailed:
     MXOS_CALL_REGS MXOS_DOS_GET_ERROR
-    ld hl,biosBootError
-    jp biosReportBootError
-biosNcResumeFailed:
-    ld hl,biosNcResumeError
-; A=error, HL=prefix. Return CF set so the caller can enter recovery.
 biosReportBootError:
+    ld hl,biosBootError
+    ; A — код ошибки. CF=1 возвращает управление в ветку восстановления.
     push af
     call printStringZ
     pop af
@@ -43,8 +35,39 @@ biosBootWaitEnter:
     scf
     ret
 biosBootError:      DB 'BOOT ERROR ',0
-biosNcResumeError:  DB 'NC BANK ERROR ',0
 biosBootWaitText:   DB 'Press Enter',0
+
+;----------------------------------------------------------------------------
+; MXOS. Напечатать команду загрузки с фактической буквой загрузочного тома.
+; вход: HL — строка ASCIIZ в MAIN, доступен DOS.
+; выход: строка и перевод строки на экране. HL и строка сохранены.
+; AF, BC и DE рабочие.
+;----------------------------------------------------------------------------
+biosPrintBootCommand:
+    push hl
+    ld e,DRIVE_GET_BOOT
+    MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
+    add a,'A'
+    ld b,a
+.next:
+    ld a,(hl)
+    or a
+    jp z,.done
+    ld c,a
+    inc hl
+    cp BOOT_VOLUME_LETTER
+    jp nz,.print
+    ld a,(hl)
+    cp ':'
+    jp nz,.print
+    ld c,b
+.print:
+    call printChar
+    jp .next
+.done:
+    pop hl
+    ld c,0Ah
+    jp printChar
 
 biosBankShell:
     call biosRestoreFont
@@ -68,18 +91,16 @@ biosRunShell:
     MXOS_CALL_REGS MXOS_DOS_RESIDENT
     ret nc
     or a
-    scf
-    jp nz,biosNcResumeFailed
+    jp nz,biosReportBootError
     ld a,h
     or l
     ld hl,biosNcPath
     jp nz,biosTryShell
     ld hl,biosNcMainPath
     jp biosTryShell
-biosAutoexecPath:   DB "C:",05Ch,"AUTOEXEC.BAT",0
-biosNcPath:         DB "C:",05Ch,"DOS",05Ch,"NC.COM",0
-biosNcMainPath:     DB "C:",05Ch,"DOS",05Ch,"NC_MN.COM",0
-biosCliPath:        DB "C:",05Ch,"DOS",05Ch,"CLI.COM",0
+biosNcPath:         DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"NC.COM",0
+biosNcMainPath:     DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"NC_MN.COM",0
+biosCliPath:        DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"CLI.COM",0
 biosBootRomBlocks:   DW 2048
 biosBootPages:      DB 16
 biosBootWarm:       DB 0
@@ -101,13 +122,21 @@ sysDiskDriver:
     pop af
     jp sysRawBlock
 sysDiskRequest:
+    ld a,b
+    cp 3
+    jp z,sysDiskMetadata
+    inc a
+    jp nz,sysDiskDispatch
+sysDiskMetadata:
+    ld hl,MAIN_RAW_INFO
+sysDiskDispatch:
     pop af
     MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret
 sysDiskNative:
     pop af
 j_diskDriver:
-    jp diskDriver
+    jp systemDriverBase
 
 ; Программный возврат без перезагрузки BIOS/DOS и переустановки драйверов.
 ; Старые кадры вызовов main -> DOS -> приложение больше не будут возвращены.
@@ -116,8 +145,23 @@ j_diskDriver:
 ; Вход/выход: нет возврата. Все регистры и прежние стеки уничтожаются.
 biosBankReturn:
     ; The installed renderer and system-owned font resources survive app exit.
-    call biosMoveUseLow
     jp biosRecoverCopyTail
+
+;----------------------------------------------------------------------------
+; MXOS. Очистить экран перед восстановлением шрифта и входом в оболочку.
+; вход: MAIN, аппаратура MX, установлен профиль BIOS по умолчанию.
+; выход: очищен экран, курсоры MXOS и RAMFOS в начале. AF/HL рабочие.
+;----------------------------------------------------------------------------
+biosClearReturnScreen:
+    ld a,COLOR_BIOS
+    ld (IO_COLOR),a
+    ld hl,0
+    ld (mon2_vars.inverse),hl
+    ld l,8                     ; Базовая линия первой строки, как у кода 0Ch.
+    ld (mon2_vars.cursorY),hl
+    ld (ramfos_cursorPos),hl
+    jp clearScreen
+
 bios_reset_sound:
     call ioResetSound
     ld hl,BIOS_BEEP_DURATION_DEFAULT*256+BIOS_BEEP_FREQ_DEFAULT
@@ -144,3 +188,83 @@ biosPhysicalNative:
     cp 8
     ccf
     ret
+
+;----------------------------------------------------------------------------
+; MXOS. Напечатать параметры запуска, пока MAIN доступна в режиме MX.
+; вход: A=0 — шрифт и KOI, A=1 — BIOS, аппаратура и шрифт, A=2 — BIOS и аппаратура.
+; выход: BC/DE/HL сохранены, AF рабочий. Имя FNT в IO занимает ровно 8 байт.
+;----------------------------------------------------------------------------
+biosPrintLaunchFont:
+    push hl
+    push bc
+    or a
+    jp z,.font
+    push af
+    ld a,(biosProfile)
+    cp BIOS_PROFILE_MON2
+    ld hl,.ramfos
+    jp nz,.core
+    ld hl,.mon2
+.core:
+    call .text
+    ld hl,.hardware
+    call .text
+    pop af
+    dec a
+    jp nz,.done
+.font:
+    ld hl,.label
+    call printStringZ
+    ld hl,io_vars.fontName
+    ld b,8
+    ld a,(hl)
+    cp ' '+1
+    jp nc,.name
+    ld c,'?'
+    call printChar
+    jp .encoding
+.name:
+    call .ascii
+    inc hl
+    dec b
+    jp z,.encoding
+    ld a,(hl)
+    cp ' '+1
+    jp nc,.name
+.encoding:
+    ld hl,.koi
+    call printStringZ
+    ld a,(bios_upper.koi7)
+    or a
+    ld c,'8'
+    jp z,.digit
+    dec c
+.digit:
+    call printChar
+    ld c,10
+    call printChar
+.done:
+    pop bc
+    pop hl
+    ret
+.text:
+    ld a,(hl)
+    or a
+    ret z
+    call .ascii
+    inc hl
+    jp .text
+.ascii:
+    ld c,a
+    ld a,(bios_upper.koi7)
+    or a
+    jp z,printChar
+    ld a,c
+    call upperCase
+    ld c,a
+    jp printChar
+.ramfos:   DB "BIOS: RAMFOS core",10,0
+.mon2:     DB "BIOS: Monitor-2 core",10,0
+.hardware: DB "Hardware: MX",10,0
+.label:    DB "FONT: ",0
+.koi:      DB "  KOI-",0

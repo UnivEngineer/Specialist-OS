@@ -410,6 +410,12 @@ directoryDrive:
             ld a,(hl)
             and 0DFh
             sub 'A'
+    IFDEF BANKED_DOS_BUILD
+            cp BOOT_VOLUME_LETTER-'A'
+            jp nz,.drive
+            ld a,(kernelBootVolume)
+.drive:
+    ENDIF
             call fileChangeDrive
             ret c
             inc hl

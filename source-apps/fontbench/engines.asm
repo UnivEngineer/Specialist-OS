@@ -3,12 +3,13 @@
     INCLUDE "../../sdk/asm/formats/font.inc"
     DEFINE FONT_ENGINE_DLL
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
-    ORG 02000h
+; Нижние таблицы строятся при initialize в объявленной рабочей памяти MAIN.
+IMAGE_MEM_BEGIN = 02000h
+    ORG 06000h
 entry: jp initialize
 descriptor: DB 6,1
     DW historical.monitor2,batch,empty
     DW historical.monitor2  ; optional unwrapped historical scalar
-    DS 06000h-$,0
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -129,8 +130,7 @@ linearScalar:
     INCLUDE "engines/historical-scalar.inc"
     INCLUDE "engines/column-scalar.inc"
     INCLUDE "engines/paged-scalar.inc"
-    DS 07000h-$,0
-    DEFINE SHIFT_ORIGIN 07000h
+SHIFT_ORIGIN = $
     MODULE shift
     INCLUDE "engines/SHIFT.asm"
     ENDMODULE

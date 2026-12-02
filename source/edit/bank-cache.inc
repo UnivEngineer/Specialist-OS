@@ -59,7 +59,22 @@ ebCountSlots:
     jp nz,ebCountSlots
 ebRegisterSlots:
     ld a,b
+    ld b,128
+    cp b
+    jp nc,ebRegisterCapacity
+    ld b,64
+    cp b
+    jp nc,ebRegisterCapacity
+    ld b,32
+    cp b
+    jp nc,ebRegisterCapacity
+    ld b,0
+ebRegisterCapacity:
+    ld a,b
     ld (ebCacheRows),a
+    dec a
+    ld (ebCacheMask),a
+    ld a,b
     call ebGlyphOffset
     ld de,EDIT_MAIN_END-EDIT_MAIN_PACKET
     add hl,de
@@ -68,7 +83,7 @@ ebRegisterSlots:
     ld b,0
     ld a,MEM_OP_MAINREGISTER
     MXOS_CALL_REGS MXOS_DOS_MEMORY
-    ret nc
+    jp nc,ebAllocateCacheTags
     push af
     ld a,(ebCacheRows)
     or a
@@ -85,29 +100,189 @@ ebWorkspaceFailed:
     pop af
     ret
 
+; Верх документа зависит от числа реально зарегистрированных слотов.
+ebAllocateCacheTags:
+    ld a,(ebCacheRows)
+    call ebCacheTagOffset
+    ld b,h
+    ld c,l
+    ex de,hl
+    ld hl,EDIT_BANK_QUEUE
+    call nativeMath.sub_hl_de
+    ld (ebCacheTagBase),hl
+    ld a,b
+    or c
+    ret z
+    jp ebClearTagBytes
+
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Сбросить кэш подготовленных строк и фоновую подготовку в банковом редакторе.
+; Сбросить общий кэш рядов и фоновую предвыборку.
 ;
 ; вход:
-;   Рабочие переменные оверлея доступны в текущей странице.
+;   Регистровых параметров нет.
 ;
 ; выход:
-;   ebValid, ebPrefetchPhase и ebBelowValid обнулены. Голова и хвост списка LRU равны
-;   0FFh. Регистры и флаги сохранены.
+;   Записи предыдущего поколения недействительны. Все регистры и флаги сохранены.
 ;----------------------------------------------------------------------------
 
 ebInvalidateRows:
     push af
     xor a
-    ld (ebValid),a
     ld (ebPrefetchPhase),a
     ld (ebBelowValid),a
-    dec a
-    ld (ebOldest),a
-    ld (ebNewest),a
+    ld (ebWrapPrefetchEpoch),a
+    ld (ebWrapSeedValid),a
+    push hl
+    ld hl,0FFFFh
+    ld (ebHexPrefetchTop),hl
+    ld hl,ebCacheEpoch
+    inc (hl)
+    call z,ebClearCache
+    pop hl
     pop af
+    ret
+
+ebClearCache:
+    push hl
+    push bc
+    push de
+    ld a,(ebCacheRows)
+    or a
+    jp z,ebClearCacheDone
+    call ebCacheTagOffset
+    ld b,h
+    ld c,l
+    ld hl,(ebCacheTagBase)
+    call ebClearTagBytes
+ebClearCacheDone:
+    pop de
+    pop bc
+    pop hl
+    ret
+ebClearTagBytes:
+    ld (hl),0
+    inc hl
+    dec bc
+    ld a,b
+    or c
+    jp nz,ebClearTagBytes
+    inc a
+    ld (ebCacheEpoch),a
+    or a
+    ret
+
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Найти экранный ряд в общем кэше MAIN.
+;
+; вход:
+;   de = номер или адрес ряда, a = младшие биты индекса, ebCacheLeft = срез
+;   в визуальных колонках (0 у HEX). Ёмкость кэша положительна.
+;
+; выход:
+;   z = попадание. ebSlotAddress указывает на место глифов, ebCacheTag — на
+;   запись EXEC. af, bc, de и hl рабочие.
+;----------------------------------------------------------------------------
+
+ebCacheFind:
+    ex de,hl
+    ld (ebCacheKey),hl
+    ld hl,ebCacheMask
+    and (hl)
+    push af
+    call ebCacheTagOffset
+    ex de,hl
+    ld hl,(ebCacheTagBase)
+    add hl,de
+    ld (ebCacheTag),hl
+    pop af
+    call ebGlyphOffset
+    ld de,EDIT_MAIN_CACHE
+    add hl,de
+    ld (ebSlotAddress),hl
+    ld hl,(ebCacheTag)
+    ld a,(ebCacheEpoch)
+    cp (hl)
+    ret nz
+    inc hl
+    ld de,ebCacheKey
+    ld b,5
+ebCacheCompare:
+    ld a,(de)
+    cp (hl)
+    ret nz
+    inc hl
+    inc de
+    dec b
+    jp nz,ebCacheCompare
+    ret
+
+; A = индекс или число слотов. HL = A × размер тега.
+ebCacheTagOffset:
+    ld l,a
+    ld h,0
+    ld d,h
+    ld e,l
+    add hl,hl
+    ld b,h
+    ld c,l
+    add hl,hl
+    add hl,hl
+    add hl,bc
+    add hl,de
+    ret
+
+; HL = начало логической строки. Для текста ключ включает колонку среза.
+ebTextLookup:
+    push hl
+    ld hl,(v_leftColumn)
+    ld (ebCacheLeft),hl
+    ld a,(v_leftColumnHi)
+    ld (ebCacheLeft+2),a
+    xor h
+    ld b,a
+    pop de
+    ld a,l
+    xor d
+    xor e
+    rrca
+    rrca
+    rrca
+    xor b
+    jp ebCacheFind
+
+; Опубликовать рассчитанный ключ. Для попадания достаточно сохранить длину и
+; состояние продолжения только у текстовых рядов.
+ebCachePublish:
+    ld hl,(ebCacheTag)
+    ld a,(ebCacheEpoch)
+    ld (hl),a
+    inc hl
+    ld de,ebCacheKey
+    ld b,5
+ebCacheWrite:
+    ld a,(de)
+    ld (hl),a
+    inc hl
+    inc de
+    dec b
+    jp nz,ebCacheWrite
+    ret
+
+; HL = буфер EXEC, BC = длина. После фоновой записи опубликовать общий тег.
+ebPrefetchPublish:
+    ex de,hl
+    ld hl,(ebSlotAddress)
+    ex de,hl
+    call ebToMain
+    jp c,ebInvalidateRows
+    call ebCachePublish
+    ld hl,(ebPrefetched)
+    inc hl
+    ld (ebPrefetched),hl
     ret
 
 ; A=index or capacity; HL=A * stride for the active font.
@@ -134,11 +309,12 @@ ebTimesThree:
 
 ebCacheRows:        DB 0
 ebCacheStride:      DB 0
-ebValid:            DB 0
-ebOldest:           DB 0FFh
-ebNewest:           DB 0FFh
-ebSlotIndex:        DB 0
-ebHashNext:         DB 0
+ebCacheEpoch:       DB 0
+ebCacheMask:        DB 0
+ebCacheTag:         DW 0
+ebCacheTagBase:     DW EDIT_BANK_QUEUE
+ebCacheKey:         DW 0
+ebCacheLeft:        DS 3,0
 ebLeft:             DW 0
 ebLeftHigh:         DB 0
 ebRowOp:            DB 0
@@ -152,3 +328,6 @@ ebBelow:            DW 0
 ebBelowTop:         DW 0
 ebBelowValid:       DB 0
 ebPrefetched:       DW 0
+ebWrapPrefetchLeft:  DB 0
+ebWrapPrefetchEpoch: DB 0
+ebWrapSeedValid:     DB 0

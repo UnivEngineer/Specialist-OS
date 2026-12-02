@@ -93,8 +93,13 @@
       "abi": "mon2_keybTable"
     },
     {
-      "address": 50733,
-      "size": 1,
+      "address": 50432,
+      "size": 62,
+      "files": ["font-vectors.inc"]
+    },
+    {
+      "address": 50732,
+      "size": 2,
       "files": [
         "ramfos-language.inc"
       ]
@@ -104,13 +109,6 @@
       "size": 18,
       "files": [
         "ramfos-state.inc"
-      ]
-    },
-    {
-      "address": 50783,
-      "size": 13,
-      "files": [
-        "ramfos-tape-state.inc"
       ]
     },
     {
@@ -154,12 +152,6 @@
       ]
     },
     {
-      "name": "ramfosTape",
-      "files": [
-        "ramfos-tape.inc"
-      ]
-    },
-    {
       "name": "bankedBoot",
       "files": [
         "banked-core.inc"
@@ -199,12 +191,6 @@
       "name": "clearScreen",
       "files": [
         "clearScreen.inc"
-      ]
-    },
-    {
-      "name": "printChar3",
-      "files": [
-        "printChar3.inc"
       ]
     },
     {
@@ -276,12 +262,6 @@
       ]
     },
     {
-      "name": "romMappedRead",
-      "files": [
-        "romMappedRead.inc"
-      ]
-    },
-    {
       "name": "strToHex",
       "files": [
         "strToHex.inc"
@@ -297,24 +277,6 @@
       "name": "memcpy_bc_hl",
       "files": [
         "../common/memcpy_bc_hl.inc"
-      ]
-    },
-    {
-      "name": "printChar6",
-      "files": [
-        "printChar6.inc"
-      ]
-    },
-    {
-      "name": "driverInfo",
-      "files": [
-        "driverInfo.inc"
-      ]
-    },
-    {
-      "name": "printer",
-      "files": [
-        "printer.inc"
       ]
     },
     {
@@ -338,10 +300,14 @@
     {
       "name": "scrollDown",
       "files": [
-        "printChar2.inc",
+        "ctrl-service.inc",
         "scrollDown.inc"
       ],
       "chain": true
+    },
+    {
+      "name": "copyRect",
+      "files": ["copy-rect.inc"]
     },
     {
       "name": "scrollUp2",
@@ -398,12 +364,6 @@
       ]
     },
     {
-      "name": "ramdBlockSector",
-      "files": [
-        "ramdBlockSector.inc"
-      ]
-    },
-    {
       "name": "driverSelect",
       "files": [
         "driverSelect.inc"
@@ -441,9 +401,16 @@
     },
     {
       "name": "move8080",
+      "same_page": true,
       "files": [
-        "move-compact.inc",
-        "mem-mapped.inc"
+        "move-compact.inc"
+      ]
+    },
+    {
+      "name": "moveBackward",
+      "same_page": true,
+      "files": [
+        "move-backward.inc"
       ]
     },
     {
@@ -486,12 +453,6 @@
       "name": "copyRecovery",
       "files": [
         "recover-copy.inc"
-      ]
-    },
-    {
-      "name": "fileBodyAdapter",
-      "files": [
-        "../io/fileBody.inc"
       ]
     },
     {

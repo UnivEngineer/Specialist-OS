@@ -70,8 +70,8 @@ if (-not $RunBuild) {
     if ($dos) {
         # The linker selects some INCLUDEs from the layout manifests at build time.
         $inputs += @('source/bios/layout.json', 'source/dos/layout.json', 'source/bios/syscalls.json',
-            'assets/system-rom/fonts/6x8/KOI8.pf', 'scripts/build/build-compact-font.py',
-            'scripts/build/font-format.py', 'scripts/build/build-syscalls.py',
+            'assets/system-rom/fonts/6x8-KOI8.pf', 'scripts/build/build-compact-font.py',
+            'sdk/asm/lib/ui-copy-rect.inc', 'source/ctrl/mxos.inc', 'scripts/build/font-format.py', 'scripts/build/build-syscalls.py',
             'scripts/build/build-banked-transport.py', 'scripts/build/build-banked-dos.py',
             'scripts/build/build-bios-dos.py', 'scripts/build/pack-dos.py')
         foreach ($folder in 'bios', 'dos', 'io', 'mem', 'common', 'bootstrap/tests') {
@@ -81,12 +81,12 @@ if (-not $RunBuild) {
             $cacheArgs += @('--exclude', (Join-Path $repositoryRoot $path))
         }
         $cacheArgs += @('--scan-output', $outputDirectory)
-        $outputs += @('bin/BIOS.sys', 'bin/BIOS.sym', 'bin/BIOS.defaults.bin', 'bin/BIOS.vectors.bin', 'bin/BIOS.recovery.bin', 'bin/DOS.sys', 'bin/IO.sys', 'bin/MEM.sys', 'bin/MEM.sym',
+        $outputs += @('bin/BIOS.sys', 'bin/BIOS.sym', 'bin/BIOS.boot.bin', 'bin/BIOS.defaults.bin', 'bin/BIOS.vectors.bin', 'bin/BIOS.recovery.bin', 'bin/BIOS.main-profile.bin', 'bin/DOS.sys', 'bin/IO.sys', 'bin/MEM.sys', 'bin/MEM.sym',
             'bin/System.layout.json', 'bin/banked/KERNEL.sym', 'bin/banked/TRANSPORT.sym',
             'bin/fonts/Compact.pf', 'sdk/asm/abi/syscall-ids.inc', 'source/bios/syscall-tables.inc', 'source/dos/native-syscalls.inc',
             'bin/bios-imports.inc', 'sdk/include/mxos_syscall_ids.h', 'sdk/src/mxos_syscall_ids.inc')
     } elseif ($editor -or $commander) {
-        $inputs += @('bin/banked/KERNEL.sym', 'scripts/build/build-driver.py', 'scripts/build/pack-dos.py',
+        $inputs += @('bin/bios-imports.inc', 'bin/banked/KERNEL.sym', 'scripts/build/build-driver.py', 'scripts/build/pack-dos.py',
             'scripts/images/executable.py', 'scripts/images/cpu.py')
         if ($editor) {
             $inputs += 'scripts/build/build-editor.py'
@@ -121,7 +121,7 @@ if (-not $RunBuild) {
             $outputs += 'bin/FLOPPYSVC.bin'
         }
         if ($SourceBase -eq 'UI_GFX') {
-            $inputs += @('scripts/images/executable.py', 'scripts/images/cpu.py')
+            $inputs += @('bin/bios-imports.inc', 'scripts/images/executable.py', 'scripts/images/cpu.py')
             $outputs += 'bin/UI_GFX.dll'
         }
         if ($monitor2) {
@@ -190,6 +190,7 @@ if ($flashDriver -or $ramDriver -or $floppyDriver) {
 Write-Host "[build] $sourcePath"
 & $assemblerPath `
     "--i8080" `
+    "--inc=$outputDirectory" `
     "--inc=$sdkAsm" `
     "-Wno-rdlow" `
     ("--lst={0}" -f $listingPath) `

@@ -467,6 +467,8 @@ ngOperation:    DB 0
     DEFINE UI_TEXT_RECT
     DEFINE UI_TEXT_RECT_COLORS
     DEFINE UI_MODAL_BORDER
+    INCLUDE "bios-imports.inc"
+    DEFINE UI_BIOS_COPY_RECT
     DEFINE UI_IMPLEMENTATION
     INCLUDE "../../sdk/asm/lib/ui.inc"
     INCLUDE "help.inc"

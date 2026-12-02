@@ -199,11 +199,6 @@
         "legacy": "bios_memcpy_bc_hl"
       },
       {
-        "id": 34,
-        "name": "FILE_BODY",
-        "target": "fileBodyLoad"
-      },
-      {
         "id": 35,
         "name": "GLYPH_CACHE",
         "target": "glyphCacheService"
@@ -290,6 +285,11 @@
         "id": 48,
         "name": "DRAW_CURSOR",
         "target": "drawCursor3"
+      },
+      {
+        "id": 49,
+        "name": "PRINT_LAUNCH_FONT",
+        "target": "biosPrintLaunchFont"
       }
     ],
     "commands": [
@@ -531,6 +531,11 @@
         "id": 47,
         "name": "COMMAND_BATCH",
         "target": "dosCommandBatch"
+      },
+      {
+        "id": 48,
+        "name": "FILE_EXEC_OPEN",
+        "target": "fileExecOpen"
       }
     ]
   }

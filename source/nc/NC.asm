@@ -116,7 +116,6 @@ NC_FILE_COLORS = ENABLE_COLOR
     INCLUDE "overwrite.inc"
 
 
-    DEFINE DOS_ERRORS_DRIVE BOOT_VOLUME_LETTER
     INCLUDE "../../sdk/asm/lib/errors.inc"
 
 
@@ -167,6 +166,8 @@ NC_FILE_COLORS = ENABLE_COLOR
 
     DEFINE UI_MODAL_BORDER
 
+    INCLUDE "bios-imports.inc"
+    DEFINE UI_BIOS_COPY_RECT
     DEFINE UI_IMPLEMENTATION
 
     INCLUDE "../../sdk/asm/lib/ui.inc"
@@ -591,7 +592,7 @@ panelA_dirLow       DB    0
 
 panelB_dirLow       DB    0
 
-panelA_drive        DB    BOOT_VOLUME     ; номер диска панели A
+panelA_drive        DB    SYSTEM_DRIVE     ; номер диска панели A
 
 panelB_drive        DB    7     ; номер диска панели B
 
@@ -730,8 +731,6 @@ scrollPixels        DB                 0                    ; Высота но�
 
 scrollRemain        DB                 0                    ; Высота сохраняемой части колонки.
 
-diskInfoPtr         DW                 0                    ; адрес структуны DISK_INFO
-
 driveCount          DB                 0                    ; число установленных дисковых драйверов
 
 driveList           BLOCK              8, 0                 ; номера дисков с установленным драйвером
@@ -852,4 +851,7 @@ NC_END_MAX = APP_MEMORY_END
 
 
 
+    IF !NC_BANKED
+IMAGE_FONT_OPTION = IMAGE_OPTION_FONT_FREE
+    ENDIF
     END

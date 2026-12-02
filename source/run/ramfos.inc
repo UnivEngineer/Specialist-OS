@@ -10,11 +10,11 @@ RAMFOS_IMAGE_SIZE   = RAMFOS_CORE_SIZE + RAMFOS_HIGH_SIZE
 RAMFOS_START        = 0F85Ah  ; HL = адрес запуска, DE = строка аргументов
 RAMFOS_MONITOR      = 0F85Dh  ; MX: isolated shell, no access to DOS/FAT banks
 RAMFOS_TEMP         = 09000h  ; скрытый экран: драйверы F600h–F9FFh ещё нужны для чтения
-RAMFOS_BRIDGE       = 08C00h  ; переходник MX/STD, вне загружаемой программы
-RAMFOS_ARGS         = 08D00h  ; аргументы всех режимов, доступны в STD
-RAMFOS_CONTEXT      = 08D80h  ; адрес запуска и длина программы
+RAMFOS_BRIDGE       = 08C00h  ; продолжение исторической подмены ядра
+RAMFOS_ARGS         = 08C40h  ; аргументы после короткого продолжения MON/RF
+RAMFOS_CONTEXT_END  = 08E00h  ; конец рабочего участка старых переходников
 RAMFOS_VIDEO_BRIDGE = 0AB00h  ; код подмены ядра, после 6880 байт образа
 RAMFOS_VIDEO_SP     = 0BF00h  ; временный стек до передачи новому ядру
-RAMFOS_BRIDGE_SP    = 08F00h  ; Ниже стека вызывающей стороны: копирование не затирает её RET ; временный стек переходника
+RAMFOS_BRIDGE_SP    = 08F00h  ; временный стек исторического переходника
 
     ASSERT RAMFOS_TEMP + ((RAMFOS_IMAGE_SIZE+255)/256)*256 <= RAMFOS_CORE_ADDR

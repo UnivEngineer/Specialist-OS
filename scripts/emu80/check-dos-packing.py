@@ -41,7 +41,8 @@ def main():
             m.call('regs_set',pc=0xC000,sp=0)
             m.until(ns['mainLoop'])
             assert m.read(SYSTEM['NC_LOAD_ADDR'],32)==(ROOT/'bin/NC.i80').read_bytes()[:32]
-            assert m.read(SYSTEM['SYSTEM_FLASH_ADDR'],8)==m.resident_bytes('FlashSys')[:8]
+            driver = m.main_system_driver(ds)
+            assert m.read(driver,8)==m.resident_bytes('FlashSys',driver)[:8]
             assert m.read(SYSTEM['DISK_DRIVER_ADDR'],8)==m.resident_bytes('Flash')[:8]
             m.screenshot(out/f'{name}-boot.png')
             # Курсор без мигания; дальнейшие проверки полностью детерминированы.

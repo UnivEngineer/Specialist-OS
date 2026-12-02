@@ -17,7 +17,7 @@ def build():
         ('NC', 'NC.asm', 0, 4, []),
         ('NC_CORE', 'NC.asm', 0x100, 2, ['-DNC_BANKED=1']),
     ):
-        subprocess.run([str(ROOT / 'tasm/sjasmplus.exe'), '--i8080', '-Wno-rdlow',
+        subprocess.run([str(ROOT / 'tasm/sjasmplus.exe'), '--i8080', f'--inc={ROOT / "bin"}', '-Wno-rdlow',
                         *defines, f'--raw={output / name}.i80',
                         f'--sym={output / name}.sym', f'--lst={output / name}.lst',
                         source], cwd=ROOT / 'source/nc', check=True)

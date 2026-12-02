@@ -70,10 +70,10 @@ editorToolbarFiles:
         E_KEY 'F4','Load'
         E_KEY 'F5','Save'
         E_KEY 'F6','App'
+        E_KEY 'F8','Wrap'
         UI_TOOLBAR_FIELD 2,0,'F9'
         UI_TOOLBAR_FIELD 3,080h,'Hex'
-        UI_TOOLBAR_FIELD 3,0,'F10'
-        UI_TOOLBAR_FIELD 4,080h,'Exit'
+        UI_TOOLBAR_FIELD 1,080h,' '
         DB 0
 editorToolbarMark:      DB 'Mark'
 editorToolbarEnd:       DB 'End '

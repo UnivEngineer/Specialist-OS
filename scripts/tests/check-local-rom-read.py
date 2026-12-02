@@ -39,21 +39,22 @@ raw=(O/'stub.bin').read_bytes();base[0x8000:0x8000+len(raw)]=raw
 base[t['bankCopySector']:t['bankCopySector']+3]=b'\xc3'+W(st['capture'])
 base[t['bankCall']:t['bankCall']+3]=b'\xc3'+W(st['forbidden'])
 count=0
-for page in (1,6):
- for sector in (0,127,128,511,512,1023,1024,2047):
-  for error in (0,1):
-   mem=bytearray(base);mem[t['bankPage']]=page;mem[0x8320]=error
-   stub=b'\x31'+W(0xE000)+b'\x01'+W(0x0200)+b'\x11'+W(sector)+b'\x21'+W(0x40F1)+b'\xcd'+W(s['MEM_IO_SYSTEM'])
-   stub+=b'\x22'+W(0x8302)+b'\xeb\x22'+W(0x8304)+b'\x60\x69\x22'+W(0x8306)+b'\xf5\xe1\x22'+W(0x8300)+b'\xc3'+W(0x82ff)
-   mem[0x8200:0x8200+len(stub)]=stub;(O/'in.bin').write_bytes(mem)
-   subprocess.run([r'D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe','-m8080','-pc','8200','-end','82ff','-counter','2000000','-output',str(O/'out.bin'),str(O/'in.bin')],check=True,capture_output=True)
-   out=(O/'out.bin').read_bytes();assert int.from_bytes(out[65542:65544],'little')==0x82ff
-   assert out[0x8321]==0,'READ entered MAIN'
-   assert bool(out[0x8300]&1)==bool(error)
-   assert struct.unpack_from('<HHH',out,0x8302)==(0x40F1,sector,0x0200)
-   expected=bytes([0x80+(sector>>7)])+W((sector&127)<<8)+bytes([page])+W(0x40F1)+W(256)
-   assert out[0x8310:0x8318]==expected,(page,sector,out[0x8310:0x8318].hex())
-   count+=1
+for mask,sectors in [(127,(0,127,128,511,512,1023,1024,2047)), (255,(0,127,128,191))]:
+ for page in (1,6):
+  for sector in sectors:
+   for error in (0,1):
+    mem=bytearray(base);mem[s["memRomMask"]]=mask;mem[t['bankPage']]=page;mem[0x8320]=error
+    stub=b'\x31'+W(0xE000)+b'\x01'+W(0x0200)+b'\x11'+W(sector)+b'\x21'+W(0x40F1)+b'\xcd'+W(s['MEM_IO_SYSTEM'])
+    stub+=b'\x22'+W(0x8302)+b'\xeb\x22'+W(0x8304)+b'\x60\x69\x22'+W(0x8306)+b'\xf5\xe1\x22'+W(0x8300)+b'\xc3'+W(0x82ff)
+    mem[0x8200:0x8200+len(stub)]=stub;(O/'in.bin').write_bytes(mem)
+    subprocess.run([r'D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe','-m8080','-pc','8200','-end','82ff','-counter','2000000','-output',str(O/'out.bin'),str(O/'in.bin')],check=True,capture_output=True)
+    out=(O/'out.bin').read_bytes();assert int.from_bytes(out[65542:65544],'little')==0x82ff
+    assert out[0x8321]==0,'READ entered MAIN'
+    assert bool(out[0x8300]&1)==bool(error)
+    assert struct.unpack_from('<HHH',out,0x8302)==(0x40F1,sector,0x0200)
+    expected=bytes([0x80+(sector >> 7 if mask == 127 else 0)])+W((sector & mask)<<8)+bytes([page])+W(0x40F1)+W(256)
+    assert out[0x8310:0x8318]==expected,(page,sector,out[0x8310:0x8318].hex())
+    count+=1
 print('LOCAL ROM READ PASS:',count,'cases; ROM banks, unaligned buffer, preserved registers, copy errors, no MAIN')
 
 # Публичные/внутренние DOS-обёртки проверяют границы до доверенного MEM.

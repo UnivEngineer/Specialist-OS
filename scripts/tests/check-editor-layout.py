@@ -1,6 +1,6 @@
 """8080 regression: full lines, font geometry, preserved newlines and undo."""
 from pathlib import Path
-import re, subprocess
+import re, subprocess, runpy
 
 R = Path(__file__).resolve().parents[2]
 O = R / '.local/editor-layout-check'
@@ -16,13 +16,18 @@ def word(m, name, value):
 def number(m, name):
     return int.from_bytes(m[S[name]:S[name]+2], 'little')
 
+bios = {k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)', (R/'bin/BIOS.sym').read_text(), re.M)}
+main_image = bytearray(65536)
+runpy.run_path(str(R/'scripts/tests/mem-image.py'))['install'](main_image,bios,main=True)
+
 def fixture(payload, font='Rotate'):
-    m = bytearray(65536)
-    for name, address in [('EDIT.i80', 0), ('BIOS.sys', 0xc000), ('IO.main.bin', 0xf000), ('fonts/'+font+'.i80', 0xd800)]:
+    m = bytearray(main_image)
+    m[bios['bios_upper.escMode']] = 255
+    for name, address in [('EDIT.i80', 0), ('BIOS.boot.bin', 0xc000), ('IO.main.bin', 0xf000), ('fonts/'+font+'.i80', 0xd800)]:
         data = (R/'bin'/name).read_bytes()
         m[address:address+len(data)] = data
     word(m, 'bios_upper.charGen', S['FONT_ADDR'])
-    path = {'Rotate':'6x8/KOI8.pf', 'Fast8':'8x8/Win8.pf', 'Cpm4':'4x8/Cpm4.pf'}[font]
+    path = {'Rotate':'6x8-KOI8.pf', 'Fast8':'8x8-KOI8.pf', 'Cpm4':'4x8-KOI8.pf'}[font]
     raw = (R/'assets/system-rom/fonts'/path).read_bytes()
     m[S['FONT_ADDR']:S['FONT_ADDR']+2048] = bytes(raw[c*8+y] for y in range(8) for c in range(256))
     word(m, 'v_textLimitLo', 0x8000)
@@ -213,7 +218,7 @@ def editing_keys():
         # CTRL from BIOS must be dispatched before ordinary Home/End.
         for key,target in [(12,'keyHandler_DocumentHome'),(10,'keyHandler_DocumentEnd')]:
             probe=bytearray(m)
-            at=S['mon2_getchOld'];probe[at:at+4]=bytes([0x3e,key,0x37,0xc9])
+            at=S['editorGetch'];probe[at:at+4]=bytes([0x3e,key,0x37,0xc9])
             run(probe,'keyInput',end=S[target])
     assert not any(name in S for name in ['keyHandler_Esc_S','keyHandler_Esc_J','readTapeByte'])
     # Startup errors use the console; errors within an active editor use

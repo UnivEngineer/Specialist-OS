@@ -82,7 +82,7 @@ try:
  m.call('debug_break');m.call('bp_clear')
  font_symbols=sy(R/'bin/BIOS.sym')
  font_state=m.read(font_symbols['FONT_ADDR'],font_symbols['FONT_BYTES'])
- system_driver_entry=m.read(k['SYSTEM_FLASH_ADDR'],3)
+ system_driver_entry=m.read(m.main_system_driver(font_symbols),3)
  base_depth={}
  for v in (0,1):page(v);base_depth[v]=m.read(k['bankDepth'],1)
  page(0)
@@ -311,12 +311,12 @@ try:
    else:m.call('emu_run_for',ms=1000)
   m.until(n['mainLoop'],120,page=0)
   assert m.read(font_symbols['FONT_ADDR'],font_symbols['FONT_BYTES'])==font_state,'BANK application damaged font'
-  assert m.read(k['SYSTEM_FLASH_ADDR'],3)==system_driver_entry,'MEM recovery overwrote MAIN driver A:'
+  assert m.read(m.main_system_driver(font_symbols),3)==system_driver_entry,'MEM recovery overwrote MAIN driver C:'
   assert snapshot()==nc_baseline
   # Аппаратный Reset после программного возврата сохраняет DOS/B: и
   # повторно устанавливает MAIN-драйверы из AUTOEXEC перед входом в NC.
   m.stop_at(n['mainLoop']);m.call('emu_reset');m.until(n['mainLoop'],120,page=0)
-  assert m.read(k['SYSTEM_FLASH_ADDR'],3)==system_driver_entry
+  assert m.read(m.main_system_driver(font_symbols),3)==system_driver_entry
   assert snapshot()==nc_baseline
   m.call('bp_clear');m.call('emu_run_for',ms=500);m.tap('esc');m.call('emu_run_for',ms=250)
  check('NC-native-BANK-COM-and-EXE-launch')

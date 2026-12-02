@@ -4,11 +4,12 @@
 IMAGE_FLAGS     = IMAGE_FLAG_MAIN
 PAGED_FONT_BASE = 02800h
 PAGED_PRE_BASE  = 03000h
-    ORG 02000h
+; Нижние таблицы строятся при initialize в объявленной рабочей памяти MAIN.
+IMAGE_MEM_BEGIN = 02000h
+    ORG 06000h
 entry: jp initialize
 descriptor: DB 6,4
     DW scalarSix,batch6Raw,empty
-    DS 06000h-$,0
 
 ;----------------------------------------------------------------------------
 ; MXOS

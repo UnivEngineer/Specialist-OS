@@ -129,6 +129,7 @@ editorShiftState: DB 0
     INCLUDE "blocks.inc" ; Табуляция, страницы и выделение строк
     INCLUDE "search.inc" ; Поиск, разбиение и объединение строк, копирование блоков
     INCLUDE "document-scroll.inc"
+    INCLUDE "wrap.inc"
     INCLUDE "screen.inc" ; Примитивы памяти, курсор, экран и строка состояния
     INCLUDE "files.inc" ; Дисковые операции, ввод имени и дескриптор файла
     INCLUDE "entry.inc" ; Файловые клавиши и вход с аргументом командной строки
@@ -156,6 +157,8 @@ editSetInputHook:
     DEFINE UI_PIXEL_RECT
     DEFINE UI_TEXT_RECT
     DEFINE UI_BYTE_RECT
+    INCLUDE "bios-imports.inc"
+    DEFINE UI_BIOS_COPY_RECT
     DEFINE UI_IMPLEMENTATION
     INCLUDE "../../sdk/asm/lib/ui.inc"
     ENDIF
@@ -192,7 +195,6 @@ editor_vars EDITOR_VARIABLES
     IF !STANDARD_EDITOR
     DEFINE FILE_IO_DESCRIPTOR_ONLY
     INCLUDE "../../sdk/asm/lib/file-io.inc"
-    DEFINE DOS_ERRORS_DRIVE BOOT_VOLUME_LETTER
     INCLUDE "../../sdk/asm/lib/errors.inc"
     IF !EDIT_BANKED
     INCLUDE "hex-view.inc"
@@ -207,12 +209,12 @@ editor_vars EDITOR_VARIABLES
 EDITOR_TEXT_BEGIN = ($+255) & 0FF00h
         ASSERT EDITOR_TEXT_BEGIN < EDITOR_MEMORY_END-2
     IF EDIT_BANKED
+        ASSERT EDITOR_TEXT_BEGIN < EDIT_CACHE_TAGS-2
 ; The builder splits the two linked overlays out of this assembly stream.
 editorResidentEnd:
 hexPacked:
         DISP EDIT_HEX_OVERLAY
     INCLUDE "hex-view.inc"
-hexCacheTags: DS HEX_CACHE_ROWS,0
 hexOverlayEnd:
         ENT
 hexOverlayBytes = $-hexPacked
@@ -232,4 +234,7 @@ IMAGE_BSS_SIZE = IMAGE_MEM_END-$
     ENDIF
 IMAGE_MEMORY_POLICY = IMAGE_POLICY_MANAGED
 IMAGE_API           = 2
+    IF !EDIT_BANKED && !STANDARD_EDITOR
+IMAGE_FONT_OPTION = IMAGE_OPTION_FONT_FREE
+    ENDIF
     ENDIF

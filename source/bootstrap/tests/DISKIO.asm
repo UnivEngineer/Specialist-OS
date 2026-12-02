@@ -3,7 +3,7 @@
     INCLUDE "../../common/system.inc"
     INCLUDE "../../mem/abi.inc"
     INCLUDE "../../mem/diskabi.inc"
-    INCLUDE "../../../bin/banked/transport-imports.inc"
+    INCLUDE "banked/transport-imports.inc"
     ORG DOS_IO_START
     INCLUDE "diskio.inc"
     INCLUDE "../../dos/ramdisk.inc"

@@ -1,5 +1,5 @@
     INCLUDE "../../sdk/asm/mxos.inc"
-    INCLUDE "../../bin/bios-imports.inc"
+    INCLUDE "bios-imports.inc"
     INCLUDE "../../sdk/asm/formats/font.inc"
     INCLUDE "../../sdk/asm/formats/font-init.inc"
     ORG FONT_INIT_ADDR
@@ -91,7 +91,7 @@ nextRow:
     xor a
     ret
 source:         DW      0
-codes:          INCBIN  "../../bin/fonts/compact-codes.bin"
+codes:          INCBIN  "fonts/compact-codes.bin"
 codesEnd:
     ASSERT codesEnd-codes <= 255
     ASSERT $ <= FONT_INIT_END

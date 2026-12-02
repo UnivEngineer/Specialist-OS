@@ -1,10 +1,5 @@
 ; Lazy shared wildcard/recursive enumerator. No public fixed entry address.
     INCLUDE "../../sdk/asm/mxos.inc"
-    IFDEF MX_FLOPPY_BOOT
-    INCLUDE "../../bin/mx/enumerate-imports.inc"
-    ELSE
-    INCLUDE "../../bin/enumerate-imports.inc"
-    ENDIF
     IFNDEF OVERLAY_ORIGIN
 OVERLAY_ORIGIN = 0
     ENDIF

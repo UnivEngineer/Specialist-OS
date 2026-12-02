@@ -26,5 +26,5 @@ installBiosVectors:
     ret
 
 bootBiosVectors:
-    INCBIN "../../bin/BIOS.vectors.bin"
+    INCBIN "BIOS.vectors.bin"
 bootBiosVectorsEnd:

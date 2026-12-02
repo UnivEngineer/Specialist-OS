@@ -3,7 +3,7 @@ static MXOS_PATH path;
 int main(void) {
  MXOS_FILE f; char b[8]; mxos_u16 directory, top=mxos_memtop();
  if (sizeof(f)!=64 || sizeof(mxos_u32)!=4 || sizeof(mxos_u16)!=2 || sizeof(void *)!=2) return 1;
- if (sizeof(MXOS_REGS)!=10 || sizeof(MXOS_PATH_IO)!=40 || sizeof(MXOS_BODY_IO)!=42) return 12;
+ if (sizeof(MXOS_REGS)!=10 || sizeof(MXOS_PATH_IO)!=40 || sizeof(MXOS_FILE)!=64) return 12;
  { MXOS_CALL_PACKET request;
    if (sizeof(request)!=10) return 31;
    request.operation=MXOS_BIOS_UPPERCASE;

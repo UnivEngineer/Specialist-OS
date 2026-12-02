@@ -36,7 +36,9 @@ try:
     assert chips=={0,1}
     retained=out/'two-chip-file.bin';retained.write_bytes(actual)
     x.start('two-chip-restart',disk=retained,chip_count=2)
-    assert [int.from_bytes(x.m.read(x.ds['v_drives']+d*2,2),'little') for d in [0,7]]==[SYSTEM['SYSTEM_FLASH_ADDR'],SYSTEM['DISK_DRIVER_ADDR']]
+    driver = x.m.main_system_driver(SYSTEM)
+    assert x.m.read(driver,8)==x.m.resident_bytes('FlashSys',driver)[:8]
+    assert int.from_bytes(x.m.read(x.ds['v_drives']+7*2,2),'little')==SYSTEM['DISK_DRIVER_ADDR']
     x.select(7)                         # После AUTOEXEC здесь обычный FLASH.
     x.m.write(0x6000,descriptor);x.m.write(0x3000,bytes(4096))
     assert not x.func(0xC866,hl=0x6000,de=0x3000)['flags']['C']

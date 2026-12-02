@@ -1,25 +1,20 @@
 ; RUN.COM v3: общий запуск COM/EXE/RKS в MX/STD/MON/RAMFOS.
 ; DE=аргументы, CF=ошибка до передачи. Регистры/флаги разрушаются.
 ; Тело читается прямо по месту; подготовка и меню не остаются резидентными.
-; Разбор/меню в main; финальный загрузчик 8DB0h, переходник 8C00h или FONT_ADDR.
-; Защищённая область RUN в main: 8C00h–8DFFh, доступна и в STD.
-; Она переживает загрузку приложения с 0000h и не входит в его memtop.
-;   8C00–8CFF: переходник MX/STD (226 байт) либо продолжение Monitor-2.
-;   8D00–8D7F: аргументы приложения, 128 байт.
-;   8D80–8DAA: запрос загрузки тела, ожидаемая сумма и исходный диск, 43 байта.
-;   8DAB–8DAF: резерв параметров, 5 байт.
-;   8DB0–8DEB: финальное чтение/проверка тела, 60 байт.
-;   8DEC–8DFF: резерв продолжения, 20 байт.
-; Подмена MON/RF использует FONT_ADDR; верхняя программа RF — экран AB00h.
-; До запуска приложения 8C00h также служит временным ID-кодом FLASHSYS.
+; Разбор и меню в нижней MAIN. Открытый FILE_HANDLE, проверка тела и вход
+; резидентных MX/STD находятся в верхней MAIN до F000h.
+; Исторические MON/RF используют короткое продолжение и аргументы в 8C00h.
     INCLUDE "../common/system.inc"
     INCLUDE "../io/timer-hardware.inc"
     INCLUDE "ramfos.inc"
-    INCLUDE "../../bin/bios-move-switch.inc"
-    INCLUDE "../../bin/bios-imports.inc"
+    INCLUDE "adapter-request.inc"
+    INCLUDE "bios-imports.inc"
 IMAGE_FLAGS      = IMAGE_FLAG_MAIN
-RUN_BODY_REQUEST = RAMFOS_CONTEXT
-RUN_LOAD_STAGE   = RAMFOS_CONTEXT+48
+RUN_BODY_HANDLE  = biosRunWorkspace
+RUN_LOAD_STAGE   = MAIN_COMMAND_ADDR
+RUN_STAGE_SP     = RUN_BODY_HANDLE+RUN_WORKSPACE_SIZE
+RUN_FILE_SP      = 0F800h          ; Стек файловых вызовов только в MAIN/MX.
+RUN_MODE_MXBOOT  = 5
     MACRO GET_DE address
         push hl
         ld hl,(address)
@@ -40,7 +35,7 @@ start:
     ld a,(bios_upper.koi7)
     ld (callerKoi),a
     push de
-    ld e,2
+    ld e,0                      ; Текущий диск вызывающего, независимо от загрузочного тома.
     MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
     ld (callerDrive),a
     pop de
@@ -77,6 +72,26 @@ nextArgument:
     inc hl
     jp endOption
 runtimeOption:
+    ld de,keyExclusive
+    ld c,9
+    call option
+    jp nz,.other
+    ld a,1
+    ld (explicitExclusive),a
+    ld de,9
+    add hl,de
+    jp endOption
+.other:
+    ld de,keyMXBOOT
+    ld c,6
+    call option
+    jp nz,residentOption
+    ld a,RUN_MODE_MXBOOT
+    ld (mode),a
+    ld de,6
+    add hl,de
+    jp endOption
+residentOption:
     ld de,keyMXRF
     ld c,4
     call option
@@ -177,9 +192,6 @@ nameDone:
     xor a
     ld (de),a
     pop hl
-    ld de,descriptor
-    MXOS_CALL_REGS MXOS_DOS_FILE_NAME_PREPARE
-    jp c,argumentError
     jp argumentParsed
 programArgument:
     pop af                  ; Курсор восстановит проход копирования слова.
@@ -219,12 +231,15 @@ argumentsDone:
     ld a,(appName)
     or a
     jp z,usage
-    ld hl,descriptor+FILE_DESCRIPTOR.ext
+    ld hl,appName
+    call runOpenPath
+    jp c,notFound
+    ld hl,runHandle+FILE_DESCRIPTOR.ext
     ld de,monExtension
     ld c,3
     call option
     jp z,monitorOpen
-    ld a,(descriptor+FILE_DESCRIPTOR.ext)
+    ld a,(runHandle+FILE_DESCRIPTOR.ext)
     and 0DFh
     cp 'R'
     jp z,rksOpen
@@ -234,24 +249,18 @@ argumentsDone:
     jp nz,badImage
     jp nativeOpen
     INCLUDE "monitor.inc"
+    INCLUDE "adapter.inc"
 nativeOpen:
-    ld hl,descriptor
-    MXOS_CALL_REGS MXOS_DOS_FILE_LOAD_INFO
-    jp c,badImage
-    call runFileOpen
-    jp c,badImage
     ld hl,rksHeader
     ld bc,IMAGE_HEADER_SIZE
     call rksRead
     jp c,badImage
-    call runNativeHeader
-    jp c,badImage
-    ld a,(rksHeader+IMAGE_MONITOR_BYTES)
-    or a
-    call nz,readNamedMonitor
-    jp c,badImage
-    call runFileClose
-    jp c,badImage
+    ld a,c
+    cp IMAGE_HEADER_SIZE
+    jp nz,badImage
+    ; Только поля выбора маршрута. Полную проверку выполнит получатель тела.
+    ld hl,(rksHeader+6)
+    ld (appLoad),hl
     ld a,(mode)
     inc a
     jp nz,nativeModeReady
@@ -264,20 +273,7 @@ nativeModeFromHeader:
     ld (mode),a
 nativeModeReady:
     call resolveMxrf
-    ld a,(mode)
-    cp 2
-    jp nz,nativeDispatch
-    ld a,(monitorGiven)
-    or a
-    jp nz,nativeDispatch
-    ld a,(rksHeader+IMAGE_MONITOR_BYTES)
-    or a
-    jp z,nativeDispatch
-    ld hl,monitorTrailer
-    call coreName
-    jp c,badImage
-    ld a,1
-    ld (monitorGiven),a
+    jp c,upperRamfos
 nativeDispatch:
     ld a,(rksHeader+5)
     or a
@@ -293,19 +289,50 @@ nativeLegacyAllowed:
     cp IMAGE_FLAG_MAIN
     jp nz,usage
 nativeLoadLegacy:
+    call runNativeHeader
+    jp c,badImage
+    ld a,(rksHeader+IMAGE_MONITOR_BYTES)
+    or a
+    jp z,.ready
+    call readNamedMonitor
+    jp c,badImage
+    ld a,(mode)
+    cp 2
+    jp nz,.ready
+    ld a,(monitorGiven)
+    or a
+    jp nz,.ready
+    ld hl,monitorTrailer
+    call coreName
+    jp c,badImage
+    ld a,1
+    ld (monitorGiven),a
+.ready:
     ld hl,(rksHeader+12)
-    ld (expectedChecksum),hl
+    ld (loadStageChecksum+1),hl
     jp ready
 ; Подтверждённый MAIN/DRIVER/BANK исполняет DOS без CLI/PATH/ассоциаций.
 ; Нативный загрузчик сохраняет продолжение и аргументы на служебном стеке.
 nativeForward:
-    ld hl,launchDos
-    call mon2_printStringOld
-    ld a,BIOS_PROFILE_RAMFOS
+    ld hl,runHandle+FILE_DESCRIPTOR.firstCluster
+    ld de,rksHeader+FILE_EXEC_PREFIX.firstCluster
+    ld bc,6
+    call copyBytes
+    ld a,(runHandle+FH_DRIVE)
+    ld (de),a
+    call runFileClose
+    jp c,badImage
+    ld a,(residentProfile)
     MXOS_CALL_REGS MXOS_BIOS_PROFILE
     jp c,badImage
+    ld a,(residentProfile)
+    dec a
+    ld hl,runHandle
+    ld de,biosCtrlBase+3
+    call z,runFontFileName
     ld a,(launchKoi)
-    call FONT_ENGINE_ENCODING
+    or a
+    call nz,FONT_ENGINE_ENCODING
     ld hl,appName
     ld de,coreInput
     ld b,MAX_PATH-1
@@ -323,6 +350,7 @@ nativeForward:
     ld (de),a
     ; Пакет живёт на служебном стеке, а строку DOS читает до загрузки тела.
     ld hl,coreInput
+    ld de,rksHeader
     push af
     push bc
     push de
@@ -330,7 +358,7 @@ nativeForward:
     ld hl,0
     add hl,sp
     ex de,hl
-    ld bc,MXOS_DOS_FILE_EXEC_NATIVE
+    ld bc,MXOS_DOS_FILE_EXEC_OPEN
     ld hl,biosCliExecReturn
     push hl
     jp mx_callPacket
@@ -362,19 +390,13 @@ nativeCopyArgument:
     scf
     ret
 rksOpen:
-    ld hl,descriptor
-    MXOS_CALL_REGS MXOS_DOS_FILE_LOAD_INFO
-    jp c,notFound
-    ld hl,(descriptor+FILE_DESCRIPTOR.size+2)
+    ld hl,(runHandle+FILE_DESCRIPTOR.size+2)
     ld a,h
     or l
     jp nz,badImage
-    ld hl,(descriptor+FILE_DESCRIPTOR.size)
-    ld (fileSize),hl
+    ld hl,(runHandle+FILE_DESCRIPTOR.size)
     ld de,6
     call mon2_cmp_hl_de
-    jp c,badImage
-    call runFileOpen
     jp c,badImage
     ld hl,rksHeader
     ld bc,4
@@ -385,6 +407,7 @@ rksOpen:
     ld hl,(rksHeader+2)
     PUT_DE appLoad
     PUT_DE appEntry
+    PUT_DE rksHeader+IMAGE_MEMORY_BEGIN
     call runMath.sub_hl_de
     jp c,badImage
     inc hl
@@ -395,29 +418,25 @@ rksOpen:
     ld de,6
     add hl,de
     jp c,badImage
-    GET_DE fileSize
+    GET_DE runHandle+FILE_DESCRIPTOR.size
     call mon2_cmp_hl_de
     jp nz,badImage
-    call runFileClose
-    jp c,badImage
     ld a,(mode)
     inc a
     jp nz,ready
-    xor a
+    ld a,1                      ; RKS без явного ключа использует резидентный Monitor-2 и STD.
     ld (mode),a
 ready:
     call resolveMxrf
-    ld hl,0
-    ld bc,APP_MEMORY_END
-    ld a,MEM_OP_MAINCLAIM
-    MXOS_CALL_REGS MXOS_DOS_MEMORY
-    jp c,badImage
-upperSource = ready ; Метка прежнего CPU-стенда; верхнего размещения больше нет.
+    jp c,upperRamfos
+    ld a,(mode)
+    cp RUN_MODE_MXBOOT
+    call nz,announceMode
     ld hl,(appLoad)
     GET_DE appSize
     add hl,de
     jp c,badImage
-    ld a,(descriptor+FILE_DESCRIPTOR.ext)
+    ld a,(runHandle+FILE_DESCRIPTOR.ext)
     and 0DFh
     cp 'R'
     jp z,runMemoryRange
@@ -432,34 +451,51 @@ runMemoryEndReady:
     jp c,badImage
 runMemoryRange:
     ld (appMemoryEnd),hl
+    ; RUN занимает MAIN до передачи управления. Сменное ядро и неизвестная BSS требуют всего окна.
+    ld bc,APP_MEMORY_END
     ld a,(mode)
+    cp RUN_MODE_MXBOOT
+    jp z,.claim
+    cp 2
+    jp z,.claim
+    cp 3
+    jp z,.claim
+    ld a,(runHandle+FILE_DESCRIPTOR.ext)
+    and 0DFh
+    cp 'R'
+    jp z,.known
+    ld hl,(rksHeader+IMAGE_BSS)
+    inc hl
+    ld a,h
+    or l
+    jp z,.claim
+.known:
+    ld hl,(appMemoryEnd)
+    ld a,h
+    cp high APP_MEMORY_END
+    jp nc,.claim
+    ld b,h
+    ld c,l
+.claim:
+    ld hl,0
+    ld a,MEM_OP_RUN_CLAIM
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
+    jp c,badImage
+    ld a,(mode)
+    cp RUN_MODE_MXBOOT
+    jp z,mxBootPrepare
+    cp 2
+    jp z,tryAdapterGame
+    cp 3
+    jp z,tryAdapterGame
+legacyRange:
+    ld a,(mode)
+    cp 2
+    jp c,residentRange
+    ld hl,(appMemoryEnd)
     cp 3
     jp z,rfRange
     ld de,RAMFOS_BRIDGE
-    ld a,(mode)
-    cp 2 ; MON replaces the kernel; MX and STD keep its resident resources.
-    jp z,rangeLowReady
-    push hl
-    call mx_getMemTop
-    ld de,RAMFOS_BRIDGE-1
-    call mon2_cmp_hl_de
-    jp c,rangeMemTopReady
-    ex de,hl
-rangeMemTopReady:
-    inc hl
-    ex de,hl
-    pop hl
-rangeLowReady:
-    ld a,(appLoad+1)
-    cp 0C0h
-    jp c,rangeEnd
-    ld a,(mode)
-    or a
-    jp nz,badImage
-    ld a,(appLoad+1)
-    cp SYSTEM_PROGRAM_ADDR >> 8
-    jp c,badImage
-    ld de,SYSTEM_PROGRAM_END
     jp rangeEnd
 rfRange:
     ld de,RAMFOS_BRIDGE
@@ -469,37 +505,21 @@ rfRange:
     ld de,RAMFOS_HIGH_ADDR
 rangeEnd:
     call mon2_cmp_hl_de
-    jp c,rangeOK
-    jp nz,badImage
-rangeOK:
-    ld a,(mode)
-    or a
-    jp nz,cacheRangeReady
-    ld hl,(appLoad)
-    ld a,h
-    cp SYSTEM_PROGRAM_ADDR/256
     jp c,cacheRangeReady
-    ld a,1
-    MXOS_CALL_REGS MXOS_BIOS_GLYPH_CACHE
-    jp c,badImage
-    ex de,hl
-    ld (cacheToken),hl
+    jp nz,badImage
 cacheRangeReady:
-    ; Сохранить описание приложения до поиска сменного ядра.
-    ld e,2
-    MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
-    ld (appDrive),a
-    ld hl,descriptor
-    ld de,bodyRequest
-    ld bc,FILE_DESCR_SIZE
+    ; DOS сохранила в курсоре том, каталог и позицию первого байта тела.
+    ld hl,runHandle
+    ld de,RUN_BODY_HANDLE
+    ld bc,FILE_HANDLE
     call copyBytes
-    ld hl,(appLoad)
-    ld (bodyRequest+FILE_BODY_IO.buffer),hl
-    ld a,IMAGE_HEADER_SIZE
-    ld (bodyRequest+FILE_BODY_IO.header),a
     xor a
-    ld (bodyRequest+FILE_BODY_IO.tail),a
+    ld (runHandle+FH_STATE),a
     ld (staged),a
+    inc a
+    ld (bodyHandleLive),a
+    ld hl,(appLoad)
+    ld (RUN_BODY_HANDLE+FH_BUFFER),hl
     ; Верхняя программа RF может затереть ещё выполняемый BIOS.
     ; Проверенное тело сначала читается в 0000h, затем переносится без BIOS.
     ld a,(mode)
@@ -511,78 +531,48 @@ cacheRangeReady:
     ld a,1
     ld (staged),a
     ld hl,0
-    ld (bodyRequest+FILE_BODY_IO.buffer),hl
+    ld (RUN_BODY_HANDLE+FH_BUFFER),hl
 bodyDestinationReady:
-    ld a,(descriptor+FILE_DESCRIPTOR.ext)
+    ld hl,(appSize)
+    ld (RUN_BODY_HANDLE+FH_COUNT),hl
+    ld (loadStageCount+1),hl
+    ld hl,(RUN_BODY_HANDLE+FH_BUFFER)
+    ld (loadStageBegin+1),hl
+    GET_DE appSize
+    add hl,de
+    dec hl
+    ld (loadStageEndAddress+1),hl
+    ld a,(runHandle+FILE_DESCRIPTOR.ext)
     and 0DFh
     cp 'R'
-    jp z,rksBodyFormat
-    ld a,(rksHeader+IMAGE_MONITOR_BYTES)
-    or a
-    jp z,bodyPrepared
-    add a,2
-    ld (bodyRequest+FILE_BODY_IO.tail),a
-    jp bodyPrepared
-rksBodyFormat:
-    ld a,4
-    ld (bodyRequest+FILE_BODY_IO.header),a
-    ld a,2
-    ld (bodyRequest+FILE_BODY_IO.tail),a
-    ld hl,RUN_BODY_REQUEST+FILE_BODY_IO
-    ld (bodyRequest+FILE_BODY_IO.trailer),hl
-bodyPrepared:
-    ld a,(mode)
-    or a
-    jp nz,announceOtherMode
-    ld a,(launchKoi)
-    or a
-    ld hl,launchMx
-    jp z,announceResident
-    ld hl,launchMxrf
-    jp announceResident
-announceOtherMode:
-    dec a
-    ld hl,launchStd
-    jp nz,launchCore
-announceResident:
-    call mon2_printStringOld
-launchCore:
+    ld a,0
+    jp nz,.formatReady
+    inc a
+.formatReady:
+    ld (loadStageRks+1),a
     ld a,(mode)
     cp 2
-    jp c,install
-    ld hl,rfPath
-    cp 3
-    jp z,openCore
-    ld hl,coreDefaultPath
-    ld a,(monitorGiven)
-    or a
-    jp z,openCore
-    ld hl,corePath
+    jp c,installResident
 openCore:
-    ld (coreFilePath),hl
-    push hl
-    ld a,(mode)
     cp 3
-    ld hl,launchMon
-    jp nz,announceCore
-    ld hl,launchRf
-announceCore:
-    call mon2_printStringOld
-    pop hl
-    push hl
-    call mon2_printStringOld
-    pop hl
-    ld de,descriptor
-    MXOS_CALL_REGS MXOS_DOS_FILE_NAME_PREPARE
+    jp nz,.usual
+    ld a,(appLoad+1)
+    cp 0D3h
+    jp c,.usual
+    ; Верхнее приложение получает исходные сегменты RAMFOS. На MX 32 КиБ
+    ; сжатая копия C: предназначена для Bootstrap, полная лежит на A:.
+    ld hl,rfPath
+    call runOpenPath
+    jp .opened
+.usual:
+    call runOpenCore
+.opened:
     jp c,notFound
-    ld hl,descriptor
-    MXOS_CALL_REGS MXOS_DOS_FILE_LOAD_INFO
-    jp c,notFound
-    ld hl,(descriptor+FILE_DESCRIPTOR.size+2)
+    ld hl,(runHandle+FILE_DESCRIPTOR.size+2)
     ld a,h
     or l
     jp nz,badImage
-    ld hl,(descriptor+FILE_DESCRIPTOR.size)
+    ld hl,(runHandle+FILE_DESCRIPTOR.size)
     ld de,01000h
     ld a,(mode)
     cp 3
@@ -590,11 +580,19 @@ announceCore:
     ld de,RAMFOS_IMAGE_SIZE
 coreSize:
     call mon2_cmp_hl_de
+    jp z,.accepted
+    ; Верхнее приложение RAMFOS загружается поверх временного хвоста.
+    ; Его переносит прежний переходник, используя исходный префикс адаптера.
+    call adapterProfile
+    cp 2
     jp nz,badImage
+    ld a,(mode)
+    cp 3
+    jp nz,badImage
+.accepted:
     xor a
     ld (IO_COLOR),a
     call mon2_clearScreenOld
-    ld hl,(coreFilePath)
     call readCoreToScreen
     jp c,notFound
     ld a,(mode)
@@ -665,47 +663,20 @@ validateClassicRF:
     cp 0C3h
     jp nz,badImage
 install:
-    ; Исходный том восстанавливается до последнего копирования тела/ядра.
-    ld a,(appDrive)
-    ld e,1
-    MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
-    jp c,notFound
     ld a,(callerDrive)
-    ld (bodyCallerDrive),a
+    ld (loadStageDrive+1),a
     ; Кодировка независима от MX/STD; сменные ядра задают её сами.
     ld a,(launchKoi)
     call FONT_ENGINE_ENCODING
     ; Переходник остаётся доступным после переключения в STD.
-    ld hl,RAMFOS_BRIDGE
-    ld de,RAMFOS_ARGS
-    ld a,(mode)
-    cp 2
-    jp nc,bridgeArgsReady
-    ld de,MAIN_COMMAND_ADDR
-bridgeArgsReady:
-    ld bc,RAMFOS_BRIDGE_SP
-bridgeLowImage:
-    ld (bridgeBase),hl
-    PUT_DE argAddress
-    ld h,b
-    ld l,c
-    ld (bridgeTemporarySP+1-bridge+bridgeImage),hl
-    ld a,(mode)
-    cp 2
-    jp c,prepareBridge
     ld hl,FONT_ADDR
     ld a,(staged)
     or a
     jp z,coreBridgeReady
-    ; Верхнее тело RF может перекрывать и сам шрифт: нужен экранный мост.
     ld hl,RAMFOS_VIDEO_BRIDGE
 coreBridgeReady:
     ld (bridgeBase),hl
-    ld hl,RAMFOS_VIDEO_SP
-    ld (bridgeTemporarySP+1-bridge+bridgeImage),hl
-prepareBridge:
     ld hl,0
-    ld (bridgeSource+1-bridge+bridgeImage),hl
     ld a,(staged)
     or a
     jp z,bridgeNoBodyCopy
@@ -715,19 +686,15 @@ bridgeNoBodyCopy:
     ld hl,(appLoad)
     ld (bridgeLoad+1-bridge+bridgeImage),hl
     ld hl,(appEntry)
-    ld (bridgeEntry+1-bridge+bridgeImage),hl
     ld (monAfterInitEntry+1),hl
     ld (rfAfterInitEntry+1),hl
-    ld hl,(callerSP)
-    ld (bridgeGameSP+1-bridge+bridgeImage),hl
     ld hl,(monSP)
     ld (monAfterInitSP+1),hl
     ld hl,(monInit)
     ld (bridgeInit+1-bridge+bridgeImage),hl
     ld a,(mode)
     ld (bridgeMode-bridge+bridgeImage),a
-    ld hl,(argAddress)
-    ld (bridgeArguments+1-bridge+bridgeImage),hl
+    ld hl,RAMFOS_ARGS
     ld (monAfterInitArgs+1),hl
     ld (rfAfterInitArgs+1),hl
     ; Все внутренние адреса переходника корректируются один раз при установке.
@@ -759,28 +726,19 @@ bridgeRelocate:
     dec a
     jp nz,bridgeRelocate
     ; MON не возвращается в экранный код: его инициализация стирает экран.
-    ld a,(mode)
-    cp 2
-    jp c,copyBridge
     xor a
     ld (IO_COLOR),a
     ld hl,foreignBridge
     ld de,RAMFOS_BRIDGE
     ld bc,foreignBridgeEnd-foreignBridge
     call copyBytes
-copyBridge:
     ld hl,appArgs
-    GET_DE argAddress
+    ld de,RAMFOS_ARGS
     ld bc,128
     call copyBytes
     ld hl,bridgeImage
     GET_DE bridgeBase
     ld bc,bridgeEnd-bridge
-    call copyBytes
-    ; Параметры и короткое продолжение переживают загрузку тела с 0000h.
-    ld hl,bodyRequest
-    ld de,RUN_BODY_REQUEST
-    ld bc,bodyRequestEnd-bodyRequest
     call copyBytes
     ld hl,(bridgeBase)
     ld (loadStageBridge+1),hl
@@ -789,35 +747,53 @@ copyBridge:
     ld bc,loadStageEnd-loadStage
     call copyBytes
 runBodyReady:
+    ld sp,RUN_FILE_SP
     jp RUN_LOAD_STAGE
 
-; Формат RKS целиком принадлежит RUN. HL=буфер, BC=точная длина.
-; Курсор используется в нижнем RUN только до окончательной загрузки тела.
+    INCLUDE "resident.inc"
+    INCLUDE "mx-boot.inc"
 
 ;----------------------------------------------------------------------------
 ; MXOS
-;
-; Открыть приложение на чтение и запомнить его каталог для загрузки тела.
-;
-; вход:
-;   appName содержит путь с нулём, descriptor = подготовленный дескриптор. runHandle
-;   доступен для записи.
-;
-; выход:
-;   При успехе runHandle открыт, родительский каталог записан в bodyRequest, a = 0, cf
-;   = 0. При ошибке открытия возвращается статус DOS. bc, de и hl рабочие.
+; Открыть назначенное сменное ядро. Короткие имена сначала искать на C:,
+; затем на загрузочном томе. Явное имя с диском использовать буквально.
+; вход: mode, monitorGiven, corePath после разбора команды.
+; выход: CF/A и runHandle по OPEN_PATH, прочие регистры рабочие.
 ;----------------------------------------------------------------------------
-
-runFileOpen:
-    ld hl,appName
+runOpenCore:
+    ld hl,rfPath
+    ld a,(mode)
+    cp 3
+    jp z,.search
+    ld hl,coreDefaultPath
+    ld a,(monitorGiven)
+    or a
+    jp z,.search
+    ld hl,corePath
+    ld a,(coreImplicitDrive)
+    or a
+    jp z,runOpenPath
+.search:
+    ld (hl),'C'
+    push hl
     call runOpenPath
-    ret c
-    ld a,DIR_OP_RESOLVED
-    MXOS_CALL_REGS MXOS_DOS_DIRECTORY
-    PUT_DE bodyRequest+FILE_BODY_IO.parent
-    xor a
+    pop hl
+    ld (hl),BOOT_VOLUME_LETTER
+    ret nc
+    cp DOS_ERR_NOT_FOUND
+    jp z,runOpenPath
+    cp DOS_ERR_NO_DRIVER
+    jp z,runOpenPath
+    ; На MX с ПЗУ 2 КиБ DOS возвращает ARGUMENT для отсутствующего тома C:.
+    cp DOS_ERR_ARGUMENT
+    jp z,runOpenPath
+    cp DOS_ERR_NO_MEDIA
+    jp z,runOpenPath
+    scf
     ret
 
+; HL = путь ASCIIZ. DOS заполняет runHandle и позиционирует его на начало файла.
+; CF/A передают результат OPEN_PATH. AF, BC, DE, HL рабочие.
 runOpenPath:
     push hl
     ld hl,runHandle
@@ -837,11 +813,9 @@ runHandleClear:
     MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
     ret
 
-; Прочитать MON/RF в MAIN и скопировать в экран.
+; Прочитать MON/RF из уже открытого runHandle и скопировать в экран.
 readCoreToScreen:
-    call runOpenPath
-    ret c
-    ld hl,(descriptor+FILE_DESCRIPTOR.size)
+    ld hl,(runHandle+FILE_DESCRIPTOR.size)
     ld (coreRemaining),hl
     ld hl,RAMFOS_TEMP
     ld (coreScreenCursor),hl
@@ -881,10 +855,14 @@ coreScreenCount:
     jp nz,coreScreenRead
     jp runFileClose
 
-coreFilePath: DW 0
 coreRemaining: DW 0
 coreScreenCursor: DW 0
+; Команда для DOS, имя из хвоста EXE и порция сменного ядра нужны
+; на разных этапах. К моменту чтения ядра имя уже разобрано в corePath.
+coreInput:
+monitorTrailer:
 coreReadBuffer: DS 0100h,0
+    ASSERT MAX_PATH <= 0100h && IMAGE_MONITOR_MAX+2 <= 0100h
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -967,7 +945,7 @@ runHeaderMode:
     ld e,c
     call mon2_cmp_hl_de
     jp nz,runHeaderBad
-    ld hl,(descriptor+FILE_DESCRIPTOR.size+2)
+    ld hl,(runHandle+FILE_DESCRIPTOR.size+2)
     ld a,h
     or l
     jp nz,runHeaderBad
@@ -985,11 +963,9 @@ runHeaderMode:
 runHeaderSize:
     add hl,de
     jp c,runHeaderBad
-    GET_DE descriptor+FILE_DESCRIPTOR.size
+    GET_DE runHandle+FILE_DESCRIPTOR.size
     call mon2_cmp_hl_de
     jp nz,runHeaderBad
-    ld hl,(rksHeader+6)
-    ld (appLoad),hl
     ld hl,(rksHeader+8)
     ld (appEntry),hl
     GET_DE appLoad
@@ -1069,9 +1045,17 @@ namedMonitorChar:
     inc hl
     dec b
     jp nz,namedMonitorChar
+    ; После проверки именованного хвоста вернуть курсор к первому байту программы.
+    ld hl,IMAGE_HEADER_SIZE
+    ld (runHandle+FH_SEEK),hl
+    ld hl,0
+    ld (runHandle+FH_SEEK+2),hl
     xor a
+    ld (runHandle+FH_ORIGIN),a
+    ld hl,runHandle
+    ld a,FILE_OP_SEEK
+    MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
     ret
-monitorTrailer: DS IMAGE_MONITOR_MAX+2,0
 runImageMagic:
     MXOS_IMAGE_SIGNATURE
 runHandle: DS FILE_HANDLE,0
@@ -1151,6 +1135,8 @@ option:
 ;----------------------------------------------------------------------------
 
 coreName:
+    xor a
+    ld (coreImplicitDrive),a
     ld a,(hl)
     cp 021h
     jp c,coreBad
@@ -1162,6 +1148,8 @@ coreName:
     cp ':'
     pop hl
     jp z,coreCopyStart
+    ld a,1
+    ld (coreImplicitDrive),a
     push hl
     ld hl,monSystemDirectory
     ld bc,monSystemDirectoryEnd-monSystemDirectory
@@ -1236,11 +1224,28 @@ notFound:
     jp error
 badImage:
     ld hl,txtBad
+    jp error
+upperRamfos:
+    ld hl,txtUpperRamfos
 error:
     push hl
+    ld a,(adapterGameOpen)
+    or a
+    jp z,.core
+    ld hl,adapterRequest+MON_LOAD.game
+    ld a,FILE_OP_CLOSE
+    MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
+.core:
     ld a,(runHandle+FH_STATE)
     or a
     call nz,runFileClose
+    ld a,(bodyHandleLive)
+    or a
+    jp z,.drive
+    ld hl,RUN_BODY_HANDLE
+    ld a,FILE_OP_CLOSE
+    MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
+.drive:
     ld a,(callerDrive)
     ld e,1
     MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
@@ -1262,9 +1267,7 @@ errorCacheReady:
 
 bridgeImage:
 bridge:
-bridgeTemporarySP:
-    ld sp,RAMFOS_BRIDGE_SP
-bridgeSource:
+    ld sp,RAMFOS_VIDEO_SP
     ld hl,0
 bridgeSize:
     ld bc,0
@@ -1276,9 +1279,6 @@ bridgeReloc0:
     call nz,bridgeMove
 bridgeReloc1:
     ld a,(bridgeMode)
-    cp 2
-bridgeReloc2:
-    jp c,bridgeNative
     ld hl,RAMFOS_TEMP
     ld de,0C000h
     ld bc,01000h
@@ -1300,18 +1300,6 @@ bridgeReloc6:
 bridgeReloc7:
     call bridgeMove
     jp RAMFOS_BRIDGE+rfAfterCopy-foreignBridge
-bridgeNative:
-    inc a
-    MXOS_CALL_REGS MXOS_BIOS_PROFILE
-    jp c,mon2_init
-bridgeReloc9:
-    ld a,(bridgeMode)
-    or a
-bridgeReloc12:
-    jp z,bridgeStart
-    ld a,0FFh
-    call FONT_ENGINE_ENCODING
-    call biosMoveUseLow
 bridgeSTD:
     ld a,0B6h
     ld (IO_TIMER_MODE),a
@@ -1328,27 +1316,12 @@ bridgeSTD:
     ld (0F803h),a
     xor a
     ld (0F802h),a
-bridgeReloc10:
-    ld a,(bridgeMode)
-    cp 2
-bridgeReloc11:
-    jp nz,bridgeStart
 bridgeMonSP:
     ld sp,STACK_ADDR
     ld hl,RAMFOS_BRIDGE+monAfterInitSP-foreignBridge
     push hl
 bridgeInit:
     jp 0C444h
-bridgeStart:
-bridgeGameSP:
-    ld sp,0
-    ld hl,mon2_init
-    push hl
-bridgeEntry:
-    ld hl,0
-bridgeArguments:
-    ld de,RAMFOS_ARGS
-    jp (hl)
 ; Неперекрывающиеся диапазоны: тело 0000h -> верхнее ОЗУ,
 ; ядро 9000h -> C000h/F800h. BC>0; AF/BC/DE/HL разрушаются.
 ; Свой копировальщик, без вызовов уже заменяемого DOS.
@@ -1409,31 +1382,73 @@ bridgeEnd:
 bridgeRelocations:
     DB bridgeReloc0+1-bridge
     DB bridgeReloc1+1-bridge
-    DB bridgeReloc2+1-bridge
     DB bridgeReloc3+1-bridge
     DB bridgeReloc4+1-bridge
     DB bridgeReloc5+1-bridge
     DB bridgeReloc6+1-bridge
     DB bridgeReloc7+1-bridge
-    DB bridgeReloc9+1-bridge
-    DB bridgeReloc12+1-bridge
-    DB bridgeReloc10+1-bridge
-    DB bridgeReloc11+1-bridge
     DB bridgeReloc16+1-bridge
     DB bridgeReloc17+1-bridge
     DB bridgeReloc18+1-bridge
 bridgeRelocationsEnd:
 
-; Внутренний режим 4 соответствует MODE=5. Аппаратура и ABI те же, что у MXOS.
+; HL — дескриптор приложения, DE — приёмник имени RAMFOS (9+3).
+runFontFileName:
+    ld bc,8
+    call copyBytes
+    ld a,020h
+    ld (de),a
+    inc de
+    ld bc,3
+    jp copyBytes
+; MXOS. Вывести ядро и аппаратуру по mode (MX, STD, MON, RF).
+; Две строки, AF/BC/DE/HL рабочие.
+announceMode:
+    ld a,(mode)
+    ld hl,launchMx
+    or a
+    jp z,mon2_printStringOld
+    dec a
+    ld hl,launchStd
+    jp z,mon2_printStringOld
+    dec a
+    ld hl,launchMon
+    jp z,.mon
+    ld hl,launchRf
+    call mon2_printStringOld
+    ld hl,rfFontText
+    jp mon2_printStringOld
+.mon:
+    ld a,(monitorGiven)
+    or a
+    jp nz,.named
+    call mon2_printStringOld
+    ld hl,monitorFontText
+    jp mon2_printStringOld
+.named:
+    ld hl,launchNamed
+    call mon2_printStringOld
+    ld hl,foreignFontText
+    jp mon2_printStringOld
+
+; Режим 4 (MODE=5) допускает только нижние программы. CF=1 требует -RF.
 resolveMxrf:
     ld a,(mode)
     cp 4
-    ret nz
-    ld a,0FFh
-    ld (launchKoi),a
+    jp z,.mxrf
+    or a
+    ret
+.mxrf:
+    ld a,(appLoad+1)
+    cp 0C0h
+    ccf
+    ret c
+    ld a,BIOS_PROFILE_RAMFOS
+    ld (residentProfile),a
     xor a
     ld (mode),a
     ret
+keyMXBOOT: DB "MXBOOT"
 keyMXRF: DB "MXRF"
 keyMXOS: DB "MXOS"
 keyMX:          DB "MX"
@@ -1441,12 +1456,13 @@ keyRF:          DB "RF"
 keySTD:         DB "STD"
 keyMON:         DB "MON"
 keyKOI7:        DB "KOI7"
-monSystemDirectory: DB 'A'+SYSTEM_DRIVE,':',05Ch,"DOS",05Ch
+monSystemDirectory: DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch
 monSystemDirectoryEnd:
 monSuffix:      DB ".MON"
 monExtension:   DB "MON"
-rfPath:         DB "C:",05Ch,"DOS",05Ch,"RAMFOS.MON",0
-coreDefaultPath: DB "C:",05Ch,"DOS",05Ch,"MONITOR2.MON",0
+rfPath:         DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"RAMFOS.MON",0
+coreDefaultPath: DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"MONITOR2.MON",0
+coreImplicitDrive: DB 0
 corePath:        BLOCK MAX_PATH,0
 monitorGiven:    DB 0
 appArgs:        BLOCK  128,0
@@ -1457,59 +1473,81 @@ appEntry:       DW     0
 appSize:        DW     0
 appMemoryEnd:   DW     0
 
-rksHeader:      BLOCK  IMAGE_HEADER_SIZE,0
+rksHeader:      BLOCK  FILE_EXEC_PREFIX,0
 bridgeBase:     DW     0
 bridgeDelta:    DW     0
-argAddress:     DW     0
 staged:         DB     0
 callerDrive:    DB     0
 callerKoi:      DB     0
+residentProfile: DB BIOS_PROFILE_MXOS
 launchKoi:      DB     0
-fileSize:       DW     0
-appDrive:       DB     0
+bodyHandleLive: DB     0
 monSP:          DW     07FFFh
 monInit:        DW     0C444h
-descriptor:     BLOCK  FILE_DESCR_SIZE,0
-launchMx:  DB 10,"RUN HW=MX BIOS=RAMFOS",10,0
-launchMxrf: DB 10,"RUN HW=MX BIOS=RAMFOS KOI7",10,0
-launchStd: DB 10,"RUN HW=STD BIOS=MONITOR-2",10,0
-launchMon: DB 10,"RUN HW=STD CORE=",0
-launchRf:  DB 10,"RUN HW=MX CORE=",0
-launchDos: DB 10,"RUN -> DOS HW=MX BIOS=RAMFOS",10,0
-txtUsage:       DB     0Ah,"RUN 3: FILE [-MXOS|-MXRF|-STD|-MON[:FILE]|-RF] [-KOI7]",0
+launchMx:  DB "BIOS: RAMFOS core",10,"Hardware: MX",10,0
+launchStd: DB "BIOS: Monitor-2 core",10,"Hardware: STD",10,0
+launchMon: DB "BIOS: Monitor-2 replace",10,"Hardware: STD",10,0
+launchNamed: DB "BIOS: named monitor",10,"Hardware: monitor profile",10,0
+launchRf:  DB "BIOS: RAMFOS replace",10,"Hardware: MX",10,0
+monitorFontText: DB "FONT: Monitor-2  KOI-7",10,0
+rfFontText:      DB "FONT: RAMFOS  KOI-8",10,0
+foreignFontText: DB "FONT/KOI: supplied by core",10,0
+txtUsage:       DB     0Ah,"RUN 3: FILE [-MXOS|-MXRF|-STD|-MON[:FILE]|-RF|-MXBOOT] [-KOI7] [-EXCLUSIVE]",0
 txtNotFound:    DB     0Ah,"FILE NOT FOUND",0
 txtBad:         DB     0Ah,"BAD IMAGE OR ADDRESS RANGE",0
-upperEnd: ; Граница прежнего CPU-стенда, все эти байты теперь в нижнем RUN.
+txtUpperRamfos: DB     0Ah,"UPPER RAMFOS: USE -RF",0
     MODULE runMath
     DEFINE MATH_SUB
     INCLUDE "../../sdk/asm/lib/math.inc"
     ENDMODULE
-bodyRequest:        FILE_BODY_IO
-expectedChecksum:   DW 0
-bodyCallerDrive:    DB 0
-bodyRequestEnd:
-    ASSERT bodyRequestEnd-bodyRequest <= RUN_LOAD_STAGE-RUN_BODY_REQUEST
-
-; Последний этап только читает тело, проверяет сумму и входит в переходник.
-; Ошибка после затирания RUN требует bootstrap: он восстановит BIOS/шрифт.
-; Адреса внутри блока отсутствуют, кроме патча последнего JP.
+; RUN до входа проверил диапазон тела и сохранил курсор открытого FILE_HANDLE.
+; DOS читает файл непосредственно в MAIN. После первой записи в 0000h отказ ведёт к Reset.
+; Все внутренние ссылки блока вычисляются относительно конечного RUN_LOAD_STAGE.
 loadStage:
-    ld hl,RUN_BODY_REQUEST
-    MXOS_CALL_REGS MXOS_BIOS_FILE_BODY
+    ld hl,RUN_BODY_HANDLE
+    ld a,FILE_OP_READ
+    MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
     jp c,RUN_LOAD_STAGE+loadStageError-loadStage
-    ld a,(RUN_BODY_REQUEST+FILE_BODY_IO+2)
+    ld hl,(RUN_BODY_HANDLE+FH_COUNT)
+loadStageCount:
+    ld de,0
+    call mon2_cmp_hl_de
+    jp nz,RUN_LOAD_STAGE+loadStageError-loadStage
+loadStageRks:
+    ld a,0
+    or a
+    jp z,RUN_LOAD_STAGE+loadStageClose-loadStage
+    ld hl,RUN_LOAD_STAGE+loadStageChecksum+1-loadStage
+    ld (RUN_BODY_HANDLE+FH_BUFFER),hl
+    ld hl,2
+    ld (RUN_BODY_HANDLE+FH_COUNT),hl
+    ld hl,RUN_BODY_HANDLE
+    ld a,FILE_OP_READ
+    MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
+    jp c,RUN_LOAD_STAGE+loadStageError-loadStage
+    ld hl,(RUN_BODY_HANDLE+FH_COUNT)
+    dec hl
+    dec hl
+    ld a,h
+    or l
+    jp nz,RUN_LOAD_STAGE+loadStageError-loadStage
+loadStageClose:
+    ld hl,RUN_BODY_HANDLE
+    ld a,FILE_OP_CLOSE
+    MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
+    jp c,RUN_LOAD_STAGE+loadStageError-loadStage
+loadStageDrive:
+    ld a,0
     ld e,1
     MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
     jp c,RUN_LOAD_STAGE+loadStageError-loadStage
-    ld hl,(RUN_BODY_REQUEST+FILE_BODY_IO.buffer)
-    push hl
-    GET_DE RUN_BODY_REQUEST+FILE_BODY_IO.actual
-    add hl,de
-    dec hl
-    ex de,hl
-    pop hl
+loadStageBegin:
+    ld hl,0
+loadStageEndAddress:
+    ld de,0
     call bios_calcCS
-    ld hl,(RUN_BODY_REQUEST+FILE_BODY_IO)
+loadStageChecksum:
+    ld hl,0
     ld d,b
     ld e,c
     call mon2_cmp_hl_de
@@ -1521,10 +1559,12 @@ loadStageError:
     ld (IO_PAGE_ROM),a
     jp 0
 loadStageEnd:
-    ASSERT RUN_LOAD_STAGE+loadStageEnd-loadStage <= RAMFOS_CONTEXT+128
+    ASSERT RAMFOS_ARGS+128 <= RAMFOS_CONTEXT_END
+    ASSERT loadStageEnd-loadStage <= CMD_LINE_SIZE
+    ASSERT RUN_STAGE_SP <= 0F000h
+    ASSERT RUN_FILE_SP-MEM_IO_SYSTEM == 0140h
     ASSERT $ < RAMFOS_BRIDGE
 
-coreInput:      BLOCK  MAX_PATH,0
 appName:        BLOCK  MAX_PATH,0
 cacheToken:     DW     0
     END

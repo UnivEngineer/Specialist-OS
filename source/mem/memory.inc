@@ -61,7 +61,7 @@ memDosWriteChunk:
     jp memDosCopyMap
     ASSERT $ <= 0F475h
     DS 0F475h-$,0
-    INCBIN "../../bin/banked/fast.bin"
+    INCBIN "banked/fast.bin"
     ASSERT $ <= 0F4FFh
     DS 0F4FFh-$,0
 

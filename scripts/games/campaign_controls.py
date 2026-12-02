@@ -1,6 +1,6 @@
 """Игровые признаки парных проб, привязанные к SHA-256 нагрузки."""
 from campaign_guest import Image, Observation
-from campaign_play import ALMAZ_RF, BUDI, OCHKO, action_to, gate
+from campaign_play import ALMAZ_RF, BUDI, BURAN_UP, OCHKO, action_to, gate
 
 BURAN = "9c155553268a8cf822c1bd9b5179afdd50398bfc84224e98e951d03a672ce517"
 BURAN_KOSM = "cd5dab8942952149b722cad38a25412a45848a43bf413562a04d09ac133be762"
@@ -58,12 +58,6 @@ BUDI_VARIANTS = {
     "37f5f13905bd4fa2dc4d3480f2d68628b391ec8343386920118df9a695efbb8e": "budi_std_brick",
     "569192f641e7e9bf612d8accd8cd4998c3554ba352a9947f23af0c64ba8348ff": "budi_rf_brick",
     "8e0a843af2d9a0718592bb41ca5d2e81238f4314d1ac187f36458e93240bc217": "budi_rf_brick",
-}
-BURAN_UP = {
-    "7fe73ea47dbf6e04c5287f71cd7eeef8fbef8408e99fb73eafc7d5bbf658867c",
-    "3e67785e83523a4cee267d629e5587b8d4350a0b86f2fbe7eed57b392448f0fd",
-    "95435f4c04c1466a5f4ffed40694cc61819d34cb5a86bd323eb415c683f4bc39",
-    "471e61f6702042ffc007b7b408297108c546a6198a679c4bd185361654260e66",
 }
 PROBES = {
     "buran_rocket": dict(key="space", windows=(10, 20, 40, 70), settle=120),

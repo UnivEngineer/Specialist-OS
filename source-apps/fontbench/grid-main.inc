@@ -1,5 +1,5 @@
     INCLUDE "../../source/common/system.inc"
-    INCLUDE "../../bin/FONTBEN.bios.entries.inc"
+    INCLUDE "FONTBEN.bios.entries.inc"
     DEFINE FONT_NATIVE_GRID
     INCLUDE "grid-corpus.inc"
 GRID_MIN_MAIN_TOP = 035FFh ; Нижний предел memTop для буфера отчёта в MAIN.
@@ -25,6 +25,19 @@ entry:
     ld de,GRID_MIN_MAIN_TOP
     call mon2_cmp_hl_de
     jp c,gridError
+    ld a,(gridMainOnly)
+    or a
+    jp z,.optionsReady
+    ld a,(gridPhase)
+    inc a
+    ld b,a
+    ld a,(gridPseudoOnly)
+    or b
+    ld b,a
+    ld a,(gridScalarOnly)
+    or b
+    jp nz,gridError
+.optionsReady:
     call engineSave
     ld a,(gridPhase)
     inc a
@@ -152,6 +165,18 @@ gridTotalStore:
 gridTotalPseudo:
     ld hl,03230h ; '02'
 gridTotalRegular:
+    ld a,(gridMainOnly)
+    or a
+    jp z,.showTotal
+    ld a,(enginePreFirst)
+    ld b,a
+    ld a,(enginePreEnd)
+    sub b
+    cp 2
+    ld hl,03630h ; 06
+    jp nz,.showTotal
+    ld hl,03231h ; 12
+.showTotal:
     ld (gridTotal+1),hl
     ld hl,gridResults
     ld bc,gridResultsEnd-gridResults
@@ -243,6 +268,9 @@ gridMeasured:
     ld hl,gridMs
     call puts
 gridProgressDone:
+    ld a,(gridMainOnly)
+    or a
+    jp nz,gridNextKind
     ld a,(gridPhase)
     inc a
     jp nz,gridNextKind
@@ -282,6 +310,14 @@ gridNextKind:
     jp c,gridKindNext
     jp gridKindsDone
 gridAllKinds:
+    cp 5
+    jp nz,.regular
+    ld a,(gridMainOnly)
+    or a
+    jp z,gridKindsDone
+    inc (hl)                ; 5 зарезервировано для псевдографики.
+    jp gridKindNext
+.regular:
     cp 5
     jp c,gridKindNext
     jp gridKindsDone
@@ -345,6 +381,8 @@ gridMainRun:
     ld hl,gridText
     ld bc,GRID_TEXT_BYTES
     ld a,(gridKind)
+    cp 6
+    jp z,FONT_ENGINE_TEXT_LIM
     cp 2
     jp z,mon2_printStringOld
     cp 3
@@ -416,6 +454,18 @@ gridReleaseError:
     ret
 ; Адрес = gridResults + ((pre*5+kind)*5+route)*4.
 gridResultAddress:
+    ld a,(gridKind)
+    cp 6
+    jp nz,.matrix
+    ld a,(gridPre)
+    add a,a
+    add a,a
+    ld l,a
+    ld h,0
+    ld de,gridLimitedResults
+    add hl,de
+    ret
+.matrix:
     ld a,(gridPre)
     add a,a
     add a,a
@@ -522,6 +572,11 @@ gridTable:
     jp nz,gridTableTitleReady
     ld hl,gridTitle
 gridTableTitleReady:
+    ld a,(gridMainOnly)
+    or a
+    jp z,.title
+    ld hl,gridTextTitle
+.title:
     call puts
     ld a,(enginePreFirst)
     ld (gridPre),a
@@ -559,6 +614,9 @@ gridCellDone:
     ld a,(gridPseudoOnly)
     or a
     jp nz,gridTableLineEnd
+    ld a,(gridMainOnly)
+    or a
+    jp nz,gridTableLineEnd
     ld hl,gridRoute
     inc (hl)
     ld a,(hl)
@@ -582,6 +640,14 @@ gridTableLineEnd:
     jp c,gridTableKind
     jp gridTableKindsDone
 gridTableAllKinds:
+    cp 5
+    jp nz,.regular
+    ld a,(gridMainOnly)
+    or a
+    jp z,gridTableKindsDone
+    inc (hl)
+    jp gridTableKind
+.regular:
     cp 5
     jp c,gridTableKind
     jp gridTableKindsDone
@@ -705,6 +771,8 @@ gridArgsNext:
     ld a,(hl)
     inc hl
     and 0DFh
+    cp 'M'
+    jp z,gridArgM
     cp 'E'
     jp z,gridArgE
     cp 'P'
@@ -740,6 +808,10 @@ gridArgX:
     add a,'0'
     ld (gridPhasePixel),a
     inc hl
+    jp gridArgsNext
+gridArgM:
+    ld a,1
+    ld (gridMainOnly),a
     jp gridArgsNext
 gridArgS:
     ld a,1
@@ -829,6 +901,7 @@ gridStage:          DB 0
 gridQuick:          DB 0
 gridScalarOnly:     DB 0
 gridInverse:        DB 0
+gridMainOnly:       DB 0
 gridNoFile:         DB 0
 gridCapture:        DB 0
 gridDrive:          DB 0
@@ -841,8 +914,7 @@ gridControl:        DW 0,0,0,08000h,0,gridText
     DB 0,0
 gridBankPath: DB 'C:',05Ch,'Bench',05Ch,'FontBen',05Ch,'FontBank.dll',0
     DS MAX_PATH-($-gridBankPath),0
-gridResults: DS (2*5+1)*GRID_ROUTE_COUNT*4,0FFh
-gridResultsEnd:
+gridTextTitle:      DB '924 bytes, ms',13,10,'P API              MAIN',13,10,0
 gridTitle:          DB 'FontBen: 924 bytes, '
 gridTitleWidth:     DB '6','x8, ms '
 gridInverseLabel:   DB 'N',13,10
@@ -860,16 +932,17 @@ gridRoute1:             DB 'BANK CMD ',0
 gridRoute2:             DB 'BANK CMD+Z ',0
 gridRoute3:             DB 'BANK NEAR ',0
 gridRoute4:             DB 'BANK Far1024 ',0
-gridNames:              DW gridName0,gridName1,gridName2,gridName3,gridName4,gridName5
+gridNames:              DW gridName0,gridName1,gridName2,gridName3,gridName4,gridName5,gridName6
 gridName0:              DB 'Char             ',0
 gridName1:              DB 'CharRaw          ',0
 gridName2:              DB 'StringZ          ',0
 gridName3:              DB 'StringRawZ       ',0
 gridName4:              DB 'StringRawLim     ',0
+gridName6:              DB 'StringLim        ',0
 gridName5:              DB 'StringRawPseudo  ',0
 gridErrorText:          DB 13,10,'FontBen failed (file, bank or memory)',13,10,0
 gridInverseErrorText:   DB 'Inverse mode requires -E=BIOS',13,10,0
-gridHelp:               DB 'FontBen -E=ALL|STANDALONE|LEGACY|name[,name]',13,10
+gridHelp:               DB '-M 6 MAIN text APIs',13,10,'FontBen -E=ALL|STANDALONE|LEGACY|name[,name]',13,10
     DB '-X0..3 8x8 phase; -R BIOS pseudo',13,10
     DB '-S scalar; -I inverse; -N no file; -Q quiet',13,10
     DB '-P=OFF|ON|BOTH legacy prerender',13,10
@@ -890,6 +963,10 @@ gridCorpusOffset = gridCorpusOffset+GRID_GLYPHS
     EDUP
     DB 0
     ASSERT $-gridText == GRID_PHASE_ROWS*GRID_STRIDE+1
-    ASSERT $ <= 02000h
-    DS 02000h-$,0
 programEnd:
+; gridClearResults заполняет обе таблицы перед первым измерением.
+gridResults        = programEnd
+gridLimitedResults = gridResults+(2*5+1)*GRID_ROUTE_COUNT*4
+gridResultsEnd     = gridLimitedResults+2*4
+IMAGE_BSS_SIZE     = gridResultsEnd-programEnd
+    ASSERT gridResultsEnd <= 02000h

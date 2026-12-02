@@ -34,5 +34,5 @@
     jp ramfosOldBeep             ; C851h
     jp cmp_hl_de                 ; C854h
     jp ramfosDeviceNoop          ; C857h
-    jp ramfosCycleTapeMode       ; C85Ah
+    jp ramfosDeviceNoop          ; C85Ah
     ENDIF

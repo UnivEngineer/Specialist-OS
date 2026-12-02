@@ -64,7 +64,7 @@ def build():
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--write',action='store_true');args=parser.parse_args()
-    target=R/'assets/system-rom/fonts/8x8/Win8.pf';font=build()
+    target=R/'assets/system-rom/fonts/8x8-KOI8.pf';font=build()
     if args.write:target.write_bytes(font)
     else:assert target.read_bytes()==font,'Run with --write to update the font'
     print('8x8 KOI8-R: 256 glyphs, graphics 80-BF, YO A3/B3, hard sign DF/FF PASS')

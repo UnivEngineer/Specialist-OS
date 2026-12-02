@@ -127,7 +127,7 @@ static int mode(const char *p)
 {
     if (same(p, "AUTO"))
         return 0;
-    if (same(p, "MX"))
+    if (same(p, "MXOS") || same(p, "MX"))
         return 1;
     if (same(p, "STD"))
         return 2;
@@ -289,7 +289,7 @@ int main(void)
         mxos_puts("EXE source target [-F=MAIN|BANK|DOS|LEGACY] [-Y]\n"
                   "-B=hex -L=hex -E=hex -BEGIN=hex -END=hex\n"
                   "-P=EXCLUSIVE|PRESERVE|MANAGED -HEAP=hex -STACK=hex\n"
-                  "-MODE=AUTO|MX|STD|MON|RF -CACHE=0|1 -RAW\n"
+                  "-MODE=AUTO|MXOS|STD|MON|RF -CACHE=0|1 -RAW\n"
                   "All numbers are hexadecimal. Source is preserved.\n");
         return 1;
     }

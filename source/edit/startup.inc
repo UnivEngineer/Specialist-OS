@@ -70,6 +70,9 @@ editorStatusLoop:
         CALL editorApplyScrollLayout
         CALL editorUpdateMark
         CALL editorPositionCursor
+        LD A,(editorWrap)
+        OR A
+        CALL NZ,editorRefreshWrap
         CALL updateStatusBar
         CALL editorDrawDocumentBars
         LD HL,editorStatusLoop
@@ -80,6 +83,8 @@ editorPrepareDocument:
         XOR A
         LD (hexActive),A
         LD (hexRestoreLF),A
+        LD (editorWrapTopLine),A
+        LD (editorWrapTopLine+1),A
         LD HL,0
         LD (hexTop),HL
         LD HL,(v_textEnd)

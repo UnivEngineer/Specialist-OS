@@ -57,11 +57,7 @@ ksRouteDrive:       DB 0FFh
 ksRouteBuffered:    DB 1
 
 ; lifecycle
-    IFDEF MX_FLOPPY_BOOT
-residentShellKey:       DW 0                  ; MAIN до явного запуска банкового NC
-    ELSE
 residentShellKey:       DW NC_BANK_KEY
-    ENDIF
 
 ; memory-resident
 memoryPublishedEnd: DW APP_MEMORY_END
@@ -131,35 +127,26 @@ v_batEcho:          DB 1  ; BAT печатает команды, пока не �
     IFDEF BANKED_DOS_BUILD
 v_memTop: DW DOS_CODE_START-1
 kernelRamDrive: DB RAM_DRIVE
-    IFDEF MX_FLOPPY_BOOT
-kernelFloppyDrive: DB FLOPPY_DRIVE
-    ELSE
 kernelFloppyDrive: DB 0FFh
-    ENDIF
 kernelExternalDrive: DB 0FFh
 v_drive:        DB RAM_DRIVE
 v_drives:
-    IFDEF MX_FLOPPY_BOOT
-    ASSERT FLOPPY_DRIVE == 0
-                DW diskDriver,      diskDriver      ; A:, B:
-                DW diskDriverDummy, diskDriverDummy ; C:, D:. SYSROM подключает C:
-    ELSE
                 DW diskDriverDummy, diskDriver      ; A:, B:
                 DW diskDriver,      diskDriverDummy ; C:, D:
-    ENDIF
                 DW diskDriverDummy, diskDriverDummy ; E:, F:
                 DW diskDriverDummy, diskDriverDummy ; G:, H:
 
 ; installDriver
-    IFDEF MX_FLOPPY_BOOT
-v_blockShifts: DB 9,8,8,8,8,8,8,8
-    ELSE
 v_blockShifts: DB 8,8,8,8,8,8,8,8
-    ENDIF
     ENDIF
 
 ; PATH занимает MAX_PATH байт и переживает тёплый перезапуск.
-v_cliPath: DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",0
+    IFDEF BANKED_DOS_BUILD
+v_cliPath = DOS_CLI_ENV_PATH
+    ELSE
+v_cliPath:
+    ENDIF
+dosInitialPath: DB 'A'+SYSTEM_DRIVE,':',05Ch,"DOS",0
 dosDefaultsEnd:
     IFDEF BANKED_DOS_BUILD
     ENT
@@ -169,7 +156,11 @@ dosDefaultsEnd:
 field = dosWorkNext
 dosWorkNext = dosWorkNext + bytes
     ENDM
+    IFDEF BANKED_DOS_BUILD
+dosWorkNext = dosDefaultsEnd
+    ELSE
 dosWorkNext = dosDefaultsEnd + MAX_PATH-7
+    ENDIF
 
 ; arena
     IFDEF BANKED_DOS_BUILD
@@ -301,12 +292,13 @@ dosWorkNext = dosWorkNext + DISK_INFO
     DOS_FIELD treeHandled, 1
     DOS_FIELD copySkipped, 1
 
-; fileHandle
+; Рабочие поля потока помещаются между описателем сектора и первым путём CLI.
     IFDEF BANKED_DOS_BUILD
-dosArenaWorkEnd = dosWorkNext
-    ASSERT dosArenaWorkEnd <= DOS_BAT_BASE
-dosWorkNext = dosWorkBeforeArena
+dosBeforeStream = dosWorkNext
+dosStreamWork = DOS_PARTIAL_RECORD+8
+dosWorkNext = dosStreamWork
     ENDIF
+; fileHandle
     DOS_FIELD v_handle, 2
     DOS_FIELD v_handleOp, 1
     DOS_FIELD v_handleLeft, 2
@@ -341,6 +333,9 @@ dosWorkNext = dosWorkBeforeArena
 
 ; kernel-copy
     IFDEF BANKED_DOS_BUILD
+dosStreamEnd = dosWorkNext
+    ASSERT dosStreamEnd <= DOS_CLI_PATH1
+dosWorkNext = dosBeforeStream
     DOS_FIELD kcHook, 2
 
 ; kernel-dispatch
@@ -417,6 +412,7 @@ dosWorkNext = dosWorkBeforeArena
 
 ; kernel-stream
     DOS_FIELD kdFarActive, 1
+    DOS_FIELD pressureTarget, 1
     DOS_FIELD kdFarCurrent, 2
     DOS_FIELD ksMode, 1
     DOS_FIELD ksLeft, 2
@@ -426,6 +422,13 @@ dosWorkNext = dosWorkBeforeArena
     DOS_FIELD ksDirect, 1
     DOS_FIELD ksDirectStart, 2
 
+    ENDIF
+    IFDEF BANKED_DOS_BUILD
+dosArenaWorkEnd = dosWorkNext
+    ASSERT dosArenaWorkEnd <= DOS_BAT_BASE
+dosWorkNext = dosWorkBeforeArena
+    ENDIF
+    IFDEF BANKED_DOS_BUILD
 ; kernel-system
     DOS_FIELD krOperation, 1
     DOS_FIELD ktHook, 2
@@ -466,6 +469,8 @@ dosWorkNext = DOS_RESIDENT_WORK
     DOS_FIELD pressureRefusalName, 2
     DOS_FIELD pressureRefusalText, 2
     DOS_FIELD pressureRefusalBank, 1
+    DOS_FIELD pressureReloadIndex, 1
+    DOS_FIELD pressureInitRegs, MX_REGS
     DOS_FIELD dosLegacyRamfosError, 1
     DOS_FIELD dosLegacyRamfosErrorOwner, 1
 
@@ -565,6 +570,11 @@ dosWorkNext = dosWorkBeforeResident
 
 ; state
     DOS_FIELD v_findCluster, 2
+    IFDEF BANKED_DOS_BUILD
+dosBeforeFileState = dosWorkNext
+dosFileState = DOS_DRIVER_REGISTRY+8*DRIVER_RECORD_SIZE
+dosWorkNext = dosFileState
+    ENDIF
     DOS_FIELD v_fileFirstCluster, 2
     DOS_FIELD v_cachedDescrPtr, 2
     DOS_FIELD v_cachedSector, 2
@@ -582,6 +592,12 @@ dosWorkNext = dosWorkNext + FILE_DESCRIPTOR
 ; fileLoadExit копирует перекрывающиеся дескрипторы вперёд.
     ASSERT v_curFileDescr+FILE_DESCR_SIZE <= v_tmpFileDescr+FILE_DESCR_SIZE
 
+    IFDEF BANKED_DOS_BUILD
+dosFileStateEnd = dosWorkNext
+    ASSERT dosFileStateEnd <= DOS_DRIVER_IMAGE
+dosWorkNext = dosBeforeFileState
+    ENDIF
+
 ; changes
     IFDEF BANKED_DOS_BUILD
 dosWorkBeforeChanges = dosWorkNext
@@ -597,7 +613,7 @@ dosWorkNext = dosResidentBeforeChanges
     DOS_FIELD directorySectorsLeft, 2
     IFDEF BANKED_DOS_BUILD
 dosResidentWorkEnd = dosWorkNext
-    ASSERT dosResidentWorkEnd <= DOS_ARENA_START
+    ASSERT dosResidentWorkEnd <= DOS_MAIN_PROFILE_ADDR
 dosWorkNext = dosWorkBeforeChanges
     ENDIF
 
@@ -612,13 +628,11 @@ dosWorkNext = dosWorkBeforeChanges
 ; BOOTBANK writes this byte before kernelCold. It survives BSS initialization.
 dosZeroEnd = dosWorkNext
     DOS_FIELD memoryRamFresh, 1
-    IFDEF MX_FLOPPY_BOOT
     DOS_FIELD mxBootCookie, 6   ; Носитель, источник комплекта и идентификатор сборки
-    ENDIF
     ENDIF
 dosWorkEnd = dosWorkNext
     IFDEF BANKED_DOS_BUILD
-    ASSERT dosWorkEnd <= DOS_BANK_DATA_ADDR
+    ASSERT dosWorkEnd <= DOS_CLI_ENV_PATH
     ELSE
     DS dosWorkEnd-$,0
     ENDIF

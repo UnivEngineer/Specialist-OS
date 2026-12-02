@@ -1,6 +1,6 @@
 ; Инициализаторы используют одну посадочную область. После RET всё тело
 ; можно затереть: реестр DOS владеет строками и копией подготовленной службы.
-    INCLUDE "../../bin/banked/flash-imports.inc"
+    INCLUDE "banked/flash-imports.inc"
     IFNDEF DRIVER_ORIGIN
 DRIVER_ORIGIN = 0
     ENDIF
@@ -67,12 +67,12 @@ registration:
     DW serviceImage,serviceEnd-serviceImage,description
 serviceImage:
     IF LOCAL_KIND == 0
-    INCBIN "../../bin/banked/LOCALDRV0.bin"
+    INCBIN "banked/LOCALDRV0.bin"
     ELSE
         IF LOCAL_KIND == 1
-    INCBIN "../../bin/banked/LOCALDRV1.bin"
+    INCBIN "banked/LOCALDRV1.bin"
         ELSE
-    INCBIN "../../bin/banked/LOCALDRV2.bin"
+    INCBIN "banked/LOCALDRV2.bin"
         ENDIF
     ENDIF
 serviceEnd:

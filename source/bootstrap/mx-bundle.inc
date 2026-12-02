@@ -6,7 +6,7 @@
 ; Выход: CF=0 при успехе, CF=1 при несовместимом C:. AF/BC/DE/HL изменены.
 ;----------------------------------------------------------------------------
 mxPickBundle:
-    ld a,(03000h)
+    ld a,(BOOT_BIOS_BASE)
     or a
     ret nz
     ld hl,mxRomCopy
@@ -26,7 +26,7 @@ mxPickBundle:
     call mxBundleWord
     jp nz,mxBundleMissing
     ld hl,(mxRomDirectory+4)
-    ld de,03000h
+    ld de,BOOT_BIOS_BASE
     ld bc,DOS_BYTES
     call 0FFC0h
     ld hl,(mxRomDirectory+6)

@@ -1,8 +1,8 @@
-; Эта часть живёт в BOOT.SYS. До AUTOEXEC код выполняется из временной
-; ступени 8000h, затем управление окончательно переходит в резидентный BIOS.
+; Старт из BOOTBANK после установки локальных сегментов.
+; До AUTOEXEC код выполняется из временной ступени 8000h, затем
+; управление окончательно переходит в резидентный BIOS.
 bootBiosStart:
-    ld a,3
-    call glyphCacheService
+    xor a
     ld (IO_PAGE_RAM),a
     call bios_reset_sound
     ld hl,bootBiosVars
@@ -19,9 +19,11 @@ bootBiosStart:
     ld hl,8
     ld (mon2_vars.cursorY),hl
     ld a,BIOS_PROFILE_DEFAULT
-    call biosSetProfile
+    call biosApplyProfile
     ld de,0
-    call FONT_ENGINE_INIT
+    call FONT_ENGINE_BASE
+    ld a,3
+    call glyphCacheService
     ld hl,biosVersion
     call printString
     ld a,(biosBootPages)
@@ -29,8 +31,6 @@ bootBiosStart:
     ld a,(biosBootWarm)
     or a
     call z,bootPrintPhysicalRam
-    ld hl,(biosBootRomBlocks)
-    ld (v_diskInfo.totalSectors),hl
     ld a,SYSTEM_DRIVE
     ld (v_drive),a
     call sysInstall
@@ -44,7 +44,7 @@ bootBiosStart:
     ld hl,BANK_DOS_GATE+6
     call bankCall
     jp c,biosLoadHalt
-    jp biosBootFinish
+    jp bootAutoexec
 bootBiosWarm:
     ld c,1
     ld a,1
@@ -61,7 +61,16 @@ bootBiosWarm:
     ld a,SYSTEM_DRIVE
     call mx_callRegs
     DW MXOS_DOS_DRIVER_REFRESH
+bootAutoexec:
+    ld hl,bootAutoexecPath
     jp biosBootFinish
+bootAutoexecPath:
+    IFDEF ORIGINAL_MX
+    DB "A:"
+    ELSE
+    DB "C:"
+    ENDIF
+    DB 05Ch,"AUTOEXEC.BAT",0
 
 ; Физический объём включает зарезервированный банк DOS.
 bootPrintPhysicalRam:
@@ -85,11 +94,13 @@ bootPrintPhysicalRam:
     call printDecWord
     ld hl,bootRamEndText
     jp printString
+biosVersion:        DB "BIOS "
+biosVersionNumber:  DB MXOS_VERSION,'.',MXOS_REVISION,'.',VERSION_BUILD,10,0
 bootDosPrefix:      DB 'DOS ',0
 bootRamText:        DB 'RAM: ',0
 bootRamBanksText:   DB ' KiB, ',0
 bootRamEndText:     DB ' banks',10,0
 bootBiosVars:
-    INCBIN "../../bin/BIOS.defaults.bin"
+    INCBIN "BIOS.defaults.bin"
 bootTextVars = bootBiosVars+MON2_VARIABLES
 bootTextVarsEnd:

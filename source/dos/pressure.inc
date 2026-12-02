@@ -532,7 +532,6 @@ pressureExhausted:
     ld a,RESIDENT_APP_CANT_UNLOAD
     scf
     ret
-pressureTarget: DB 0
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -622,8 +621,6 @@ pressureRestoreSkip:
     xor a
     ld (pressureBusy),a
     ret
-pressureReloadIndex: DB 0
-pressureInitRegs:    DS MX_REGS,0
 
 ;----------------------------------------------------------------------------
 ; MXOS

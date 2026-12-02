@@ -13,10 +13,7 @@ ebCheckCacheView:
     jp nz,ebInvalidateRows
     ret
 
-ebPrepareRow:
-    push af
-    xor a
-    ld (ebRowOp),a
+ebPrepareCachedRow:
     ld a,(editorWholeRow)
     or a
     jp z,ebOrdinaryRow
@@ -27,33 +24,20 @@ ebPrepareRow:
     or a
     jp z,ebOrdinaryRow
     push hl
-    call ebCheckCacheView
-    pop de
-    call ebFindRow
-    jp nc,ebRowHit
-    call ebPrepareMiss
+    ld a,(editorWrap)
+    or a
+    call z,ebCheckCacheView
+    pop hl
+    push hl
+    call ebTextLookup
+    jp z,ebRowHit
+    pop hl
+    call ebPrepareCacheGlyphs
     ld a,GFX_TEXT_STORE
     jp ebPrepared
 ebRowHit:
-    call ebTouchRow
-    call ebSelectSlot
-    inc hl
-    inc hl
-    ld e,(hl)
-    inc hl
-    ld d,(hl)
-    inc hl
-    ld c,(hl)
-    ex de,hl
-    ld a,(v_columns)
-    sub c
-    ld e,a
-    ld d,0
-    push hl
-    ld hl,editorRowBuffer
-    add hl,de
-    ex de,hl
-    pop hl
+    pop de
+    call ebRestoreCacheGlyphs
     ld a,GFX_TEXT_BUFFER
 ebPrepared:
     ld (ebRowOp),a
@@ -63,224 +47,66 @@ ebOrdinaryRow:
     pop af
     jp editorPrepareRow
 
-;----------------------------------------------------------------------------
-; MXOS
-;
-; Найти готовую строку редактора по адресу начала строки документа.
-;
-; вход:
-;   de = позиция начала строки. Таблицы строк и тегов принадлежат текстовому оверлею.
-;
-; выход:
-;   cf = 0: a = индекс совпавшей строки. cf = 1: готовой строки нет. de сохранён; hl и
-;   bc рабочие.
-;----------------------------------------------------------------------------
-
-ebFindRow:
-    ld a,(ebValid)
-    or a
-    jp z,ebFindMiss
-    call ebHashHead
-    ld a,(hl)
-ebFindTag:
-    inc a
-    jp z,ebFindMiss
-    dec a
-    push af
-    call ebTagAddress
-    ld a,e
-    cp (hl)
-    jp nz,ebFindNext
+; Входы и выходы совпадают с подготовкой обычного ряда. Попадание
+; дополнительно восстанавливает хвост Tab и фазу для следующего среза.
+ebRestoreCacheGlyphs:
+    ld e,(hl)
     inc hl
-    ld a,d
-    cp (hl)
-    jp z,ebFindHit
-    dec hl
-ebFindNext:
-    pop af
-    ld bc,7
-    add hl,bc
-    ld a,(hl)
-    jp ebFindTag
-ebFindMiss:
-    scf
-    ret
-ebFindHit:
-    pop af
-    or a
-    ret
-
-ebHashHead:
-    ld a,e
-    xor d
-    and EDIT_HASH_BYTES-1
-    ld l,a
-    ld h,EDIT_HASH_HEADS>>8
-    ret
-ebClearHash:
-    ld hl,EDIT_HASH_HEADS
-    ld b,EDIT_HASH_BYTES
-    ld a,0FFh
-ebClearHead:
-    ld (hl),a
-    inc l
-    dec b
-    jp nz,ebClearHead
-    xor a
-    ret
-
-; DE=line start. Prepare a full slice and record the continuation.
-ebPrepareMiss:
-    push de
-    ld a,(ebValid)
-    or a
-    call z,ebClearHash
-    ld hl,ebCacheRows
-    cp (hl)
-    jp z,ebReplaceRow
-    inc a
-    ld (ebValid),a
-    dec a
-    ld (ebSlotIndex),a
-    call ebAppendRow
-    jp ebMissSlot
-ebReplaceRow:
-    ld a,(ebOldest)
-    call ebTouchRow
-    call ebUnlinkHash
-ebMissSlot:
-    call ebSelectSlot
-    pop de
-    push hl
-    call ebHashHead
+    ld d,(hl)
+    inc hl
     ld c,(hl)
-    ld a,(ebNewest)
-    ld (hl),a
-    ld a,c
-    pop hl
-    push hl
-    ld bc,7
-    add hl,bc
-    ld (hl),a
-    pop hl
-    ld (hl),e
     inc hl
-    ld (hl),d
+    ld a,(hl)
+    ld (editorTabPending),a
     inc hl
-    push hl
+    ld a,(hl)
+    ld (editorWrapPhase),a
     ex de,hl
+    ld a,(editorWrap)
+    or a
+    jp z,ebRowBufferEnd
+    push hl
+    call gapPhysical
+    ld (editorWrapIterator),hl
+    pop hl
+ebRowBufferEnd:
+    push hl
+    ld a,(v_columns)
+    sub c
+    ld e,a
+    ld d,0
+    ld hl,editorRowBuffer
+    add hl,de
+    ex de,hl
+    pop hl
+    ret
+
+ebPrepareCacheGlyphs:
     ld a,(v_columns)
     ld c,a
     xor a
     call editorPrepareRow
-    ld a,c
-    ex (sp),hl
+    push hl
+    push de
+    push bc
+    push hl
+    call ebCachePublish
+    pop de
     pop bc
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    inc hl
     ld (hl),c
     inc hl
-    ld (hl),b
-    inc hl
-    ld (hl),a
-    ld h,b
-    ld l,c
-    ld c,a
-    ret
-
-ebUnlinkHash:
-    call ebTagAddress
-    ld e,(hl)
-    inc hl
-    ld d,(hl)
-    ld bc,6
-    add hl,bc
-    ld a,(hl)
-    ld (ebHashNext),a
-    call ebHashHead
-ebUnlinkProbe:
-    ld a,(ebNewest)
-    cp (hl)
-    jp z,ebUnlinkFound
-    ld a,(hl)
-    call ebTagAddress
-    ld bc,7
-    add hl,bc
-    jp ebUnlinkProbe
-ebUnlinkFound:
-    ld a,(ebHashNext)
-    ld (hl),a
-    ld a,(ebNewest)
-    ret
-
-; LRU order runs from oldest to newest. Indices are stable until evicted.
-ebTouchRow:
-    ld hl,ebNewest
-    cp (hl)
-    ret z
-    ld (ebSlotIndex),a
-    call ebTagLinks
-    ld d,(hl)
-    inc hl
-    ld e,(hl)
-    ld a,d
-    inc a
-    jp z,ebMoveOldest
-    ld a,d
-    call ebTagLinks
-    inc hl
-    ld (hl),e
-    jp ebPatchNewer
-ebMoveOldest:
-    ld a,e
-    ld (ebOldest),a
-ebPatchNewer:
-    ld a,e
-    call ebTagLinks
-    ld (hl),d
-ebAppendRow:
-    ld a,(ebNewest)
-    inc a
-    jp z,ebFirstRow
-    dec a
-    call ebTagLinks
-    inc hl
-    ld a,(ebSlotIndex)
-    ld (hl),a
-    jp ebSetNewest
-ebFirstRow:
-    ld a,(ebSlotIndex)
-    ld (ebOldest),a
-ebSetNewest:
-    call ebTagLinks
-    ld a,(ebNewest)
+    ld a,(editorTabPending)
     ld (hl),a
     inc hl
-    ld (hl),0FFh
-    ld a,(ebSlotIndex)
-    ld (ebNewest),a
+    ld a,(editorWrapPhase)
+    ld (hl),a
+    pop de
+    pop hl
     ret
-ebTagLinks:
-    call ebTagAddress
-    ld bc,5
-    add hl,bc
-    ret
-ebTagAddress:
-    ld l,a
-    ld h,0
-    add hl,hl
-    add hl,hl
-    add hl,hl
-    ld bc,EDIT_TAGS
-    add hl,bc
-    ret
-
-ebSelectSlot:
-    push af
-    call ebGlyphOffset
-    ld bc,EDIT_MAIN_CACHE
-    add hl,bc
-    ld (ebSlotAddress),hl
-    pop af
-    jp ebTagAddress
 
 ebPaintRow:
     ld a,(ebRowOp)
@@ -326,15 +152,10 @@ ebSendRow:
     INCLUDE "keyboard.inc"
     INCLUDE "text-settings.inc"
     INCLUDE "text-find-entry.inc"
-    ASSERT $ <= EDIT_HASH_HEADS
-    DS EDIT_HASH_HEADS+EDIT_HASH_BYTES-$,0
 
 ; Run one slice after an empty keyboard poll. Scan at most 32 logical bytes
 ; and prepare at most one visible row. The write goes directly to MAIN.
 ebPrefetch:
-    ld a,(ebCacheRows)
-    cp EDITOR_ROWS+2
-    ret c
     ld hl,(v_leftColumn)
     ld a,(v_leftColumnHi)
     or h
@@ -496,16 +317,25 @@ ebPrefetchDone:
     ret
 
 ebPrefetchRow:
-    ex de,hl
-    call ebFindRow
-    ret nc
-    call ebPrepareMiss
+    push hl
+    call ebTextLookup
+    pop hl
+    ret z
+    call ebPrepareCacheGlyphs
+    call ebPadCacheGlyphs
+    ld hl,editorRowBuffer
+    ld a,(ebCacheStride)
+    ld c,a
+    ld b,0
+    jp ebPrefetchPublish
+
+ebPadCacheGlyphs:
     ld a,(v_columns)
     sub c
     ld b,a
     ld a,(ebCacheStride)
     sub b
-    jp z,ebPrefetchCopy
+    ret z
     ld b,a
     ld a,32
 ebPrefetchPad:
@@ -513,27 +343,9 @@ ebPrefetchPad:
     inc de
     dec b
     jp nz,ebPrefetchPad
-ebPrefetchCopy:
-    ld hl,editorRowBuffer
-    ld (ebTransfer+1),hl
-    ld hl,(ebSlotAddress)
-    ld (ebTransfer+4),hl
-    ld a,(ebNumber)
-    ld (ebTransfer),a
-    xor a
-    ld (ebTransfer+3),a
-    ld a,(ebCacheStride)
-    ld l,a
-    ld h,0
-    ld (ebTransfer+6),hl
-    ld hl,ebTransfer
-    call mx_memcpyFar
-    jp c,ebInvalidateRows
-    ld hl,(ebPrefetched)
-    inc hl
-    ld (ebPrefetched),hl
     ret
 
+    EDIT_WRAP_LAST_SLICE
+    INCLUDE "wrap-prefetch.inc"
     INCLUDE "keyboard-handlers.inc"
     INCLUDE "text-find-match.inc"
-

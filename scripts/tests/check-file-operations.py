@@ -16,6 +16,9 @@ def main():
     syms={k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(ROOT/'bin/banked/KERNEL.sym').read_text(),re.M)}
     dos=(ROOT/'bin/DOS.sys').read_bytes()
     fileops,_=load_at(ROOT/'source/fileops/FILEOPS.asm','FILEOPS','OVERLAY_ORIGIN',syms['DOS_ARENA_START'])
+    scratch = syms['DOS_ARENA_START'] + len(fileops)
+    entry, stop, hook, count, status = (scratch + offset for offset in (0, 32, 33, 64, 65))
+    assert status + 2 <= syms['DOS_BANK_MODULE_END']
     def word(v):return v.to_bytes(2,'little')
     def memory():
         m=bytearray(65536);m[0x100:0x100+len(dos)]=dos
@@ -27,17 +30,17 @@ def main():
         m[jump:jump+3] = bytes([0xc3]) + word(addr)
         m[syms['fileopsEnsure']:syms['fileopsEnsure']+2]=bytes.fromhex('AF C9')
         # Монтирование и stat заменены счётчиком и ошибкой отсутствия файла.
-        stub=bytes.fromhex('F5 3A 00 85 3C 32 00 85 F1 32')+word(syms['v_drive'])+bytes.fromhex('B7 C9')
-        m[0x8400:0x8400+len(stub)]=stub
-        m[syms['fileSelectDrive']:syms['fileSelectDrive']+3]=b'\xC3'+word(0x8400)
+        stub=b'\xf5\x3a'+word(count)+b'\x3c\x32'+word(count)+b'\xf1\x32'+word(syms['v_drive'])+bytes.fromhex('B7 C9')
+        m[hook:hook+len(stub)]=stub
+        m[syms['fileSelectDrive']:syms['fileSelectDrive']+3]=b'\xC3'+word(hook)
         m[syms['fileLoadInfo']:syms['fileLoadInfo']+2]=bytes.fromhex('37 C9')
         m[syms['v_diskInfo']+syms['DISK_INFO.isValid']]=syms['DISK_VALID']
         return m
     def run(m,label,hl,bc=0,a=0):
-        code=b'\x31'+word(syms['DOS_BANK_STACK_TOP'])+b'\x21'+word(hl)+b'\x01'+word(bc)+bytes((0x3E,a,0xCD))+word(syms[label])+bytes.fromhex('F5 C1 60 69 22 10 85 C3 00 83')
-        m[0x8200:0x8200+len(code)]=code;(OUT/'in.bin').write_bytes(m)
-        r=subprocess.run([str(TICKS),'-m8080','-pc','8200','-end','8300','-counter','2000000','-output',str(OUT/'out.bin'),str(OUT/'in.bin')],capture_output=True,text=True,check=True,timeout=15)
-        b=(OUT/'out.bin').read_bytes();assert int.from_bytes(b[65542:65544],'little')==0x8300,r.stdout
+        code=b'\x31'+word(syms['DOS_BANK_STACK_TOP'])+b'\x21'+word(hl)+b'\x01'+word(bc)+bytes((0x3E,a,0xCD))+word(syms[label])+bytes.fromhex('F5 C1 60 69 22')+word(status)+b'\xc3'+word(stop)
+        m[entry:entry+len(code)]=code;(OUT/'in.bin').write_bytes(m)
+        r=subprocess.run([str(TICKS),'-m8080','-pc',f'{entry:04x}','-end',f'{stop:04x}','-counter','2000000','-output',str(OUT/'out.bin'),str(OUT/'in.bin')],capture_output=True,text=True,check=True,timeout=15)
+        b=(OUT/'out.bin').read_bytes();assert int.from_bytes(b[65542:65544],'little')==stop,r.stdout
         return b[:65536]
     rows=[]
     top=syms['DOS_BANK_STACK_BOTTOM']
@@ -55,14 +58,14 @@ def main():
         guard_start=buffer if buffer+size<=top else 0xD400
         guard=bytes(m[guard_start:guard_start+size])
         b=run(m,'dos_fileCopy',request)
-        assert b[0x8510]&1 and b[0x8511]==1,(name,b[0x8510:0x8512])
-        assert b[0x8500]==calls+1,(name,b[0x8500])  # FILEOPS восстанавливает диск вызывающего.
+        assert b[status]&1 and b[status+1]==1,(name,b[status:status+2])
+        assert b[count]==calls+1,(name,b[count])  # FILEOPS восстанавливает диск вызывающего.
         assert b[request:request+len(data)]==before and b[guard_start:guard_start+size]==guard,name
         rows.append(dict(case=name,disk_selections=calls,caller_data_unchanged=True))
     b=run(memory(),'dos_fileGetDrives',0xD000,7)
-    assert b[0x8510]&1 and b[0x8500]==0
+    assert b[status]&1 and b[count]==0
     b=run(memory(),'dos_fileChangeDrive',0,0,a=8)
-    assert b[0x8510]&1 and b[0x8500]==0
+    assert b[status]&1 and b[count]==0
     for public,target in [('dos_fileRename','fileRename'),('dos_fileDelete','fileDelete')]:
         offset=syms[public]-0x100;assert dos[offset:offset+3]==b'\xC3'+word(syms[target])
     (OUT/'result.json').write_text(json.dumps(rows,indent=2)+'\n')

@@ -54,7 +54,7 @@ def main():
         assert not x.func(0xC845, hl=0x7800, de=0x6000)['flags']['C']
 
     def record():
-        return dos_read(ks['DOS_DRIVER_REGISTRY']+7*ks['DRIVER_RECORD_SIZE'], 80)
+        return dos_read(ks['DOS_DRIVER_REGISTRY']+7*ks['DRIVER_RECORD_SIZE'], ks['DRIVER_RECORD_SIZE'])
 
     try:
         x.start('driver-registry')

@@ -3,8 +3,8 @@
     INCLUDE "../common/system.inc"
     INCLUDE "biosabi.inc"
     INCLUDE "abi.inc"
-    INCLUDE "../../bin/banked/transport-imports.inc"
-    INCLUDE "../../bin/banked/main-io-import.inc"
+    INCLUDE "banked/transport-imports.inc"
+    INCLUDE "banked/main-io-import.inc"
     ORG MEM_IMAGE_LOCAL_START
     INCLUDE "copy-prepare.inc"
     INCLUDE "text-route.inc"

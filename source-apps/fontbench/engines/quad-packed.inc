@@ -244,7 +244,7 @@ packedRestore:
 packedBase:     DW      0
 packedWrite:    DW      0
 packedCount:    DB      0
-packedHeader:   INCBIN  "../../../bin/FONTKOI.packed.bin",0,32
-packedIndex:    INCBIN  "../../../bin/FONTKOI.packed.index.bin"
-packedCodes:    INCBIN  "../../../bin/FONTKOI.packed.codes.bin"
-    INCLUDE "../../../bin/FONTKOI.packed.overrides.inc"
+packedHeader:   INCBIN  "FONTKOI.packed.bin",0,32
+packedIndex:    INCBIN  "FONTKOI.packed.index.bin"
+packedCodes:    INCBIN  "FONTKOI.packed.codes.bin"
+    INCLUDE "FONTKOI.packed.overrides.inc"

@@ -90,19 +90,63 @@ probeNext:
     ld (resident_file+FuncSize+2-Driver),a
     ld (resident_file+SectorLimit+1-Driver),a
     ENDIF
+    IF SYSTEM_FLASH
+    ; Тело COM уже целиком в нижней RAM. Вносим поправки до замены C:.
+    ld hl,(systemDriverEntry)
+    ld (previousEntry),hl
+    ld hl,RESIDENT_ADDRESS
+    ld de,RESIDENT_ADDRESS+SYSTEM_DRIVER_CAPACITY
+    ld bc,previousBody
+    call mon2_memcpy_bc_hl
+    ld hl,resident_file_end
+    ld b,(fixupsEnd-resident_file_end)/2
+    ASSERT (fixupsEnd-resident_file_end)/2 > 0 && (fixupsEnd-resident_file_end)/2 <= 255
+.fix:
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    push hl
+    ld hl,resident_file
+    add hl,de
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    push hl
+    ld hl,RESIDENT_ADDRESS
+    add hl,de
+    ex de,hl
+    pop hl
+    ld (hl),d
+    dec hl
+    ld (hl),e
+    pop hl
+    dec b
+    jp nz,.fix
+    ENDIF
     ld hl,resident_file
     ld de,resident_file_end
     ld bc,RESIDENT_ADDRESS
     call mon2_memcpy_bc_hl
     ld a,DRIVE
-    ld hl,Driver
+    ld hl,RESIDENT_ADDRESS
     MXOS_CALL_REGS MXOS_BIOS_INSTALL_DRIVER
-    ld (FuncSize+4),hl
+    ld (RESIDENT_ADDRESS+FuncSize-Driver+4),hl
     IF SYSTEM_FLASH
     ld hl,DriverInfo
     ld a,SYSTEM_DRIVE
     MXOS_CALL_REGS MXOS_DOS_DRIVER_REFRESH
-    ret c
+    jp nc,InstallSkipped
+    push af
+    ld hl,previousBody
+    ld de,previousBody+SYSTEM_DRIVER_CAPACITY
+    ld bc,RESIDENT_ADDRESS
+    call mon2_memcpy_bc_hl
+    ld hl,(previousEntry)
+    ld a,DRIVE
+    MXOS_CALL_REGS MXOS_BIOS_INSTALL_DRIVER
+    pop af
+    ret
 InstallSkipped:
     ENDIF
     xor a

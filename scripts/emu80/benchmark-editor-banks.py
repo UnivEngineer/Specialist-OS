@@ -7,7 +7,7 @@ p.add_argument('--runtime',type=Path,default=R/'.local/monitor2-001')
 p.add_argument('--port',type=int,default=19781,choices=range(19781,19797))
 p.add_argument('--profiles',nargs='+',choices=['EDIT_MN','EDIT'],default=['EDIT_MN','EDIT'])
 p.add_argument('--font',default='Rotate',choices=['Rotate','Packed6K','Fast12K'])
-p.add_argument('--cache-only',action='store_true',help='Check cache capacity, idle prefetch and LRU')
+p.add_argument('--cache-only',action='store_true',help='Check shared cache tags and idle prefetch')
 p.add_argument('--prefetch-only',action='store_true',help='Measure EXEC idle prefetch without navigating past the cached window')
 p.add_argument('--bars-only',action='store_true',help='Check document scrollbar visibility and movement')
 p.add_argument('--modal-only',action='store_true',help='Check modal restore, cache ownership and Tab invalidation')
@@ -54,6 +54,7 @@ if a.navigation_only:short=elite[:8192].rsplit(b'\r',1)[0]+b'\r'
 if a.byte_roundtrip:short=b'A\0B\r\n'+bytes(range(256))+b'\n\r\xff\0'
 if a.hex_view:short=b'A\r\n'+bytes(range(256))*2
 capacity_cases={}
+cache_slots_by_font = {'Rotate': 128, 'Packed6K': 128, 'Fast12K': 64}
 def make_capacity_disk():
  # Fill spare FAT16 clusters in a private copy of the H: fixture.
  raw=bytearray((R/'bin/nested-Games2M.bin').read_bytes())
@@ -70,6 +71,8 @@ def make_capacity_disk():
  for profile in a.profiles:
   sym=sy('EDITCORE.sym' if profile=='EDIT' else 'EDIT.sym')
   limit=0x6400 if profile=='EDIT_MN' and a.font=='Fast12K' else sym['EDITOR_MEMORY_END']
+  if profile=='EDIT':
+   limit-=cache_slots_by_font[a.font]*sym['EDIT_CACHE_TAG_BYTES']
   length=limit-sym['EDITOR_TEXT_BEGIN']-1
   prefix=(elite*((length+len(elite)-1)//len(elite)))[:length-1]
   payload=prefix+b'\r'
@@ -246,7 +249,6 @@ def edit(key,entry,modifier=None):
  if measured:
   batches,reads,packet_bytes=graphics_counters()
   row['rowReads']=(reads-reads_before)&65535
-  if entry=='editorPageUp' and not a.cache_only:assert row['rowReads']==0,row
   row['graphicsBatches']=(batches-batches_before)&65535
   row['graphicsBytes']=(packet_bytes-bytes_before)&65535
  if not a.max_document and entry in ('editorPageDown','editorPageUp'):
@@ -518,9 +520,9 @@ try:
    if banked:
     slots=get(s['ebCacheRows'],1,True)[0]
     stride=get(s['ebCacheStride'],1,True)[0]
-    assert slots=={'Rotate':255,'Packed6K':200,'Fast12K':104}[a.font] and stride==64
+    assert slots==cache_slots_by_font[a.font] and stride==64
     assert val('ebPrefetched')==0
-    m.stop_at(s['ebPrefetchCopy']);copy_start=m.until(s['ebPrefetchCopy'],90,page=corepage)['cpu_ticks']
+    m.stop_at(s['ebPrefetchPublish']);copy_start=m.until(s['ebPrefetchPublish'],90,page=corepage)['cpu_ticks']
     prefetched_at_copy=int.from_bytes(m.read(s['ebPrefetched'],2),'little')
     before=main_memory(0x9000,0x3000)
     if probe:
@@ -538,7 +540,8 @@ try:
     assert stop-start<65536,(start,stop)
     ready();m.call('emu_run_for',ms=1200)
     m.stop_at(s['ebPollKey']);m.until(s['ebPollKey'],90,page=corepage);capture()
-    assert val('ebPrefetched')>=s['EDITOR_PAGE_STEP'],val('ebPrefetched')
+    ahead=min(s['EDITOR_PAGE_STEP'],(slots-s['EDITOR_ROWS'])//2)
+    assert val('ebPrefetched')>=ahead,val('ebPrefetched')
     rows.append(dict(profile=name,font=a.font,operation='idle_prefetch',cycles=stop-start,
                      sliceRows=after_count-before_count,copyToPollCycles=copy_stop-copy_start,
                      copyRows=copy_rows,cachedRows=val('ebPrefetched'),cacheRows=slots,cacheStride=stride))
@@ -554,29 +557,28 @@ try:
     return val('v_topLine')
    first=val('v_topLine')
    second=page('down')
-   assert second>first and (not banked or rows[-1]['rowReads']==0)
+   assert second>first and (not banked or rows[-1]['rowReads']<s['EDITOR_PAGE_STEP'])
    third=page('down')
    assert third>second and page('up')==second and page('up')==first
    if banked:
-    tags=s['EDIT_TAGS']
-    expected=get(s['ebValid'],1,True)[0]
-    prev=255
-    node=get(s['ebOldest'],1,True)[0]
-    visited=set()
-    while node!=255:
-     assert node<expected and node not in visited
-     visited.add(node)
-     older,newer=get(tags+8*node+5,2,True)
-     assert older==prev
-     prev,node=node,newer
-    assert len(visited)==expected and prev==get(s['ebNewest'],1,True)[0]
+    tags=val('ebCacheTagBase')
+    tag_size=s['EDIT_CACHE_TAG_BYTES']
+    assert tags+slots*tag_size==s['EDITOR_MEMORY_END']
+    epoch=get(s['ebCacheEpoch'],1,True)[0]
+    keys=set()
+    for slot in range(slots):
+     tag=get(tags+slot*tag_size,tag_size,True)
+     if tag[0]!=epoch:continue
+     assert tag[1:6] not in keys
+     keys.add(tag[1:6])
+    assert keys
     prefetched=val('ebPrefetched')
     edit('lf','keyHandler_DocumentEnd','rpt')
     m.call('emu_run_for',ms=1200)
     m.stop_at(s['ebPollKey']);m.until(s['ebPollKey'],90,page=corepage);capture()
-    assert val('ebPrefetched')-prefetched>=s['EDITOR_PAGE_STEP'],val('ebPrefetched')
+    assert val('ebPrefetched')-prefetched>=ahead,val('ebPrefetched')
     page('up')
-    assert rows[-1]['rowReads']==0,rows[-1]
+    assert rows[-1]['rowReads']<s['EDITOR_PAGE_STEP'],rows[-1]
    m.stop_at(shellend);tap('f10');m.until(shellend,120,page=0);ready()
    assert not banked or not any(r['bank']==corepage or r['bank']==0 and r['base']==s['EDIT_MAIN_PACKET'] for r in allocations())
    print('DYNAMIC CACHE AND PREFETCH PASS',name,flush=True);continue

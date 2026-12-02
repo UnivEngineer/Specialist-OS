@@ -8,8 +8,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 ENGINES = (
-    'Rotate', 'Packed6K', 'Fast12K', 'Compact',
-    'Cpm4', 'Cpm4Compact', 'Cpm4Fast',
+    'Default', 'Rotate', 'Packed6K', 'Fast12K', 'Compact', 'RotateRF', 'Ramfos10', 'PackedRF', 'FastRF',
+    'Rotate10', 'Packed10', 'Fast10', 'Cpm4', 'Cpm4Compact', 'Cpm4Fast',
     'Fast8', 'Fast8Row', 'Graph8', 'Graph8x2', 'Graph8x4', 'GraphP8K', 'Graph14K',
     'K7Rotate', 'K7Packed', 'K7Hybrid', 'FastK7',
 )
@@ -86,7 +86,7 @@ def main():
     font_bin = args.bin / 'fonts'
     template = bytearray(65536)
     for name, address in (('BIOS', 0xc000), ('IO', 0xf000)):
-        put(template, address, (args.bin / f'{name}.sys').read_bytes())
+        put(template, address, (args.bin / ('BIOS.boot.bin' if name == 'BIOS' else 'IO.sys')).read_bytes())
     defaults = (args.bin / 'BIOS.defaults.bin').read_bytes()
     split = bios['MON2_VARIABLES']
     put(template, bios['mon2_vars'], defaults[:split])
@@ -121,7 +121,7 @@ def main():
             sym = symbols(font_bin / f'{name}.sym')
             seed = bytearray(template)
             put(seed, bios['FONT_ENGINE_BASE'], body)
-            header = bios['FONT_ENGINE_HEADER'] - bios['FONT_ENGINE_BASE']
+            header = sym['FONT_ENGINE_HEADER'] - sym['FONT_ENGINE_BASE']
             assert body[header:header + 4] == b'FNT1', name
             lower_size = int.from_bytes(body[header + 12:header + 14], 'little')
             lower_base = 0x5000 if lower_size else 0

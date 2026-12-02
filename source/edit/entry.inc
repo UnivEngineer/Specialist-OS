@@ -210,9 +210,9 @@ editorControlKey:
         CP 0Ah
         JP Z,keyHandler_DocumentEnd
         CP 19h
-        JP Z,editorPageUp
+        JP Z,editorWrapPageUp
         CP 1Ah
-        JP Z,editorPageDown
+        JP Z,editorWrapPageDown
         CP 8
         JP Z,movePreviousWord
         CP 18h

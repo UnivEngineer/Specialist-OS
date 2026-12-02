@@ -13,6 +13,9 @@
     IFDEF FONT_ROTATE_COL4
     INCLUDE "rotate-columns.inc"
     ELSE
+    IFDEF FONT_ROTATE_SHARED
+    INCLUDE "rotate-columns.inc"
+    ELSE
     MACRO COLUMN_ROW offset, mask, inverse, advance, up
     ld a,(bc)
     IF FONT_MODE == 0
@@ -69,14 +72,40 @@
 hp: ld h,0
 bp: ld b,0
     ELSE
-    ld h,FONT_ADDR/256+up*7
+    ld h,FONT_RASTER_ADDR/256+up*(FONT_ROWS-1)
     ld b,h
     ENDIF
-    DUP 7
+    IFDEF FONT_TALL
+    IF inverse && FONT_MODE == 1
+    ld a,2
+    ld (.count+1),a
+.half:
+    DUP 5
+    COLUMN_ROW offset,mask,inverse,1,up
+    EDUP
+.count: ld a,0
+    dec a
+    ld (.count+1),a
+    jp nz,.half
+    IF up
+    inc e
+    ELSE
+    dec e
+    ENDIF
+    ELSE
+    DUP FONT_ROWS-1
     COLUMN_ROW offset,mask,inverse,1,up
     EDUP
     COLUMN_ROW offset,mask,inverse,0,up
+    ENDIF
+    ELSE
+    DUP FONT_ROWS-1
+    COLUMN_ROW offset,mask,inverse,1,up
+    EDUP
+    COLUMN_ROW offset,mask,inverse,0,up
+    ENDIF
     ENDM
+    ENDIF
     ENDIF
 groupNormalDown:
     call scanGroup
@@ -94,6 +123,9 @@ groupNormalUp:
     inc d
     GLYPH_COLUMN 2,3Fh,0,1,pre4NormalUp,pre5NormalUp
     GROUP_FINISH groupNormalDown,normalUpLimit
+    IFDEF FONT_ROTATE_SHARED
+    INCLUDE "rotate-polarity.inc"
+    ELSE
 groupInverseDown:
     call scanGroup
     GLYPH_COLUMN 0,03h,1,0,pre0,pre1
@@ -110,3 +142,4 @@ groupInverseUp:
     inc d
     GLYPH_COLUMN 2,3Fh,1,1,pre4Up,pre5Up
     GROUP_FINISH groupInverseDown,inverseUpLimit
+    ENDIF

@@ -109,7 +109,7 @@ def configure_exec_repeat(campaign, mode):
         return dict(driver='KEYBANK', mode=mode, firstNext=standard, patched=[])
     assert campaign.page_now() == campaign.page
     target = n['ncBankSetRepeat']
-    template = bytes((0x3e, n['NC_PANEL_REPEAT_FIRST'], 0xc2)) + target.to_bytes(2, 'little')
+    template = bytes((0x3e, n['NC_PANEL_REPEAT_FIRST'], 0xca)) + target.to_bytes(2, 'little')
     template += bytes((0x3e, n['NC_PANEL_REPEAT_NEXT'], 0x32)) + n['ncInputState.repeatCount'].to_bytes(2, 'little')
     start = target - 7
     assert m.read(start, len(template)) == template, 'Unexpected NC panel repeat code'

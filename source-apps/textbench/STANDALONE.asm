@@ -64,8 +64,7 @@ stringLine:
     ld (stringTicks+2),hl
     call bench_clear
     xor a
-    ld (bankTextMode),a
-    call bank_run_native
+    call bank_run
     jp c,moduleFailed
     ld hl,(v_elapsed)
     ld (bankCharTicks),hl
@@ -73,8 +72,7 @@ stringLine:
     ld (bankCharTicks+2),hl
     call bench_clear
     ld a,1
-    ld (bankTextMode),a
-    call bank_run_native
+    call bank_run
     jp c,moduleFailed
     ld hl,summary
     call puts
@@ -113,6 +111,7 @@ bankCharTicks:      DD 0
     DEFINE APP_COMMAND_ADDR MAIN_COMMAND_ADDR
     INCLUDE "../../sdk/asm/lib/app-drive.inc"
     INCLUDE "bank-runtime.inc"
+    DEFINE TEXTBEN_BANK_DLL
     INCLUDE "standalone.inc"
 programEnd:
     ASSERT programEnd < 08000h

@@ -78,7 +78,7 @@ def main():
             ('RUN workspace', 0, 0x8c00, False, False, True),
             ('empty', 0, 0, False, False, False),
             ('public active', 0, 0x5800, True, True, False),
-            ('outside MAIN', 0x8b00, 0x200, False, True, False),
+            ('outside MAIN', s['APP_MEMORY_END']-0x100, 0x200, False, True, False),
             ('wrapped', 0xff00, 0x200, False, True, False)]:
         memory = bytearray(seed)
         memory[s['v_tmpFileDescr']+5] = 0

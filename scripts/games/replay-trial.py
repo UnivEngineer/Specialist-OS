@@ -71,12 +71,18 @@ def replay(args,source,worker,records):
         raise ValueError("Исходная нагрузка отличается от записи")
     # Карточку берём из самой попытки. Последующие поправки справочника
     # не должны менять нажатия, используемые при проверке регрессии.
-    job = next((j for j in runner["jobs"]([rec],[]) if j["id"]==old["id"]),None)
+    installed = old.get("installed")
+    if installed:
+        jobs = runner["installed_jobs"]([rec], [], args.games.read_bytes(), compare=True,
+                                       manifest=old.get("installed_manifest") or "H-Flash-2M-Games.txt")
+    else:
+        jobs = runner["jobs"]([rec], [])
+    job = next((j for j in jobs if j["id"]==old["id"]),None)
     if not job or job["route"]["sha256"]!=old["container_sha256"]:
         raise ValueError("Не найден исходный маршрут RUN")
     job.update(card=old.get("scenario"),aliases=old["aliases"])
     packed = build_route(rec,job["route"])
-    disk,marker = trial_disk(packed,job["route"]["kind"],args.games)
+    disk,marker = trial_disk(packed,job["route"]["kind"],args.games,installed=installed)
     if sha(disk)!=old["game_disk_sha256"]:
         raise ValueError("Не совпадает содержимое испытательного H:")
     files,ctx = runner["build_context"](args)

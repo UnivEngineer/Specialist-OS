@@ -127,6 +127,5 @@ screenCursor:   DW 0
 ; Identity KOI8 map for the common 256-code corpus. Historical default KOI7
 ; selects different blocks; the lookup machinery itself is unchanged.
 blockMap:       DW font,font+256,font+512,font+768,font+1024,font+1280,font+1536,font+1792
-    DS 02800h-$,0
+    ALIGN 8,0                   ; Глиф целиком помещается в одной странице.
 font: INCBIN "../../source/monitor_win/originals/monitor_win.rom",01800h,00800h
-    ASSERT $ == 03000h

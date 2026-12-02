@@ -280,7 +280,7 @@ ncStatusHeaderMagic:
         cp IMAGE_FLAG_BANK+1
         jp nc,ncStatusNoPlatform
 ncStatusNative:
-        ld a,IMAGE_MODE_MX
+        ld a,IMAGE_MODE_MXOS
         ret
 ncStatusCompatibility:
         ld a,b
@@ -295,7 +295,7 @@ ncStatusNoPlatform:
 ; Нарисовать только метку платформы в её колонке.
 ;
 ; вход:
-;   A = IMAGE_MODE_MX..IMAGE_MODE_MXRF. Статус активной панели уже выведен,
+;   A = IMAGE_MODE_MXOS..IMAGE_MODE_MXRF. Статус активной панели уже выведен,
 ;   цвет рамки установлен, инверсия выключена.
 ;
 ; выход:

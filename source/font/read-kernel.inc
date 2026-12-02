@@ -1,0 +1,160 @@
+; Проверить v3 DLL в пределах рабочего буфера и применить HIGH8 по базе XX00h.
+; При ошибке активные код, векторы и таблицы остаются доступны в MAIN.
+    ld hl,(pairIO+FILE_PATH_IO.actual)
+    ld de,IMAGE_RELOC_HEADER+51
+    call cmp_hl_de
+    jp c,imageError
+    ld hl,body-IMAGE_RELOC_HEADER
+    ld de,.signature
+    ld b,10
+    call match
+    ret c
+    ld hl,body-IMAGE_RELOC_HEADER+14
+    ld de,.zero
+    ld b,4
+    call match
+    ret c
+    ld hl,body-IMAGE_RELOC_HEADER+20
+    ld de,.requirements
+    ld b,10
+    call match
+    ret c
+    ld hl,(body-IMAGE_RELOC_HEADER+38)
+    ld a,h
+    or l
+    jp nz,imageError
+    ld hl,(body-IMAGE_RELOC_HEADER+32)
+    ld de,0801h
+    call cmp_hl_de
+    jp nz,imageError
+    ld hl,(body-IMAGE_RELOC_HEADER+10)
+    ld (codeBytes),hl
+    ld de,128
+    add hl,de
+    jp c,imageError
+    ex de,hl
+    ld hl,(body-IMAGE_RELOC_HEADER+18)
+    call cmp_hl_de
+    jp nz,imageError
+    ld hl,(codeBytes)
+    ld de,51
+    call cmp_hl_de
+    jp c,imageError
+    ld hl,(body-IMAGE_RELOC_HEADER+34)
+    add hl,hl
+    jp c,imageError
+    ld de,IMAGE_RELOC_HEADER
+    add hl,de
+    jp c,imageError
+    ex de,hl
+    ld hl,(codeBytes)
+    add hl,de
+    jp c,imageError
+    ex de,hl
+    ld hl,(pairIO+FILE_PATH_IO.actual)
+    call cmp_hl_de
+    jp nz,imageError
+    ld hl,(body-IMAGE_RELOC_HEADER+30)
+    push hl
+    ld hl,0
+    ld (body-IMAGE_RELOC_HEADER+30),hl
+    ld hl,body-IMAGE_RELOC_HEADER
+    ld de,body-1
+    call bios_calcCS
+    pop hl
+    call .compareSum
+    ret c
+    ld hl,(codeBytes)
+    ld de,body
+    add hl,de
+    ld (.next+1),hl
+    dec hl
+    ex de,hl
+    ld hl,body
+    call bios_calcCS
+    ld hl,(body-IMAGE_RELOC_HEADER+12)
+    call .compareSum
+    ret c
+    call reserveRfControl             ; База известна до единственного прохода HIGH8.
+    ld hl,(body-IMAGE_RELOC_HEADER+34)
+    ld a,h
+    or l
+    jp z,.done
+    ld hl,(pairIO+FILE_PATH_IO.actual)
+    ld de,body-IMAGE_RELOC_HEADER-1
+    add hl,de
+    ex de,hl
+    ld hl,(.next+1)
+    call bios_calcCS
+    ld hl,(body-IMAGE_RELOC_HEADER+36)
+    call .compareSum
+    ret c
+    ld bc,0
+.next:
+    ld hl,0
+.loop:
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    push hl
+    ; BC — первое допустимое смещение, DE — очередная запись.
+    ld h,b
+    ld l,c
+    call cmp_hl_de
+    jp c,.ordered
+    jp nz,.invalid
+.ordered:
+    ld hl,(codeBytes)
+    call cmp_hl_de
+    jp c,.invalid
+    jp z,.invalid
+    ld b,d
+    ld c,e
+    inc bc
+    ld hl,body
+    add hl,de
+    ld a,(codeTarget+1)
+    add a,(hl)
+    ld (hl),a
+    pop hl
+    ld de,body-IMAGE_RELOC_HEADER
+    push bc
+    push hl
+    call sub_hl_de
+    ex de,hl
+    ld hl,(pairIO+FILE_PATH_IO.actual)
+    call cmp_hl_de
+    pop hl
+    pop bc
+    jp nz,.loop
+.done:
+    ; Восстановить v2 заголовок для экспорта импортированного монолита.
+    ld hl,nativeHeader
+    ld de,staging
+    ld bc,IMAGE_HEADER_SIZE
+    call moveBytesForward
+    ld hl,(codeBytes)
+    ld b,h
+    ld c,l
+    xor a
+    ret
+.invalid:
+    pop hl
+    jp imageError
+.compareSum:
+    ld d,b
+    ld e,c
+    call cmp_hl_de
+    ret z
+    jp imageError
+.signature:
+    DB 0CDh,020h,"MX",3,IMAGE_FLAG_MAIN
+    DW 128,128
+.zero:
+    DW 0,0
+.requirements:
+    DW 0
+    DB IMAGE_POLICY_MANAGED,2
+    DW 0
+    DB 0,IMAGE_RELOC_HEADER,0,0

@@ -3,6 +3,7 @@ from pathlib import Path
 import argparse
 import json
 import re
+import runpy
 import struct
 import subprocess
 
@@ -20,9 +21,8 @@ def main():
     base = bytearray(65536)
     code = (ROOT/'bin/DISKBEN.i80').read_bytes()
     base[:len(code)] = code
-    bios = (ROOT/'bin/BIOS.sys').read_bytes()
-    base[0xC000:0xC000+len(bios)] = bios
-    io = (ROOT/'bin/IO.main.bin').read_bytes();base[0xF000:0xF000+len(io)] = io
+    bios = {k: int(v, 16) for k, v in re.findall(r'^(\w+): EQU 0x([0-9A-Fa-f]+)', (ROOT/'bin/BIOS.sym').read_text(), re.M)}
+    runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['install'](base, bios, main=True)
     word = lambda v: struct.pack('<H', v)
 
     def run(label, text='', mode=0, caps=0):
@@ -42,13 +42,14 @@ def main():
 
     valid = [('', (255,255,255,0,0)), ('H: -C=0 -W=1 -S=8', (7,0,1,8,0)),
              ('  -s=24  h: -w=9 -c=2 ', (7,2,9,24,0)), ('-W=0', (255,255,0,0,0)),
-             ('-?', (255,255,255,0,1)), ('B: -C=01 -S=0008', (1,1,255,8,0))]
+             ('-?', (255,255,255,0,1)), ('B: -C=01 -S=0008', (1,1,255,8,0)),
+             ('-V=1', (255,1,255,0,0))]
     valid += [(f'{chr(65+d)}: -C={c} -W={w} -S={size}', (d,c,w,size,0))
               for d in (0,7) for c in (0,1,2) for w in (0,9) for size in (1,24)]
     invalid = ['A', 'I:', 'BB:', 'A: B:', 'B: B:', '-C=3', '-C=-1', '-W=10', '-S=0', '-S=25',
                '-S=8192', '-S=256', '-S=65536', '-S=99999999999999999999', '-S=8K', '-S=', '-S',
                '-W=', '-C=', '-C=0 -C=0', '-W=0 -W=1', '-S=8 -S=8', '-X=0', '-C0', '-W 1',
-               '-S==8', 'B:/', 'B: junk', '-P=1', '-V=1', '-W=1.0', '-S=+8']
+               '-S==8', 'B:/', 'B: junk', '-P=1', '-V=3', '-W=1.0', '-S=+8']
     fields = ('argDrive','argCheck','argWrites','argSize','argHelp')
     for text, expected in valid:
         data = run('parse_arguments', text)

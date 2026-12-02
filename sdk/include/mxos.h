@@ -114,6 +114,10 @@ typedef struct {
 } MXOS_IMAGE_HEADER;
 #define MXOS_IMAGE_HEADER_SIZE 32
 #define MXOS_IMAGE_VERSION 2
+/* FILE_EXEC_OPEN: первые 32 байта и метаданные того же файла из FILE_HANDLE. */
+typedef struct {
+    mxos_u8 header[MXOS_IMAGE_HEADER_SIZE], first_cluster_le[2], file_size_le[4], drive;
+} MXOS_FILE_EXEC_PREFIX;
 /* V3 load and entry are offsets from the chosen base. The body starts
  * at base+load. Its sorted fixups are little-endian offsets into the body. */
 typedef struct {
@@ -131,7 +135,8 @@ typedef struct {
 #define MXOS_IMAGE_POLICY_MANAGED 2
 #define MXOS_IMAGE_POLICY_TRANSIENT 3
 #define MXOS_IMAGE_MODE_AUTO 0
-#define MXOS_IMAGE_MODE_MX 1
+#define MXOS_IMAGE_MODE_MXOS 1
+#define MXOS_IMAGE_MODE_MX MXOS_IMAGE_MODE_MXOS
 #define MXOS_IMAGE_MODE_STD 2
 #define MXOS_IMAGE_MODE_MON 3
 #define MXOS_IMAGE_MODE_RF 4
@@ -143,6 +148,8 @@ typedef struct {
 #define MXOS_FONT_CONFIG_REGISTER 0
 #define MXOS_FONT_CONFIG_PREPARE 1
 #define MXOS_FONT_CONFIG_FINISH 2
+#define MXOS_FONT_CONFIG_MATCH 8
+#define MXOS_FONT_CONFIG_SKIP_BOOT_DEFAULT 9
 #define MXOS_IMAGE_FLAG_DRIVER 0x01
 #define MXOS_IMAGE_FLAG_BANK 0x02
 #define MXOS_IMAGE_FLAG_MAIN 0x04

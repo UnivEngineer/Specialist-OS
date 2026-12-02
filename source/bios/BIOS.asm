@@ -4,9 +4,9 @@
     INCLUDE "../common/system.inc"
     INCLUDE "../common/version.inc"
     INCLUDE "../common/layoutMacros.inc"
-    INCLUDE "../../bin/banked/transport-imports.inc"
+    INCLUDE "banked/transport-imports.inc"
     INCLUDE "reference-dos.inc"
-    INCLUDE "../../bin/System.layout.inc"
+    INCLUDE "System.layout.inc"
     INCLUDE "getch.inc"
     INCLUDE "cmp_hl_de_2.inc"
     END

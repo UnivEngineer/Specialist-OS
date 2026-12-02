@@ -2,6 +2,7 @@
 from pathlib import Path
 import re
 import subprocess
+import runpy
 from relocated_component import load_graphics
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,9 +39,10 @@ def main():
 
     def seed(image, origin, font, body=None):
         memory = bytearray(65536)
-        for name, base in [(image, origin), ('BIOS', 0xc000), ('IO', 0xf000),
+        runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['install'](memory,bios,main=True)
+        for name, base in [(image, origin), ('BIOS', 0xc000),
                            ('fonts/'+font, 0xd800)]:
-            ext = '.sys' if name in ('BIOS', 'IO') else '.i80'
+            ext = {'BIOS': '.boot.bin', 'IO': '.main.bin'}.get(name, '.i80')
             data = body if name == image and body is not None else (ROOT / 'bin' / (name+ext)).read_bytes()
             memory[base:base+len(data)] = data
         memory[bios['mon2_vars']:bios['mon2_vars']+bios['MON2_VARIABLES']] = (ROOT/'bin/BIOS.defaults.bin').read_bytes()[:bios['MON2_VARIABLES']]
@@ -69,10 +71,24 @@ def main():
         native = run(native, bios['FONT_ENGINE_INIT'], de=lower_base if font in ('Fast12K', 'Packed6K') else 0)
         target = run(target, bios['FONT_ENGINE_INIT'], de=lower_base if font in ('Fast12K', 'Packed6K') else 0)
         target = run(target, gfx['ngBind'], hl=packet, bc=core['NC_GFX_QUEUE_BYTES'])
+        if font == 'Rotate':
+            screen = bytes((i*37+i//256*13)&255 for i in range(0x3000))
+            for source,destination in ((10,20),(20,10)):
+                display = bytearray(target)
+                display[0x9000:0xc000] = screen
+                record = bytes([gfx['GFX_COPY_RECT'],0xf1])+bytes(4)
+                record += W(0x9000+source)+W(48*256+220)+W(0x9000+destination)+bytes(4)
+                display[packet:packet+len(record)] = record
+                display[gfx['mx_memcpyFar']:gfx['mx_memcpyFar']+2] = b'\xaf\xc9'
+                actual = run(display,gfx['entry'],a=2,bc=len(record),hl=packet)
+                expected = bytearray(screen)
+                for col in range(0,0x3000,256):
+                    expected[col+destination:col+destination+220] = screen[col+source:col+source+220]
+                assert actual[0x9000:0xc000] == expected
         dest = gfx['ngTransfer']+4
         assert target[dest:dest+2] == W(packet)
         limit = gfx['ngPacketLimit']
-        for at, length in [(base, 1), (base-1, 2), (0xffff, 2), (0x8bff, 2), (packet, 0), (packet, 3073)]:
+        for at, length in [(base, 1), (base-1, 2), (0xffff, 2), (bios['APP_MEMORY_END']-1, 2), (packet, 0), (packet, gfx['GFX_MAX_PACKET']+1)]:
             rejected = run(target, gfx['ngBind'], hl=at, bc=length)
             assert rejected[dest:dest+2] == W(packet)
             assert rejected[limit:limit+2] == W(core['NC_GFX_QUEUE_BYTES'])

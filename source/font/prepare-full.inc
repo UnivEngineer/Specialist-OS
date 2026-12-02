@@ -4,7 +4,7 @@ prepareFull:
     ld hl,(lowerBase)
     ex de,hl
     call prepareSource
-    ld b,8
+    ld b,FONT_ROWS
 buildPage0:
 buildLoop0:
     ld a,(hl)
@@ -19,7 +19,7 @@ buildLoop0:
     dec b
     jp nz,buildPage0
     call prepareSource
-    ld b,8
+    ld b,FONT_ROWS
 buildPage1:
 buildLoop1:
     ld a,(hl)
@@ -35,7 +35,7 @@ buildLoop1:
     dec b
     jp nz,buildPage1
     call prepareSource
-    ld b,8
+    ld b,FONT_ROWS
 buildPage2:
 buildLoop2:
     ld a,(hl)
@@ -53,9 +53,9 @@ buildLoop2:
     ; b>>4 из готовой плоскости b>>2: ещё два вращения.
     ld hl,(lowerBase)
     ld a,h
-    add a,8
+    add a,FONT_ROWS
     ld h,a
-    ld b,8
+    ld b,FONT_ROWS
 buildPage3:
 buildLoop3:
     ld a,(hl)
@@ -72,7 +72,7 @@ buildLoop3:
     jp nz,buildPage3
     ; b<<4 из готовой плоскости b<<2: ещё два сложения.
     ld hl,(lowerBase)
-    ld b,8
+    ld b,FONT_ROWS
 buildPage4:
 buildLoop4:
     ld a,(hl)

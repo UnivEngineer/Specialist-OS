@@ -16,7 +16,7 @@ printChar_positionReady:
             ld (mon2_vars.cursorY),hl
             ld b,a
             ld a,l
-            sub 7
+            sub FONT_TOP_OFFSET
             ld c,a
             ret
 printChar_positionWrap:

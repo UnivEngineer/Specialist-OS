@@ -60,21 +60,23 @@ payload=bytes((n*37+11)&255 for n in range(256));base[0x3fff:0x4101]=b'X'+payloa
 # Искажение в storage после WRITE будет прочитано и обнаружено VERIFY.
 bios=(R/'bin/BIOS.sys').read_bytes();base[0xc000:0xc000+len(bios)]=bios
 base[0x80f0:0x80f5]=b'\x0e\x07\xc3'+W(0x8000)
-base[0xED7F]=0xAB;base[0xEE80]=0xCD
+buffer=s['BIOS_DISK_BUFFER'];stack=buffer-16
+base[buffer-1]=0xAB;base[buffer+256]=0xCD
 rows=[]
 for mode in range(4):
  mem=bytearray(base);mem[0x8100]=mode
- stub=b'\x31'+W(0xED70)+b'\x21'+W(0x4000)+b'\x11'+W(0x1234)+b'\x01'+W(0x80f0)+b'\xcd'+W(s['diskWriteChecked'])
+ stub=b'\x31'+W(stack)+b'\x21'+W(0x4000)+b'\x11'+W(0x1234)+b'\x01'+W(0x80f0)+b'\xcd'+W(s['diskWriteChecked'])
  stub+=b'\x22'+W(0x8302)+b'\xeb\x22'+W(0x8304)+b'\x60\x69\x22'+W(0x8306)+b'\xf5\xe1\x22'+W(0x8300)+b'\x21'+W(0)+b'\x39\x22'+W(0x8308)+b'\xc3'+W(0x82ff)
  mem[0x8200:0x8200+len(stub)]=stub;(O/'in.bin').write_bytes(mem)
  subprocess.run([r'D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe','-m8080','-pc','8200','-end','82ff','-counter','2000000','-output',str(O/'out.bin'),str(O/'in.bin')],check=True,capture_output=True)
  result=(O/'out.bin').read_bytes();assert int.from_bytes(result[65542:65544],'little')==0x82ff
  assert bool(result[0x8300]&1)==bool(mode),(mode,result[0x8300:0x8302].hex())
  assert result[0x3fff:0x4101]==b'X'+payload+b'Y'
- assert int.from_bytes(result[0x8308:0x830a],'little')==60784
+ assert int.from_bytes(result[0x8308:0x830a],'little')==stack
  assert struct.unpack_from('<HHH',result,0x8302)==(0x4000,0x1234,0x80f0)
- assert result[0xED7F]==0xAB and result[0xEE80]==0xCD
+ assert result[buffer-1]==0xAB and result[buffer+256]==0xCD
  # No 256-byte allocation below the BIOS call stack.
- assert result[0xEC80:0xED20]==base[0xEC80:0xED20]
+ below_stack=slice(s['BIOS_BANK_STACK_BOTTOM'],stack-80)
+ assert result[below_stack]==base[below_stack]
  rows.append(dict(mode=mode,error=bool(mode)))
 (O/'result.json').write_text(json.dumps(rows,indent=2)+'\n');print('BIOS SHARED BUFFER PASS: success, write failure, read failure, last-byte mismatch')

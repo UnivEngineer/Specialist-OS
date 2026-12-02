@@ -25,10 +25,12 @@
     or (hl)
     ENDIF
     ENDIF
+    IFNDEF FONT_ROTATE_SHARED
     IF inverse
     cpl
     ENDIF
     ld (de),a
+    ENDIF
     ENDM
 
     MACRO GLYPH_COLUMN offset,mask,inverse,up,hp,bp
@@ -39,9 +41,27 @@
     ld c,l
     ld l,h
     ENDIF
+    IFDEF FONT_ROTATE_SHARED
+    ld h,FONT_RASTER_ADDR/256+up*(FONT_ROWS-1)
+    ld b,h
+    DUP FONT_ROWS,n
+    ROTATE_COLUMN_BYTE offset,inverse
+    IF n == 0
+hp:
+    ENDIF
+    IF n == 1
+bp:
+    ENDIF
+    nop                          ; Установщик полярности заменяет на CPL.
+    ld (de),a
+    IF n < FONT_ROWS-1
+    COLUMN_STEP up
+    ENDIF
+    EDUP
+    ELSE
     ; Down steps after writing and leaves E below the last row. Up steps
     ; before writing and leaves E on the top row for the next column.
-    ld h,FONT_ADDR/256+up*8
+    ld h,FONT_RASTER_ADDR/256+up*FONT_ROWS
     ld b,h
 .rows:
     DUP 4
@@ -54,6 +74,7 @@
     ENDIF
     EDUP
     ld a,h
-    cp FONT_ADDR/256+8*(1-up)
+    cp FONT_RASTER_ADDR/256+FONT_ROWS*(1-up)
     jp nz,.rows
+    ENDIF
     ENDM

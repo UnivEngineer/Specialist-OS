@@ -134,13 +134,27 @@ driver:
     cp 3
     jp nz,driverName
     ld hl,8600h
+    call copyRawInfo
     ld de,2048
     xor a
     ret
 driverName:
     ld hl,8640h
+    call copyRawInfo
     ld b,{n['DISK_TECH_FLASH']}
     xor a
+    ret
+copyRawInfo:
+    ld de,8680h
+    ld b,64
+copyDriverName:
+    ld a,(hl)
+    ld (de),a
+    inc hl
+    inc de
+    dec b
+    jp nz,copyDriverName
+    ld hl,8680h
     ret
 getMemTop:
     ld hl,8BFFh
@@ -201,13 +215,14 @@ statusClosed: DB 0
 
     def seed(font):
         m=bytearray(65536)
-        for at,path in [(0,'NC.i80'),(0xc000,'BIOS.sys'),(0xf000,'IO.main.bin'),(0xd800,f'fonts/{font}.i80')]:
+        runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['install'](m,b,main=True)
+        for at,path in [(0,'NC.i80'),(b['ctrlArenaBase'],'bootstrap/CtrlMXOS.bin'),(0xd800,f'fonts/{font}.i80')]:
             data=(ROOT/'bin'/path).read_bytes();m[at:at+len(data)]=data
         m[b['mon2_vars']:b['mon2_vars']+b['MON2_VARIABLES']]=(ROOT/'bin/BIOS.defaults.bin').read_bytes()[:b['MON2_VARIABLES']]
         m[b['bios_upper.escMode']]=255
         m=call(m,'FONT_ENGINE_INIT');m=call(m,'ncLayoutInit')
         data=(OUT/'fixture.bin').read_bytes();m[0x8200:0x8200+len(data)]=data
-        patch(m,'mx_callRegs','gateway');patch(m,'sysDiskDriver','driver')
+        patch(m,'mx_callRegs','gateway');patch(m,'ncDiskDriver','driver')
         patch(m,'mx_getMemTop','getMemTop');patch(m,'getSelectedFile','getSelected')
         m[0x8600+n['DISK_INFO.isValid']]=n['DISK_VALID']
         m[0x8600+n['DISK_INFO.blockSize']:0x8600+n['DISK_INFO.blockSize']+2]=W(256)
@@ -231,7 +246,8 @@ statusClosed: DB 0
         assert restored[n['bios_upper.koi7']]==0
         # Both paths print the banner, including renderer SMC, but only one
         # starts in KOI7. BIOS cursor/scratch/stack lie above the font window.
-        assert restored[0xd800:0xec80]==baseline[0xd800:0xec80],(font,'startup did not restore physical KOI-8 font layout')
+        arena = slice(b['FONT_ENGINE_BASE'], b['FONT_ARENA_END'])
+        assert restored[arena]==baseline[arena],(font,'startup did not restore physical KOI-8 font layout')
         for panel in (0,1):
             value_x=28 if font=='Fast8' else 32
             label_end=26 if font=='Fast8' else 28

@@ -6,15 +6,23 @@
 ; Проба не вытесняет образы. Второй проход разрешает вытеснение при окончательном занятии участка.
 ;----------------------------------------------------------------------------
 relocDosHole:
+    ld d,0
+    xor a
+    jp rhStart
+; Временный буфер для чтения FNT: только свободная арена, без вытеснения.
+rfScratchHole:
+    ld hl,0
+    ld d,0FFh
     xor a
     jp rhStart
 relocMainHole:
+    ld d,0
     ld a,1
 rhStart:
     ld (relocHoleMain),a
     ld (relocHoleMask),hl
     MD_PUT_BC relocHoleSpan
-    xor a
+    ld a,d
     ld (relocHolePass),a
 rhRestart:
     ld hl,DOS_BANK_DRIVER_END
@@ -54,8 +62,8 @@ rhTry:
     jp rhChecked
 rhTryDos:
     ld a,(relocHolePass)
-    or a
-    jp nz,rhPolicyProbe
+    dec a
+    jp z,rhPolicyProbe
     call arenaProbe
     jp c,rhBlocked
     push hl

@@ -21,7 +21,14 @@ def initialize_dos_state(memory, symbols, bundle=Path(__file__).resolve().parent
     source = symbols['dosColdDefaults']
     end = symbols['dosZeroEnd']
     memory[start:defaults_end] = memory[source:source + defaults_end - start]
+    if "DOS_CLI_ENV_PATH" in symbols:
+        address = symbols["DOS_CLI_ENV_PATH"]
+        initial = symbols["dosInitialPath"]
+        memory[address:address+128] = bytes(memory[initial:initial+7]).ljust(128,bytes(1))
     memory[defaults_end:end] = bytes(end - defaults_end)
+    for first, limit in [('dosFileState', 'dosFileStateEnd'), ('dosStreamWork', 'dosStreamEnd')]:
+        if first in symbols:
+            memory[symbols[first]:symbols[limit]] = bytes(symbols[limit] - symbols[first])
     if 'dosResidentWorkEnd' in symbols:
         start = symbols['DOS_RESIDENT_WORK']
         end = symbols['dosResidentWorkEnd']

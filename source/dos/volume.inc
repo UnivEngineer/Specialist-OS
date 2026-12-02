@@ -38,6 +38,12 @@ fileNamePrepare:
             push de
             call directoryDrive
             jp c,volumePathReturn
+            jp volumeNameInDirectory
+; HL = относительный путь из уже выбранного временного каталога, DE = имя FAT.
+fileNameRelative:
+            push bc
+            push de
+volumeNameInDirectory:
             push hl
             ld de,0
             ld b,MAX_PATH

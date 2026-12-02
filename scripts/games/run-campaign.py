@@ -18,6 +18,7 @@ from campaign_play import play
 
 sys.path[:0] = [str(ROOT / "scripts/images"), str(ROOT / "scripts/emu80")]
 from game_inventory import build_route
+from executable import decode
 from mcp_pool import FLASH_PROTECTION, INSTALL, WorkerMachine, lease
 
 DEFAULT = ROOT / "docs/compat/game-campaign"
@@ -38,7 +39,7 @@ def jobs(records, cards):
             for profile in r["profiles"]:
                 key = f'{route["id"]}-{profile}'
                 path = r["file"].removeprefix("assets/games/")
-                card = next((c for c in cards if path in c["files"] and profile in c["profiles"]), None)
+                card = control_card(cards, path, profile)
                 job = queue.setdefault(key, dict(id=key, record=r, route=route, profile=profile,
                                                   card=card, aliases=[]))
                 if not job["card"] and card:
@@ -47,11 +48,56 @@ def jobs(records, cards):
     return list(queue.values())
 
 
+def control_card(cards, path, profile):
+    profiles = {"STD": "MON", "MXRF": "RF", "MXOS": "MX"}
+    for candidate in (profile, profiles.get(profile)):
+        card = next((c for c in cards if path in c["files"] and candidate in c["profiles"]), None)
+        if card:
+            return card
+    return None
+
+
+def installed_jobs(records, cards, image, compare=False, *, manifest="H-Flash-2M-Games.txt"):
+    files, _ = read_tree(image)
+    queue = []
+    for record in records:
+        path = record["file"].removeprefix("assets/games/")
+        for route in record["routes"]:
+            for disk in route["disk_names"]:
+                if disk["manifest"] != manifest:
+                    continue
+                name = disk["name"]
+                packed = files[name]
+                if sha(packed) != route["sha256"]:
+                    raise ValueError(f"H: и инвентаризация расходятся для {name}")
+                program = decode(packed, route["kind"])
+                profile = "STD" if route["kind"] == "rks" else (
+                    ("NATIVE" if program.flags else "MXOS") if program.mode < 2 else
+                    ("STD", "MON", "RF", "MXRF")[program.mode - 2])
+                alternate = {"STD":"MON", "MON":"STD", "MXRF":"RF", "RF":"MXRF"}.get(profile) if compare else None
+                for mode in (profile, alternate) if alternate else (profile,):
+                    key = f'{route["id"]}-{mode}-h-{sha(name.encode())[:12]}'
+                    command = f"run H:{name}" + (" -" + mode.lower() if mode != profile else "")
+                    queue.append(dict(id=key, record=record, route=route, profile=mode,
+                                      card=control_card(cards, path, mode), aliases=[path], installed=name, installed_manifest=manifest,
+                                      command=command))
+    return queue
+
+
 def build_context(args):
     seed = args.system.read_bytes()
     files = {k.upper():v for k,v in read_tree(seed)[0].items()}
     build = args.build
-    binaries = {"DOS/BIOS.SYS":"BIOS.sys", "DOS/RAMFOS.MON":"RAMFOS.mon", "DOS/MONITOR2.MON":"Monitor2.mon"}
+    binaries = {"DOS/BIOS.SYS":"BIOS.sys"}
+    for filename, candidates in (("DOS/RAMFOS.MON", ("RamfosX.mon", "RAMFOS.mon")),
+                                 ("DOS/MONITOR2.MON", ("Monitor2X.mon", "Monitor2.mon"))):
+        for candidate in candidates:
+            local = build / candidate
+            if local.is_file() and local.read_bytes() == files[filename]:
+                binaries[filename] = candidate
+                break
+        else:
+            raise ValueError(f"Системный образ и каталог сборки расходятся: {filename}")
     for filename, local in binaries.items():
         if files[filename] != (build/local).read_bytes():
             raise ValueError(f"Системный образ и каталог сборки расходятся: {filename}")
@@ -59,6 +105,8 @@ def build_context(args):
     floppy = getattr(args, "floppy", ROOT/"images/A-Floppy-720k-Programs.img")
     template = Path(os.environ.get("SPECIALIST_EMU80_POOL_TEMPLATE", INSTALL/"pool-template"))
     inputs = ("NC.i80","NC_CORE.i80","CLI.i80","RUN.i80","RUN.sym","NC.sym","NC_CORE.sym","CLI.sym","BIOS.sym","RAMFOS.sym","banked/KERNEL.sym")
+    if (build/"BIOS.vectors.bin").is_file():
+        inputs += ("BIOS.vectors.bin",)
     bundle = {"C.bin":seed,"H.bin":base.read_bytes(),"A.img":floppy.read_bytes()}
     for name in [*inputs,*binaries.values()]:
         bundle["build/"+name] = (build/name).read_bytes()
@@ -101,7 +149,8 @@ def trial(args, job, system_files, context, worker):
         record, profile, route = job["record"], job["profile"], job["route"]
         scenario = job["card"]
         keys = {k:scenario[k] for k in ("start_keys","action_keys","exit_keys")} if scenario else None
-        recipe = dict(profile=profile, route=route["id"], payload=record["payload_sha256"],
+        installed = job.get("installed")
+        recipe = dict(profile=profile, route=route["id"], payload=record["payload_sha256"], command=job.get("command"),
                       start=record["load"], entry=record["entry"], keys=keys, context=context)
         version = sha(json.dumps(recipe, sort_keys=True, ensure_ascii=False).encode())
         if result_path.exists() and not args.force:
@@ -109,13 +158,14 @@ def trial(args, job, system_files, context, worker):
             if old["version"] == version and old["outcome"] != "infrastructure_error":
                 return key, "cached"
         packed = build_route(record,route)
-        disk,marker = trial_disk(packed,route["kind"],args.games)
+        disk,marker = trial_disk(packed,route["kind"],args.games,installed=installed)
         attempts = []
         for attempt in range(2):
             evidence = directory / ("attempt-" + uuid.uuid4().hex[:12])
             evidence.mkdir()
             result = dict(id=key, version=version, file=record["file"], aliases=job["aliases"],
-                          profile=profile, container_sha256=route["sha256"], payload_sha256=record["payload_sha256"],
+                          profile=profile, installed=installed, installed_manifest=job.get("installed_manifest"),
+                          container_sha256=route["sha256"], payload_sha256=record["payload_sha256"],
                           source_sha256=record["sha256"], recipe=route["recipe"], game_disk_sha256=sha(disk),
                           started_utc=datetime.now(timezone.utc).isoformat(), evidence=evidence.name, context=context,
                           scenario=job["card"], launch="unconfirmed", playable="unconfirmed", input="unconfirmed",
@@ -135,7 +185,7 @@ def trial(args, job, system_files, context, worker):
                         raise RuntimeError("Сборка MCP изменилась после постановки пробы в очередь")
                     guest = Guest(slot, evidence, args.build, profile, system_files, result)
                     try:
-                        guest.launch(job, packed)
+                        guest.launch(job, packed, command=job.get("command"))
                         play(guest, record, job["card"])
                     except Observation as reason:
                         result["obstacle"] = str(reason)
@@ -166,8 +216,10 @@ def main():
     p.add_argument("--games", type=Path, default=DISK)
     p.add_argument("--floppy", type=Path, default=ROOT/"images/A-Floppy-720k-Programs.img")
     p.add_argument("--pilot", action="store_true")
+    p.add_argument("--installed", action="store_true", help="Запуск путей Games2M с режимом из файла")
+    p.add_argument("--compare-resident", action="store_true", help="Добавить пары STD/MON и MXRF/RF для Games2M")
     p.add_argument("--file", action="append", default=[], help="Точный путь из CSV или его окончание")
-    p.add_argument("--profile", choices=("MON","RF","STD","MX","NATIVE"))
+    p.add_argument("--profile", action="append", choices=("MON","RF","STD","MX","MXOS","MXRF","NATIVE"))
     p.add_argument("--trial", help="Точный ID пары из таблицы")
     p.add_argument("--port", type=int, choices=range(19781,19797))
     p.add_argument("--pool-size", type=int, choices=range(1,17), default=8)
@@ -179,14 +231,20 @@ def main():
     if records["catalog_sha256"] != sha((ROOT/"assets/games/catalog.csv").read_bytes()):
         p.error("После изменения catalog.csv запустите аудит заново")
     cards = json.loads((ROOT/"assets/games/controls.json").read_text("utf-8"))["cards"]
-    queue = jobs(records["files"], cards)
+    if args.compare_resident and not args.installed:
+        p.error("--compare-resident требует --installed")
+    if args.installed:
+        queue = installed_jobs(records["files"], cards, args.games.read_bytes(), args.compare_resident,
+                               manifest=args.games.with_suffix(".txt").name)
+    else:
+        queue = jobs(records["files"], cards)
     selectors = list(PILOT) if args.pilot else args.file
     if selectors:
         queue = [j for j in queue if any(s == n or n.endswith("/"+s) for n in j["aliases"] for s in selectors)]
     if args.trial:
         queue = [j for j in queue if j["id"] == args.trial]
     if args.profile:
-        queue = [j for j in queue if j["profile"] == args.profile]
+        queue = [j for j in queue if j["profile"] in args.profile]
     if not queue:
         p.error("Нет пар с такими условиями")
     files, context = build_context(args)

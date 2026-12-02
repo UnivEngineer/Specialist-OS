@@ -17,37 +17,13 @@ moveCoreCount:
         sub     l
         ld      a, d
         sbc     a, h
-moveForwardDispatch:
         jp c,   MEM_LOCAL_FORWARD
-        add     hl, bc
-        ex      de, hl
-        add     hl, bc
-        push    hl
-        ex      de, hl
-        push    hl
-        ld      a, c
-        rrca
-        jp c,   compact223BackOdd
-        jp      compact223BackCheck
-compact223BackPair:
-        dec     hl
-        dec     de
-        ld      a, (hl)
-        ld      (de), a
-        dec     bc
-compact223BackOdd:
-        dec     hl
-        dec     de
-        ld      a, (hl)
-        ld      (de), a
-        dec     bc
-compact223BackCheck:
-        ld      a, b
-        or      c
-        jp nz,  compact223BackPair
-        pop     hl
-        pop     bc
-        ret
+    IFDEF BIOS_LOCAL_MOVE
+        jp      @biosMoveBack.moveBytesBackward
+    ELSE
+        jp      BANK_MOVE_BACKWARD
+        DS      0FE4Ch-$,0     ; В MAIN здесь заканчивается кадровый шлюз BIOS.
+    ENDIF
 
 compact223Forward:
         ld      a, c
@@ -87,9 +63,9 @@ compact223ForwardEven:
 compact223Partial:
         jp      MEM_FORWARD_BLOCK_END
 
+    IFNDEF BIOS_LOCAL_MOVE
 ; При установке DATA этот участок заменяется локальным циклом.
 ; Полный профиль использует собственную подготовку и место до FE8Ah.
-moveDataForward = compact223Forward
 ;----------------------------------------------------------------------------
 ; MXOS
 ; Заполнить окно читающей половиной CPM32 в текущей исполняемой странице.
@@ -105,5 +81,7 @@ bankTextCopy32:
     ld sp,hl
     xor a
     jp bankCopyRead32
-    DS 2,0                     ; Сохраняем границу заменяемого фрагмента DATA.
-moveDataForwardEnd:
+    ASSERT $ <= 0FE8Ah
+    DS 0FE8Ah-$,0
+moveDataEnd:
+    ENDIF

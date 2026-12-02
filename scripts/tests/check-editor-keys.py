@@ -13,7 +13,7 @@ def key(m,code,ctrl=False,end=0x8c40):
 
 expected=[
     ['editorToggleInsert','editorHelp','editorFind','editorToggleMark','editorCopyMarked','editorMoveMarked','editorFindNext','editorDeleteMarked'],
-    ['editorCycleTab','editorToggleEncoding','editorRequestNew','editorRequestLoad','editorWriteDocument','editorAppendDocument','editorUnusedFunction','editorUnusedFunction'],
+    ['editorCycleTab','editorToggleEncoding','editorRequestNew','editorRequestLoad','editorWriteDocument','editorAppendDocument','editorUnusedFunction','editorToggleWrap'],
 ]
 for bank,actions in enumerate(expected):
     for code,handler in enumerate(actions):
@@ -43,7 +43,11 @@ for mode,shape in [(0xff,0x21),(0,0x28)]:
 assert not any(k.startswith(('editorEsc','keyHandler_Esc','KeyHendler')) for k in S)
 
 for font in ['Rotate','Fast8','Cpm4']:
-    m=fixture(b'ABC\rNEXT',font);m=run(m,'drawStatusBar')
+    m=fixture(b'ABC\rNEXT',font)
+    getch = slice(S['editorGetch'], S['editorWaitKey'])
+    getch_code = m[getch]
+    m=run(m,'drawStatusBar')
+    assert m[getch]==getch_code
     # Status fields start on the VRAM byte containing the nominal column.
     glyph=m[S['v_charStep']]*2
     for start,width in [(4,m[S['editorStatusNumBytes']]),
@@ -51,6 +55,7 @@ for font in ['Rotate','Fast8','Cpm4']:
                         (m[S['editorStatusTabPos']]+4,m[S['editorStatusTabBytes']])]:
         assert start*glyph//8+width<=48
     assert m[S['editorStatusModePos']]+6<m[S['editorStatusLangPos']]
+    assert m[S['editorStatusWrapPos']]+4<=m[S['editorStatusModePos']]
     assert m[S['editorStatusLangPos']]+3==m[S['v_columns']]
     for shift in (0,2):
         m[0xffe1]=shift

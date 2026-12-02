@@ -34,7 +34,7 @@ sysBIOSTable:
     DW setInputHook
     DW blockIO
     DW memcpy_bc_hl
-    DW fileBodyLoad
+    DW 0
     DW glyphCacheService
     DW printStringZ
     DW FONT_ENGINE_SERVICE
@@ -49,4 +49,5 @@ sysBIOSTable:
     DW bankText.printStringLim
     DW biosSetProfile
     DW drawCursor3
+    DW biosPrintLaunchFont
 sysBIOSCount = ($-sysBIOSTable)/2

@@ -12,7 +12,7 @@ def symbols(path):
 
 
 def assemble(source, stem, defines=()):
-    subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', '-Wno-rdlow',
+    subprocess.run([str(ROOT/'tasm/sjasmplus.exe'), '--i8080', f'--inc={ROOT / "bin"}', '-Wno-rdlow',
                     *['-D'+x for x in defines], '--raw='+str(stem)+'.bin',
                     '--sym='+str(stem)+'.sym', '--lst='+str(stem)+'.lst', str(source)],
                    check=True, capture_output=True)

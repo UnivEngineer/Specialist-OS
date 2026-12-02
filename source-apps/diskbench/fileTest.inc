@@ -704,6 +704,10 @@ statFileVerifyHigh:     DD     0
 statRawHighPostVerify:  DD     0
 statFileHigh:           BLOCK  28,0
 statFileHighVerify = statFileHigh+24
+; Метаданные нужны до печати сводки. Затем эту память занимают результаты.
+benchDriveInfo  = statAll
+benchDriverInfo = benchDriveInfo+DISK_INFO
+    ASSERT benchDriverInfo+64 <= $
 tmpDescriptor:    DB "DISKBEN TMP",0
                   BLOCK  6,0
                   DW     0

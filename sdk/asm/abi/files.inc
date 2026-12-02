@@ -7,6 +7,7 @@
     INCLUDE "calls.inc"
     INCLUDE "dos-errors.inc"
     INCLUDE "../formats/directory.inc"
+    INCLUDE "../formats/image.inc"
 
 MAX_PATH = 128  ; Путь в байтах, включая завершающий 0.
 
@@ -84,6 +85,16 @@ FH_ALLOC_SEED = 60  ; 2 байта: LFSR для SCATTER, OPEN задаёт ACE1h
 FH_VALID      = 62  ; 1 байт: курсор согласован с позицией, если не 0.
 FH_OPERATION  = 63  ; 1 байт: C-переходник передаёт отсюда FILE_OP_* в A.
 FILE_HANDLE   = 64  ; Полный размер объекта, включая запись каталога.
+
+; FILE_EXEC_OPEN: HL=строка пути с аргументами, DE=32 прочитанных байта
+; заголовка, затем firstCluster (слово), size (4 байта) и диск из FILE_HANDLE.
+; Префикс и метаданные относятся к одному открытому файлу по указанному пути.
+    STRUCT FILE_EXEC_PREFIX
+header          BLOCK IMAGE_HEADER_SIZE
+firstCluster    DW    0
+fileSize        DD    0
+drive           DB    0
+    ENDS
 
 ;-----------------------------------------------------------------------
 ; Запрос копирования FILE_COPY_REQUEST: MXOS_DOS_FILE_COPY, 86 байт
@@ -181,20 +192,6 @@ request         FILE_COPY_REQUEST   ; BEGIN input; returned only for CONFIRM.
 
 ; Целый файл по пути: descriptor — рабочее место вызывающей программы.
 ; Буфер данных и путь не перекрывают запрос; слова little-endian.
-; Форматонезависимая загрузка тела: MXOS_BIOS_FILE_BODY, HL=FILE_BODY_IO.
-; Дескриптор уже найден на выбранном диске; header/tail — число байтов.
-; trailer=0 пропускает хвост; иначе он читается в указанный NEAR-буфер.
-; actual — число прочитанных байтов тела. Структура/буферы принадлежат main.
-    STRUCT FILE_BODY_IO
-descriptor DS FILE_DESCR_SIZE,0
-buffer     DW 0
-header     DB 0
-tail       DB 0
-trailer    DW 0
-actual     DW 0
-parent     DW 0                ; Явный кластер родителя, 0=корень.
-    ENDS
-
     STRUCT FILE_PATH_IO
 path        DW 0
 buffer      DW 0

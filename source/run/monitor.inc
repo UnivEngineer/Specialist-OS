@@ -5,16 +5,17 @@
 monitorOpen:
     ld a,(appArgs)
     or a
-    jp nz,argumentError
-    ld hl,descriptor
-    MXOS_CALL_REGS MXOS_DOS_FILE_LOAD_INFO
-    jp c,notFound
-    ld hl,(descriptor+FILE_DESCRIPTOR.size+2)
+    jp nz,usage
+    ld hl,(runHandle+FILE_DESCRIPTOR.size+2)
     ld a,h
     or l
     jp nz,badImage
-    ld hl,(descriptor+FILE_DESCRIPTOR.size)
+    ld hl,(runHandle+FILE_DESCRIPTOR.size)
     ld (monitorSize),hl
+    call adapterProfile
+    or a
+    jp nz,adapterShell
+    ld hl,(monitorSize)
     ld de,01000h
     call mon2_cmp_hl_de
     ld a,0
@@ -29,12 +30,19 @@ monitorOpen:
     ld a,2
 monitorProfile:
     ld (monitorKind),a
+    cp 2
+    ld hl,launchMon
+    jp nz,.announce
+    ld hl,launchRf
+.announce:
+    call mon2_printStringOld
+    ld hl,foreignFontText
+    call mon2_printStringOld
     ; The staging buffer is video RAM. Hide both its writes and the old NC
     ; screen; error restores COLOR_BIOS before printing a diagnostic.
     xor a
     ld (IO_COLOR),a
     call mon2_clearScreenOld
-    ld hl,appName
     call readCoreToScreen
     jp c,notFound
     ; Reject unrelated files of the same length before modifying the kernel.
@@ -143,5 +151,5 @@ monitorMove:
     jp nz,monitorMove
     ret
 monitorBootEnd:
-    ASSERT $ <= RAMFOS_ARGS
+    ASSERT $ <= RAMFOS_BRIDGE+0100h
     ENT

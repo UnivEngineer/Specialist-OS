@@ -19,31 +19,29 @@ PHASE_ENGINES = ('8x8/Rotate', '8x8/Fast', '8x8/Packed')
 
 def rows_in_section(text, heading):
     section = text.split(f'\n## {heading}\n', 1)[1].split('\n## ', 1)[0]
+    started = False
     for line in section.splitlines():
         if line.startswith('| `'):
+            started = True
             yield [cell.strip().strip('`') for cell in line.split('|')[1:-1]]
+        elif started:
+            break
 
 
 def main_time(cell):
-    time = cell.split(' / ', 1)[0]
-    if not re.fullmatch(r'\d+,\d{3}', time):
+    if not re.fullmatch(r'\d+,\d{3}', cell):
         raise ValueError(f'Некорректное время FontBen: {cell}')
-    return time
+    return cell
 
 
 def main():
     results = RESULTS.read_text(encoding='utf-8')
-    ordinary = {r[0]: tuple(map(main_time, (r[7], r[9])))
-                for r in rows_in_section(results, 'Общая таблица')
-                if r[1:3] == ['Резидентный', 'Нет']}
-    koi7 = {r[0]: tuple(map(main_time, (r[5], r[7])))
-            for r in rows_in_section(results, 'Фиксированные KOI-7R, ноябрьская матрица')
-            if r[1] == 'нет'}
-    by_phase = {(r[0], r[3]): main_time(r[8])
-                for r in rows_in_section(results, '8×8 при явном позиционировании')
-                if r[1:3] == ['bios', 'Нет']}
-    phases = {engine: [by_phase[engine, str(x)] for x in (0, 2, 4, 6)]
-              for engine in PHASE_ENGINES}
+    ordinary = {name: tuple(map(main_time, (string_z, raw_lim)))
+                for name, string_z, raw_lim in rows_in_section(results, 'Время на корпус в MAIN')}
+    koi7 = {name: tuple(map(main_time, (string_z, raw_lim)))
+            for name, _, _, string_z, _, raw_lim in rows_in_section(results, 'Движки с ядром KOI-7R')}
+    phases = {name: tuple(map(main_time, times))
+              for name, *times in rows_in_section(results, '8×8 при явном позиционировании')}
     # Обновляем значения на месте, сохраняя порядок таблиц и редакторский текст.
     text = HELP.read_bytes().decode('koi8-r')
     heading = re.search(r'(?<=[\r\n])Замеры FontBen[^\r\n]*', text)
