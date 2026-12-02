@@ -6183,8 +6183,8 @@
 <Id>0</Id>
 <Name>SCART RGB adapter</Name>
 <Type>Normal</Type>
-<XPos>3923.6901</XPos>
-<YPos>3708.305</YPos>
+<XPos>3923.6903</XPos>
+<YPos>3708.3045</YPos>
 <Scale>2.3579</Scale>
 <SheetWidth>11692.9134</SheetWidth>
 <SheetHeight>8267.7165</SheetHeight>
@@ -6220,6 +6220,28 @@
 <ValueGlobal Show="Hide" Align="Auto"/>
 <ManufacturerGlobal Show="Hide" Align="Auto"/>
 <DatasheetGlobal Show="Hide" Align="Auto"/>
+<AddFieldsGlobal>
+<AddField Show="Hide" Align="Auto">
+<Name>web</Name>
+<Value>web</Value>
+</AddField>
+<AddField Show="Hide" Align="Auto">
+<Name>author</Name>
+<Value>author</Value>
+</AddField>
+<AddField Show="Hide" Align="Auto">
+<Name>mail</Name>
+<Value>mail</Value>
+</AddField>
+<AddField Show="Hide" Align="Auto">
+<Name>Part Number (Digi-Key)</Name>
+<Value>partnumber(digi-key)</Value>
+</AddField>
+<AddField Show="Hide" Align="Auto">
+<Name>Unique Name</Name>
+<Value>uniquename</Value>
+</AddField>
+</AddFieldsGlobal>
 </Markings>
 <Grid>
 <Visible>Y</Visible>
@@ -6358,7 +6380,7 @@
 <Path></Path>
 <Var></Var>
 </LibPath>
-<RefDesMarking Show="Show" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="167.0092" Y="-8.2181" Angle="0"/>
+<RefDesMarking Show="Show" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="167.0092" Y="-8.2178" Angle="0"/>
 <NameMarking Show="Hide" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-900" Y="0" Angle="4.7124"/>
 <ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Bottom" X="167.0092" Y="-104.1089" Angle="0"/>
 <ManufacturerMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6398,7 +6420,7 @@
 <Path></Path>
 <Var></Var>
 </LibPath>
-<RefDesMarking Show="Show" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-101.2993" Y="50" Angle="0"/>
+<RefDesMarking Show="Show" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-101.2992" Y="50" Angle="0"/>
 <NameMarking Show="Hide" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="0" Y="-900" Angle="0"/>
 <ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Bottom" X="83.5735" Y="50" Angle="0"/>
 <ManufacturerMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6524,9 +6546,9 @@
 <Path></Path>
 <Var></Var>
 </LibPath>
-<RefDesMarking Show="Show" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-117.8525" Y="-153.2181" Angle="0"/>
+<RefDesMarking Show="Show" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-117.853" Y="-153.2178" Angle="0"/>
 <NameMarking Show="Hide" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="0" Y="900" Angle="3.1416"/>
-<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Bottom" X="79.4862" Y="-153.2181" Angle="0"/>
+<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Bottom" X="79.4856" Y="-153.2178" Angle="0"/>
 <ManufacturerMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <DatasheetMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <Pins>
@@ -6544,9 +6566,9 @@
 <Path></Path>
 <Var></Var>
 </LibPath>
-<RefDesMarking Show="Show" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-117.8525" Y="45" Angle="0"/>
+<RefDesMarking Show="Show" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-117.853" Y="45" Angle="0"/>
 <NameMarking Show="Hide" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="0" Y="900" Angle="3.1416"/>
-<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Bottom" X="79.4862" Y="45" Angle="0"/>
+<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Bottom" X="79.4856" Y="45" Angle="0"/>
 <ManufacturerMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <DatasheetMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <Pins>
@@ -6554,7 +6576,7 @@
 <Pin NetId="12"/>
 </Pins>
 </Part>
-<Part Id="12" UpdateId="110" ComponentStyle="CompType14" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="600" Y="2850" Angle="3.1416" HorzFlip="Y" VertFlip="Y" ShowNumbers="Show" MarkingFontSize="6">
+<Part Id="11" UpdateId="110" ComponentStyle="CompType14" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="600" Y="2850" Angle="3.1416" HorzFlip="Y" VertFlip="Y" ShowNumbers="Show" MarkingFontSize="6">
 <RefDes>XP2</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -6612,11 +6634,11 @@
 <Net Id="0" NetClass="0" HiddenId="17" Global="Y">
 <Name>+12V</Name>
 <Pins>
-<Item Part="12" Pin="3"/>
+<Item Part="11" Pin="3"/>
 <Item Part="10" Pin="0"/>
 </Pins>
 <Wires>
-<Wire Id="0" Sheet="-1" Connected1="Pin" Bus1="0" Object1="12" SubObject1="3" Connected2="Pin" Bus2="0" Object2="10" SubObject2="0" HiddenPower="N" CanUnhide="N">
+<Wire Id="0" Sheet="-1" Connected1="Pin" Bus1="0" Object1="11" SubObject1="3" Connected2="Pin" Bus2="0" Object2="10" SubObject2="0" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="1"/>
 <Point X="0" Y="0" Dir="0"/>
@@ -6727,8 +6749,8 @@
 <Net Id="5" NetClass="0" HiddenId="0" UniteByName="Y" Global="Y">
 <Name>GND</Name>
 <Pins>
-<Item Part="12" Pin="1"/>
-<Item Part="12" Pin="0"/>
+<Item Part="11" Pin="1"/>
+<Item Part="11" Pin="0"/>
 <Item Part="7" Pin="0"/>
 <Item Part="7" Pin="1"/>
 <Item Part="6" Pin="1"/>
@@ -6747,85 +6769,85 @@
 <Wire Id="0" Sheet="-1" Connected1="Pin" Bus1="0" Object1="0" SubObject1="7" Connected2="Pin" Bus2="0" Object2="3" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="1" Sheet="-1" Connected1="Pin" Bus1="0" Object1="0" SubObject1="5" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="2" Sheet="-1" Connected1="Pin" Bus1="0" Object1="0" SubObject1="20" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="3" Sheet="-1" Connected1="Pin" Bus1="0" Object1="0" SubObject1="15" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="4" Sheet="-1" Connected1="Pin" Bus1="0" Object1="0" SubObject1="13" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="5" Sheet="-1" Connected1="Pin" Bus1="0" Object1="0" SubObject1="16" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="6" Sheet="-1" Connected1="Pin" Bus1="0" Object1="0" SubObject1="8" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="7" Sheet="-1" Connected1="Pin" Bus1="0" Object1="0" SubObject1="6" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="8" Sheet="-1" Connected1="Pin" Bus1="0" Object1="5" SubObject1="1" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="9" Sheet="-1" Connected1="Pin" Bus1="0" Object1="6" SubObject1="1" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="10" Sheet="-1" Connected1="Pin" Bus1="0" Object1="7" SubObject1="1" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="11" Sheet="-1" Connected1="Pin" Bus1="0" Object1="7" SubObject1="0" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
-<Wire Id="12" Sheet="-1" Connected1="Pin" Bus1="0" Object1="12" SubObject1="0" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
+<Wire Id="12" Sheet="-1" Connected1="Pin" Bus1="0" Object1="11" SubObject1="0" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
-<Wire Id="13" Sheet="-1" Connected1="Pin" Bus1="0" Object1="12" SubObject1="1" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
+<Wire Id="13" Sheet="-1" Connected1="Pin" Bus1="0" Object1="11" SubObject1="1" Connected2="Wire" Bus2="5" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 </Wires>
@@ -6948,16 +6970,16 @@
 <DifferentialPairs/>
 <Buses/>
 <Shapes>
-<Shape Id="0" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="16" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
+<Shape Id="0" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="16" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2" Selected="Y">
 <Points>
 <Point X="600" Y="5900"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
-<TextLine>Specialist-MMX SCART RGB adapter</TextLine>
+<TextLine>Specialist-MMX SCART RGB adapter / rev0</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="1" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="8" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2" Selected="Y">
+<Shape Id="1" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="8" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
 <Point X="350" Y="5350"/>
 </Points>
