@@ -63,6 +63,7 @@ ncFileopsBegin:
     ld a,FILEOPS_BEGIN
     call ncFileopsCall
     ret c
+    call ncRateReset
 ncFileopsLoop:
     call ncProgressInput
     call ncFileopsCall
@@ -78,8 +79,24 @@ ncFileopsConfirm:
     ld hl,vars.fileJob.request.destination
     call ncOverwriteBody
     ld (vars.fileJob.answer),a
+    IF !NC_BANKED
+    ; Щелчок блокирующего ввода BIOS перенастраивает ВИ53. После ответа
+    ; восстановить тот же режим часов через службу владельца таймера.
+    ld a,(ncProgressTimer)
+    or a
+    jp z,ncFileopsAnswerReady
+    ld a,TIMER_RELEASE
+    MXOS_CALL_REGS MXOS_DOS_TIMER
+    ld a,TIMER_CLOCK
+    MXOS_CALL_REGS MXOS_DOS_TIMER
+    sbc a,a
+    inc a
+    ld (ncProgressTimer),a
+ncFileopsAnswerReady:
+    ENDIF
     xor a
     ld (ncProgressVisible),a
+    call ncRateReset
     call ncProgressPaint
     ld a,FILEOPS_ANSWER
     call ncFileopsCall
@@ -226,6 +243,14 @@ ncProgressAbortKey:
     ret
 ; Paint at most four times a second; phase changes are immediate once visible.
 ncProgressUpdate:
+    ; Подсчёт дерева и пропуски не должны попадать в скорость записи.
+    ld a,(vars.fileJob.phase)
+    cp FILEOPS_PHASE_PREPARE
+    call z,ncRateReset
+    ld a,(vars.fileJob.skipSerial)
+    ld hl,ncRateSkip
+    cp (hl)
+    call nz,ncRateReset
     ld a,(ncProgressVisible)
     or a
     jp z,ncProgressThrottle
@@ -274,6 +299,7 @@ ncProgressContent:
     call ncProgressModal
     call uiModalClear
 ncProgressFocusDone:
+    call ncRateLayout
     ld a,0FFh
     ld (ncProgressPercent),a
     ld (ncProgressLastPath),a
@@ -404,8 +430,9 @@ ncProgressActivityReady:
     call uiFillRectPixels
     jp ncProgressPathLine
 ncProgressPathLine:
-    ld hl,240
-    call ncProgressFieldWidth
+    call ncRateDraw
+    ld a,(ncProgressPathChars)
+    ld b,a
     ld hl,ncProgressPath
     call compactPath
     push hl
@@ -432,10 +459,11 @@ ncProgressPathCompare:
     ld h,36
     ld l,e
     call mx_setCursorPos
-    ld hl,240
-    call ncProgressFieldWidth
+    ld a,(ncProgressPathChars)
+    ld b,a
     pop hl
     jp ncPrintField
+    INCLUDE "copyRate.inc"
 ncProgressFieldWidth:
     ld a,(ncFontWidth)
     ld e,a

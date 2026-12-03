@@ -37,3 +37,17 @@ cpmBlockName:     DB "CPM blk256",0
 r4UniversalName:  DB "R4  univ  ",0
 cpmUniversalName: DB "CPM univ  ",0
 engineBankText:   DB " RAMD --> RAMD ",0
+
+sysMainName:       DB "memcpy     MAIN          ",0
+sysDosName:        DB "memcpy     DOS           ",0
+sysExecName:       DB "memcpy     EXEC          ",0
+sysDataName:       DB "memcpy     DATA          ",0
+sysCpmRomName:     DB "CPM32      ROM  -> RAMD  ",0
+sysCpmWriteName:   DB "CPM32      MAIN -> RAMD  ",0
+sysCpmReadName:    DB "CPM32      RAMD -> MAIN  ",0
+sysCpmBankName:    DB "CPM32      RAMD -> RAMD  ",0
+sysFarWriteName:   DB "memcpyFar  MAIN -> RAMD  ",0
+sysFarReadName:    DB "memcpyFar  RAMD -> MAIN  ",0
+sysFarBankName:    DB "memcpyFar  RAMD -> RAMD  ",0
+systemSkipText:    DB "     skipped",10,0
+systemVersionText: DB "System tests skipped: MEM revision mismatch.",10,0

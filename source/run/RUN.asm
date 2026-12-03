@@ -324,7 +324,7 @@ nativeForward:
     jp c,badImage
     ld a,(residentProfile)
     MXOS_CALL_REGS MXOS_BIOS_PROFILE
-    jp c,badImage
+    jp c,profileError
     ld a,(residentProfile)
     dec a
     ld hl,runHandle
@@ -1225,9 +1225,22 @@ notFound:
 badImage:
     ld hl,txtBad
     jp error
+profileError:
+    ld hl,txtProfile
+    jp reportError
 upperRamfos:
     ld hl,txtUpperRamfos
+;----------------------------------------------------------------------------
+; MXOS. Закрыть ресурсы RUN и показать причину отказа до возврата в оболочку.
+; вход: HL = сообщение ASCIIZ, управление и аппаратура ещё в MAIN/MX.
+; reportError дополнительно принимает A = код для печати в hex, 0 без кода.
+; выход: CF=1 после нового нажатия Enter. Восстановлены диск и кодировка
+; вызывающего, регистры рабочие. Матрица MX доступна и при выбранном CtrlMon2.
+;----------------------------------------------------------------------------
 error:
+    xor a
+reportError:
+    push af
     push hl
     ld a,(adapterGameOpen)
     or a
@@ -1260,6 +1273,21 @@ errorCacheReady:
     ld a,COLOR_BIOS
     ld (IO_COLOR),a
     call mon2_printStringOld
+    pop af
+    or a
+    jp z,.prompt
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_HEX_BYTE
+.prompt:
+    ld hl,txtEnter
+    call mon2_printStringOld
+.release:
+    call ioMxKeyScan
+    inc a
+    jp nz,.release
+.enter:
+    call ioMxKeyScan
+    cp 0Dh
+    jp nz,.enter
     ld a,(callerKoi)
     call FONT_ENGINE_ENCODING
     scf
@@ -1495,6 +1523,8 @@ foreignFontText: DB "FONT/KOI: supplied by core",10,0
 txtUsage:       DB     0Ah,"RUN 3: FILE [-MXOS|-MXRF|-STD|-MON[:FILE]|-RF|-MXBOOT] [-KOI7] [-EXCLUSIVE]",0
 txtNotFound:    DB     0Ah,"FILE NOT FOUND",0
 txtBad:         DB     0Ah,"BAD IMAGE OR ADDRESS RANGE",0
+txtProfile:     DB     0Ah,"BIOS profile error ",0
+txtEnter:       DB     0Ah,"Press Enter",0
 txtUpperRamfos: DB     0Ah,"UPPER RAMFOS: USE -RF",0
     MODULE runMath
     DEFINE MATH_SUB

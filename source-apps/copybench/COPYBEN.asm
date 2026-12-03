@@ -81,6 +81,7 @@ entry:
     ld de,oldBankTail
     ld bc,192
     call bankRead
+    call selectROMReader
     call readROM
     ; Устанавливаем одинаковый хвост в основной и целевой памяти.
     call byteMode
@@ -183,14 +184,28 @@ restore:
     ld de,BACKUP
     ld bc,LENGTH
     call bankWrite
+    call restorePrimaryTails
+    ld a,(timerError)
+    or a
+    jp nz,restoreWindow
+    call systemTests
+    ld a,(bios_upper.ramPageCount)
+    cp 2
+    jp c,restorePrimary
+    sub 2
+    ld (targetPage),a
+    call byteMode
     ld hl,0FF00h
-    ld de,oldBankTail
+    ld de,otherTail
     ld bc,192
     call bankWrite
-    ld hl,oldMainTail
-    ld de,0FF00h
-    ld bc,192
-    call localCopy
+restorePrimary:
+    ld a,(bios_upper.ramPageCount)
+    dec a
+    ld (targetPage),a
+    call byteMode
+    call restorePrimaryTails
+restoreWindow:
     ld hl,oldWindow
     ld de,0FFC0h
     ld bc,32
@@ -224,6 +239,21 @@ noMemory:
     ld hl,noMemoryText
     call puts
     ret
+;----------------------------------------------------------------------------
+; Восстановить хвосты последней страницы и MAIN перед системными вызовами.
+; вход: targetPage = последняя физическая страница, установлен byteMode,
+;   oldBankTail и oldMainTail содержат исходные 192 байта каждой страницы.
+; выход: FF00h–FFBFh восстановлены в обеих страницах, AF/BC/DE/HL изменены.
+;----------------------------------------------------------------------------
+restorePrimaryTails:
+    ld hl,0FF00h
+    ld de,oldBankTail
+    ld bc,192
+    call bankWrite
+    ld hl,oldMainTail
+    ld de,0FF00h
+    ld bc,192
+    jp localCopy
 result:
     or a
     ld hl,okText
@@ -330,6 +360,7 @@ verifyBad:
     INCLUDE "banktests.inc"
     INCLUDE "copyengines.inc"
     INCLUDE "enginetests.inc"
+    INCLUDE "systemtests.inc"
 inputBuffer: DS 11,0
 ; Локальные настройки общей измерительной библиотеки приложений.
     INCLUDE "../../sdk/asm/lib/timing-pit.inc"

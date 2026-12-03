@@ -149,13 +149,7 @@ arenaFree:
     ld a,(arenaPhase)
     cp 2
     jp nc,arenaAvailable
-    ld hl,(batWindowEnd)
-    ld a,h
-    or l
-    jp z,arenaRestore
-    ex de,hl
-    ld hl,(BAT_HANDLE+FH_BUFFER)
-    call arenaOverlap
+    call arenaBatOverlap
     call nz,batDetach
 arenaRestore:
     call imageRestoreContext
@@ -220,6 +214,19 @@ arenaCached:
     ld (hl),0
     or a
     ret
+;----------------------------------------------------------------------------
+; MXOS. Проверить окно чтения BAT перед размещением в арене DOS.
+; вход: arenaStart/arenaEnd = полуоткрытый интервал кандидата.
+; выход: NZ при пересечении, arenaObstacle = начало окна. Z при свободном
+; интервале или отсутствии окна. BC сохранён, AF/DE/HL рабочие.
+;----------------------------------------------------------------------------
+arenaBatOverlap:
+    ld hl,(batWindowEnd)
+    ld a,h
+    or l
+    ret z
+    ex de,hl
+    ld hl,(BAT_HANDLE+FH_BUFFER)
 ; HL=otherStart, DE=otherEnd. NZ=overlap, Z=disjoint, BC preserved.
 arenaOverlap:
     push hl

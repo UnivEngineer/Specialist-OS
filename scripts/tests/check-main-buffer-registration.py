@@ -20,7 +20,8 @@ def seed():
  m[S['appOwner']]=S['APP_OWNER_BASE'];m[S['memoryMainOwner']]=S['APP_OWNER_BASE']
  for key,value in [('memorySystemEnd',0x8c00),('memoryMainStart',0x1000),('memoryMainEnd',0x8c00),('appImage',S['MEM_ALLOC_TABLE'])]:m[S[key]:S[key]+2]=W(value)
  m[S['MEM_ALLOC_TABLE']:S['MEM_ALLOC_TABLE']+6]=b'\0'+W(0)+W(0x1000)+bytes([S['APP_OWNER_BASE']])
- assert S['dosWorkEnd'] <= 0x8801 and 0x8a04 <= S['DOS_BANK_CMD_ADDR']
+ assert S['kernelEnd'] <= 0x8801 and 0x8a04 <= S['DOS_BANK_CMD_ADDR']
+ assert S['dosWorkEnd'] <= 0x8801 or 0x8a04 <= S['dosWorkStart']
  m[0x8801:0x8a04]=bytes([0xa5])*0x203
  return m
 m=seed();table=S['MEM_ALLOC_TABLE']

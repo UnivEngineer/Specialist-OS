@@ -397,15 +397,9 @@ mfInstall:
     inc hl
     inc hl
     ld de,mfHost
-    ld b,mfHostEnd-mfHost
-.check:
-    ld a,(de)
-    cp (hl)
+    ld c,mfHostEnd-mfHost
+    call strcmp
     jp nz,.mismatch
-    inc hl
-    inc de
-    dec b
-    jp nz,.check
     call imageRestoreContext
     pop hl
     pop de

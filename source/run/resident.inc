@@ -103,7 +103,7 @@ residentRange:
     jp cacheRangeReady
 .profileFailed:
     pop hl
-    jp badImage
+    jp profileError
 
 ; Установить короткое продолжение, которое выполняется после закрытия файла.
 installResident:

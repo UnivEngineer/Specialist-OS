@@ -97,7 +97,7 @@ ovRangeReady:
     ld (hl),d
     ld e,OV_BYTES
     call ovByte
-    ld b,a
+    ld c,a
     ld e,OV_HOST
     call ovWord
     push hl
@@ -108,14 +108,8 @@ ovRangeReady:
     inc hl
     ex de,hl
     pop hl
-ovCheckHost:
-    ld a,(de)
-    cp (hl)
+    call strcmp
     jp nz,ovBadImage
-    inc hl
-    inc de
-    dec b
-    jp nz,ovCheckHost
     ld hl,(ovRecord)
     ld de,OV_READY
     add hl,de

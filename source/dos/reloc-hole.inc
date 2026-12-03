@@ -9,8 +9,24 @@ relocDosHole:
     ld d,0
     xor a
     jp rhStart
-; Временный буфер для чтения FNT: только свободная арена, без вытеснения.
+;----------------------------------------------------------------------------
+; MXOS. Найти временное место в DOS для загрузчика шрифта и его буферов.
+; вход: BC = полный размер в байтах, ненулевой.
+; выход: CF=0, HL = начало свободного интервала, либо CF=1/A=MEM_ERROR_NOMEM.
+; При нехватке места сбрасывает кэш неактивных FILEOPS/ENUM и повторяет поиск.
+; DLL, драйверы, активные операции и окно BAT сохраняются. AF/BC/DE рабочие.
+;----------------------------------------------------------------------------
 rfScratchHole:
+    push bc
+    call .find
+    pop bc
+    ret nc
+    ; Active выставляют только после успешной загрузки, оба флага равны 0 или 1.
+    ld a,(fileopsActive)
+    ld (fileopsReady),a
+    ld a,(enumActive)
+    ld (enumReady),a
+.find:
     ld hl,0
     ld d,0FFh
     xor a
@@ -67,14 +83,7 @@ rhTryDos:
     call arenaProbe
     jp c,rhBlocked
     push hl
-    ld hl,(batWindowEnd)
-    ld a,h
-    or l
-    jp z,rhNoBat
-    ex de,hl
-    ld hl,(BAT_HANDLE+FH_BUFFER)
-    call arenaOverlap
-rhNoBat:
+    call arenaBatOverlap
     pop hl
     ret z
     jp rhBlocked

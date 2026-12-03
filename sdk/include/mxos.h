@@ -43,7 +43,7 @@ typedef struct {
     mxos_u8 mode,state,answer,error;
     mxos_u32 bytes;
     mxos_u16 files;
-    mxos_u8 flags,phase,known,reserved;
+    mxos_u8 flags,phase,known,skipSerial;
     mxos_u32 total;
     mxos_u16 required,path,totalFiles;
     MXOS_COPY_REQUEST request; /* BEGIN input; returned for CONFIRM only. */

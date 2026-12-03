@@ -41,6 +41,7 @@ foClear:
     jp nz,foClear
     xor a
     ld (foJob.known),a
+    ld (foJob.skipSerial),a
     ld (fpSkip),a
     ld (fpOpen),a
     ld (foPathText),a
@@ -262,11 +263,14 @@ foProgress:
     inc hl
     ld (foJob.bytes+2),hl
     ret
-; A skipped file completes its source payload without transferring bytes.
+; Пропущенный файл прибавляется к общему прогрессу. По skipSerial клиент
+; отличает изменение логической позиции от записи данных.
 foFileSkipped:
     ld a,(foAsync)
     or a
     ret z
+    ld hl,foJob.skipSerial
+    inc (hl)
     ld e,FILE_COPY_REQUEST.source+FILE_DESCRIPTOR.size
     call fc_Address
     ex de,hl

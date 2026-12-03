@@ -354,7 +354,7 @@ GET/PUT8/16 используют постоянный обработчик COMMA
 
 ## Пошаговые файловые операции
 
-`MXOS_DOS_FILEOPS` (022Bh): A=BEGIN/STEP/ANSWER/CANCEL/CLOSE/SKIP_PREPARE, HL=112-байтный FILEOPS_JOB в банке клиента. Код FILEOPS.DLL загружается DOS лениво, закрепляется на время одного задания и остаётся кэшированным после CLOSE. Буфер обмена DOS занимает 2304 байта. Ошибки API возвращаются в CF/A, результат работы — в полях state/error; Обычный ответ обновляет 26-байтный заголовок состояния; request с текущими дескрипторами возвращается при CONFIRM. phase/known/total/required описывают подготовку, path — отдельный 128-байтный NEAR-буфер пути в банке клиента, указанный до BEGIN. NEAR-поля не становятся указателями на DOS. Подробный контракт — [FILEOPS](../fileops/README.md). C SDK: `mxos_fileops(operation, &job)`.
+`MXOS_DOS_FILEOPS` (022Bh): A=BEGIN/STEP/ANSWER/CANCEL/CLOSE/SKIP_PREPARE, HL=112-байтный FILEOPS_JOB в банке клиента. Код FILEOPS.DLL загружается DOS лениво, закрепляется на время одного задания и остаётся кэшированным после CLOSE. Буфер обмена DOS занимает 1024 байта. Ошибки API возвращаются в CF/A, результат работы — в полях state/error; Обычный ответ обновляет 26-байтный заголовок состояния; request с текущими дескрипторами возвращается при CONFIRM. phase/known/total/required описывают подготовку, path — отдельный 128-байтный NEAR-буфер пути в банке клиента, указанный до BEGIN. NEAR-поля не становятся указателями на DOS. Подробный контракт — [FILEOPS](../fileops/README.md). C SDK: `mxos_fileops(operation, &job)`.
 
 ## Кэш файловых исполнителей
 

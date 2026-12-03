@@ -112,6 +112,7 @@ print('Removed BIOS development entries absent from ASM and C')
 
 assert s['FILEOPS_JOB']==112
 assert s['FILEOPS_JOB.request']==26 and s['FILEOPS_JOB.phase']==13
+assert s['FILEOPS_JOB.skipSerial']==15
 assert s['FILEOPS_JOB.total']==16 and s['FILEOPS_JOB.path']==22
 for name,value in dict(BEGIN=0,STEP=1,ANSWER=2,CANCEL=3,CLOSE=4,SKIP_PREPARE=5,NO_PREPARE=1,PHASE_COPY=0,PHASE_PREPARE=1,PHASE_DELETE=2,DELETE=2,COPY=0,MOVE=1,RUNNING=0,CONFIRM=1,DONE=2,FAILED=3).items():
  assert f'#define MXOS_FILEOPS_{name} {value}' in header

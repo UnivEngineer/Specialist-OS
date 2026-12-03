@@ -153,6 +153,7 @@ def main():
         'biosUiCopyRect': 'uiCopyRect',
         'biosBindFont': 'fontBind',
         'biosCtrlBase': 'ctrlArenaBase',
+        'ioMxKeyScan': 'ioKeyScan2',
         'biosRunWorkspace': 'runWorkspace',
         'biosFontCtrlKind': 'fontControlKind',
         'biosProfileEncoding': 'biosProfileEncodingByte',

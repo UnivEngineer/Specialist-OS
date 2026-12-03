@@ -176,12 +176,12 @@ mode            DB 0                ; COPY/MOVE/DELETE, consumed only by BEGIN.
 state           DB 0                ; RUNNING/CONFIRM/DONE/FAILED.
 answer          DB 0                ; No/Yes/YesAll/NoAll, 0..3.
 error           DB 0                ; DOS_ERR_* for FAILED.
-bytes           DD 0                ; Bytes successfully written, including earlier files.
+bytes           DD 0                ; Обработанные байты, включая пропущенные файлы.
 files           DW 0                ; Files completed (not directories).
 flags           DB 0                ; BEGIN: FILEOPS_NO_PREPARE skips the preflight.
 phase           DB 0                ; COPY/PREPARE/DELETE, separate from completion state.
 known           DB 0                ; 1: total is complete; 0: never show percent/bar.
-reserved        DB 0
+skipSerial      DB 0                ; Число пропусков по модулю 256, включая No to all.
 total           DD 0                ; Logical source bytes, accumulated during preparation.
 required        DW 0                ; Conservative additional destination clusters.
 path            DW 0                ; Optional MAX_PATH buffer in the caller's bank.

@@ -1,4 +1,4 @@
-"""Проверить передачу управления и штатный возврат из четырёх сред RUN через NC."""
+"""Проверить запуск через RUN из NC после F5 и возврат из резидентных и сменных сред."""
 import json
 from pathlib import Path
 import struct
@@ -26,6 +26,25 @@ def trial(machine, files, disk, kind, option, profile, core):
     slot = machine.start(disk=disk, system=SYSTEM, floppy=ROOT / "images/A-Floppy-720k-Programs.img")
     guest = Guest(slot, folder, ROOT / "bin", "NATIVE", files, observation)
     assert guest.shell(reset=True), name
+    if not core:
+        # F5 с правой панели частного H: на C: прогревает FILEOPS, как в NC пользователя.
+        right = guest.read(guest.nc["state.activePanel"], 1)[0]
+        guest.points()
+        guest.advance(500)
+        if not right:
+            guest.tap("tab")
+        guest.tap("home")
+        guest.tap("f5")
+        guest.advance(500)
+        guest.tap("enter")
+        guest.advance(5000)
+        assert guest.shell(), name
+        copied, _ = read_tree((slot.media_dir / "system-flash.bin").read_bytes())
+        source, _ = read_tree(disk.read_bytes())
+        added = [path for path in copied if path.upper() not in files]
+        assert len(added) == 1, (name, added)
+        path, = added
+        assert copied[path] == source[path], path
     command = "C:/DOS/RUN.COM H:/PROBE." + kind
     if option:
         command += " " + option
@@ -50,7 +69,7 @@ def trial(machine, files, disk, kind, option, profile, core):
         raw = files["DOS/" + core]
         assert guest.read(0xc800, 0x36) == raw[0x800:0x836], command
     else:
-        assert guest.read(guest.bios["biosProfile"], 1)[0] == profile, command
+        assert guest.read(guest.bios["biosProfile"], 1)[0] == guest.bios[profile], command
     guest.points()
     observation.update(command=command, entry=ENTRY, sp=regs["sp"], args=args.hex(), core=core, profile=profile)
     guest.call("debug_step", mode="into")
@@ -79,7 +98,8 @@ def main():
             for index in range(entries):
                 seed[root+32*index] = 0xe5
             empty.write_bytes(seed)
-            for kind, option, profile, core in (("EXE", "", 1, None), ("RKS", "-STD", 2, None),
+            for kind, option, profile, core in (("EXE", "", "BIOS_PROFILE_MXOS", None),
+                    ("EXE", "-MXRF", "BIOS_PROFILE_RAMFOS", None), ("RKS", "-STD", "BIOS_PROFILE_MON2", None),
                     ("RKS", "-MON", None, "MONITOR2.MON"), ("RKS", "-RF", None, "RAMFOS.MON")):
                 data = encode(Image(BODY, ENTRY, ENTRY), kind.lower())
                 image, _ = trial_disk(data, kind, empty)
