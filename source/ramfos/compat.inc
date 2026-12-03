@@ -13,6 +13,7 @@ compatStart:
     call setMemTop
     pop de
     pop hl
+compatLaunch:
     ld bc, compatReturn
     push bc
     jp (hl)

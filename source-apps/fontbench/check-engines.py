@@ -1,41 +1,50 @@
 """8080 oracle for DLL renderers behind the five public FontBen hooks."""
 from pathlib import Path
 import re, subprocess, json, sys
+from tempfile import TemporaryDirectory
 
 R=Path(__file__).resolve().parents[2]
 O=R/'docs/bench/engine-grid/cpu';O.mkdir(parents=True,exist_ok=True)
+scratch=TemporaryDirectory(prefix='fontben-8080-')
+input_image=Path(scratch.name)/'input.bin'
+output_image=Path(scratch.name)/'output.bin'
 symbols=lambda name:{k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(R/f'bin/{name}.sym').read_text(encoding='utf-8'),re.M)}
 s=symbols('FONTCOM');bs=symbols('BIOS')
 w=lambda n:(n&65535).to_bytes(2,'little')
-font=(R/'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes()
+font=(R/'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
 f4=(R/'bin/FONTBEN.font4.bin').read_bytes()
 font4=bytes((f4[(c//2)*8+y]>>(0 if c&1 else 4))&15 for c in range(256) for y in range(8))
 base=bytearray(65536)
-for name,at,ext in [('BIOS',0xC000,'sys'),('IO',0xF000,'sys'),('FONTCOM',0,'i80')]:
+for name,at,ext in [('BIOS',0xC000,'boot.bin'),('IO',0xF000,'sys'),('FONTCOM',0,'i80')]:
     data=(R/f'bin/{name}.{ext}').read_bytes();base[at:at+len(data)]=data
-base[bs['bios_vars']:bs['bios_vars']+bs['BIOS_VARIABLES']]=base[bs['initVars']:bs['initVarsEnd']]
-base[bs['bios_upper.charGen']:bs['bios_upper.charGen']+9]=base[bs['initTextVars']:bs['initTextVarsEnd']]
+defaults=(R/'bin/BIOS.defaults.bin').read_bytes()
+first=bs['MON2_VARIABLES']
+base[bs['mon2_vars']:bs['mon2_vars']+first]=defaults[:first]
+base[bs['bios_upper.charGen']:bs['bios_upper.charGen']+len(defaults)-first]=defaults[first:]
 resident=(R/'bin/fonts/Rotate.i80').read_bytes()
 base[bs['FONT_ENGINE_BASE']:bs['FONT_ENGINE_BASE']+len(resident)]=resident
 base[bs['bios_upper.escMode']]=255
 base[bs['bios_upper.koi7']]=0
-base[bs['bios_vars.inverse']]=0
+base[bs['mon2_vars.inverse']]=0
 base[bs['bios_upper.charGen']:bs['bios_upper.charGen']+2]=w(bs['FONT_ADDR'])
 TICKS='D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe'
 def run(mem,entry,af=0xA597,bc=0x1357,hl=0x8600,de=0x2468):
     m=bytearray(mem)
     code=b'\x31'+w(0x8F00)+b'\x21'+w(af)+b'\xe5\xf1\x01'+w(bc)+b'\x11'+w(de)+b'\x21'+w(hl)+b'\xcd'+w(entry)+b'\xc3'+w(0x8B80)
     m[0x8000:0x8000+len(code)]=code
-    (O/'input.bin').write_bytes(m)
-    r=subprocess.run([TICKS,'-m8080','-pc','8000','-end','8b80','-counter','30000000','-output',str(O/'output.bin'),str(O/'input.bin')],capture_output=True,check=True,timeout=20)
-    out=(O/'output.bin').read_bytes()
+    input_image.write_bytes(m)
+    r=subprocess.run([TICKS,'-m8080','-pc','8000','-end','8b80','-counter','30000000','-output',str(output_image),str(input_image)],capture_output=True,check=True,timeout=20)
+    out=output_image.read_bytes()
     assert out[65544:65546]==w(0x8F00),('SP',out[65544:65546].hex())
     return bytearray(out[:65536]),out[65536:],int(r.stdout.strip())
 base,_,_=run(base,bs['FONT_ENGINE_INIT'],de=0)
 def put(mem,key,value):mem[s[key]:s[key]+2]=w(value)
 def init(module,variant,pre,width):
-    mem=bytearray(base);data=(R/f'bin/{module}.i80').read_bytes();mem[0x2000:0x2000+len(data)]=data
-    mem,regs,_=run(mem,0x2000,af=variant<<8,bc=pre<<8)
+    mem=bytearray(base)
+    data=(R/f'bin/{module}.i80').read_bytes()
+    load,entry=(int(line,16) for line in (R/f'bin/{module}.cpu').read_text().splitlines()[:2])
+    mem[load:load+len(data)]=data
+    mem,regs,_=run(mem,entry,af=variant<<8,bc=pre<<8)
     assert not regs[0]&1,('init',module,variant,pre)
     if module=='ENGINEQ' and pre:
         rows=bytes(font[c*8+y]&63 for y in range(8) for c in range(256))
@@ -55,7 +64,8 @@ def init(module,variant,pre,width):
     mem[s['hookRoundMask']+1]=(-mem[desc+1])&255
     mem[s['hookBounds']+1:s['hookBounds']+3]=w(s[f'bounds{width}'])
     mem,_,_=run(mem,s['engineResetStage'])
-    mode=1 if module=='ENGINE6' and variant==0 else variant+2 if module=='ENGINES' and variant in (0,1) else 0
+    historical_modes = {('ENGINE6',0):1, ('ENGINES',0):2, ('ENGINES',1):3, ('ZIDANE',0):5}
+    mode=historical_modes.get((module,variant),0)
     mem[s['engineHistoricalMode']]=mode
     if mode:mem[s['historicalGlyph']+1:s['historicalGlyph']+3]=mem[desc+8:desc+10]
     mem,_,_=run(mem,s['engineInstall'])
@@ -74,22 +84,21 @@ def oracle(text,raw,width,x=0,background=0):
     return out,bytes([y,xp//2])
 cases=[('ENGINE6',i,6) for i in range(10)]+[('ENGINEP',0,6),('ENGINEP',1,8),('ENGINEM',0,6),('ENGINEB',0,6)]+[('ENGINE4',i,4) for i in range(3)]
 cases += [('ENGINES',i,6) for i in range(5)]
-cases += [('ENGINEQ',0,6),('ORIONM1',0,6)]
+cases += [('ENGINEQ',0,6),('ORIONM1',0,6),('ZIDANE',0,6)]
 results=[];checks=0
 if len(sys.argv)>1: cases=[c for c in cases if c[0] in sys.argv[1:]]
 for module,variant,width in cases:
     for pre in (0,1):
         mem=init(module,variant,pre,width)
-        for api in ('bios_printChar','bios_printCharRaw','bios_printStringZ','bios_printStringRawZ','bios_printStringRawLim'):
-            raw=api not in ('bios_printChar','bios_printStringZ')
-            payload=(bytes(range(256)) if api=='bios_printStringRawLim' else bytes(range(1,256)) if raw else b'Test ABC\r\n01234\r\nabc')
-            if api.endswith('CharRaw'):payload=bytes([0,13,10,32,65,127,128,192,255])*2
-            if api.endswith('Char'):payload=b'ABC\r\nxyz'
+        for api in ('mon2_printCharOld','FONT_ENGINE_RAW','mon2_printStringOld','FONT_ENGINE_RAWZ','FONT_ENGINE_LIM'):
+            raw=api not in ('mon2_printCharOld','mon2_printStringOld')
+            payload=(bytes(range(256)) if api=='FONT_ENGINE_LIM' else bytes(range(1,256)) if raw else b'Test ABC\r\n01234\r\nabc')
+            if api=='FONT_ENGINE_RAW':payload=bytes(range(256))
             m=bytearray(mem);m[0x8600:0x8600+len(payload)+1]=payload+b'\0'
-            m[bs['bios_vars.cursorY']:bs['bios_vars.cursorY']+2]=bytes([7,0])
+            m[bs['mon2_vars.cursorY']:bs['mon2_vars.cursorY']+2]=bytes([7,0])
             m[0x9000:0xC000]=bytes(12288)
             entry=s[api]
-            if 'String' in api:
+            if api in ('mon2_printStringOld','FONT_ENGINE_RAWZ','FONT_ENGINE_LIM'):
                 m,regs,cycles=run(m,entry,bc=len(payload))
                 assert regs[:2]==w(0xA597) and regs[2:4]==w(len(payload)) and regs[12:14]==w(0x2468),(module,variant,pre,api,'registers',regs.hex())
                 assert regs[4:6]==w(0x8600+len(payload)),(module,variant,api,'HL',regs.hex())
@@ -104,32 +113,32 @@ for module,variant,width in cases:
             expected,cursor=oracle(payload,raw,width)
             diffs=[i for i in range(12288) if m[0x9000+i]!=expected[i]]
             assert not diffs,(module,variant,pre,api,'pixels',diffs[:16],[(m[0x9000+i],expected[i]) for i in diffs[:8]])
-            assert m[bs['bios_vars.cursorY']:bs['bios_vars.cursorY']+2]==cursor,(module,variant,pre,api,'cursor')
+            assert m[bs['mon2_vars.cursorY']:bs['mon2_vars.cursorY']+2]==cursor,(module,variant,pre,api,'cursor')
             checks+=1
             m,_,_=run(m,s['engineRestore'])
-            for i in range(13):
+            for i in range(s['HOOK_SLOTS']):
                 slot=int.from_bytes(mem[s['hookSlots']+2*i:s['hookSlots']+2*i+2],'little')
                 assert m[slot:slot+2]==base[slot:slot+2], ('restore',i)
         # Packet heads/tails retain adjacent pixels. Exercise every allowed
-        # initial phase, empty count, and both sides of the 20-byte window.
+        # initial phase, empty count, and both sides of the 32-byte window.
         for x in ((0,1,2,3) if width==6 else (0,2) if width==4 else (0,)):
-            for count in (0,1,2,3,4,5,19,20,21):
+            for count in (0,1,2,3,4,5,19,20,21,31,32,33):
                 payload=bytes((c*37)&255 for c in range(count))
                 m=bytearray(mem);m[0x8600:0x8600+count]=payload
-                m[bs['bios_vars.cursorY']:bs['bios_vars.cursorY']+2]=bytes([7,x])
+                m[bs['mon2_vars.cursorY']:bs['mon2_vars.cursorY']+2]=bytes([7,x])
                 m[0x9000:0xC000]=bytes([0xA5])*12288
-                m,regs,_=run(m,s['bios_printStringRawLim'],bc=count)
+                m,regs,_=run(m,s['FONT_ENGINE_LIM'],bc=count)
                 expected,cursor=oracle(payload,True,width,x,0xA5)
                 assert m[0x9000:0xC000]==expected,(module,variant,pre,x,count,'tail pixels')
-                assert m[bs['bios_vars.cursorY']:bs['bios_vars.cursorY']+2]==cursor,(module,variant,pre,x,count,'tail cursor')
+                assert m[bs['mon2_vars.cursorY']:bs['mon2_vars.cursorY']+2]==cursor,(module,variant,pre,x,count,'tail cursor')
                 assert regs[:6]==w(0xA597)+w(count)+w(0x8600+count) and regs[12:14]==w(0x2468),'tail ABI'
                 checks+=1
         print(module,variant,pre,'PASS',flush=True)
 # The actual BIOS Raw wrapper must retain the caller loop registers too.
 for code in range(256):
-    m=bytearray(base);m[bs['bios_vars.cursorY']:bs['bios_vars.cursorY']+2]=bytes([7,0])
-    m,regs,_=run(m,s['bios_printCharRaw'],af=(code<<8)|0x97,bc=0x1357)
+    m=bytearray(base);m[bs['mon2_vars.cursorY']:bs['mon2_vars.cursorY']+2]=bytes([7,0])
+    m,regs,_=run(m,s['FONT_ENGINE_RAW'],af=(code<<8)|0x97,bc=0x1357)
     assert regs[:6]==w((code<<8)|0x97)+w(0x1357)+w(0x8600) and regs[12:14]==w(0x2468),('native Raw ABI',code)
     checks+=1
-(O/'results.json').write_text(json.dumps(dict(checks=checks,bitmap='PASS',registers='PASS',slotsRestored=13,engines=len(cases)),indent=2)+'\n')
+(O/'results.json').write_text(json.dumps(dict(checks=checks,bitmap='PASS',registers='PASS',slotsRestored=s['HOOK_SLOTS'],engines=len(cases)),indent=2)+'\n')
 print('ENGINE GRID CPU PASS',checks)

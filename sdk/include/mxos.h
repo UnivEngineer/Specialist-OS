@@ -3,13 +3,10 @@
 #define MXOS_H
 #include "mxos_file.h"
 #include "mxos_syscall_ids.h"
+#include "mxos_timer.h"
 
 /* Direct local keyboard in DOS/EXEC. Keep one initialized state per input stream. */
 typedef struct { mxos_u8 last_key, repeat_count, locks, koi7; mxos_u16 column; mxos_u8 row_mask, repeat_start, timed, soft_divider, soft_ticks; } MXOS_KEY_STATE;
-#define MXOS_TIMER_RAW 0
-#define MXOS_TIMER_CLOCK 1
-#define MXOS_TIMER_RELEASE 2
-#define MXOS_TIMER_QUERY 3
 #define MXOS_KEY_STATE_INIT {255,0,0,0,0,0,0,0,0,0}
 #define MXOS_KEY_EVENT 0x0100
 #define MXOS_KEY_CTRL  0x0200
@@ -29,14 +26,15 @@ mxos_u16 mxos_bank_getch(MXOS_KEY_STATE *state) MXOS_FASTCALL;
 /* Родной диспетчер: operation=(группа<<8)|номер; порядок пакета HL/DE/BC/AF. */
 typedef struct {
     mxos_u16 operation, hl, de, bc, af;
-} MXOS_CALL;
-mxos_u16 mxos_call(MXOS_CALL *request) MXOS_FASTCALL; /* AF результата, включая отказ диспетчера. */
+} MXOS_CALL_PACKET;
+mxos_u16 mxos_call_packet(MXOS_CALL_PACKET *request) MXOS_FASTCALL; /* AF результата, включая отказ диспетчера. */
 
 /* Соглашение C-порта: пять плотно расположенных 16-битных слов, sizeof=10. */
 typedef struct {
     mxos_u16 entry, af, bc, de, hl;
 } MXOS_REGS;
 typedef struct { mxos_u8 bytes[32]; } MXOS_DESCRIPTOR;
+/* Имя 8.3 и атрибут занимают первые 12 байт, размер little-endian — байты 12–15. */
 typedef struct { mxos_u8 bytes[16]; } MXOS_FILE_INFO;
 typedef struct { mxos_u8 bytes[48]; } MXOS_DISK_INFO;
 typedef struct { mxos_u8 bytes[86]; } MXOS_COPY_REQUEST;
@@ -45,7 +43,7 @@ typedef struct {
     mxos_u8 mode,state,answer,error;
     mxos_u32 bytes;
     mxos_u16 files;
-    mxos_u8 flags,phase,known,reserved;
+    mxos_u8 flags,phase,known,skipSerial;
     mxos_u32 total;
     mxos_u16 required,path,totalFiles;
     MXOS_COPY_REQUEST request; /* BEGIN input; returned for CONFIRM only. */
@@ -94,21 +92,10 @@ mxos_u16 mxos_enumerate(mxos_u8 operation,MXOS_ENUM_REQUEST *request);
 #define MXOS_DISK_TECH_MX_VV55_ROM     'Q'
 #define MXOS_RAW_PREPARE 6 /* RAW_IO B=6: unified entry HL (B=1/2/4/5), DE=0, shift B, drive C. */
 
-/* TEXT_PRINT: near request/source, explicit main buffer for method 2.
- * Z count is an upper bound including NUL; capacity+1 writable bytes required. */
-typedef struct {
-    mxos_u8 kind, method;
-    mxos_u16 source, count, buffer, capacity;
-} MXOS_TEXT_PRINT_REQUEST;
-#define MXOS_TEXT_PRINT_Z 0
-#define MXOS_TEXT_PRINT_RAW_Z 1
-#define MXOS_TEXT_PRINT_RAW_LIM 2
-#define MXOS_TEXT_PRINT_SHARED 1
-#define MXOS_TEXT_PRINT_MAIN_BUFFER 2
-#define MXOS_BIOS_ABI_PRINT_CHAR_RAW 0xC869
-#define MXOS_BIOS_ABI_PRINT_STRING_Z 0xC818
-#define MXOS_BIOS_ABI_PRINT_STRING_RAW_Z 0xC8ED
-#define MXOS_BIOS_ABI_PRINT_STRING_RAW_LIM 0xC8F0
+/* Значения A для MXOS_BIOS_PROFILE. При успехе A содержит прежний профиль. */
+#define MXOS_BIOS_PROFILE_RAMFOS 1
+#define MXOS_BIOS_PROFILE_MON2   2
+#define MXOS_BIOS_PROFILE_QUERY  0xFF
 #define MXOS_FONT_PRERENDER_BYTES 10240
 #define MXOS_FONT_RENDER_QUERY 0
 #define MXOS_FONT_RENDER_BUILD 1
@@ -122,20 +109,38 @@ typedef struct {
     mxos_u16 load,entry,body_bytes,body_checksum,bss,mem_begin,mem_end,min_heap;
     mxos_u8 policy,api;
     mxos_u16 stack_bytes;
-    mxos_u8 mode,header_bytes,options,reserved;
+    mxos_u8 mode,header_bytes,options,monitor_bytes;
     mxos_u16 header_checksum;
 } MXOS_IMAGE_HEADER;
 #define MXOS_IMAGE_HEADER_SIZE 32
 #define MXOS_IMAGE_VERSION 2
+/* FILE_EXEC_OPEN: первые 32 байта и метаданные того же файла из FILE_HANDLE. */
+typedef struct {
+    mxos_u8 header[MXOS_IMAGE_HEADER_SIZE], first_cluster_le[2], file_size_le[4], drive;
+} MXOS_FILE_EXEC_PREFIX;
+/* V3 load and entry are offsets from the chosen base. The body starts
+ * at base+load. Its sorted fixups are little-endian offsets into the body. */
+typedef struct {
+    MXOS_IMAGE_HEADER image;
+    mxos_u8 reloc_kind, align_log2;
+    mxos_u16 reloc_count, table_checksum, reserved;
+} MXOS_RELOC_IMAGE_HEADER;
+#define MXOS_RELOC_IMAGE_HEADER_SIZE 40
+#define MXOS_RELOC_IMAGE_VERSION 3
+#define MXOS_RELOC_WORD16 0
+#define MXOS_RELOC_HIGH8 1
 #define MXOS_IMAGE_BSS_UNKNOWN 0xffff
 #define MXOS_IMAGE_POLICY_EXCLUSIVE 0
 #define MXOS_IMAGE_POLICY_PRESERVE 1
 #define MXOS_IMAGE_POLICY_MANAGED 2
+#define MXOS_IMAGE_POLICY_TRANSIENT 3
 #define MXOS_IMAGE_MODE_AUTO 0
-#define MXOS_IMAGE_MODE_MX 1
+#define MXOS_IMAGE_MODE_MXOS 1
+#define MXOS_IMAGE_MODE_MX MXOS_IMAGE_MODE_MXOS
 #define MXOS_IMAGE_MODE_STD 2
 #define MXOS_IMAGE_MODE_MON 3
 #define MXOS_IMAGE_MODE_RF 4
+#define MXOS_IMAGE_MODE_MXRF 5
 #define MXOS_IMAGE_OPTION_CACHEABLE 1
 #define MXOS_IMAGE_OPTION_REUSABLE 2
 #define MXOS_MODULE_ACTIVATE 0xF0
@@ -143,6 +148,8 @@ typedef struct {
 #define MXOS_FONT_CONFIG_REGISTER 0
 #define MXOS_FONT_CONFIG_PREPARE 1
 #define MXOS_FONT_CONFIG_FINISH 2
+#define MXOS_FONT_CONFIG_MATCH 8
+#define MXOS_FONT_CONFIG_SKIP_BOOT_DEFAULT 9
 #define MXOS_IMAGE_FLAG_DRIVER 0x01
 #define MXOS_IMAGE_FLAG_BANK 0x02
 #define MXOS_IMAGE_FLAG_MAIN 0x04
@@ -151,50 +158,28 @@ typedef struct {
 #define MXOS_COPY_REPLY_YES_ALL 2
 #define MXOS_COPY_REPLY_NO_ALL 3
 #define MXOS_CLI_OBSERVER 9
-#define MXOS_RAMD_DRIVER_RESTORE 0
-#define MXOS_RAMD_DRIVER_BYTE 1
-#define MXOS_RAMD_DRIVER_REGISTER 2
-#define MXOS_RAMD_DRIVER_BLOCK 3
-#define MXOS_RAMD_DRIVER_USER 4
 typedef struct { char bytes[MXOS_MAX_PATH]; } MXOS_PATH;
-
-#define MXOS_CF 0x0001
-#define MXOS_BIOS_ABI_INPUT_HOOK 0xC8E7
-#define MXOS_ZF 0x0040
-#define MXOS_BIOS_ABI_MEMCPY 0xC42D
-#define MXOS_BIOS_ABI_GETCH 0xC803
-#define MXOS_BIOS_ABI_PUTCH 0xC809
-#define MXOS_BIOS_ABI_INPUT 0xC80F
-#define MXOS_BIOS_ABI_PUTS 0xC818
-#define MXOS_BIOS_ABI_PUTS_REAL 0xC8ED
-#define MXOS_BIOS_ABI_PRINT_HEX8 0xC815
-#define MXOS_BIOS_ABI_PRINT_HEX16 0xC82D
-#define MXOS_BIOS_ABI_KEY_SCAN 0xC81B
-#define MXOS_BIOS_ABI_CURSOR_GET 0xC81E
-#define MXOS_BIOS_ABI_CURSOR_SET 0xC821
-#define MXOS_BIOS_ABI_CHECKSUM 0xC82A
-#define MXOS_BIOS_ABI_MEMTOP_SET 0xC830
-#define MXOS_BIOS_ABI_MEMTOP_GET 0xC833
-#define MXOS_BIOS_ABI_DISK_DRIVER 0xC863
-#define MXOS_BIOS_ABI_RAMD_DRIVER 0xC86F
-#define MXOS_BIOS_ABI_PRINT_DEC 0xC86C
-#define MXOS_BIOS_ABI_UPPER 0xC875
-#define MXOS_BIOS_ABI_STRCMP 0xC878
-#define MXOS_BIOS_ABI_STRICMP 0xC87B
-#define MXOS_BIOS_ABI_ARG_NEXT 0xC8B7
 
 /* Один мост позволяет обращаться и к остальным уже объявленным ABI. */
 void mxos_bios_call(MXOS_REGS *regs) MXOS_FASTCALL;
 
-#define MXOS_MEM_ABI_VERSION 0x0103
-#define MXOS_MEM_COPY_FAR 0xF80F
-#define MXOS_MEM_INFO 0xF812
+#define MXOS_MEM_ABI_VERSION 0x0105
+#define MXOS_MEM_COPY_FAR 0xF86F
+#define MXOS_MEM_INFO 0xF872
+#define MXOS_MEM_PRINT_CHAR     0xF87B
+#define MXOS_MEM_GET_CURSOR_POS 0xF87E
+#define MXOS_MEM_SET_CURSOR_POS 0xF881
+#define MXOS_MEM_PRINT_HEX_BYTE  0xF887
+#define MXOS_MEM_PRINT_HEX_WORD  0xF88A
+#define MXOS_MEM_GET_TOP        0xF88D
+#define MXOS_MEM_SET_TOP        0xF890
 #define MXOS_MEM_CAP_COPY 1
-#define MXOS_MEM_CAP_LAZY_WINDOW 2
+#define MXOS_MEM_CAP_LAZY_WINDOW 2  /* Исторический бит MEM 1.3, не выдаётся начиная с 1.4. */
 #define MXOS_MEM_CAP_MEMORY_OPS 4
 #define MXOS_MEM_CAP_MODULES 8
 #define MXOS_MEM_CAP_ALLOCATOR 16
 #define MXOS_MEM_CAP_COMMAND_QUEUE 32
+#define MXOS_MEM_CAP_BIOS_REGISTERS 64
 /* FAR-код: 0=main, 1..16=банки ДОЗУ; packed для 8080, sizeof=8. */
 typedef struct {
     mxos_u8 source_bank;
@@ -202,14 +187,14 @@ typedef struct {
     mxos_u8 destination_bank;
     mxos_u16 destination_offset, bytes;
 } MXOS_FAR_COPY;
-/* Возврат AF: CF=ошибка, A=E0h (банк) или E2h (диапазон).
- * Профиль окна после копирования остаётся установленным. */
+/* Возврат AF: CF=ошибка, A=E0h (банк) или E2h (диапазон выше FE00h).
+ * Локальное перекрытие допустимо, включая DATA. Межбанковый перенос оставляет COPY. */
 mxos_u16 mxos_memcpy_far(MXOS_FAR_COPY *request) MXOS_FASTCALL;
 
-#define MXOS_MEM_SERVICE 0xF815
+#define MXOS_MEM_SERVICE 0xF875
 #define MXOS_ALLOC_MAIN 0
 #define MXOS_ALLOC_ANY_BANK 255
-/* Операции F815h: 0..5; MXOS_DOS_MEMORY: 1..4, 6..10. */
+/* Операции F875h: 0..5; MXOS_DOS_MEMORY: 1..4, 6..10. */
 #define MXOS_MEM_OP_MOVE 0
 #define MXOS_MEM_OP_GET8 1
 #define MXOS_MEM_OP_GET16 2
@@ -230,6 +215,9 @@ mxos_u16 mxos_memcpy_far(MXOS_FAR_COPY *request) MXOS_FASTCALL;
 #define MXOS_MEM_OP_MAINCLAIM 16
 #define MXOS_MEM_OP_MAINREGISTER 17
 #define MXOS_MEM_OP_MAINRETIRE 18
+/* MAIN segment until reset: HL = base, DE = available bytes. */
+#define MXOS_MEM_OP_BOOT_TAKEOVER 19
+#define MXOS_MEM_OP_LEGACY_RAMFOS_PAGE 20
 #define MXOS_MEM_RESIDENT_FONT 0
 #define MXOS_MEM_RESIDENT_SLOTS 4
 #define MXOS_RESIDENT_RETAIN 0
@@ -240,6 +228,18 @@ mxos_u16 mxos_memcpy_far(MXOS_FAR_COPY *request) MXOS_FASTCALL;
 #define MXOS_RESIDENT_DIRECTORY_EPOCH 5
 #define MXOS_RESIDENT_EPOCH_ALL 0xFE
 #define MXOS_RESIDENT_RELEASE 6
+#define MXOS_RESIDENT_POLICY 7
+#define MXOS_RESIDENT_EXEC 8
+#define MXOS_RESIDENT_VETO 9
+#define MXOS_RESIDENT_SHELL_STATE 10
+#define MXOS_RESIDENT_PRIORITY_APP 100
+#define MXOS_RESIDENT_PRIORITY_EDIT 150
+#define MXOS_RESIDENT_PRIORITY_NC 200
+#define MXOS_RESIDENT_PRIORITY_DISK 254
+#define MXOS_RESIDENT_PRIORITY_PINNED 255
+#define MXOS_RESIDENT_AUTO_RESTORE 1
+#define MXOS_RESIDENT_RELOAD 3
+#define MXOS_RESIDENT_APP_CANT_UNLOAD 0xE8
 #define MXOS_RAMDISK_STATUS 0
 #define MXOS_RAMDISK_COMMIT 1
 #define MXOS_MEM_ERR_BANK 0xE0
@@ -249,14 +249,23 @@ mxos_u16 mxos_memcpy_far(MXOS_FAR_COPY *request) MXOS_FASTCALL;
 #define MXOS_MEM_ERR_OWNER 0xE4
 #define MXOS_MEM_ERR_HANDLE 0xE5
 #define MXOS_MEM_ERR_ACTIVE 0xE6
+#define MXOS_MEM_ERR_UNSUPPORTED 0xE7
 typedef struct { mxos_u8 bank; mxos_u16 offset; } MXOS_FAR_ADDRESS;
+typedef struct {
+    mxos_u8 bank, reason;
+    mxos_u16 name, message;
+} MXOS_UNLOAD_REFUSAL;
+/* При перекрытии в одном банке требуется зарегистрированный локальный перенос. */
+/* Для MOVE внутри DATA возвращается MXOS_MEM_ERR_UNSUPPORTED. */
 mxos_u16 mxos_memmove_far(MXOS_FAR_COPY *request) MXOS_FASTCALL;
 void mxos_puts_local(const char *text) MXOS_FASTCALL;
 /* Адрес main передаётся явно; банковый указатель не разыменовывается здесь. */
 void mxos_printString_bank(const char *text) MXOS_FASTCALL;
+const char *mxos_printStringLim(const char *text, mxos_u16 bytes);
 void mxos_printString_main(mxos_u16 address) MXOS_FASTCALL;
 /* AF результата; при ошибке realloc адрес не меняется. Дополнительно mxos_far.c. */
 mxos_u16 mxos_malloc_far(mxos_u8 bank, mxos_u16 bytes, MXOS_FAR_ADDRESS *out);
+mxos_u16 mxos_malloc_far_ex(mxos_u8 bank, mxos_u16 bytes, MXOS_FAR_ADDRESS *out, MXOS_UNLOAD_REFUSAL *refusal);
 mxos_u16 mxos_free_far(MXOS_FAR_ADDRESS *address);
 mxos_u16 mxos_realloc_far(MXOS_FAR_ADDRESS *address, mxos_u16 bytes);
 mxos_u16 mxos_main_arena(void *start, mxos_u16 bytes);
@@ -274,6 +283,9 @@ mxos_u16 mxos_resident_retain(mxos_u16 key);
 /* Соглашение входа резидента: A=1 RESTORE, A=2 CLOSE; отказ CLOSE сохраняет модуль. */
 mxos_u16 mxos_resident_restore(mxos_u16 handle);
 mxos_u16 mxos_resident_close(mxos_u16 handle);
+mxos_u16 mxos_resident_policy(mxos_u8 priority, mxos_u8 flags, const char *reload_path);
+/* diagnostic contains "NAME.COM\0message\0" in the resident's bank. */
+mxos_u16 mxos_resident_veto(mxos_u8 reason, const char *diagnostic, const mxos_u8 *dirty);
 mxos_u16 mxos_resident_kill(mxos_u16 handle);
 mxos_u16 mxos_resident_find(mxos_u16 key, mxos_u16 *handle);
 mxos_u16 mxos_resident_next(mxos_u8 *index, mxos_u16 *handle, mxos_u16 *key, mxos_u8 *bank);
@@ -314,12 +326,12 @@ void mxos_cls(void);
  * The application owns callback code and its command buffer. */
 void mxos_queue_bind(void (*flush)(void)) MXOS_FASTCALL;
 void mxos_queue_flush(void);
-#define MXOS_ROUTE_CALL_ADDR 0xF818
+#define MXOS_ROUTE_CALL_ADDR 0xF878
 #define MXOS_QUEUE_BIOS 0
 #define MXOS_QUEUE_DOS 1
 #define MXOS_QUEUE_DLL 2
-#define MXOS_QUEUE_BIND_ADDR 0xF809
-#define MXOS_QUEUE_FLUSH_ADDR 0xF80C
+#define MXOS_QUEUE_BIND_ADDR 0xF869
+#define MXOS_QUEUE_FLUSH_ADDR 0xF86C
 #define MXOS_COMMAND_REG_HL 1
 #define MXOS_COMMAND_REG_DE 2
 #define MXOS_COMMAND_REG_BC 4

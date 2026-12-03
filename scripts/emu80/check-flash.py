@@ -1,8 +1,12 @@
 """Интеграционная проверка через MCP. Изменяет только явно указанную тестовую машину!"""
 import argparse
+from contextlib import contextmanager
 import hashlib
+import http.client
 import json
 import re
+import struct
+from urllib.parse import urlsplit
 import urllib.request
 from pathlib import Path
 
@@ -13,6 +17,19 @@ class Machine:
     def __init__(self, url):
         self.url = url
         self.sequence = 0
+        self.connection = None
+
+    @contextmanager
+    def keep_alive(self):
+        """Переиспользовать соединение при частых пошаговых запросах к этому экземпляру."""
+        address = urlsplit(self.url)
+        with_connection = http.client.HTTPConnection(address.hostname,address.port,timeout=30)
+        self.connection = with_connection
+        try:
+            yield
+        finally:
+            self.connection = None
+            with_connection.close()
 
     def call(self, name, **arguments):
         self.sequence += 1
@@ -20,7 +37,15 @@ class Machine:
             "jsonrpc": "2.0", "id": self.sequence, "method": "tools/call",
             "params": {"name": name, "arguments": arguments},
         }).encode(), {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"})
-        response = json.load(urllib.request.urlopen(request, timeout=30))
+        if self.connection is None:
+            with urllib.request.urlopen(request, timeout=30) as reply:
+                response = json.load(reply)
+        else:
+            self.connection.request("POST",request.selector,request.data,dict(request.header_items()))
+            with self.connection.getresponse() as reply:
+                if reply.status!=200:
+                    raise RuntimeError(f"MCP HTTP {reply.status}: {reply.read(256)!r}")
+                response = json.load(reply)
         if "error" in response:
             raise RuntimeError(response["error"])
         result = response["result"]
@@ -51,11 +76,23 @@ class Machine:
     def install_flash(self, name):
         return self.install_flash_binary((ROOT / 'bin' / (name + '.i80')).read_bytes())
 
+    def main_system_driver(self, bios):
+        """Прочитать действующий физический вход C: из таблицы в MAIN."""
+        address = bios['v_drives'] + 2 * bios['SYSTEM_DRIVE']
+        return int.from_bytes(self.read(address, 2), 'little')
+
     @staticmethod
-    def resident_bytes(name):
+    def resident_bytes(name, base=None):
         syms = dict((k,int(v,16)) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',
                     (ROOT/'bin'/(name+'.sym')).read_text(),re.M))
-        return (ROOT/'bin'/(name+'.i80')).read_bytes()[syms['resident_file']:syms['resident_file_end']]
+        binary = (ROOT/'bin'/(name+'.i80')).read_bytes()
+        end = syms['resident_file_end']
+        body = bytearray(binary[syms['resident_file']:end])
+        if base is not None and 'fixupsEnd' in syms:
+            for (offset,) in struct.iter_unpack('<H', binary[end:syms['fixupsEnd']]):
+                address, = struct.unpack_from('<H', body, offset)
+                struct.pack_into('<H', body, offset, base + address)
+        return bytes(body)
 
     def subroutine(self, address, **registers):
         self.write(0x8000, bytes((0xCD, address & 255, address >> 8, 0xC3, 0, 0x81)))
@@ -102,7 +139,8 @@ def main():
         machine.write(0, (ROOT / "bin/FlashSys.i80").read_bytes())
         assert not machine.subroutine(0)["flags"]["C"], "The flash upgrade must skip a readable ROM"
         machine.subroutine(0xC842, af=0x0000, de=1)
-        entry = 0xC863
+        from runpy import run_path
+        entry = run_path(str(Path(__file__).with_name('system-map.py')))['MEMORY_MAP']['sysDiskDriver']
         image = (args.runtime / "specialist-os/system.bin").read_bytes()
         # MX ROM занимает вторую половину образа; старшие страницы пока не моделируются.
         for sector in [0, 1, 0x3F, 0x7F]:
@@ -113,7 +151,7 @@ def main():
         machine.write(0x4000, bytes(value ^ 255 for value in original))
         state = machine.subroutine(entry, bc=0x0100, de=0, hl=0x4000)
         assert state["flags"]["C"], "FlashSys accepted a write to read-only ROM"
-        assert machine.read(0x8FF9, 1) == b"\x01"  # BIOS_VARIABLES.diskWriteErr
+        assert machine.read(0x8FF9, 1) == b"\x01"  # MON2_VARIABLES.diskWriteErr
         # diskWriteErr и сохранность массива, а также возврат маппера в RAM.
         machine.subroutine(entry, bc=0x0200, de=0, hl=0x4100)
         assert machine.read(0x4100, 256) == original

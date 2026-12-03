@@ -389,8 +389,8 @@ directoryAtEnd:
 ; Выбрать диск по необязательному префиксу пути.
 ;
 ; вход:
-;   hl = начало пути с доступным для чтения вторым байтом. Если второй байт —
-;   двоеточие, первый должен быть буквой диска A–H в любом регистре.
+;   hl = начало пути. Если первый байт не управляющий, а второй — двоеточие,
+;   первый должен быть буквой диска A–H в любом регистре.
 ;
 ; выход:
 ;   При cf = 0 hl продвинут на два байта при наличии префикса, иначе остался на начале
@@ -399,6 +399,9 @@ directoryAtEnd:
 
 directoryDrive:
             call selectDirectory
+            ld a,(hl)
+            cp 020h
+            jp c,directoryDriveReady
             inc hl
             ld a,(hl)
             dec hl
@@ -407,6 +410,12 @@ directoryDrive:
             ld a,(hl)
             and 0DFh
             sub 'A'
+    IFDEF BANKED_DOS_BUILD
+            cp BOOT_VOLUME_LETTER-'A'
+            jp nz,.drive
+            ld a,(kernelBootVolume)
+.drive:
+    ENDIF
             call fileChangeDrive
             ret c
             inc hl

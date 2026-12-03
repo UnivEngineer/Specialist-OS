@@ -1,5 +1,5 @@
-; Модули: фиксированный контейнер COM/EXE, записи принадлежат DOS.
-; Публичный вызов через MXOS_CALL; все NEAR-параметры находятся у kdPage.
+; Модули v2/v3. Фактические адреса и владение хранит DOS.
+; Публичный вызов через MXOS_CALL_REGS; все NEAR-параметры находятся у kdPage.
 ; Запись: handle:word, active:byte, bank:byte, entry:word,
 ; allocation:word, owner:byte, allocationOwner:byte, start:word, end:word,
 ; options:byte, policy:byte. With handle=0, active=1 marks a vacant image.
@@ -88,12 +88,32 @@ memoryOwnerCurrent:
 ; Освобождаем и активные записи, но не обнуляем счётчик поколений handle.
 ; FILEOPS code stays cached; a lost caller cannot resume its old job/stack.
 moduleWarm:
+    call legacyReleaseOnReset
+moduleWarmAfterPageRelease:
+    ld a,MEM_EXEC_READY_VALUE
+    ld (MEM_EXEC_READY),a
     xor a
     ld (timerOwner),a
     ld (fileopsActive),a
     ld (enumActive),a
     ld (fileopsPublic),a
     ld (moduleActor),a
+    ld (kiSumActive),a
+    ; Reset во время установки EXEC теряет стек и неопубликованный handle.
+    ; Сначала возвращаем профиль DATA, потом обычный проход освободит резерв.
+    ld a,(mdLoadingBank)
+    or a
+    jp z,mdWarmRoutes
+    ld hl,(mdRecord)
+    ld a,(hl)
+    inc hl
+    or (hl)
+    ld a,(mdLoadingBank)
+    call z,mdRestoreData
+    xor a
+    ld (mdLoadingBank),a
+mdWarmRoutes:
+    xor a
     call mdForgetRoute
     ld a,DOS_BANK_PAGE
     call mdForgetRoute
@@ -112,7 +132,7 @@ mdResetActive:
     inc hl
     ld a,(hl)
     cp 2
-    call nc,mdForgetRoute
+    call nc,mdRefreshExec
 mdResetRouteDone:
     pop hl
     pop bc
@@ -238,8 +258,15 @@ mdAllocationDone:
     pop bc
     ret
 
+;----------------------------------------------------------------------------
+; MXOS
+; Загрузить модуль в выбранную область и выдать handle после проверки образа.
+; вход: kdRegs.HL = путь в kdPage, kdRegs.A = MAIN/BANK/DOS. Таблицы DOS
+; инициализированы, страница и владелец определяют контекст клиента.
+; выход: CF=0, HL=handle. CF=1, A=ошибка; частный резерв снят, управление
+; возвращено на страницу клиента. BC/DE рабочие. База живёт до выгрузки.
+;----------------------------------------------------------------------------
 moduleLoad:
-    xor a
     call dosClearError
     ld a,(kdRegs+7)
     cp MODULE_TARGET_DOS+1
@@ -254,6 +281,37 @@ moduleLoad:
     call residentActorCheck
     jp nz,residentDenied
 mdResidentPlacementReady:
+    call mdBeginLoad
+    jp z,mdNoMemory
+    ld hl,(kdRegs)
+    call kdFetchPath
+    jp c,kdBad
+    ld hl,KD_PATH
+    ld de,v_curFileDescr
+    call fileNamePrepare
+    jp c,mdFileError
+    ld hl,v_curFileDescr
+    call imageOpenModule
+    jp c,mdFileError
+    jp mdOpened
+
+;----------------------------------------------------------------------------
+; MXOS
+; Загрузить уже проверенный FILE_EXEC образ BANK по открытому курсору FAT.
+; вход: локальный контекст DOS, kdBusy=1. Заголовок и курсор образа уже
+; проверены, учтён запас стека для команды. Регистровых аргументов нет.
+; выход: CF=0, HL=handle; CF=1, A=ошибка. BC/DE рабочие, kdBusy сброшен.
+;----------------------------------------------------------------------------
+moduleLoadBankOpened:
+    call dosClearError
+    ld a,MODULE_TARGET_BANK
+    ld (mdPlacement),a
+    ld a,DOS_IO_PAGE
+    ld (kdPage),a
+    call mdBeginLoad
+    jp z,mdNoMemory
+    jp mdOpened
+mdBeginLoad:
     ld a,(kdPage)
     ld (mdCaller),a
     call memoryOwnerCurrent
@@ -261,38 +319,8 @@ mdResidentPlacementReady:
     ld hl,(mdNext)
     ld a,h
     or l
-    jp z,mdNoMemory
-    ld hl,(kdRegs)
-    ld de,KD_PATH
-    ld bc,MAX_PATH
-    call kdFetch
-    jp c,kdBad
-    ld hl,KD_PATH
-    ld b,MAX_PATH
-mdPath:
-    ld a,(hl)
-    or a
-    jp z,mdOpen
-    inc hl
-    dec b
-    jp nz,mdPath
-    jp kdBad
-mdOpen:
-    ld hl,KD_PATH
-    ld de,v_curFileDescr
-    call fileNamePrepare
-    jp c,mdFileError
-    ld hl,v_curFileDescr
-    call imageOpen
-    jp c,mdFileError
-    ld (mdEntry),hl
-    ex de,hl
-    ld (mdAddress),hl
-    MD_PUT_BC mdBytes
-    ld hl,(v_imageHeader+IMAGE_MEMORY_BEGIN)
-    ld (mdMemoryStart),hl
-    ld hl,(v_imageHeader+IMAGE_MEMORY_END)
-    ld (mdMemoryEnd),hl
+    ret
+mdOpened:
     ld hl,(v_imageHeader+IMAGE_STACK)
     ld de,DOS_BANK_STACK_TOP-DOS_BANK_STACK_BOTTOM-64
     ld a,(mdPlacement)
@@ -304,28 +332,22 @@ mdStackLimit:
     jp c,mdStackReady
     jp nz,mdRange
 mdStackReady:
-    ld hl,(mdAddress)
-    ld a,(mdPlacement)
-    cp MODULE_TARGET_DOS
-    jp z,mdDosImage
-    ld a,(v_tmpFileDescr+5)
-    cp IMAGE_FLAG_DRIVER
+    ld a,(v_imageHeader+IMAGE_POLICY)
+    cp IMAGE_POLICY_TRANSIENT
     jp z,mdImage
+    ld a,(mdPlacement)
+    ld c,a
+    cp MODULE_TARGET_DOS
+    jp z,mdCheckFlags
+    ld a,(v_tmpFileDescr+5)
     or a
     jp z,mdPlacementReady
-    cp IMAGE_FLAG_BANK
-    ld a,(mdPlacement)
-    jp z,mdNeedsBank
-    or a
-    jp nz,mdImage
-    jp mdPlacementReady
-mdNeedsBank:
-    cp MODULE_TARGET_BANK
-    jp nz,mdImage
-    jp mdPlacementReady
-mdDosImage:
+mdCheckFlags:
+    ld b,0
+    ld hl,mdTargetFlags
+    add hl,bc
     ld a,(v_tmpFileDescr+5)
-    cp IMAGE_FLAG_DRIVER
+    cp (hl)
     jp nz,mdImage
 mdPlacementReady:
     ld a,(v_imageHeader+IMAGE_OPTIONS)
@@ -338,6 +360,19 @@ mdPlacementDispatch:
     call mdReuseSelect
     jp c,mdNoMemory
     ld (mdRecord),hl
+    push bc
+    ld a,(mdPlacement)
+    call imagePlace
+    pop bc
+    jp c,mdError
+    ld (mdEntry),hl
+    ex de,hl
+    ld (mdAddress),hl
+    ld hl,(v_imageHeader+IMAGE_MEMORY_BEGIN)
+    ld (mdMemoryStart),hl
+    ld hl,(v_imageHeader+IMAGE_MEMORY_END)
+    ld (mdMemoryEnd),hl
+    ld hl,(mdRecord)
     ld de,6
     add hl,de
     xor a
@@ -369,8 +404,18 @@ mdBank:
     ld hl,MEM_DATA_LIMIT
     ld b,MEM_ALLOC_ANY
     call memoryAlloc
-    jp c,mdError
-    jp mdReserved
+    jp nc,mdReserved
+    ; Поиск свободной страницы может менять курсор. Адреса v3 уже рассчитаны.
+    call imageSaveContext
+    ld b,MEM_ALLOC_ANY
+    call pressureReclaim
+    jp c,mdPressureFailed
+    call imageRestoreContext
+    call dosClearError
+    jp mdBank
+mdPressureFailed:
+    call kdCapture
+    jp kdFinish
 mdDos:
     push hl
     ld hl,(v_imageHeader+IMAGE_BSS)
@@ -390,7 +435,7 @@ mdDosEndReady:
     call cmp_hl_de
     jp c,mdRange
     MD_GET_DE mdMemoryEnd
-    call dosArenaImage
+    call imageClaimDos
     jp c,mdArenaBusy
     ld hl,0
     ld (memorySlotPtr),hl
@@ -400,6 +445,8 @@ mdArenaBusy:
     ld a,MEM_ERROR_ACTIVE
     jp mdError
 mdMain:
+    call memoryFindFreeSlot
+    jp c,mdError
     ld hl,(mdMemoryStart)
     MD_GET_DE mdMemoryEnd
     ld bc,APP_MEMORY_END
@@ -467,7 +514,9 @@ mdReservedRecord:
     cp DOS_IO_PAGE
     jp z,mdContextReady
     or a
-    call nz,mdInstall
+    jp z,mdContextReady
+    ld (mdLoadingBank),a
+    call mdInstall
     jp c,mdRollback
 mdContextReady:
     ld a,(mdReuseHit)
@@ -501,15 +550,19 @@ mdReadImage:
 mdLoadReady:
     ld a,(mdCaller)
     ld (kdPage),a
+    ld hl,(mdNext)
+    ld (kdRegs),hl
+    ld d,h
+    ld e,l
+    inc hl
+    ld (mdNext),hl
     ld hl,(mdRecord)
-    MD_GET_DE mdNext
     ld (hl),e
     inc hl
     ld (hl),d
-    ex de,hl
-    ld (kdRegs),hl
-    inc hl
-    ld (mdNext),hl
+    xor a
+    ld (mdLoadingBank),a
+    call pressureInitModule
     call mdReuseTrack
     call memoryPublishTop
     xor a
@@ -519,7 +572,10 @@ mdRollback:
     ld a,(mdCaller)
     ld (kdPage),a
     ld hl,(mdRecord)
-    call mdRelease
+    ; Handle ещё не выдан. У этой записи нет потомков или захваченных служб.
+    call mdDiscardImage
+    xor a
+    ld (mdLoadingBank),a
     pop af
     jp mdError
 mdFileError:
@@ -537,49 +593,90 @@ mdError:
     scf
     jp kdError
 
+mdTargetFlags:
+    ASSERT MODULE_TARGET_MAIN == 0 && MODULE_TARGET_BANK == 1 && MODULE_TARGET_DOS == 2
+    DB IMAGE_FLAG_MAIN,IMAGE_FLAG_BANK,IMAGE_FLAG_DRIVER
+
 ; Полный профиль берётся из DOS. Пакет физического копировщика внутренний:
 ; разрешены защищённые хвосты выше FF00h, недоступные публичному memcpy_far.
 mdForgetRoute:
     ld (mdBankId),a
+mdForgetCurrentRoute:
     ld hl,bankQueueResetImage
     ld de,MEM_ROUTE_STATE
     ld bc,bankQueueBefore-MEM_ROUTE_STATE+1
     jp mdInstallPart
+mdRefreshExec:
+    call mdForgetRoute
+    ret c
+mdMarkExec:
+    ld hl,mdExecReady
+    ld de,MEM_EXEC_READY
+    ld bc,1
+    jp mdInstallPart
 mdInstall:
-    ld hl,IO_BANK_KEYS
-    ld de,IO_BANK_KEYS
-    ld bc,MEM_IMAGE_LOCAL_START-IO_BANK_KEYS+BANK_LOCAL_BYTES
-    call mdInstallPart
-    ret c
-    ld hl,mx_call
-    ld de,mx_call
-    ld bc,BANK_CLIENT_BYTES
-    call mdInstallPart
-    ret c
-    ld hl,BANK_LANDING
-    ld de,BANK_LANDING
-    ld bc,BANK_TRANSPORT_BYTES
-    call mdInstallPart
+    ld hl,mdInstallCode
+    ld a,4
+    call mdCopyParts
     ret c
     ld a,(mdBankId)
     ld (mdContext),a
     ld a,(bankPageCount)
     ld (mdContext+1),a
-    ld a,(mdBankId)
-    call mdForgetRoute
-    ld hl,mdContext
-    ld de,bankPage
-    ld bc,9
-    call mdInstallPart
+    call mdForgetCurrentRoute
+    ld hl,mdInstallContext
+    ld a,3
+    call mdCopyParts
     ret c
-    ld hl,mdLocalContext
-    ld de,MEM_NATIVE_CALL
-    ld bc,5
+    jp mdMarkExec
+
+mdInstallCode:
+    DW BANK_MOVE_BACKWARD,      BANK_MOVE_BACKWARD,      MEM_IMAGE_LOCAL_START-BANK_MOVE_BACKWARD+BANK_LOCAL_BYTES
+    DW MEM_BANK_CLIENT_START,   MEM_BANK_CLIENT_START,   BANK_CLIENT_BYTES
+    ; Хвост DATA уже установлен загрузчиком. Его счётчик и селекторы
+    ; обслуживают этот самый перенос и должны дожить до возврата в DOS.
+    DW BANK_LANDING,            BANK_LANDING,            MEM_DATA_START-BANK_LANDING
+    ; Вернуть оба входа MOVE полного профиля.
+    DW bankMoveDataEntry,       bankMoveDataEntry,       bankMoveDataBytes
+    ASSERT $-mdInstallCode == 4*6
+mdInstallContext:
+    DW mdContext,       bankPage,         9
+    DW mdLocalContext,  MEM_NATIVE_CALL,  5
+    DW mdNearCopy,      MEM_NEAR_COPY,    2
+    ASSERT $-mdInstallContext == 3*6
+
+;----------------------------------------------------------------------------
+; MXOS
+; Установить набор фрагментов профиля EXEC в подготовленную страницу.
+; вход: A=ненулевое число записей, HL=таблица слов источник/приёмник/размер,
+; mdBankId=номер страницы. Таблица лежит в DOS.
+; выход: CF=0 после всех переносов, CF=1 и A=ошибка первого отказа.
+; AF/BC/DE/HL рабочие, частично установленный профиль обрабатывает клиент.
+;----------------------------------------------------------------------------
+mdCopyParts:
+    push af
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    push de
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld c,(hl)
+    inc hl
+    ld b,(hl)
+    inc hl
+    ex (sp),hl
     call mdInstallPart
+    pop hl
+    pop bc
     ret c
-    ld hl,mdLocalContext
-    ld de,MEM_NEAR_COPY
-    ld bc,2
+    ld a,b
+    dec a
+    jp nz,mdCopyParts
+    ret
 mdInstallPart:
     ld (mdCopy+1),hl
     MD_PUT_DE mdCopy+4
@@ -681,6 +778,17 @@ moduleUnload:
     xor a
     jp kdError
 mdExplicitUnload:
+    call residentKey
+    jp z,mdCheckDiskOwner
+    push hl
+    call pressureSlot
+    ld hl,residentPriorities
+    call pressureByte
+    ld a,(hl)
+    pop hl
+    cp RESIDENT_PRIORITY_PINNED
+    jp z,mdUnloadProtected
+mdCheckDiskOwner:
     push hl
     ld de,9
     add hl,de
@@ -697,6 +805,7 @@ mdUnloadAllowed:
     jp kdError
 mdUnloadPinned:
     pop hl
+mdUnloadProtected:
     ld a,MEM_ERROR_ACTIVE
     jp mdError
 
@@ -878,6 +987,7 @@ mdOwnedNext:
     ld (memoryMainEnd),hl
 mdFreeImage:
     pop hl
+mdDiscardImage:
     push hl
     ld de,6
     add hl,de
@@ -892,6 +1002,9 @@ mdFreeImage:
 mdFreeRecord:
     pop hl
     push hl
+    call pressureForgetModule
+    pop hl
+    push hl
     ld de,3
     add hl,de
     ld a,(hl)
@@ -901,11 +1014,29 @@ mdFreeRecord:
     jp nz,mdFreeExec
     jp mdFreeRecordMain
 mdFreeExec:
+    call mdRestoreData
+    jp mdFreeRecordMain
+
+;----------------------------------------------------------------------------
+; MXOS
+; Вернуть хвост освобождаемой страницы из EXEC в DATA, в том числе после Reset.
+; вход: A=выделенная физическая FAR-страница, транспорт DOS уже работает.
+; выход: профиль DATA установлен, AF/BC/DE/HL рабочие, mdBankId изменён.
+;----------------------------------------------------------------------------
+mdRestoreData:
     ld (mdBankId),a
+    ; DATA получает компактный MOVE с тем же точечным входом по длине.
+    ld hl,mdDataMoveTemplate
+    ld de,bankMoveDataEntry
+    ld bc,bankMoveDataBytes
+    call mdInstallPart
     ld hl,mdDataKind
-    ld de,MEM_BANK_KIND
+    ld de,MEM_EXEC_READY
     ld bc,1
     call mdInstallPart
+    ld hl,mdDataKind
+    ld de,MEM_BANK_KIND
+    jp mdInstallPart
 mdFreeRecordMain:
     pop hl
     xor a
@@ -980,7 +1111,7 @@ moduleCall:
     push hl
     ld bc,MX_REGS
     add hl,bc
-    ld de,IO_BANK_KEYS
+    ld de,DOS_BANK_STACK_TOP
     call cmp_hl_de
     pop hl
     jp c,mdRegsReady
@@ -1087,5 +1218,12 @@ mdCallDone:
 
     INCLUDE "module-main-claim.inc"
     INCLUDE "module-reuse.inc"
+    INCLUDE "module-relocate.inc"
 
     INCLUDE "lifecycle.inc"
+
+mdDataMoveTemplate:
+    DISP bankMoveDataEntry
+    INCLUDE "../mem/data-move.inc"
+    ENT
+    ASSERT $-mdDataMoveTemplate == bankMoveDataBytes

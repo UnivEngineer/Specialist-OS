@@ -57,11 +57,7 @@ ksRouteDrive:       DB 0FFh
 ksRouteBuffered:    DB 1
 
 ; lifecycle
-    IFDEF MX_FLOPPY_BOOT
-residentShellKey:       DW 0                  ; MAIN до явного запуска банкового NC
-    ELSE
 residentShellKey:       DW NC_BANK_KEY
-    ENDIF
 
 ; memory-resident
 memoryPublishedEnd: DW APP_MEMORY_END
@@ -84,15 +80,29 @@ mdContext: DB 0,16,0,0,0
 mdLocalContext: DW 0
     DB MEM_BANK_EXEC
     DW 0
+mdNearCopy: DW bankMemExecCopy
+mdExecReady: DB MEM_EXEC_READY_VALUE
 mdDataKind: DB MEM_BANK_DATA
 
 ; overlays
+;----------------------------------------------------------------------------
+; MXOS
+; Передать регистры в опубликованный оверлей FILEOPS или ENUM.
+; вход: ready=1, фасад удерживает оверлей, AF/BC/DE/HL — аргументы операции.
+; выход: регистры и флаги возвращает движок, стек вызывающего восстановлен.
+;----------------------------------------------------------------------------
 fileopsOverlay:
-    DW DOS_FILEOPS_ADDR,DOS_SERVICE_END,fileopsName,fileopsHost
+    DW 0
+fileopsInvoke:
+    jp 0                     ; Операнд задаёт overlayEnsure.
+    DW fileopsName,fileopsHost
     DB fileopsHostEnd-fileopsHost,0,0
     DW 0
 enumOverlay:
-    DW DOS_SERVICE_ADDR,DOS_SERVICE_END,enumName,enumHost
+    DW 0
+enumInvoke:
+    jp 0                     ; Операнд задаёт overlayEnsure.
+    DW enumName,enumHost
     DB enumHostEnd-enumHost,0,0
     DW 0
 
@@ -120,21 +130,23 @@ kernelRamDrive: DB RAM_DRIVE
 kernelFloppyDrive: DB 0FFh
 kernelExternalDrive: DB 0FFh
 v_drive:        DB RAM_DRIVE
-v_drives:       DW diskDriverDummy, diskDriver      ; A:, B:
-    IFDEF MX_FLOPPY_BOOT
-                DW diskDriverDummy, diskDriverDummy ; C: подключается командой SYSROM
-    ELSE
-                DW diskDriver, diskDriverDummy      ; C:, D:
-    ENDIF
-                    DW diskDriverDummy, diskDriverDummy  ; E:, F:
-                    DW diskDriverDummy, diskDriverDummy  ; G:, H:
+v_drives:
+                DW diskDriverDummy, diskDriver      ; A:, B:
+                DW diskDriver,      diskDriverDummy ; C:, D:
+                DW diskDriverDummy, diskDriverDummy ; E:, F:
+                DW diskDriverDummy, diskDriverDummy ; G:, H:
 
 ; installDriver
 v_blockShifts: DB 8,8,8,8,8,8,8,8
     ENDIF
 
 ; PATH занимает MAX_PATH байт и переживает тёплый перезапуск.
-v_cliPath: DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",0
+    IFDEF BANKED_DOS_BUILD
+v_cliPath = DOS_CLI_ENV_PATH
+    ELSE
+v_cliPath:
+    ENDIF
+dosInitialPath: DB 'A'+SYSTEM_DRIVE,':',05Ch,"DOS",0
 dosDefaultsEnd:
     IFDEF BANKED_DOS_BUILD
     ENT
@@ -144,10 +156,21 @@ dosDefaultsEnd:
 field = dosWorkNext
 dosWorkNext = dosWorkNext + bytes
     ENDM
+    IFDEF BANKED_DOS_BUILD
+dosWorkNext = dosDefaultsEnd
+    ELSE
 dosWorkNext = dosDefaultsEnd + MAX_PATH-7
+    ENDIF
 
 ; arena
     IFDEF BANKED_DOS_BUILD
+dosWorkBeforeArena = dosWorkNext
+dosWorkNext = DOS_ARENA_WORK
+    DOS_FIELD relocHoleSpan, 2
+    DOS_FIELD relocHoleMask, 2
+    DOS_FIELD relocHoleMain, 1
+    DOS_FIELD relocHolePass, 1
+    DOS_FIELD appHeapBounds, APP_MAX_DEPTH*4
     DOS_FIELD arenaCacheRecord, 2
     DOS_FIELD arenaStart, 2
     DOS_FIELD arenaEnd, 2
@@ -269,6 +292,12 @@ dosWorkNext = dosWorkNext + DISK_INFO
     DOS_FIELD treeHandled, 1
     DOS_FIELD copySkipped, 1
 
+; Рабочие поля потока помещаются между описателем сектора и первым путём CLI.
+    IFDEF BANKED_DOS_BUILD
+dosBeforeStream = dosWorkNext
+dosStreamWork = DOS_PARTIAL_RECORD+8
+dosWorkNext = dosStreamWork
+    ENDIF
 ; fileHandle
     DOS_FIELD v_handle, 2
     DOS_FIELD v_handleOp, 1
@@ -304,6 +333,9 @@ dosWorkNext = dosWorkNext + DISK_INFO
 
 ; kernel-copy
     IFDEF BANKED_DOS_BUILD
+dosStreamEnd = dosWorkNext
+    ASSERT dosStreamEnd <= DOS_CLI_PATH1
+dosWorkNext = dosBeforeStream
     DOS_FIELD kcHook, 2
 
 ; kernel-dispatch
@@ -362,6 +394,12 @@ dosWorkNext = dosWorkNext + DISK_INFO
     DOS_FIELD diStart, 2
     DOS_FIELD diActive, 1
     DOS_FIELD diEnd, 2
+    DOS_FIELD diBodyStart, 2
+    DOS_FIELD diBodyEnd, 2
+    DOS_FIELD diNewBase, 2
+    DOS_FIELD diNewEnd, 2
+    DOS_FIELD diNewEntry, 2
+    DOS_FIELD diFixCount, 2
     DOS_FIELD diDescriptor, 2
     DOS_FIELD diImage, 2
     DOS_FIELD diSize, 2
@@ -374,6 +412,7 @@ dosWorkNext = dosWorkNext + DISK_INFO
 
 ; kernel-stream
     DOS_FIELD kdFarActive, 1
+    DOS_FIELD pressureTarget, 1
     DOS_FIELD kdFarCurrent, 2
     DOS_FIELD ksMode, 1
     DOS_FIELD ksLeft, 2
@@ -383,22 +422,57 @@ dosWorkNext = dosWorkNext + DISK_INFO
     DOS_FIELD ksDirect, 1
     DOS_FIELD ksDirectStart, 2
 
+    ENDIF
+    IFDEF BANKED_DOS_BUILD
+dosArenaWorkEnd = dosWorkNext
+    ASSERT dosArenaWorkEnd <= DOS_BAT_BASE
+dosWorkNext = dosWorkBeforeArena
+    ENDIF
+    IFDEF BANKED_DOS_BUILD
 ; kernel-system
     DOS_FIELD krOperation, 1
     DOS_FIELD ktHook, 2
     DOS_FIELD ktRegs, MX_REGS
     DOS_FIELD krSectorSize, 2
     DOS_FIELD kernelHDriverKind, 1
+    DOS_FIELD diFloppyStart, 2
     DOS_FIELD diFloppyEnd, 2
     DOS_FIELD ramRequestedDrive, 1
 
 ; lifecycle
+dosWorkBeforeResident = dosWorkNext
+dosWorkNext = DOS_RESIDENT_WORK
     DOS_FIELD residentShellHandle, 2
     DOS_FIELD appOwner, 1
     DOS_FIELD appDepth, 1
     DOS_FIELD appImage, 2
     DOS_FIELD residentKeys, MODULE_MAX*2
     DOS_FIELD residentIndex, 1
+    DOS_FIELD residentPriorities, MODULE_MAX
+    DOS_FIELD residentVetoCodes, MODULE_MAX
+    DOS_FIELD residentVetoTexts, MODULE_MAX*2
+    DOS_FIELD residentVetoFlags, MODULE_MAX*2
+    DOS_FIELD residentManaged, MODULE_MAX
+    DOS_FIELD residentReloadSlots, MODULE_MAX
+    DOS_FIELD residentReloadStatus, pressureSlotCount
+    DOS_FIELD pressureTried, MODULE_MAX
+    DOS_FIELD pressureBest, 1
+    DOS_FIELD pressureIndex, 1
+    DOS_FIELD pressureRefusal, 1
+    DOS_FIELD pressureBusy, 1
+    DOS_FIELD pressureRecord, 2
+    DOS_FIELD pressurePages, 1
+    DOS_FIELD pressureCommandReady, 1
+    DOS_FIELD pressureStateSize, 1
+    DOS_FIELD pressureState, RESIDENT_STATE_BYTES
+    DOS_FIELD pressurePaths, pressureSlotCount*PRESSURE_PATH_BYTES
+    DOS_FIELD pressureRefusalName, 2
+    DOS_FIELD pressureRefusalText, 2
+    DOS_FIELD pressureRefusalBank, 1
+    DOS_FIELD pressureReloadIndex, 1
+    DOS_FIELD pressureInitRegs, MX_REGS
+    DOS_FIELD dosLegacyRamfosError, 1
+    DOS_FIELD dosLegacyRamfosErrorOwner, 1
 
 ; memory-extra
     DOS_FIELD memoryFillSize, 2
@@ -422,6 +496,9 @@ dosWorkNext = dosWorkNext + DISK_INFO
     DOS_FIELD mrOperation, 1
 
 ; memory
+    DOS_FIELD legacyPageOwner, 1
+    DOS_FIELD legacyLogicalPage, 1
+    DOS_FIELD legacyPageRecord, 2
     DOS_FIELD timerOwner, 1
     DOS_FIELD memoryRamOwner, 1
     DOS_FIELD memoryRamPages, 1
@@ -470,10 +547,11 @@ dosWorkNext = dosWorkNext + DISK_INFO
     DOS_FIELD mdBankId, 1
     DOS_FIELD mdAddress, 2
     DOS_FIELD mdEntry, 2
-    DOS_FIELD mdBytes, 2
     DOS_FIELD mdMemoryStart, 2
     DOS_FIELD mdMemoryEnd, 2
     DOS_FIELD mdCallEntry, 2
+
+    INCLUDE "module-reloc-vars.inc"
 
 ; overlays
     DOS_FIELD ovRecord, 2
@@ -482,6 +560,8 @@ dosWorkNext = dosWorkNext + DISK_INFO
 
 ; romproxy
     DOS_FIELD dosSystemRequest, 5
+dosResidentBeforeChanges = dosWorkNext
+dosWorkNext = dosWorkBeforeResident
     ENDIF
 
 ; services
@@ -490,6 +570,11 @@ dosWorkNext = dosWorkNext + DISK_INFO
 
 ; state
     DOS_FIELD v_findCluster, 2
+    IFDEF BANKED_DOS_BUILD
+dosBeforeFileState = dosWorkNext
+dosFileState = DOS_DRIVER_REGISTRY+8*DRIVER_RECORD_SIZE
+dosWorkNext = dosFileState
+    ENDIF
     DOS_FIELD v_fileFirstCluster, 2
     DOS_FIELD v_cachedDescrPtr, 2
     DOS_FIELD v_cachedSector, 2
@@ -507,7 +592,17 @@ dosWorkNext = dosWorkNext + FILE_DESCRIPTOR
 ; fileLoadExit копирует перекрывающиеся дескрипторы вперёд.
     ASSERT v_curFileDescr+FILE_DESCR_SIZE <= v_tmpFileDescr+FILE_DESCR_SIZE
 
+    IFDEF BANKED_DOS_BUILD
+dosFileStateEnd = dosWorkNext
+    ASSERT dosFileStateEnd <= DOS_DRIVER_IMAGE
+dosWorkNext = dosBeforeFileState
+    ENDIF
+
 ; changes
+    IFDEF BANKED_DOS_BUILD
+dosWorkBeforeChanges = dosWorkNext
+dosWorkNext = dosResidentBeforeChanges
+    ENDIF
     DOS_FIELD cliChangeHook, 2
     DOS_FIELD cliChangeEpoch, 4
     DOS_FIELD cliDriveEpochs, 8*4
@@ -516,6 +611,11 @@ dosWorkNext = dosWorkNext + FILE_DESCRIPTOR
     DOS_FIELD directoryNewCluster, 2
     DOS_FIELD directoryNewSector, 2
     DOS_FIELD directorySectorsLeft, 2
+    IFDEF BANKED_DOS_BUILD
+dosResidentWorkEnd = dosWorkNext
+    ASSERT dosResidentWorkEnd <= DOS_MAIN_PROFILE_ADDR
+dosWorkNext = dosWorkBeforeChanges
+    ENDIF
 
 ; moveDirectories
     DOS_FIELD cliMoveBudget, 2
@@ -528,13 +628,11 @@ dosWorkNext = dosWorkNext + FILE_DESCRIPTOR
 ; BOOTBANK writes this byte before kernelCold. It survives BSS initialization.
 dosZeroEnd = dosWorkNext
     DOS_FIELD memoryRamFresh, 1
-    IFDEF MX_FLOPPY_BOOT
     DOS_FIELD mxBootCookie, 6   ; Носитель, источник комплекта и идентификатор сборки
-    ENDIF
     ENDIF
 dosWorkEnd = dosWorkNext
     IFDEF BANKED_DOS_BUILD
-    ASSERT dosWorkEnd <= DOS_BANK_DATA_ADDR
+    ASSERT dosWorkEnd <= DOS_CLI_ENV_PATH
     ELSE
     DS dosWorkEnd-$,0
     ENDIF

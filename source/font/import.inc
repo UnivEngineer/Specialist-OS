@@ -17,6 +17,10 @@ optionToken:
     ret c
     push hl
     ld hl,optionName
+    ld de,optReload
+    call equalOption
+    jp z,gotReload
+    ld hl,optionName
     ld de,optFile
     call equalOption
     jp z,gotFile
@@ -30,6 +34,11 @@ optionToken:
     jp z,gotOut
     pop hl
     jp badImage
+gotReload:
+    ld a,1
+    ld (forceReload),a
+    pop hl
+    jp nextOption
 gotFile:
     ld a,1
     ld (useFile),a
@@ -116,13 +125,13 @@ loadPath:
 restoreDrive:
     push af
     ld a,(oldDrive)
-    MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
     pop af
     ret
 loadInitializer:
     ; Descriptor word +46 is a resident-address pointer to the companion
     ; initializer's ASCIZ filename. Resolve it relative to the DLL directory.
-    ld hl,path
+    ld hl,(request+FILE_PATH_IO.path)
     ld de,initializerPath
     call copyPath
     ld hl,initializerPath
@@ -132,24 +141,29 @@ initDirectory:
     or a
     jp z,initName
     inc hl
+    cp ':'
+    jp z,initDirectoryPrefix
     cp 05Ch
     jp nz,initDirectory
+initDirectoryPrefix:
     ld d,h
     ld e,l
     jp initDirectory
 initName:
     push de
     ld hl,(staging+IMAGE_HEADER_SIZE+46)
-    ld de,FONT_ENGINE_BASE
-    call bios_cmp_hl_de
+    ex de,hl
+    ld hl,(staging+6)
+    ex de,hl
+    call mon2_cmp_hl_de
     jp c,initBad
-    call bios_sub_hl_de
+    call biosEngineSubtract
     push hl
     ld de,13
     add hl,de
     ex de,hl
     ld hl,(imageBytes)
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     pop hl
     jp c,initBad
     ld de,staging+IMAGE_HEADER_SIZE
@@ -178,21 +192,21 @@ readInitializer:
     ret c
     ld hl,(initializerIO+FILE_PATH_IO.actual)
     ld de,IMAGE_HEADER_SIZE+8
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp c,badImage
     ld hl,(FONT_INIT_ADDR-IMAGE_HEADER_SIZE+6)
     ld de,FONT_INIT_ADDR
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp nz,badImage
     ld hl,(FONT_INIT_ADDR-IMAGE_HEADER_SIZE+8)
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp nz,badImage
     ld hl,(FONT_INIT_ADDR-IMAGE_HEADER_SIZE+10)
     ld de,IMAGE_HEADER_SIZE
     add hl,de
     ex de,hl
     ld hl,(initializerIO+FILE_PATH_IO.actual)
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp nz,badImage
     ld hl,FONT_INIT_ADDR-IMAGE_HEADER_SIZE
     ld de,FONT_INIT_ADDR-IMAGE_HEADER_SIZE+IMAGE_HEADER_CHECKSUM-1
@@ -200,7 +214,7 @@ readInitializer:
     ld hl,(FONT_INIT_ADDR-IMAGE_HEADER_SIZE+IMAGE_HEADER_CHECKSUM)
     ld d,b
     ld e,c
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp nz,badImage
     ld hl,(initializerIO+FILE_PATH_IO.actual)
     ld de,FONT_INIT_ADDR-IMAGE_HEADER_SIZE-1
@@ -211,7 +225,7 @@ readInitializer:
     ld hl,(FONT_INIT_ADDR-IMAGE_HEADER_SIZE+12)
     ld d,b
     ld e,c
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp nz,badImage
     ld hl,FONT_INIT_ADDR+3
     ld de,initializerMagic
@@ -226,6 +240,81 @@ initMagic:
     jp nz,initMagic
     xor a
     ret
+; FIN1 принимает FNT со смещениями от номинальной базы. На время вызова
+; перевести указатель активного глифа в ту же позицию промежуточной копии.
+prepareInitRaster:
+    ld hl,(staging+IMAGE_HEADER_SIZE+42)
+    ld (physicalRaster),hl
+    ex de,hl
+    ld hl,(staging+6)
+    ld a,(splitImage)
+    or a
+    jp z,.native
+    ld hl,(fontPair.prefixBytes)
+.native:
+    ex de,hl
+    call mon2_cmp_hl_de
+    jp c,badImage
+    call biosEngineSubtract
+    ld de,FONT_ENGINE_BASE
+    add hl,de
+    jp c,badImage
+    ld (staging+IMAGE_HEADER_SIZE+42),hl
+    ld a,(splitImage)
+    or a
+    jp z,alignNativeStaging
+    ld hl,(fontPair.rasterTarget)
+    ld de,staging+IMAGE_HEADER_SIZE
+    call biosEngineSubtract
+    ex de,hl
+    ld hl,(staging+IMAGE_HEADER_SIZE+42)
+    add hl,de
+    ld (staging+IMAGE_HEADER_SIZE+42),hl
+    ret
+; FIN1 работает с выровненными плоскостями. У полного файла начало может
+; быть XX80h: сдвигаем временное тело с перекрытием до его родной фазы.
+alignNativeStaging:
+    ld a,(staging+6)
+    or a
+    ret z
+    ld e,a
+    ld d,0
+    ld hl,staging+IMAGE_HEADER_SIZE
+    add hl,de
+    ld (initContext),hl
+    ld hl,(imageBytes)
+    ld b,h
+    ld c,l
+    push de
+    ld de,staging+IMAGE_HEADER_SIZE-1
+    add hl,de
+    pop de
+    push hl
+    add hl,de
+    ex de,hl
+    pop hl
+.copy:
+    ld a,(hl)
+    ld (de),a
+    dec hl
+    dec de
+    dec bc
+    ld a,b
+    or c
+    jp nz,.copy
+    ret
+restoreNativeStaging:
+    ld hl,(initContext)
+    ld de,staging+IMAGE_HEADER_SIZE
+    call mon2_cmp_hl_de
+    ret z
+    push hl
+    ld hl,(imageBytes)
+    ld b,h
+    ld c,l
+    pop hl
+    jp moveBytesForwardForFont
+physicalRaster: DW 0
 importFont:
     ld a,(outputPath)
     or a
@@ -245,12 +334,14 @@ importOutputChecked:
     ret c
     ld hl,(importIO+FILE_PATH_IO.actual)
     ld de,2048
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp nz,badImage
     ld hl,initContext
     xor a
     call FONT_INIT_ADDR
     ret
+forceReload:        DB 0
+optReload:          DB '-RELOAD',0
 optFile:            DB '-FILE',0
 optImport:          DB '-IMPORT',0
 optOut:             DB '-OUT',0

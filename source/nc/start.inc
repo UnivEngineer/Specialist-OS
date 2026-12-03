@@ -10,9 +10,9 @@ Start:
             ld (ncDialogActive),a
             ld (ncListMask),a
             ld (ncStartupPrepared),a
-            call bios_setFontEncoding ; Always restore KOI-8 before any NC output.
+            call FONT_ENGINE_ENCODING ; Always restore KOI-8 before any NC output.
             ld hl,0
-            ld (bios_vars.inverse),hl
+            ld (mon2_vars.inverse),hl
     IF !NC_BANKED
             call ncStartupCopyright
     ENDIF
@@ -23,10 +23,10 @@ ncStartupBannerReady:
     IF !NC_BANKED
             ld de,0
             ld a,RESIDENT_SHELL_SET
-            MXOS_CALL MXOS_DOS_RESIDENT
+            MXOS_CALL_REGS MXOS_DOS_RESIDENT
     ENDIF
             xor a
-            MXOS_CALL MXOS_DOS_SET_SHELL
+            MXOS_CALL_REGS MXOS_DOS_SET_SHELL
             xor     a
             ld      (vars.path), a
             ld      (vars.scrollCursorKept), a
@@ -43,13 +43,16 @@ ncStartupBannerReady:
             ld      (vars.savedSelectedA), a
             ld      (vars.savedSelectedB), a
             call    ncCatalogInit
+            ld e,DRIVE_GET_BOOT
+            MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
+            ld (state.panelA_drive),a
             call    initRightDrive
             call    ncConfigLoad
 
             ; Apply the state overlay before reading either panel's catalog.
             ld hl,ncDiskChanged
             ld a,CLI_OP_OBSERVER
-            MXOS_CALL MXOS_DOS_CLI
+            MXOS_CALL_REGS MXOS_DOS_CLI
             call    loadState
             call ncPreparePanels
             ld a,1
@@ -63,7 +66,7 @@ formatCalled:
             ; Выводим строку с кнопками
             COLOR   COLOR_HELP_F
             ld      c, 1Fh  ; очистка экрана
-            call    bios_printChar
+            call    mon2_printCharOld
             call    drawToolbar
 
             ; Очищаем командную строку

@@ -379,6 +379,7 @@ buffer:	DB 0,0,0,0,0,0,0,0,0 ; До 9 символов даты, последн�
 
     IF MXOS_KERNEL
     ORG_PAD0 0D300h
+ramfosHighStage:
     ORG 0F800h
     ELSE
     ORG_PAD0 0F800h
@@ -479,4 +480,7 @@ ramfosExec       = exec
     ASSERT j_pageReadAny == 0F836h
     ASSERT j_pageWriteAny == 0F839h
     ASSERT $ == 0FFE0h
+    IFDEF RAMFOS_MX_ADAPTER
+    INCLUDE "mx-adapter.inc"
+    ENDIF
     END

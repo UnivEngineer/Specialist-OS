@@ -57,7 +57,7 @@ quadDirectSecond:
     ld (quadRaw),hl
     ex de,hl
     ld (quadText),hl
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     rrca
     rrca
@@ -167,7 +167,7 @@ quadPrepareHalf:
     ld hl,03000h
     ld bc,0800h
     ELSE
-    MXOS_CALL MXOS_BIOS_GLYPH_CACHE
+    MXOS_CALL_REGS MXOS_BIOS_GLYPH_CACHE
     ret c
     ENDIF
     ld a,l

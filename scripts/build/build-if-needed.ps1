@@ -16,7 +16,9 @@ param(
     [Parameter(DontShow)]
     [switch] $Describe,
     [Parameter(DontShow)]
-    [switch] $RunBuild
+    [switch] $RunBuild,
+    [Parameter(DontShow)]
+    [uint32] $VersionBuild
 )
 
 $ErrorActionPreference = "Stop"
@@ -48,10 +50,13 @@ $symbolPath = Join-Path $outputDirectory ($OutputBase + '.sym')
 $rawOutputPath = $outputPath
 if ($Extension -eq 'cpu') { $rawOutputPath = Join-Path $outputDirectory ($OutputBase + '.i80') }
 $assemblerPath = Join-Path $repositoryRoot "tasm\sjasmplus.exe"
+$sdkAsm = Join-Path $repositoryRoot 'sdk/asm'
 
 $editor = $SourceBase -eq 'EDIT' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\EDIT')
 $commander = $SourceBase -eq 'NC' -and $OutputBase -eq 'NC' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\nc')
 $dos = $SourceBase -eq 'DOS' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\dos')
+$format = $SourceBase -eq 'FORMAT' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\format')
+$versioned = $dos -or $editor -or $commander -or $format
 $flashDriver = $SourceBase -in @('Flash', 'FlashFst', 'Rom', 'Rom64', 'SysRom') -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\flash')
 $floppyDriver = $SourceBase -eq 'FLOPPY' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\floppy')
 $ramDriver = $SourceBase -eq 'RAMDISK' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\ramdisk')
@@ -59,29 +64,29 @@ $monitor2 = $SourceBase -eq 'Monitor2' -and $buildDirectory -eq (Join-Path $repo
 $monitorWin = $SourceBase -eq 'MONWIN' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\monitor_win')
 
 if (-not $RunBuild) {
-    $cacheArgs = @($OutputBase, '--input-content', '--asm', $sourcePath)
+    $cacheArgs = @($OutputBase, '--input-content', '--asm', $sourcePath, '--inc', $sdkAsm)
     $inputs = @()
     $outputs = @()
     if ($dos) {
         # The linker selects some INCLUDEs from the layout manifests at build time.
         $inputs += @('source/bios/layout.json', 'source/dos/layout.json', 'source/bios/syscalls.json',
-            'assets/system-rom/fonts/6x8/KOI8.pf', 'scripts/build/build-compact-font.py',
-            'scripts/build/font-format.py', 'scripts/build/build-syscalls.py',
+            'assets/system-rom/fonts/6x8-KOI8.pf', 'scripts/build/build-compact-font.py',
+            'sdk/asm/lib/ui-copy-rect.inc', 'source/ctrl/mxos.inc', 'scripts/build/font-format.py', 'scripts/build/build-syscalls.py',
             'scripts/build/build-banked-transport.py', 'scripts/build/build-banked-dos.py',
             'scripts/build/build-bios-dos.py', 'scripts/build/pack-dos.py')
         foreach ($folder in 'bios', 'dos', 'io', 'mem', 'common', 'bootstrap/tests') {
             $cacheArgs += @('--asm', (Join-Path $repositoryRoot "source/$folder"))
         }
-        foreach ($path in 'bin', 'source/include/syscall-ids.inc', 'source/bios/syscall-tables.inc') {
+        foreach ($path in 'bin', 'sdk/asm/abi/syscall-ids.inc', 'source/bios/syscall-tables.inc', 'source/dos/native-syscalls.inc') {
             $cacheArgs += @('--exclude', (Join-Path $repositoryRoot $path))
         }
         $cacheArgs += @('--scan-output', $outputDirectory)
-        $outputs += @('bin/BIOS.sys', 'bin/BIOS.sym', 'bin/DOS.sys', 'bin/IO.sys', 'bin/MEM.sys', 'bin/MEM.sym',
+        $outputs += @('bin/BIOS.sys', 'bin/BIOS.sym', 'bin/BIOS.boot.bin', 'bin/BIOS.defaults.bin', 'bin/BIOS.vectors.bin', 'bin/BIOS.recovery.bin', 'bin/BIOS.main-profile.bin', 'bin/DOS.sys', 'bin/IO.sys', 'bin/MEM.sys', 'bin/MEM.sym',
             'bin/System.layout.json', 'bin/banked/KERNEL.sym', 'bin/banked/TRANSPORT.sym',
-            'bin/fonts/Compact.pf', 'source/include/syscall-ids.inc', 'source/bios/syscall-tables.inc',
-            'sdk/include/mxos_syscall_ids.h', 'sdk/src/mxos_syscall_ids.inc')
+            'bin/fonts/Compact.pf', 'sdk/asm/abi/syscall-ids.inc', 'source/bios/syscall-tables.inc', 'source/dos/native-syscalls.inc',
+            'bin/bios-imports.inc', 'sdk/include/mxos_syscall_ids.h', 'sdk/src/mxos_syscall_ids.inc')
     } elseif ($editor -or $commander) {
-        $inputs += @('bin/banked/KERNEL.sym', 'scripts/build/build-driver.py', 'scripts/build/pack-dos.py',
+        $inputs += @('bin/bios-imports.inc', 'bin/banked/KERNEL.sym', 'scripts/build/build-driver.py', 'scripts/build/pack-dos.py',
             'scripts/images/executable.py', 'scripts/images/cpu.py')
         if ($editor) {
             $inputs += 'scripts/build/build-editor.py'
@@ -108,10 +113,15 @@ if (-not $RunBuild) {
         }
         if ($flashDriver -or $ramDriver -or $floppyDriver) {
             $inputs += @('bin/banked/KERNEL.sym', 'scripts/build/build-driver.py', 'scripts/build/pack-dos.py',
-                'scripts/images/cpu.py')
+                'scripts/images/cpu.py', 'scripts/images/executable.py')
+        }
+        if ($floppyDriver) {
+            $cacheArgs += @('--asm', (Join-Path $buildDirectory 'service.asm'),
+                '--exclude', (Join-Path $outputDirectory 'FLOPPYSVC.bin'))
+            $outputs += 'bin/FLOPPYSVC.bin'
         }
         if ($SourceBase -eq 'UI_GFX') {
-            $inputs += @('scripts/images/executable.py', 'scripts/images/cpu.py')
+            $inputs += @('bin/bios-imports.inc', 'scripts/images/executable.py', 'scripts/images/cpu.py')
             $outputs += 'bin/UI_GFX.dll'
         }
         if ($monitor2) {
@@ -127,6 +137,9 @@ if (-not $RunBuild) {
     foreach ($path in $outputs) { $cacheArgs += @('--output', (Join-Path $repositoryRoot $path)) }
     if ($Force) { $cacheArgs += '--force' }
     $cacheArgs += @('--', $PSCommandPath, $SourceBase, $Extension, $Address, $OutputBase, '-RunBuild')
+    if ($versioned -and $env:_SPECIALIST_RELEASE_BUILD) {
+        $cacheArgs += @('-VersionBuild', $env:_SPECIALIST_RELEASE_BUILD)
+    }
     if ($Describe) {
         return @{ cwd = $buildDirectory; args = $cacheArgs }
     }
@@ -150,6 +163,9 @@ if (-not $RunBuild) {
 
 . (Join-Path $repositoryRoot "scripts/images/cpu.ps1")
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
+if ($versioned) {
+    $env:SPECIALIST_VERSION_BUILD = $VersionBuild.ToString([Globalization.CultureInfo]::InvariantCulture)
+}
 
 # DOS требует предварительного измерения блоков и размещения между входами ABI.
 if ($editor) {
@@ -174,6 +190,8 @@ if ($flashDriver -or $ramDriver -or $floppyDriver) {
 Write-Host "[build] $sourcePath"
 & $assemblerPath `
     "--i8080" `
+    "--inc=$outputDirectory" `
+    "--inc=$sdkAsm" `
     "-Wno-rdlow" `
     ("--lst={0}" -f $listingPath) `
     ("--sym={0}" -f $symbolPath) `
@@ -197,7 +215,15 @@ if ($Extension -eq 'cpu') {
     $symbolText = [IO.File]::ReadAllText($symbolPath)
     $flagsMatch = [regex]::Match($symbolText, '(?m)^IMAGE_FLAGS: EQU 0x([0-9A-Fa-f]+)')
     $imageFlags = if ($flagsMatch.Success) { [Convert]::ToInt32($flagsMatch.Groups[1].Value, 16) } else { 0 }
-    $cpuText = New-CpuDescriptor -Load $numericAddress -Flags $imageFlags -Fields (Get-CpuFieldsFromSymbols $symbolText)
+    $fields = Get-CpuFieldsFromSymbols $symbolText
+    $entry = $numericAddress
+    if ($fields.Contains('RELOC_KIND')) {
+        $loadMatch = [regex]::Match($symbolText, '(?m)^IMAGE_LOAD_OFFSET: EQU 0x([0-9A-Fa-f]+)')
+        $entryMatch = [regex]::Match($symbolText, '(?m)^IMAGE_ENTRY_OFFSET: EQU 0x([0-9A-Fa-f]+)')
+        $numericAddress = if ($loadMatch.Success) { [Convert]::ToInt32($loadMatch.Groups[1].Value,16) } else { 0 }
+        $entry = if ($entryMatch.Success) { [Convert]::ToInt32($entryMatch.Groups[1].Value,16) } else { $numericAddress }
+    }
+    $cpuText = New-CpuDescriptor -Load $numericAddress -Entry $entry -Flags $imageFlags -Fields $fields
     [IO.File]::WriteAllText($outputPath, $cpuText, [Text.Encoding]::ASCII)
     if ($SourceBase -eq 'UI_GFX') {
         & python (Join-Path $repositoryRoot 'scripts/images/executable.py') $outputPath (Join-Path $outputDirectory 'UI_GFX.dll') --format dll

@@ -1,22 +1,35 @@
 ; Построчный 6x8: полные байты экрана, два указателя на столбец.
 ; Внутренний вход нерекурсивный, аппаратные IRQ выключены.
     MODULE fast6
-; HL=следующий байт текста. realMode: 0=Z с управлением, 1=RawZ,
-; 2=RawLim; только в режиме 2 входной BC задаёт доступное число байтов.
+; HL=следующий байт текста. realMode: 0=Z, 1=RawZ, 2=RawLim, 80h=Lim.
+; В режимах RawLim и Lim BC задаёт доступное число байтов.
 ; Все регистры разрушены. На выходе HL указывает на непрочитанный остаток:
 ; CF=1 — не нарисовано ничего, CF=0 — нарисована хотя бы одна четверка.
 ; Квота ограничивает чтение RawLim. Адрес экрана считается один раз,
 ; после каждой четвёрки DE продвигается на три столбца до правого края.
 ; При раннем выходе внешний RawLim вычитает реальный сдвиг HL, не квоту.
 tryGroup:
+    IFDEF FONT_TALL
+    ld a,(mon2_vars.cursorY)
+    cp 7
+    jp z,.top
+    inc a
+    jp nz,tryGroupBody
+    jp tallEdgeGroup
+.top:
+    ld a,255
+    jp tallEdgeGroup
+tryGroupBody:
+    ENDIF
     ld (text),hl
     ld hl,scan
     ld (scanRoute+1),hl
     ld a,20h
     ld (scanLow+1),a
     ld a,(realMode)
-    or a
+    add a,a                    ; 0 и 80h обрабатывают ESC.
     jp z,checkEsc
+    rrca
     dec a
     jp nz,limitedMode
     ld a,1
@@ -30,33 +43,51 @@ checkEsc:
     ld a,(bios_upper.escMode)
     inc a
     jp nz,emptyGroup
+    IFDEF FONT_TALL
+    ld a,(bios_upper.koi7)
+    or a
+    jp z,stateReady
+    ld hl,scanKoiText
+    ld (scanRoute+1),hl
+    ENDIF
 stateReady:
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     and 3
     jp nz,emptyGroup
     ld a,l
     cp 7
     jp c,emptyGroup
+    IFDEF FONT_ROTATE_SHARED
+    ld a,(mon2_vars.inverse)
+    or a
+    ld a,0
+    jp z,previousPolarity
+    ld a,02Fh                    ; CMA на 8080.
+previousPolarity:
+    cp 0
+    call nz,patchPolarity
+    ELSE
     ld hl,groupNormalDown
     ld de,groupInverseDown
 selectInverse:
     ; Обычное ядро не содержит NOP. Инверсное содержит CPL после слияния.
     ; Выбираем вход один раз перед пакетом, без проверки в пиксельном цикле.
-    ld a,(bios_vars.inverse)
+    ld a,(mon2_vars.inverse)
     or a
     jp z,routeReady
     ex de,hl
 routeReady:
     ld (route+1),hl
-    ld hl,(bios_vars.cursorY)
+    ENDIF
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     cp 181
     jp nc,emptyGroup
     ld a,h
     rrca
     rrca
-    add a,90h
+    add a,high MX_SCREEN_BASE
     ld d,a
     ld (startColumn+1),a
     ; Cap the first disallowed starting column by the right edge. A
@@ -64,7 +95,7 @@ routeReady:
     ld a,(realMode)
     cp 2
     ld a,0BEh
-    jp nz,endReady
+    jp c,endReady
     ld a,b
     or a
     ld a,0BEh
@@ -88,10 +119,12 @@ routeReady:
 endReady:
     ld (normalDownLimit+1),a
     ld (normalUpLimit+1),a
+    IFNDEF FONT_ROTATE_SHARED
     ld (inverseDownLimit+1),a
     ld (inverseUpLimit+1),a
+    ENDIF
     ld a,l
-    sub 7
+    sub FONT_TOP_OFFSET
     ld e,a
 route: jp groupNormalDown
 scanGroup:
@@ -156,6 +189,29 @@ scanLow:
 scanDone:
     ld (text),hl
     ret
+    IFDEF FONT_TALL
+; Для текстового входа KOI7 старшие E0h–FEh — алиасы 60h–7Eh.
+; RAW проходит через обычный сканер и использует физический код.
+scanKoiText:
+    ld bc,codes
+.byte:
+    ld a,(hl)
+    cp 20h
+    jp c,abortScan
+    inc a
+    cp 0E1h
+    dec a                     ; Сохранить CF: FFh вернулся через 00h.
+    jp c,.put
+    and 7Fh
+.put:
+    ld (bc),a
+    inc bc
+    inc hl
+    ld a,c
+    cp low (codes+4)
+    jp nz,.byte
+    jp scanDone
+    ENDIF
 abortScan:
     pop hl
     jp noGroup
@@ -182,13 +238,13 @@ noGroup:
     ld a,d
 startColumn: cp 0
     jp z,emptyGroup
-    sub 90h
+    sub high MX_SCREEN_BASE
     add a,a
     add a,a
-    ld (bios_vars.cursorX),a
+    ld (mon2_vars.cursorX),a
     cp 192
     jp c,groupReturn
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     call fontLineEnd
 groupReturn:
     ld hl,(text)

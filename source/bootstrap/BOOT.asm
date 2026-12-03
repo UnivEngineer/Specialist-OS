@@ -1,5 +1,6 @@
 ; Архивный второй этап с релокацией из ROM. Штатный путь задаёт BOOTBANK.asm.
-    INCLUDE "../../bin/bootstrap/config.inc"
+    INCLUDE "boot-layout.inc"
+    INCLUDE "bootstrap/config.inc"
     ORG 02000h
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -36,8 +37,8 @@ stageImage:
     DISP 08000h
 stage:
     ld sp,08FDFh
-    ld hl,03000h
-    ld de,03000h+DOS_BYTES
+    ld hl,BOOT_BIOS_BASE
+    ld de,BOOT_BIOS_BASE+DOS_BYTES
     ld bc,0C000h
     call moveCore
 biosLoaded:

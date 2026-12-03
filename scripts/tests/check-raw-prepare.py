@@ -44,7 +44,7 @@ initialize_dos_state(base, s)
 raw=(O/'stubs.bin').read_bytes();base[0x8400:0x8400+len(raw)]=raw
 for name,target in [('kdFetch','fetch'),('flushVolume','flush'),('klInstall','install')]:base[s[name]:s[name]+3]=b'\xc3'+W(st[target])
 # Реальный MAIN ABI намеренно отличается от одноимённого blockIO в DOS.
-struct.pack_into('<H',base,s['MEM_LOCAL_SYSTEM'],0xC8EA)
+struct.pack_into('<H',base,s['MEM_LOCAL_SYSTEM'],s['blockIO'])
 struct.pack_into('<H',base,s['MEM_LOCAL_CHECKED'],0xC195)
 stub=b'\x31'+W(0xE000)+b'\xcd'+W(s['dosRawPrepare'])
 stub+=b'\x22'+W(0x8302)+b'\xeb\x22'+W(0x8304)+b'\x60\x69\x22'+W(0x8306)+b'\xf5\xe1\x22'+W(0x8300)+b'\xc3'+W(0x82ff)
@@ -56,8 +56,8 @@ for drive,page,shift,flushError,installError in cases:
  mem=bytearray(base);mem[s['v_drive']]=drive;mem[s['kdPage']]=page;mem[s['v_diskInfo.blockShift']]=shift
  mem[s['kernelRamDrive']]=ram
  mem[s['kernelExternalDrive']]=external
- # Проверяем и H: ёмкостью только 32 КиБ (ненулевой младший байт).
- struct.pack_into('<H',mem,s['DOS_DRIVER_REGISTRY']+7*s['DRIVER_RECORD_SIZE'],128)
+ for mounted in (system,ram,external):
+  struct.pack_into('<H',mem,s['DOS_DRIVER_REGISTRY']+mounted*s['DRIVER_RECORD_SIZE'],128)
  mem[0x8702:0x8704]=bytes([flushError,installError]);(O/'in.bin').write_bytes(mem)
  subprocess.run([r'D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe','-m8080','-pc','8200','-end','82ff','-counter','2000000','-output',str(O/'out.bin'),str(O/'in.bin')],check=True,capture_output=True)
  out=(O/'out.bin').read_bytes();assert int.from_bytes(out[65542:65544],'little')==0x82ff

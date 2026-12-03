@@ -50,7 +50,7 @@ def seed(font,mono):
     for at,path in files:
         data=path.read_bytes();m[at:at+len(data)]=data
     b=sy(ROOT/'bin/BIOS.sym')
-    m[b['bios_vars']:b['bios_vars']+b['BIOS_VARIABLES']]=m[b['initVars']:b['initVarsEnd']]
+    m[b['mon2_vars']:b['mon2_vars']+b['MON2_VARIABLES']]=(ROOT/'bin/BIOS.defaults.bin').read_bytes()[:b['MON2_VARIABLES']]
     m[b['bios_upper.escMode']]=255
     m=call(m,n,'FONT_ENGINE_INIT');m=call(m,n,'ncLayoutInit')
     m[n['loadFiles']]=0xc9
@@ -161,7 +161,7 @@ def run_pit(m):
                 for method in (('mono',) if mono else ('hybrid','runs','inline')):
                     memory=select_method(prepared,n,method);step=step_code(n,memory,40,direction,True)
                     (OUT/'step.bin').write_bytes(step)
-                    asm=f''' INCLUDE "{(ROOT/'source/include/mxos.inc').as_posix()}"
+                    asm=f''' INCLUDE "{(ROOT/'sdk/asm/mxos.inc').as_posix()}"
  ORG 8000h
 entry:
  ld sp,8F00h
@@ -175,12 +175,12 @@ entry:
  call {n['drawCursor']}
  call pitTimerInit
  jp c,failed
- call pitTimerRead
+ call io_pitRead
  ld (started),hl
  ld a,(scope)
  or a
  call nz,step
- call pitTimerRead
+ call io_pitRead
  ex de,hl
  ld hl,(started)
  ld a,l
@@ -199,7 +199,7 @@ error: DB 0
 started: DW 0
 elapsed: DW 0
 step: INCBIN "{(OUT/'step.bin').as_posix()}"
- INCLUDE "{(ROOT/'source/include/timing-pit.inc').as_posix()}"
+ INCLUDE "{(ROOT/'sdk/asm/lib/timing-pit.inc').as_posix()}"
  ASSERT $<8B00h
 '''
                     (OUT/'pit.asm').write_text(asm)
@@ -209,7 +209,7 @@ step: INCBIN "{(OUT/'step.bin').as_posix()}"
                     memory[0x8000:0x8000+len(code)]=code
                     def sample(scope):
                         m.call('debug_break');m.write(0,memory[:0x8c00]);m.write(0x9000,memory[0x9000:0xc000])
-                        b=sy(ROOT/'bin/BIOS.sym');m.write(b['bios_vars'],memory[b['bios_vars']:b['bios_vars']+b['BIOS_VARIABLES']])
+                        b=sy(ROOT/'bin/BIOS.sym');m.write(b['mon2_vars'],memory[b['mon2_vars']:b['mon2_vars']+b['MON2_VARIABLES']])
                         m.write(s['scope'],bytes([scope]));m.stop_at(s['done']);m.call('regs_set',pc=s['entry'],sp=0x8f00)
                         m.until(s['done'],60,page=0)
                         assert m.read(s['error'],1)==b'\0'

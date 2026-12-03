@@ -1,19 +1,23 @@
 """Единый реестр MXOS: номера ASM/C и таблицы диспетчера; без адресов реализаций в SDK."""
 import argparse
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
 def generate(check=False):
     registry = json.loads((ROOT/'source/bios/syscalls.json').read_text('utf-8'))
-    asm = ['; Создано scripts/build/build-syscalls.py из source/bios/syscalls.json.']
+    asm = ['; Создано scripts/build/build-syscalls.py из source/bios/syscalls.json.',
+           '    IFNDEF MXOS_ABI_SYSCALL_IDS_INC', '    DEFINE MXOS_ABI_SYSCALL_IDS_INC']
     c = ['/* Создано из source/bios/syscalls.json; номера групп и функций. */',
          '#ifndef MXOS_SYSCALL_IDS_H', '#define MXOS_SYSCALL_IDS_H']
-    tables = ['; Создано из source/bios/syscalls.json; внутренние адреса, не публичный ABI.']
+    group_tables = {}
     z80 = ['; Создано из source/bios/syscalls.json для ассемблера z88dk.']
     for group in registry:
         group_id = group['group']
+        tables = ['; Создано из source/bios/syscalls.json; внутренние адреса, не публичный ABI.']
+        group_tables[group['name']] = tables
         asm.append(f"MXOS_GROUP_{group['name']} = {group_id}")
         c.append(f"#define MXOS_GROUP_{group['name']} {group_id}")
         assert len({s['id'] for s in group['services']}) == len(group['services'])
@@ -21,7 +25,7 @@ def generate(check=False):
         next_id = 0
         for service in group['services']:
             while next_id < service['id']:
-                tables.append('    DW dos_dosUnsupported' if group_id == 2 else '    DW sysUnsupported')
+                tables.append('    DW dos_dosUnsupported' if group_id == 2 else '    DW 0')
                 next_id += 1
             next_id += 1
             value = group_id*256+service['id']
@@ -36,10 +40,27 @@ def generate(check=False):
                 z80.append(f'defc {alias_name} = {name}')
             tables.append('    DW '+service['target'])
         tables.append(f"sys{group['name']}Count = ($-sys{group['name']}Table)/2")
+        # Байтовые команды очереди имеют отдельное пространство имён.
+        for command in group.get('commands', []):
+            name = f"MXOS_COMMAND_{group['name']}_{command['name']}"
+            value = command['id']
+            asm.append(f'{name} = 0{value:02X}h')
+            c.append(f'#define {name} 0x{value:02X}')
+            z80.append(f'defc {name} = 0{value:02X}h')
+    # Читаем только листы-владельцы прямых входов. Манифест задаёт исполнителей.
+    abi = '\n'.join((ROOT/'sdk/asm/abi'/name).read_text(encoding='utf-8')
+                    for name in ('bios.inc', 'memory.inc', 'keyboard.inc', 'timer.inc'))
+    addresses = {name: int(value, 16) for name, value in re.findall(
+        r'^((?:mx|bios|io)_\w+)\s*=\s*0([0-9A-Fa-f]{4})h\b', abi, re.M)}
+    for name, address in addresses.items():
+        if name.startswith(('mx_', 'io_')):
+            z80.append(f'defc {name} = 0{address:04X}h')
+    asm.append('    ENDIF')
     c.append('#endif')
     outputs = {
-        ROOT/'source/include/syscall-ids.inc':asm,
-        ROOT/'source/bios/syscall-tables.inc':tables,
+        ROOT/'sdk/asm/abi/syscall-ids.inc':asm,
+        ROOT/'source/bios/syscall-tables.inc':group_tables['BIOS'],
+        ROOT/'source/dos/native-syscalls.inc':group_tables['DOS'],
         ROOT/'sdk/include/mxos_syscall_ids.h':c,
         ROOT/'sdk/src/mxos_syscall_ids.inc':z80,
     }

@@ -1,5 +1,7 @@
-    INCLUDE "../include/mxos.inc"
-    INCLUDE "../include/font-init.inc"
+    INCLUDE "../../sdk/asm/mxos.inc"
+    INCLUDE "bios-imports.inc"
+    INCLUDE "../../sdk/asm/formats/font.inc"
+    INCLUDE "../../sdk/asm/formats/font-init.inc"
     ORG FONT_INIT_ADDR
     jp initialize
     DB 'FIN1',1
@@ -53,16 +55,25 @@ initialize:
     inc hl
     ld d,(hl)
     ex de,hl
+    ld a,(operation)
+    cp FONT_INIT_RESIDENT
+    jp nc,.resident
     ld bc,FONT_ENGINE_BASE
     push de
     ld d,b
     ld e,c
-    call bios_sub_hl_de
+    call biosEngineSubtract
     pop de
     pop bc
     add hl,bc
+    jp .source
+.resident:
+    pop bc                  ; HL уже содержит физический адрес растра в MAIN.
+.source:
     ld (source),hl
     ld a,(operation)
+    cp FONT_INIT_RESIDENT_IMPORT
+    jp z,importFlat
     or a
     jp z,importFlat
     ld a,(mode)

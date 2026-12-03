@@ -22,10 +22,10 @@ FLOPPY_MEDIA = 0F9h
 ;----------------------------------------------------------------------------
 FormatFloppy:
     ld hl,FLOPPY_TOTAL_SECTORS
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp nz,errBlockSize
     ld b,0FFh
-    call bios_diskDriver
+    call formatDiskDriver
     jp c,errIO
     ld a,b
     cp DISK_TECH_FLOPPY
@@ -36,7 +36,7 @@ FormatFloppy:
     ld a,(v_FormatRAMdisk)
     or a
     jp nz,errParams
-    MXOS_CALL MXOS_DOS_FLUSH_VOLUME
+    MXOS_CALL_REGS MXOS_DOS_FLUSH_VOLUME
     jp c,errIO
 
     call ClearSector
@@ -80,7 +80,7 @@ FormatFloppy:
     ld hl,floppyBoot
     ld de,floppyBootEnd
     ld bc,buffer
-    call bios_memcpy_bc_hl
+    call mon2_memcpy_bc_hl
     ld hl,0AA55h
     ld (buffer+FLOPPY_SECTOR_BYTES-2),hl
     ld de,0
@@ -90,7 +90,7 @@ FormatFloppy:
     jp FormatFinish
 FormatFloppyWriteError:
     ; При частичной записи прежние записи FAT и корня в кэше устарели.
-    MXOS_CALL MXOS_DOS_MOUNT_VOLUME
+    MXOS_CALL_REGS MXOS_DOS_MOUNT_VOLUME
     jp errIO
 
 floppyBoot:

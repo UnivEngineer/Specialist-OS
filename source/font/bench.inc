@@ -18,7 +18,15 @@ benchSetGroup:
     push hl
     ld a,(bios_upper.koi7)
     push af
+    IFDEF FONT_BENCH_INLINE_RASTER
+    IF FONT_LOWER_BYTES
+    ld de,benchPre
+    ELSE
+    ld de,0
+    ENDIF
+    ELSE
     ld de,05000h
+    ENDIF
     call attach
     pop af
     ld (bios_upper.koi7),a
@@ -34,12 +42,12 @@ stringTryGroup:
 benchStream: DB 0
     ENDIF
     ENDIF
-; Direct frontend descriptor: width, scalar, five public entries, encoding.
+; Direct frontend descriptor: width, scalar, six public entries, encoding.
 benchDescriptor:
     IFDEF CELL_WIDTH
     DB CELL_WIDTH
     ELSE
     DB 6
     ENDIF
-    DW scalar,printChar,printCharRaw,printStringZ,printStringRawZ,printStringRawLim,setEncoding
+    DW scalar,printChar,printCharRaw,printStringZ,printStringRawZ,printStringRawLim,printStringLim,setEncoding
     ENDIF

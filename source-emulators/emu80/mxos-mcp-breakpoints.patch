@@ -1,0 +1,128 @@
+--- a/src/Debugger.h
++++ b/src/Debugger.h
+@@ -542,6 +542,9 @@
+     void dbgSetRegister(ExternalDebugger::Register reg, uint16_t value);
+     void dbgWriteByte(uint16_t addr, uint8_t value);
+     void dbgGetState(DbgCpuState& state);
++    void dbgGetBreakpoints(std::list<DbgExecBreakpoint>& execBreakpoints,
++                           std::list<DbgDataBreakpoint>& dataBreakpoints,
++                           std::list<DbgDataBreakpoint>& portBreakpoints) const;
+     void dbgCleanupTimer();
+     bool isTimerRunning() { return m_runForTimer != nullptr; }
+     bool isTimerFired()   { return m_runForTimer && m_runForTimer->isPaused(); }
+--- a/src/Debugger.cpp
++++ b/src/Debugger.cpp
+@@ -2581,20 +2581,28 @@
+     for (int i = 0; i <= 0xffff; i++)
+         state.mem[i] = memByte(i);
+ 
++    dbgGetBreakpoints(state.breakpoints, state.dataBreakpoints, state.portBreakpoints);
++}
++
++
++void ExternalDebugger::dbgGetBreakpoints(std::list<DbgExecBreakpoint>& execBreakpoints,
++                                         std::list<DbgDataBreakpoint>& dataBreakpoints,
++                                         std::list<DbgDataBreakpoint>& portBreakpoints) const
++{
+     for (auto& bp: m_bpList)
+-        state.breakpoints.push_back({bp.addr,
++        execBreakpoints.push_back({bp.addr,
+             bp.codeBp ? bp.codeBp->getHitCount()  : 0,
+             bp.codeBp ? bp.codeBp->getSkipCount() : 0,
+             bp.codeBp ? bp.codeBp->getRemaining() : 0,
+             bp.codeBp ? bp.codeBp->getComment()   : ""});
+ 
+     for (auto* dbp: m_dataBpList)
+-        state.dataBreakpoints.push_back({dbp->getAddr(), static_cast<int>(dbp->getType()),
++        dataBreakpoints.push_back({dbp->getAddr(), static_cast<int>(dbp->getType()),
+             dbp->getHitCount(), dbp->getSkipCount(), dbp->getRemaining(),
+             dbp->getComment()});
+ 
+     for (auto* dbp: m_portBpList)
+-        state.portBreakpoints.push_back({dbp->getAddr(), static_cast<int>(dbp->getType()),
++        portBreakpoints.push_back({dbp->getAddr(), static_cast<int>(dbp->getType()),
+             dbp->getHitCount(), dbp->getSkipCount(), dbp->getRemaining(),
+             dbp->getComment()});
+ }
+--- a/src/mcp/McpServer.cpp
++++ b/src/mcp/McpServer.cpp
+@@ -1497,6 +1497,19 @@
+         return result;
+     }
+ 
++    struct BreakpointState
++    {
++        std::list<DbgExecBreakpoint> breakpoints;
++        std::list<DbgDataBreakpoint> dataBreakpoints;
++        std::list<DbgDataBreakpoint> portBreakpoints;
++
++        explicit BreakpointState(const ExternalDebugger& debugger)
++        {
++            // A live memory snapshot can consume data from MMIO registers.
++            debugger.dbgGetBreakpoints(breakpoints, dataBreakpoints, portBreakpoints);
++        }
++    };
++
+     // ================================================================
+     // Tool: bp_list
+     // ================================================================
+@@ -1519,8 +1532,7 @@
+             ExternalDebugger* extDbg = dynamic_cast<ExternalDebugger*>(dbg);
+             if (!extDbg) { err = "debugger not available in MCP mode"; return; }
+ 
+-            DbgCpuState state;
+-            extDbg->dbgGetState(state);
++            const BreakpointState state(*extDbg);
+ 
+             json items = json::array();
+             int idx = 0;
+@@ -1616,8 +1628,7 @@
+ 
+             bool exists = false;
+             if (type == "exec") {
+-                DbgCpuState state;
+-                extDbg->dbgGetState(state);
++                const BreakpointState state(*extDbg);
+                 for (auto& bp : state.breakpoints)
+                     if (bp.addr == addr) { exists = true; break; }
+                 if (!exists) {
+@@ -1633,8 +1644,7 @@
+                 BreakpointType bt = (type == "port_write") ? BT_PORT_WRITE
+                                  : (type == "port_read")  ? BT_PORT_READ
+                                  : BT_PORT_ACSESS;
+-                DbgCpuState state;
+-                extDbg->dbgGetState(state);
++                const BreakpointState state(*extDbg);
+                 for (auto& dbp : state.portBreakpoints)
+                     if (dbp.addr == addr && dbp.type == static_cast<int>(bt))
+                         { exists = true; break; }
+@@ -1648,8 +1658,7 @@
+                 BreakpointType bt = (type == "write") ? BT_WRITE
+                                  : (type == "read")  ? BT_READ
+                                  : BT_ACSESS;
+-                DbgCpuState state;
+-                extDbg->dbgGetState(state);
++                const BreakpointState state(*extDbg);
+                 for (auto& dbp : state.dataBreakpoints)
+                     if (dbp.addr == addr && dbp.type == static_cast<int>(bt))
+                         { exists = true; break; }
+@@ -1718,8 +1727,7 @@
+                 return;
+             }
+ 
+-            DbgCpuState state;
+-            extDbg->dbgGetState(state);
++            const BreakpointState state(*extDbg);
+ 
+             int removed = 0;
+ 
+@@ -1800,8 +1808,7 @@
+                 return;
+             }
+ 
+-            DbgCpuState state;
+-            extDbg->dbgGetState(state);
++            const BreakpointState state(*extDbg);
+             int execCount = static_cast<int>(state.breakpoints.size());
+             int dataCount = static_cast<int>(state.dataBreakpoints.size());
+             int portCount = static_cast<int>(state.portBreakpoints.size());

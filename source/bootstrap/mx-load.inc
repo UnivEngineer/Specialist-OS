@@ -5,17 +5,14 @@
     call MX_ROM_SLOT+3
     ld hl,MX_ROM_SLOT
     ld (MX_ROM_TABLE),hl
-    ld a,'A'
-    ld (MX_AUTOEXEC_PATH),a
-    ld (MX_CLI_PATH),a
-    ld (MX_NC_PATH),a
-    ld (MX_NC_MAIN_PATH),a
     call mxCheckWarm
-    jp z,dosLoaded
+    jp z,checkWarmPages
+mxLoadDos:
     ; Незавершённая холодная загрузка не должна помечать старое ядро готовым.
     ld hl,DOS_READY
     ld c,0
-    call 0FFC0h
+    xor a
+    call BOOT_BYTE_WRITE
     ld e,MX_KERNEL_LBA
 mxNextSector:
     ld d,0
@@ -100,6 +97,7 @@ mxInstallDriver:
     xor a
     call install
     jp dosLoaded
+mxLinearRomMask: DB 0FFh
 mxDriverLimit: DW 0
 mxBootMedium:  DB 0
 mxRomBundle:   DB 0
@@ -107,7 +105,7 @@ mxRomBundle:   DB 0
 mxBootIdentityEnd:
     ASSERT mxBootIdentityEnd-mxBootMedium == 6
 mxResident:
-    INCBIN "../../bin/mx/fd-resident.bin"
+    INCBIN "mx/fd-resident.bin"
 mxResidentEnd:
 mxFlashRecord:
     DW 1440,0
@@ -115,7 +113,7 @@ mxFlashRecord:
     DB "MX FLASH",0,"VV55 FAT12",0
     ASSERT $-mxFlashRecord == MX_BOOT_FLOPPY_RECORD_BYTES
 mxFlashResident:
-    INCBIN "../../bin/mx/flash-resident.bin"
+    INCBIN "mx/flash-resident.bin"
 mxFlashResidentEnd:
 mxRetry:
     ld hl,mxRecovery
@@ -134,8 +132,8 @@ mxRecovery:
 mxRecoveryEnd:
     INCLUDE "mx-flash-read.inc"
 mxChecks:
-    INCLUDE "../../bin/mx/checks.inc"
+    INCLUDE "mx/checks.inc"
     INCLUDE "../floppy/transfer.inc"
 mxRomService:
-    INCBIN "../../bin/mx/MXROM.bin"
+    INCBIN "mx/MXROM.bin"
 mxRomServiceEnd:

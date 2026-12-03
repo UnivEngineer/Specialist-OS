@@ -16,6 +16,10 @@
 ncBankEntry:
     cp 2 ; Shared resident convention: RESTORE=1, CLOSE=2.
     jp z,ncBankClose
+    cp RESIDENT_RELOAD
+    jp nz,ncBankNormalEntry
+    ld a,c
+ncBankNormalEntry:
     ld c,a
     ld a,b
     ld (ncBankInitOnly),a
@@ -30,6 +34,7 @@ ncBankEntry:
     ld (ncGfxPath),a
     ld (ncEditorPath),a
     ld (ncAssociatedEditor),a
+    ld (ncCorePath),a
     ld (ncConfigPath),a
     ld (ncHelpPath),a
 ncBankEntryDriveReady:
@@ -46,17 +51,25 @@ ncBankEntryDriveReady:
     jp nz,ncBankRetained
     ld de,NC_BANK_KEY
     ld a,RESIDENT_RETAIN
-    MXOS_CALL MXOS_DOS_RESIDENT
+    MXOS_CALL_REGS MXOS_DOS_RESIDENT
     ret c
     ld a,1
     ld (ncBankRegistered),a
+    ld bc,RESIDENT_PRIORITY_NC*256+RESIDENT_AUTO_RESTORE
+    ld hl,ncCorePath
+    ld a,RESIDENT_POLICY
+    MXOS_CALL_REGS MXOS_DOS_RESIDENT
+    ret c
+    ld a,(ncBankInitOnly)
+    cp 2
+    ret z
 ncBankRetained:
     ld de,NC_BANK_KEY
     ld a,RESIDENT_SHELL_SET
-    MXOS_CALL MXOS_DOS_RESIDENT
+    MXOS_CALL_REGS MXOS_DOS_RESIDENT
     ret c
     xor a
-    MXOS_CALL MXOS_DOS_SET_SHELL
+    MXOS_CALL_REGS MXOS_DOS_SET_SHELL
     ret c
     ld a,(ncBankInitOnly)
     or a
@@ -66,6 +79,12 @@ ncBankRetained:
 ncBankEnterUI:
     xor a
     call ncBankEncoding ; A legacy game may have left the font in KOI7.
+    ld hl,NC_MAIN_PACKET
+    ld de,NC_MAIN_END-NC_MAIN_PACKET
+    ld b,0
+    ld a,MEM_OP_MAINREGISTER
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
+    ret c
     ld hl,(ncGfxHandle)
     ld a,h
     or l
@@ -73,22 +92,15 @@ ncBankEnterUI:
     call ncGfxBind
     jp nc,ncBankGraphicsReady
 ncBankLoadGraphics:
-    ; MODULE_LOAD claims the exact interval from the header. Claiming it
-    ; separately would discard a dormant copy before DOS can match it.
+    ; Зарегистрированный буфер учитывается при выборе базы DLL.
     ld hl,ncGfxPath
     ld a,MODULE_TARGET_MAIN
-    MXOS_CALL MXOS_DOS_MODULE_LOAD
-    ret c
+    MXOS_CALL_REGS MXOS_DOS_MODULE_LOAD
+    jp c,ncBankGraphicsFailed
     ld (ncGfxHandle),hl
     call ncGfxBind
     jp c,ncBankGraphicsFailed
 ncBankGraphicsReady:
-    ld hl,GFX_PACKET
-    ld de,NC_MAIN_END-GFX_PACKET
-    ld b,0
-    ld a,MEM_OP_MAINREGISTER
-    MXOS_CALL MXOS_DOS_MEMORY
-    jp c,ncBankGraphicsFailed
     ; The scope pins GFX. External programs and unload run only after RET.
     xor a
     ld (ncBankExitAction),a
@@ -98,13 +110,10 @@ ncBankGraphicsReady:
     MXOS_KEY_BEGIN ncInputState
     ld hl,(ncGfxHandle)
     ld de,ncBankController
-    MXOS_CALL MXOS_DOS_MODULE_SCOPE
+    MXOS_CALL_REGS MXOS_DOS_MODULE_SCOPE
     push af
     MXOS_KEY_END ncInputState
-    ld hl,GFX_PACKET
-    ld b,0
-    ld a,MEM_OP_FREE
-    MXOS_CALL MXOS_DOS_MEMORY
+    call ncBankFreePacket
     pop af
     ret c
     ld a,(ncBankScopeError)
@@ -123,16 +132,9 @@ ncBankScopeFailed:
     scf
     ret
 ncBankExec:
-    ; MXOS_EXEC leaves its register packet on this stack on return.
-    ld hl,0
-    add hl,sp
-    ld (ncBankExecSP),hl
     ld hl,vars.cmdLine
-    MXOS_EXEC ncBankExecDone
-ncBankExecDone:
-    ld hl,(ncBankExecSP)
-    ld sp,hl
-    xor a
+    ld a,RESIDENT_EXEC
+    MXOS_CALL_REGS MXOS_DOS_RESIDENT
     ret
 ; Synchronous child. Both UIs release the drawing scope before handing
 ; over MAIN. RET resumes this same NC, independently of the selected shell.
@@ -154,7 +156,7 @@ ncBankEdit:
     ld hl,ncEditorPath
     ld (ncEditorErrorContext),hl
     ld a,MODULE_TARGET_BANK
-    MXOS_CALL MXOS_DOS_MODULE_LOAD
+    MXOS_CALL_REGS MXOS_DOS_MODULE_LOAD
     jp c,ncBankEditResult
     ld (ncEditorHandle),hl
     ld hl,ncEditorCallLabel
@@ -169,7 +171,7 @@ ncBankEdit:
     ld (ncEditorRegs+5),a
     ld hl,(ncEditorHandle)
     ld de,ncEditorRegs
-    MXOS_CALL MXOS_DOS_MODULE_CALL
+    MXOS_CALL_REGS MXOS_DOS_MODULE_CALL
     jp c,ncBankEditUnload
     ld hl,(ncEditorRegs+6)
     push hl
@@ -178,7 +180,7 @@ ncBankEditUnload:
     push af
     ld hl,(ncEditorHandle)
     xor a
-    MXOS_CALL MXOS_DOS_MODULE_UNLOAD
+    MXOS_CALL_REGS MXOS_DOS_MODULE_UNLOAD
     pop af
 ncBankEditResult:
     jp c,ncBankEditStatus
@@ -191,9 +193,9 @@ ncBankEditStatus:
 ncBankFinishExit:
     call ncBankClose
     ld a,RESIDENT_RELEASE
-    MXOS_CALL MXOS_DOS_RESIDENT
+    MXOS_CALL_REGS MXOS_DOS_RESIDENT
     ld a,1
-    MXOS_CALL MXOS_DOS_SET_SHELL
+    MXOS_CALL_REGS MXOS_DOS_SET_SHELL
     xor a
     ret
 ncBankController:
@@ -238,7 +240,7 @@ ncBankResume:
 ncBankResumeCommandReady:
     ld hl,ncDiskChanged
     ld a,CLI_OP_OBSERVER
-    MXOS_CALL MXOS_DOS_CLI
+    MXOS_CALL_REGS MXOS_DOS_CLI
     ld a,(ncEditorReturn)
     or a
     jp z,ncBankResumeClear
@@ -253,7 +255,7 @@ ncBankResumeCommandReady:
     jp ncBankResumeToolbar
 ncBankResumeClear:
     ld c,31
-    call bios_printChar
+    call mon2_printCharOld
 ncBankResumeToolbar:
     call drawToolbar
     ld a,(ncEditorError)
@@ -280,7 +282,14 @@ ncBankEditErrorPath:
 ncBankGraphicsFailed:
     push af
     call ncBankReleaseGraphics
+    call ncBankFreePacket
     pop af
+    ret
+ncBankFreePacket:
+    ld hl,NC_MAIN_PACKET
+    ld b,0
+    ld a,MEM_OP_FREE
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
     ret
 ncBankReturn:
     call ncBankFlush
@@ -302,9 +311,11 @@ ncBankReleaseGraphics:
     or l
     ret z
     xor a
-    MXOS_CALL MXOS_DOS_MODULE_UNLOAD
+    MXOS_CALL_REGS MXOS_DOS_MODULE_UNLOAD
     ld hl,0
     ld (ncGfxHandle),hl
+    ld (ncGfxResultPtr),hl
+    ld (ncGfxBase),hl
     xor a
     ret
 ;----------------------------------------------------------------------------
@@ -334,13 +345,13 @@ ncBankSaveEpoch:
     ld hl,ncBankEpoch
     ld b,RESIDENT_EPOCH_ALL
     ld a,RESIDENT_DIRECTORY_EPOCH
-    MXOS_CALL MXOS_DOS_RESIDENT
+    MXOS_CALL_REGS MXOS_DOS_RESIDENT
     ret
 ncBankCheckEpoch:
     ld hl,ncBankNewEpoch
     ld b,RESIDENT_EPOCH_ALL
     ld a,RESIDENT_DIRECTORY_EPOCH
-    MXOS_CALL MXOS_DOS_RESIDENT
+    MXOS_CALL_REGS MXOS_DOS_RESIDENT
     ld hl,ncBankEpoch
     ld de,ncBankNewEpoch
     ld bc,0800h
@@ -396,11 +407,17 @@ ncBankEpochNextDrive:
 ;----------------------------------------------------------------------------
 
 ncGfxBind:
+    ld hl,NC_MAIN_PACKET
+    ld (ncGfxRegisters),hl
     ld hl,NC_GFX_QUEUE_BYTES
     ld (ncGfxRegisters+4),hl
     ld a,GFX_BIND
     call ncGfxCall
     ret c
+    ld hl,(ncGfxRegisters)
+    ld (ncGfxResultPtr),hl
+    ld hl,(ncGfxRegisters+2)
+    ld (ncGfxBase),hl
     ld hl,'A'
     ld (ncGfxRegisters),hl
     ld hl,8
@@ -423,7 +440,7 @@ ncGfxCall:
     ld (ncGfxRegisters+7),a
     ld hl,(ncGfxHandle)
     ld de,ncGfxRegisters
-    MXOS_CALL MXOS_DOS_MODULE_CALL
+    MXOS_CALL_REGS MXOS_DOS_MODULE_CALL
     ret c
     ld hl,(ncGfxRegisters+6)
     push hl
@@ -442,14 +459,14 @@ ncGfxReadBytes8:
 ; Скопировать результат непосредственного вызова UI_GFX из MAIN в EXEC.
 ;
 ; вход:
-;   ncBankNumber = страница NC. GFX_RESULT содержит GFX_RESULT_BYTES байт.
+;   ncBankNumber = страница NC. ncGfxResultPtr указывает на GFX_RESULT_BYTES байт.
 ;
 ; выход:
 ;   При cf = 0 данные скопированы в ncGfxResult; при cf = 1 в a код ошибки mx_memcpyFar.
 ;----------------------------------------------------------------------------
 
 ncGfxReadResult:
-    ld hl,GFX_RESULT
+    ld hl,(ncGfxResultPtr)
     ld (ncQTransfer+1),hl
     ld hl,ncGfxResult
     ld (ncQTransfer+4),hl
@@ -826,7 +843,6 @@ ncBankInputPoll:
     cp (hl)
     call nz,ncBankInputShift
     ld hl,ncInputState
-    ld d,(hl)              ; Previous raw key, preserved by io_bankKeyPoll.
     call io_bankKeyPoll
     jp nz,ncBankInputKey   ; F1 is zero in A, but NZ denotes an event.
     call ncStatusIdle
@@ -858,11 +874,11 @@ ncBankInputKey:
     pop de
     pop bc
     ret
-; CF=Ctrl, A=decoded key, D=previous raw key. One unit is 32.768 ms with the interval clock.
-; A panel step includes a MAIN graphics batch. Keep the extra held-key
-; wait short enough that it does not dominate a step without scrolling.
-NC_PANEL_REPEAT_FIRST = 8
-NC_PANEL_REPEAT_NEXT  = 1
+; CF=Ctrl, A=код клавиши. Длительность тика ВИ53 — 32,768 мс.
+; Стрелки в файловой панели используют штатный порог первого повтора.
+; Последующие повторы ограничены примерно десятью шагами в секунду.
+NC_PANEL_REPEAT_FIRST = KEY_REPEAT_FIRST
+NC_PANEL_REPEAT_NEXT  = 3
 ncBankPanelRepeat:
     ret c
     cp 008h               ; Left
@@ -875,10 +891,10 @@ ncBankPanelArrow:
     ld hl,ncDamageMask
     or (hl)               ; Large overlays such as help use the redraw path.
     ret nz
-    ld a,(ncInputState.lastKey)
-    cp d
+    ld a,(ncInputState.repeatCount)
+    cp KEY_REPEAT_FIRST
     ld a,NC_PANEL_REPEAT_FIRST
-    jp nz,ncBankSetRepeat
+    jp z,ncBankSetRepeat
     ld a,NC_PANEL_REPEAT_NEXT
 ncBankSetRepeat:
     ld (ncInputState.repeatCount),a
@@ -911,17 +927,14 @@ ncBankInputCursor:
     pop bc
     ret
 ncBankEncoding:
-    MXOS_CALL MXOS_BIOS_SET_FONT_ENCODING
-    ret
-ncBankGetMemTop:
-    MXOS_CALL MXOS_BIOS_GET_MEM_TOP
+    MXOS_CALL_REGS MXOS_BIOS_SET_FONT_ENCODING
     ret
 ncBankSyncCursor:
     push af
     push bc
     push de
     push hl
-    MXOS_CALL MXOS_BIOS_GET_CURSOR_POS
+    call mx_getCursorPos
     ld (ncBankCursor),hl
     pop hl
     pop de
@@ -929,20 +942,11 @@ ncBankSyncCursor:
     pop af
     ret
 ncBankDiskInfo:
-    MXOS_CALL MXOS_DOS_RAW_IO
+    ld hl,ncBankDiskInfoBuffer
+    MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret
+ncBankDiskInfoBuffer: DS 64,0
 ncBankCompare EQU cqCompare
-ncBankSubtract:
-    ld a,l
-    sub e
-    ld l,a
-    ld a,h
-    sbc a,d
-    ld h,a
-    ret
-    MODULE ncBankStrings
-    INCLUDE "../common/strcmp.inc"
-    ENDMODULE
     MODULE ncBankCopy
     INCLUDE "../common/memcpy_bc_hl.inc"
     INCLUDE "../common/move8080.inc"
@@ -1000,8 +1004,10 @@ ncBankEpoch:            DS 32,0
 ncBankNewEpoch:         DS 32,0
 ncBankEpochDiff:        DB 0
 ncBankReturnSP:         DW 0
-ncBankExecSP:           DW 0
+ncCorePath:             DB 'C:',05Ch,'DOS',05Ch,'NC_CORE.DLL',0
 ncGfxHandle:            DW 0
+ncGfxResultPtr:         DW 0
+ncGfxBase:              DW 0
 ncGfxRegisters:         DS MX_REGS,0
 ncGfxResult:            DS GFX_RESULT_BYTES,0
 ncEditorHandle:         DW 0
@@ -1021,4 +1027,4 @@ ncQRegisters:           DS MX_REGS,0
 ncQTransfer:            DS MEM_COPY_REQUEST,0
 ncInputState:           IO_KEY_STATE
 
-    INCLUDE "../include/command-queue.inc"
+    INCLUDE "../../sdk/asm/lib/command-queue.inc"

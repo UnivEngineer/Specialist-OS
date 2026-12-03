@@ -7,19 +7,19 @@ graphicPacket:
     dec a
     ld (graphPhase),a
     ENDIF
-    ld a,(bios_vars.cursorX)
+    ld a,(mon2_vars.cursorX)
     rrca
     rrca
     and 3Fh
     ld d,a
-    add a,90h
+    add a,high MX_SCREEN_BASE
     ld (graphStart),a
     ld a,48
     sub d
     ld e,a
     ld a,(fast6.realMode)
     cp 2
-    jp z,graphLimited
+    jp nc,graphLimited
     or a
     ld b,1
     jp nz,graphScanStart
@@ -45,6 +45,13 @@ graphLimited:
 graphUseQuota:
     ld c,e
 graphCountReady:
+    ld a,(fast6.realMode)
+    add a,a
+    jp nz,graphRawCountReady
+    ld e,c
+    ld b,20h
+    jp graphScanStart
+graphRawCountReady:
     ld b,0
     add hl,bc
 graphPlanned:
@@ -82,7 +89,7 @@ graphPlanned:
     ENDIF
     ld a,(graphPhase)
     ld l,a
-    ld a,(bios_vars.inverse)
+    ld a,(mon2_vars.inverse)
     or a
     ld a,l
     jp z,graphSelect
@@ -98,7 +105,7 @@ graphSelect:
     ld d,(hl)
     ex de,hl
     ld (graphJump+1),hl
-    ld a,(bios_vars.cursorY)
+    ld a,(mon2_vars.cursorY)
     sub 7
     ld e,a
     IF GRAPH_PRE_MODE
@@ -302,7 +309,7 @@ label:
     jp nz,.byte
     ENDIF
     ld a,d
-    cp 0C0h
+    cp high MX_SCREEN_END
     jp z,.nextRow
     ld a,(de)
     IF GRAPH_PRE_MODE == 2 && inverse
@@ -356,23 +363,23 @@ graphSavedSP:
     ENDIF
 graphDone:
     ld a,(graphEnd)
-    cp 0C0h
+    cp high MX_SCREEN_END
     jp z,graphWrap
-    sub 90h
+    sub high MX_SCREEN_BASE
     add a,a
     add a,a
     ld b,a
     IFDEF FONT_ALIGNED_ROWS
     ld a,b
     ELSE
-    ld a,(bios_vars.cursorX)
+    ld a,(mon2_vars.cursorX)
     and 3
     or b
     ENDIF
-    ld (bios_vars.cursorX),a
+    ld (mon2_vars.cursorX),a
     jp graphReturn
 graphWrap:
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     call fontLineEnd
 graphReturn:
     ld hl,(graphNext)

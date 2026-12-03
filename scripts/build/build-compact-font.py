@@ -2,7 +2,7 @@
 from pathlib import Path
 import runpy
 ROOT = Path(__file__).resolve().parents[2]
-source = bytearray((ROOT / 'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes())
+source = bytearray((ROOT / 'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes())
 assert len(source) == 2048
 # DEL is the visible placeholder for missing glyphs in Compact.
 source[0x7f*8:0x80*8] = bytes([63,33,33,33,33,33,63,0])

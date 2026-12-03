@@ -1,8 +1,20 @@
 ; MX keyboard. Only an edge, a due repeat, or a requested caret change enters MAIN.
-    INCLUDE "../include/mxos.inc"
-    INCLUDE "../../bin/banked/transport-imports.inc"
-    INCLUDE "../../bin/banked/key-imports.inc"
-    ORG IO_BANK_KEYS
+    INCLUDE "../common/system.inc"
+    INCLUDE "timer-hardware.inc"
+    INCLUDE "banked/transport-imports.inc"
+    INCLUDE "banked/key-imports.inc"
+    ORG BANK_MOVE_BACKWARD
+    INCLUDE "../mem/local-backward.inc"
+    ASSERT moveBytesBackward == BANK_MOVE_BACKWARD
+keyClickSettle:
+    ld a,16
+.wait:
+    dec a
+    jp nz,.wait            ; Дать ВИ53 принять новый отсчёт на фронте CLK2.
+    pop hl
+    ret
+    ASSERT $ <= IO_BANK_KEYS
+    DS IO_BANK_KEYS-$,0
     jp keyGet
     jp keyPoll
     jp keyRaw
@@ -22,14 +34,10 @@
     ASSERT $ == io_bankClockRead
 keyClockRead:
     push de
-    ld hl,(keyBias)
-    ex de,hl
-    ld hl,IO_TIMER_MODE
-    ld (hl),080h
-    dec hl
-    ld a,(hl)
-    ld h,(hl)
-    ld l,a
+    ; Поправка хранится в операнде LXI, локальном для текущей страницы.
+    ld de,0
+keyBias = $-2
+    call io_pitRead
     add hl,de
     pop de
     ret
@@ -119,20 +127,19 @@ keyPresent:
     ld (IO_KEYB_A),a
     ld a,(IO_KEYB_B)
     or 3
-    push af
-    xor a
-    ld (IO_KEYB_A),a
-    pop af
     cp 0FFh
+    push af
+    call keyMode82
+    pop af
     ret
 
 keyRaw:
     call keyPresent
     ret z
-    push hl
     push bc
+    push hl
     push de
-    ld hl,bios_keyScan
+    ld hl,ioKeyScan2
     xor a
     call bankCall
     jp keyReturn
@@ -142,35 +149,34 @@ keyGet:
     call keyPoll
     jp z,keyGet
     ret
-keyPoll:
-    push hl
-    push bc
-    push de
-    ld b,0
-    jp keySample
-
 ; Like keyPoll but ask BIOS to hide a visible caret when it delivers a key.
 keyPollCursor:
-    push hl
     push bc
-    push de
     ld b,e
+    jp keySample
+
+keyPoll:
+    push bc
+    ld b,0
 keySample:
+    push hl
+    push de
     call keyPresent
     jp z,keyReleased
     ld a,(hl)
-    cp 0FFh
+    inc a
     jp z,keyNew
     ; Test just the previously held physical switch. If it was replaced
     ; between two polls, dispatch the new press without waiting for repeat.
     push hl
-    ld de,IO_KEY_STATE.column
+    ld de,IO_KEY_STATE.column+1
     add hl,de
     ld a,(hl)
-    ld (IO_KEYB_A),a
-    inc hl
-    ld a,(hl)
     ld (IO_KEYB_C),a
+    dec hl
+    ld a,(hl)
+    ld (IO_KEYB_A),a         ; Тот же порядок выбора столбца, что и в сканере MAIN.
+    inc hl
     inc hl
     ld a,(IO_KEYB_B)
     and (hl)
@@ -247,15 +253,15 @@ keyEmpty:
     xor a
 keyReturn:
     pop de
-    pop bc
     pop hl
+    pop bc
     ret
 
 ; Optional built-in blink at the current BIOS text position. E holds actual
 ; visibility, so a disabled/zero-height cursor never leads to periodic calls.
 keyGetCursor:
-    push hl
     push bc
+    push hl
     push de
     ld e,0
     call keyTicks
@@ -285,10 +291,6 @@ keyCursorWait:
 keyCursorOff:
     call keyGet
     jp keyReturn
-; Same down counter before, during and after the hardware one-shot.
-; Offset is private to the current bank. Only the timer owner may use it.
-keyBias: DW 0
-
 keyClick:
     push hl
     call keyClockRead
@@ -298,6 +300,5 @@ keyClick:
     ld hl,IO_TIMER_CH2      ; reload mode 0, OUT2 goes low until terminal count
     ld (hl),KEY_CLICK_TICKS
     ld (hl),0
-    pop hl
-    ret
-    ASSERT $ <= MEM_IMAGE_LOCAL_START
+    jp keyClickSettle
+    INCLUDE "pit-tail.inc"

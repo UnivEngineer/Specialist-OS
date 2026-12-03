@@ -39,12 +39,12 @@ inputSwitchPanel:
             ld      (state.activePanel),a
             ld      hl,state.panelA_drive
             call    readBytePanel
-            MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+            MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
             jp      restorePanelDirectory
 
 inputForFile:
             call ncModalInputCursor
-            ld      (bios_vars.cursorY), hl
+            ld      (mon2_vars.cursorY), hl
             ld      de, vars.input
             ; Записать выбранный файл
             call    getSelectedFile

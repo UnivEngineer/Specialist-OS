@@ -138,7 +138,7 @@ hexGridFile:
     ld a,(hexAlign)
     ld e,a
     ld d,0
-    call bios_sub_hl_de
+    call nativeMath.sub_hl_de
     jp nc,hexGridFileReady
     ld hl,0
 hexGridFileReady:
@@ -178,7 +178,7 @@ hexEnter:
     ld hl,(v_textBeginLo)
     ex de,hl
     pop hl
-    call bios_sub_hl_de
+    call nativeMath.sub_hl_de
     ld (hexCaret),hl
     xor a
     ld (hexChangedBreak),a
@@ -229,7 +229,7 @@ hexTextFound:
     ld (v_currentLine),hl
     ex de,hl
     pop hl
-    call bios_sub_hl_de
+    call nativeMath.sub_hl_de
     ld (v_column),hl
     call hexRestoreTextGeometry
     IF EDIT_BANKED
@@ -322,20 +322,20 @@ editorSwitchOverlay:
 editorLoadOverlay:
     ld (editorOverlayFile),hl
     ld e,0
-    MXOS_CALL MXOS_DOS_FILE_GET_SET_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
     push af
     call hexReadOverlay
     pop bc
     push af
     ld a,b
-    MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
     jp c,hexRestoreError
     pop af
     ret
 hexRestoreError:
     pop af
     ret c
-    MXOS_CALL MXOS_DOS_GET_ERROR
+    MXOS_CALL_REGS MXOS_DOS_GET_ERROR
     ret
 hexReadOverlay:
     call flClear

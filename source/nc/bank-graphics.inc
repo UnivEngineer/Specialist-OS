@@ -29,7 +29,7 @@ uiInputFieldPixels:
     ld a,0FFh
     jp uiFillRectPixels
 ; uiClearWindow only calculates a rectangle; use the same source as MAIN.
-    INCLUDE "../include/ui-clear-window.inc"
+    INCLUDE "../../sdk/asm/lib/ui-clear-window.inc"
 
     NC_GFX_STUB ncSaveBitmap,GFX_BITMAP_SAVE
     NC_GFX_STUB ncStoreBytes,GFX_STORE
@@ -173,7 +173,7 @@ ncQSnapshotRun:
     ld hl,ncQSnapshot
     push hl
     ex de,hl
-    call ncBankSubtract
+    call nativeMath.sub_hl_de
     ld b,h
     ld c,l
     pop hl

@@ -2,7 +2,7 @@
   "fixed": [
     {
       "address": 49152,
-      "size": 15,
+      "size": 6,
       "files": [
         "jmps_c000.inc"
       ]
@@ -11,19 +11,19 @@
       "address": 49168,
       "size": 3,
       "target": "clearScreen",
-      "abi": "bios_clearScreenOld"
+      "abi": "mon2_clearScreenOld"
     },
     {
       "address": 49207,
       "size": 3,
       "target": "FONT_ENGINE_CHAR",
-      "abi": "bios_printCharOld"
+      "abi": "mon2_printCharOld"
     },
     {
       "address": 49520,
       "size": 3,
-      "target": "beep",
-      "abi": "bios_beep_Old"
+      "target": "biosBeep",
+      "abi": "mon2_beep_Old"
     },
     {
       "address": 49551,
@@ -33,63 +33,56 @@
       ]
     },
     {
+      "address": 49702,
+      "size": 7,
+      "files": [
+        "mon2-key-rows.inc"
+      ],
+      "abi": "mon2_readKeyRowsOld"
+    },
+    {
       "address": 49748,
       "size": 12,
       "files": [
         "keybModes.inc"
       ],
-      "abi": "bios_setKeybMode82"
+      "abi": "mon2_setKeybMode82"
     },
     {
       "address": 49975,
       "size": 3,
       "target": "getch",
-      "abi": "bios_getchOld"
+      "abi": "mon2_getchOld"
     },
     {
       "address": 50039,
-      "size": 18,
-      "files": [
-        "tape.inc"
-      ],
-      "abi": "bios_tapeReadOld"
+      "size": 3,
+      "abi": "mon2_tapeReadOld",
+      "target": "t_tapeRead"
     },
     {
       "address": 50128,
       "size": 3,
       "target": "t_tapeWrite",
-      "abi": "bios_tapeWriteOld"
+      "abi": "mon2_tapeWriteOld"
     },
     {
       "address": 50215,
       "size": 3,
       "target": "cmp_hl_de",
-      "abi": "bios_cmp_hl_de"
+      "abi": "mon2_cmp_hl_de"
     },
     {
       "address": 50221,
       "size": 3,
       "target": "memcpy_bc_hl",
-      "abi": "bios_memcpy_bc_hl"
+      "abi": "mon2_memcpy_bc_hl"
     },
     {
       "address": 50232,
       "size": 3,
       "target": "FONT_ENGINE_Z",
-      "abi": "bios_printStringOld"
-    },
-    {
-      "address": 50296,
-      "size": 3,
-      "target": "t_tapeReadError"
-    },
-    {
-      "address": 50326,
-      "size": 10,
-      "files": [
-        "cli-exec-return.inc"
-      ],
-      "abi": "bios_cliExecDone"
+      "abi": "mon2_printStringOld"
     },
     {
       "address": 50336,
@@ -97,69 +90,107 @@
       "files": [
         "keyTable.inc"
       ],
-      "abi": "bios_keybTable"
+      "abi": "mon2_keybTable"
+    },
+    {
+      "address": 50432,
+      "size": 62,
+      "files": ["font-vectors.inc"]
+    },
+    {
+      "address": 50732,
+      "size": 2,
+      "files": [
+        "ramfos-language.inc"
+      ]
+    },
+    {
+      "address": 50750,
+      "size": 18,
+      "files": [
+        "ramfos-state.inc"
+      ]
     },
     {
       "address": 51200,
-      "size": 63,
+      "size": 93,
       "files": [
         "jmps_c800.inc"
-      ],
-      "abi": "bios_reboot"
-    },
-    {
-      "address": 51296,
-      "size": 42,
-      "files": [
-        "jmps_c860.inc"
       ]
     },
     {
-      "address": 51356,
-      "size": 9,
+      "address": 54272,
+      "size": 1,
       "files": [
-        "jmps_c89c.inc"
-      ]
-    },
-    {
-      "address": 51383,
-      "size": 3,
-      "files": [
-        "jmps_c8b7.inc"
-      ]
-    },
-    {
-      "address": 51404,
-      "size": 3,
-      "files": [
-        "jmps_c8cc.inc"
-      ]
-    },
-    {
-      "address": 51431,
-      "size": 18,
-      "files": [
-        "jmps_c8e7.inc"
+        "ramfos-game-byte.inc"
       ]
     }
   ],
   "units": [
     {
+      "name": "ramfosSetCursor",
+      "files": [
+        "ramfos-cursor.inc"
+      ]
+    },
+    {
+      "name": "ramfosGetCursor",
+      "files": [
+        "ramfos-cursor-read.inc"
+      ]
+    },
+    {
+      "name": "ramfosText",
+      "files": [
+        "ramfos-text.inc"
+      ]
+    },
+    {
+      "name": "ramfosOldSound",
+      "files": [
+        "ramfos-oldbeep.inc"
+      ]
+    },
+    {
+      "name": "bankedBoot",
+      "files": [
+        "banked-core.inc"
+      ]
+    },
+    {
+      "name": "compatProfile",
+      "files": [
+        "compat-profile.inc"
+      ]
+    },
+    {
+      "name": "stdPpi",
+      "files": [
+        "../io/std-ppi.inc"
+      ]
+    },
+    {
+      "name": "ramfosConsole",
+      "files": [
+        "ramfos-console.inc"
+      ]
+    },
+    {
+      "name": "ramfosMemory",
+      "files": [
+        "ramfos-memory.inc"
+      ]
+    },
+    {
+      "name": "ramfosScreen",
+      "files": [
+        "ramfos-screen.inc"
+      ]
+    },
+    {
       "name": "clearScreen",
       "files": [
         "clearScreen.inc"
-      ]
-    },
-    {
-      "name": "printChar3",
-      "files": [
-        "printChar3.inc"
-      ]
-    },
-    {
-      "name": "beep",
-      "files": [
-        "beep.inc"
       ]
     },
     {
@@ -174,6 +205,12 @@
       "name": "keyScan",
       "files": [
         "keyScan.inc"
+      ]
+    },
+    {
+      "name": "shellInput",
+      "files": [
+        "shell-input.inc"
       ]
     },
     {
@@ -225,17 +262,10 @@
       ]
     },
     {
-      "name": "romMappedRead",
-      "files": [
-        "romMappedRead.inc"
-      ]
-    },
-    {
       "name": "strToHex",
       "files": [
         "strToHex.inc"
-      ],
-      "condition": "RAMFOS_COMPATIBILITY"
+      ]
     },
     {
       "name": "cmp_hl_de",
@@ -247,30 +277,6 @@
       "name": "memcpy_bc_hl",
       "files": [
         "../common/memcpy_bc_hl.inc"
-      ]
-    },
-    {
-      "name": "printChar6",
-      "files": [
-        "printChar6.inc"
-      ]
-    },
-    {
-      "name": "driverInfo",
-      "files": [
-        "driverInfo.inc"
-      ]
-    },
-    {
-      "name": "initVars",
-      "files": [
-        "initVars.inc"
-      ]
-    },
-    {
-      "name": "printer",
-      "files": [
-        "printer.inc"
       ]
     },
     {
@@ -294,21 +300,19 @@
     {
       "name": "scrollDown",
       "files": [
-        "printChar2.inc",
+        "ctrl-service.inc",
         "scrollDown.inc"
       ],
       "chain": true
     },
     {
+      "name": "copyRect",
+      "files": ["copy-rect.inc"]
+    },
+    {
       "name": "scrollUp2",
       "files": [
         "scrollUp2.inc"
-      ]
-    },
-    {
-      "name": "checkRAMD",
-      "files": [
-        "checkRAMD.inc"
       ]
     },
     {
@@ -342,15 +346,21 @@
       ]
     },
     {
-      "name": "beepTimer",
+      "name": "bankBiosModes",
       "files": [
-        "beepTimer.inc"
+        "bank-bios-modes.inc"
       ]
     },
     {
-      "name": "driverFFC0",
+      "name": "bankBiosPacket",
       "files": [
-        "driverFFC0.inc"
+        "bank-bios-packet.inc"
+      ]
+    },
+    {
+      "name": "bankTextCompat",
+      "files": [
+        "bank-text-compat.inc"
       ]
     },
     {
@@ -391,8 +401,16 @@
     },
     {
       "name": "move8080",
+      "same_page": true,
       "files": [
-        "../common/move8080.inc"
+        "move-compact.inc"
+      ]
+    },
+    {
+      "name": "moveBackward",
+      "same_page": true,
+      "files": [
+        "move-backward.inc"
       ]
     },
     {
@@ -438,12 +456,6 @@
       ]
     },
     {
-      "name": "fileBodyAdapter",
-      "files": [
-        "../io/fileBody.inc"
-      ]
-    },
-    {
       "name": "rawLocalAdapter",
       "files": [
         "../io/raw-local.inc"
@@ -477,6 +489,18 @@
       "name": "mainIoRead",
       "files": [
         "../io/main-read.inc"
+      ]
+    },
+    {
+      "name": "tape",
+      "files": [
+        "tape.inc"
+      ]
+    },
+    {
+      "name": "cliExecReturn",
+      "files": [
+        "cli-exec-return.inc"
       ]
     }
   ]

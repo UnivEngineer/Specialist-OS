@@ -1,13 +1,15 @@
 ; Scalar-only collection. The common FontBen hooks own AF/BC/DE/HL.
-    INCLUDE "../../source/include/mxos.inc"
+    INCLUDE "../../sdk/asm/mxos.inc"
+    INCLUDE "../../sdk/asm/formats/font.inc"
     DEFINE FONT_ENGINE_DLL
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
-    ORG 02000h
+; Нижние таблицы строятся при initialize в объявленной рабочей памяти MAIN.
+IMAGE_MEM_BEGIN = 02000h
+    ORG 06000h
 entry: jp initialize
 descriptor: DB 6,1
     DW historical.monitor2,batch,empty
     DW historical.monitor2  ; optional unwrapped historical scalar
-    DS 06000h-$,0
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -109,7 +111,7 @@ linearScalar:
     ld de,02800h
     add hl,de
     ex de,hl
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     rrca
     rrca
@@ -119,7 +121,7 @@ linearScalar:
     inc h
     inc h
     inc h
-    ld (bios_vars.cursorY),hl
+    ld (mon2_vars.cursorY),hl
     ld a,l
     sub 7
     ld c,a
@@ -128,8 +130,7 @@ linearScalar:
     INCLUDE "engines/historical-scalar.inc"
     INCLUDE "engines/column-scalar.inc"
     INCLUDE "engines/paged-scalar.inc"
-    DS 07000h-$,0
-    DEFINE SHIFT_ORIGIN 07000h
+SHIFT_ORIGIN = $
     MODULE shift
     INCLUDE "engines/SHIFT.asm"
     ENDMODULE

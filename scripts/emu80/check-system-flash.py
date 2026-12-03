@@ -2,7 +2,6 @@
 import argparse
 import hashlib
 import json
-import re
 import runpy
 from pathlib import Path
 
@@ -10,11 +9,6 @@ ROOT = Path(__file__).resolve().parents[2]
 SYSTEM = runpy.run_path(str(ROOT/'scripts/emu80/system-map.py'))['MEMORY_MAP']
 helpers = runpy.run_path(str(Path(__file__).with_name('check-copy.py')))
 FileMachine, get_file = helpers['FileMachine'], helpers['get_file']
-
-
-def entry(name):
-    listing = (ROOT / 'bin' / (name + '.lst')).read_text(encoding='utf-8-sig')
-    return int(re.search(r'^\s*\d+\s+([0-9A-F]{4})\s+Driver:\s*$', listing, re.M)[1], 16)
 
 
 def main():
@@ -32,11 +26,9 @@ def main():
     m.call('debug_break')
     m.call('bp_clear')
     m.call('bp_set', addr=0x8100, type='exec')
+    driver = m.main_system_driver(SYSTEM)
     if not args.locked:
-        assert m.read(SYSTEM['SYSTEM_FLASH_ADDR'], 8) == m.resident_bytes('FlashSys')[:8], 'FlashSys не установлен при загрузке'
-    m.subroutine(0xC842, af=0x0100, de=1)
-    m.subroutine(0xC842, af=0x0000, de=1)
-    driver = 0xC863 if args.locked else entry('FlashSys')
+        assert m.read(driver, 8) == m.resident_bytes('FlashSys', driver)[:8], 'FlashSys не установлен при загрузке'
     if args.locked:
         before = image.read_bytes()
         sector = 0x7FF

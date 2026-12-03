@@ -8,4 +8,6 @@
     ASSERT $ == 0C800h
     INCLUDE "monitor.inc"
     ASSERT $ == 0D000h
+    IFNDEF MONITOR2_ADAPTED
     END
+    ENDIF

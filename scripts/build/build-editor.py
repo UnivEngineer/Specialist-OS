@@ -12,7 +12,7 @@ a=p.parse_args()
 hex_defines = ['-DEDIT_HEX_PSEUDO=1'] if a.hex_pseudo else []
 
 def assemble(stem, defines):
-    subprocess.run([str(R/'tasm/sjasmplus.exe'),'--i8080','-Wno-rdlow',*defines,
+    subprocess.run([str(R/'tasm/sjasmplus.exe'),'--i8080', f'--inc={R / "bin"}','-Wno-rdlow',*defines,
         f'--raw={stem.with_suffix(".i80")}',f'--sym={stem.with_suffix(".sym")}',
         f'--lst={stem.with_suffix(".lst")}', 'EDIT.asm'],cwd=R/'source/EDIT',check=True)
     return stem.with_suffix('.sym').read_text()

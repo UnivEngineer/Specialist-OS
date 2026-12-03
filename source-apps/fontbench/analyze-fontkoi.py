@@ -40,7 +40,7 @@ def main():
     packed = header + pointers + records
     if args.build:
         assert len(unique) == 147 and len(packed) == 4072
-        raw = (ROOT / 'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes()
+        raw = (ROOT / 'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
         # Compact shares the full source, with a DEL placeholder override.
         (ROOT / 'bin/FONTKOI.packed.glyphs.bin').write_bytes(b''.join(unique))
         # Tiny legacy module shares the full-font storage. Embed only glyphs

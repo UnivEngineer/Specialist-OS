@@ -20,24 +20,26 @@ def seed():
  m[S['appOwner']]=S['APP_OWNER_BASE'];m[S['memoryMainOwner']]=S['APP_OWNER_BASE']
  for key,value in [('memorySystemEnd',0x8c00),('memoryMainStart',0x1000),('memoryMainEnd',0x8c00),('appImage',S['MEM_ALLOC_TABLE'])]:m[S[key]:S[key]+2]=W(value)
  m[S['MEM_ALLOC_TABLE']:S['MEM_ALLOC_TABLE']+6]=b'\0'+W(0)+W(0x1000)+bytes([S['APP_OWNER_BASE']])
- m[0x8401:0x8604]=bytes([0xa5])*0x203
+ assert S['kernelEnd'] <= 0x8801 and 0x8a04 <= S['DOS_BANK_CMD_ADDR']
+ assert S['dosWorkEnd'] <= 0x8801 or 0x8a04 <= S['dosWorkStart']
+ m[0x8801:0x8a04]=bytes([0xa5])*0x203
  return m
 m=seed();table=S['MEM_ALLOC_TABLE']
-m,flags,a,_=run(m,'dosMemoryService',hl=0x8401,de=0x203,a=S['MEM_OP_MAINREGISTER'])
+m,flags,a,_=run(m,'dosMemoryService',hl=0x8801,de=0x203,a=S['MEM_OP_MAINREGISTER'])
 assert not flags&1 and a==0
-assert m[table+6:table+12]==b'\0'+W(0x8401)+W(0x203)+bytes([S['APP_OWNER_BASE']])
-assert m[0x8401:0x8604]==bytes([0xa5])*0x203,'buffer was written'
+assert m[table+6:table+12]==b'\0'+W(0x8801)+W(0x203)+bytes([S['APP_OWNER_BASE']])
+assert m[0x8801:0x8a04]==bytes([0xa5])*0x203,'buffer was written'
 registered=bytearray(m)
-for name,hl,de,bc,error in [('duplicate',0x8401,0x203,0,S['MEM_ERROR_ACTIVE']),('partial overlap',0x8500,0x200,0,S['MEM_ERROR_ACTIVE']),('null base',0,1,0,S['MEM_ERROR_RANGE']),('empty',0x8700,0,0,S['MEM_ERROR_RANGE']),('overflow',0xff00,0x200,0,S['MEM_ERROR_RANGE']),('system',0x8bff,2,0,S['MEM_ERROR_RANGE']),('bank',0x8700,1,0x100,S['MEM_ERROR_RANGE'])]:
+for name,hl,de,bc,error in [('duplicate',0x8801,0x203,0,S['MEM_ERROR_ACTIVE']),('partial overlap',0x8900,0x200,0,S['MEM_ERROR_ACTIVE']),('null base',0,1,0,S['MEM_ERROR_RANGE']),('empty',0x8700,0,0,S['MEM_ERROR_RANGE']),('overflow',0xff00,0x200,0,S['MEM_ERROR_RANGE']),('system',0x8bff,2,0,S['MEM_ERROR_RANGE']),('bank',0x8700,1,0x100,S['MEM_ERROR_RANGE'])]:
  result,flags,a,_=run(bytearray(registered),'dosMemoryService',hl=hl,de=de,bc=bc,a=S['MEM_OP_MAINREGISTER'])
  assert flags&1 and a==error,(name,a)
  assert result[table:table+192]==registered[table:table+192],name
-m,flags,a,_=run(bytearray(registered),'dosMemoryService',hl=0x8604,de=0x20,a=S['MEM_OP_MAINREGISTER']);assert not flags&1,'adjacent'
+m,flags,a,_=run(bytearray(registered),'dosMemoryService',hl=0x8a04,de=0x20,a=S['MEM_OP_MAINREGISTER']);assert not flags&1,'adjacent'
 m=bytearray(registered);m[S['memorySystemEnd']:S['memorySystemEnd']+2]=W(0x8000)
 _,flags,a,_=run(m,'dosMemoryService',hl=0x8000,de=1,a=S['MEM_OP_MAINREGISTER']);assert flags&1 and a==S['MEM_ERROR_RANGE']
 m=bytearray(registered);m[S['appOwner']]+=1
-_,flags,a,_=run(m,'dosMemoryService',hl=0x8401,a=S['MEM_OP_FREE']);assert flags&1 and a==S['MEM_ERROR_OWNER']
-m,flags,a,_=run(bytearray(registered),'dosMemoryService',hl=0x8401,a=S['MEM_OP_FREE']);assert not flags&1 and m[table+6]==255
+_,flags,a,_=run(m,'dosMemoryService',hl=0x8801,a=S['MEM_OP_FREE']);assert flags&1 and a==S['MEM_ERROR_OWNER']
+m,flags,a,_=run(bytearray(registered),'dosMemoryService',hl=0x8801,a=S['MEM_OP_FREE']);assert not flags&1 and m[table+6]==255
 # Normal owner teardown frees exact registrations through the same ledger.
 m,_,_,_=run(bytearray(registered),'appReleaseOwner',bc=S['APP_OWNER_BASE'])
 assert m[table]==255 and m[table+6]==255,'application cleanup'
@@ -49,9 +51,9 @@ m,flags,a,_=run(m,'mdRelease',hl=record)
 assert not flags&1 and m[table]!=255 and m[table+6]==255 and m[record:record+2]==W(0),'module cleanup'
 # An ordinary exact buffer owned by EXEC/module also contributes to memTop.
 m=seed();m[table:table+6]=bytes([255])*6;m[S['appOwner']]=0;m[S['moduleActor']]=S['MODULE_OWNER_BASE']
-m,flags,a,_=run(m,'dosMemoryService',hl=0x8401,de=0x203,a=S['MEM_OP_MAINREGISTER']);assert not flags&1
-m,_,_,top=run(m,'memoryMainCeiling',hl=0x8c00);assert top==0x8401,hex(top)
-m,flags,a,_=run(m,'dosMemoryService',hl=0x8401,a=S['MEM_OP_FREE']);assert not flags&1
+m,flags,a,_=run(m,'dosMemoryService',hl=0x8801,de=0x203,a=S['MEM_OP_MAINREGISTER']);assert not flags&1
+m,_,_,top=run(m,'memoryMainCeiling',hl=0x8c00);assert top==0x8801,hex(top)
+m,flags,a,_=run(m,'dosMemoryService',hl=0x8801,a=S['MEM_OP_FREE']);assert not flags&1
 m,_,_,top=run(m,'memoryMainCeiling',hl=0x8c00);assert top==0x8c00
 # Warm boot drops resident clients' MAIN buffers along with their stacks.
 # The bank image, its other bank allocations and DOS-owned blocks survive.
@@ -72,12 +74,12 @@ assert m[table+12:table+30]==before[12:30],'live bank image and system allocatio
 assert m[record:record+4]==W(1)+bytes([0,3]),'resident handle survives Reset'
 # An overlap only with the registered tail still retires the MAIN parent.
 for overlap in [False,True]:
- m=bytearray(registered);m[S['mmcStart']:S['mmcStart']+2]=W(0x8500 if overlap else 0x6000);m[S['mmcEnd']:S['mmcEnd']+2]=W(0x8550 if overlap else 0x6100)
+ m=bytearray(registered);m[S['mmcStart']:S['mmcStart']+2]=W(0x8900 if overlap else 0x6000);m[S['mmcEnd']:S['mmcEnd']+2]=W(0x8950 if overlap else 0x6100)
  m,flags,a,_=run(m,'keRetireMain')
  assert (m[table]==255)==overlap and (m[table+6]==255)==overlap
  assert int.from_bytes(m[S['appImage']:S['appImage']+2],'little')==(0 if overlap else table)
 # MODULE_LOAD is not a destructive handoff and must reject the live buffer.
-m=bytearray(registered);h=S['v_imageHeader'];m[h+S['IMAGE_POLICY']]=S['IMAGE_POLICY_MANAGED'];m[h+S['IMAGE_MEMORY_BEGIN']:h+S['IMAGE_MEMORY_BEGIN']+2]=W(0x8500);m[h+S['IMAGE_MEMORY_END']:h+S['IMAGE_MEMORY_END']+2]=W(0x8550)
+m=bytearray(registered);h=S['v_imageHeader'];m[h+S['IMAGE_POLICY']]=S['IMAGE_POLICY_MANAGED'];m[h+S['IMAGE_MEMORY_BEGIN']:h+S['IMAGE_MEMORY_BEGIN']+2]=W(0x8900);m[h+S['IMAGE_MEMORY_END']:h+S['IMAGE_MEMORY_END']+2]=W(0x8950)
 m,flags,a,_=run(m,'moduleMainClaimStrict');assert flags&1 and a==S['MEM_ERROR_ACTIVE'];assert m[table:table+12]==registered[table:table+12]
 # Full registry cannot partially publish a reservation.
 m=seed();m[table:table+192]=(b'\x02'+W(0x1000)+W(1)+b'\x30')*32

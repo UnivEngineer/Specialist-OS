@@ -2,6 +2,8 @@
 from pathlib import Path
 import re
 import subprocess
+import runpy
+from relocated_component import load_graphics
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / '.local/nc-bank-graphics'
@@ -32,28 +34,33 @@ def run(memory, entry, a=0, bc=0, de=0, hl=0):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    main = symbols('NC'); core = symbols('NC_CORE'); gfx = symbols('UI_GFX')
+    main = symbols('NC'); core = symbols('NC_CORE')
     bios = symbols('BIOS')
 
-    def seed(image, origin, font):
+    def seed(image, origin, font, body=None):
         memory = bytearray(65536)
-        for name, base in [(image, origin), ('BIOS', 0xc000), ('IO', 0xf000),
+        runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['install'](memory,bios,main=True)
+        for name, base in [(image, origin), ('BIOS', 0xc000),
                            ('fonts/'+font, 0xd800)]:
-            ext = '.sys' if name in ('BIOS', 'IO') else '.i80'
-            data = (ROOT / 'bin' / (name+ext)).read_bytes()
+            ext = {'BIOS': '.boot.bin', 'IO': '.main.bin'}.get(name, '.i80')
+            data = body if name == image and body is not None else (ROOT / 'bin' / (name+ext)).read_bytes()
             memory[base:base+len(data)] = data
-        memory[bios['bios_vars']:bios['bios_vars']+bios['BIOS_VARIABLES']] = memory[bios['initVars']:bios['initVarsEnd']]
+        memory[bios['mon2_vars']:bios['mon2_vars']+bios['MON2_VARIABLES']] = (ROOT/'bin/BIOS.defaults.bin').read_bytes()[:bios['MON2_VARIABLES']]
         memory[bios['bios_upper.charGen']:bios['bios_upper.charGen']+2] = W(bios['FONT_ADDR'])
         memory[bios['bios_upper.escMode']] = 255
         return memory
 
     checked = 0
+    body, gfx = load_graphics()
+    base = gfx['entry']
+    assert gfx['ngFileEnd'] <= core['NC_MAIN_PACKET'] < core['NC_MAIN_END'] <= 0x6400
     for font, width in [('Cpm4', 4), ('Rotate', 6), ('Fast8', 8), ('Fast12K', 6), ('Packed6K', 6), ('Compact', 6)]:
         value_x = 28 if width == 8 else 32
         value_chars = (184-2*value_x)//width
         label_end = 26 if width == 8 else 28
         native = seed('NC', 0, font)
-        target = seed('UI_GFX', gfx['GFX_BASE'], font)
+        target = seed('UI_GFX', base, font, body)
+        packet = 0x550d if width == 8 else core['NC_MAIN_PACKET']
         lower_base = 0x6400 if font == 'Fast12K' else 0x7c00
         if font in ('Fast12K', 'Packed6K'):
             # Place the lower tables above the graphics DLL, as FONT does.
@@ -63,9 +70,30 @@ def main():
 
         native = run(native, bios['FONT_ENGINE_INIT'], de=lower_base if font in ('Fast12K', 'Packed6K') else 0)
         target = run(target, bios['FONT_ENGINE_INIT'], de=lower_base if font in ('Fast12K', 'Packed6K') else 0)
-        target = run(target, gfx['ngBind'], bc=core['NC_GFX_QUEUE_BYTES'])
+        target = run(target, gfx['ngBind'], hl=packet, bc=core['NC_GFX_QUEUE_BYTES'])
+        if font == 'Rotate':
+            screen = bytes((i*37+i//256*13)&255 for i in range(0x3000))
+            for source,destination in ((10,20),(20,10)):
+                display = bytearray(target)
+                display[0x9000:0xc000] = screen
+                record = bytes([gfx['GFX_COPY_RECT'],0xf1])+bytes(4)
+                record += W(0x9000+source)+W(48*256+220)+W(0x9000+destination)+bytes(4)
+                display[packet:packet+len(record)] = record
+                display[gfx['mx_memcpyFar']:gfx['mx_memcpyFar']+2] = b'\xaf\xc9'
+                actual = run(display,gfx['entry'],a=2,bc=len(record),hl=packet)
+                expected = bytearray(screen)
+                for col in range(0,0x3000,256):
+                    expected[col+destination:col+destination+220] = screen[col+source:col+source+220]
+                assert actual[0x9000:0xc000] == expected
+        dest = gfx['ngTransfer']+4
+        assert target[dest:dest+2] == W(packet)
+        limit = gfx['ngPacketLimit']
+        for at, length in [(base, 1), (base-1, 2), (0xffff, 2), (bios['APP_MEMORY_END']-1, 2), (packet, 0), (packet, gfx['GFX_MAX_PACKET']+1)]:
+            rejected = run(target, gfx['ngBind'], hl=at, bc=length)
+            assert rejected[dest:dest+2] == W(packet)
+            assert rejected[limit:limit+2] == W(core['NC_GFX_QUEUE_BYTES'])
         target = run(target, gfx['ngPadding'], hl=ord('A'), bc=8)
-        assert target[gfx['GFX_RESULT']+15] == (ROOT / f'bin/fonts/{font}.i80').read_bytes()[39]
+        assert target[gfx['ngResult']+15] == (ROOT / f'bin/fonts/{font}.i80').read_bytes()[39]
         # The idle cursor is a graphics-only XOR. A second request erases it.
         cursor_args = dict(a=gfx['GFX_CURSOR'], hl=0x041b, bc=0x0870)
         shown = run(target, gfx['entry'], **cursor_args)
@@ -78,8 +106,8 @@ def main():
         bank[0x100:0x100+len(data)] = data
         bank[core['ncBankFontHeader']+5:core['ncBankFontHeader']+7] = bytes([width, 8])
         size = gfx['GFX_RESULT_BYTES']
-        bank[core['ncGfxResult']:core['ncGfxResult']+size] = target[gfx['GFX_RESULT']:gfx['GFX_RESULT']+size]
-        bank[core['ncBankFontHeader']+7] = target[gfx['GFX_RESULT']+15]
+        bank[core['ncGfxResult']:core['ncGfxResult']+size] = target[gfx['ngResult']:gfx['ngResult']+size]
+        bank[core['ncBankFontHeader']+7] = target[gfx['ngResult']+15]
         native = run(native, main['ncLayoutInit'])
         bank = run(bank, core['ncLayoutInit'])
         for entry in ('mx_queueBind', 'mx_queueFlush', 'mx_memInfo'):
@@ -115,8 +143,8 @@ def main():
                         memory[sy['ncCatalogs']] = 1
                         memory[sy['ncCatalogs']+sy['CATALOG_OVERFLOW']] = 2
                     memory[sy['vars.rowColors']:sy['vars.rowColors']+120] = bytes([0xa1, 0xa1, 0xb1, 0xf1]*30)
-                    memory[sy['bios_vars.cursorY'] if sy is main else sy['ncBankCursor']:
-                           (sy['bios_vars.cursorY'] if sy is main else sy['ncBankCursor'])+2] = bytes([27, 4])
+                    memory[sy['mon2_vars.cursorY'] if sy is main else sy['ncBankCursor']:
+                           (sy['mon2_vars.cursorY'] if sy is main else sy['ncBankCursor'])+2] = bytes([27, 4])
                 params = {}
                 if label in ('ncPrintPanelCentered', 'pip_printDescription'):
                     for memory in (left, right): memory[0x8d00:0x8d51] = b'ABCDEFGHIJ'*8+b'\0'
@@ -165,7 +193,6 @@ def main():
                     right = run(right, core['ncDialogClose'])
                 length = int.from_bytes(right[core['cqUsed']:core['cqUsed']+2], 'little')
                 assert 0 < length < core['NC_GFX_QUEUE_BYTES'], (font, label, length)
-                packet = gfx['GFX_PACKET']
                 source = core['ncBankQueue']
                 if action in ('pip_printFont', 'pip_printDescription'):
                     if action == 'pip_printFont':
@@ -183,16 +210,16 @@ def main():
                         pos += size
                     assert pos == source+length
                 display[packet:packet+length] = right[source:source+length]
-                display[gfx['ngEnd']:gfx['ngEnd']+2] = W(packet+length)
-                # The live test covers the FAR copy. Replay the copied stream here.
-                display = run(display, gfx['ngRecord'], hl=packet)
+                # Пакет уже перенесён в зарегистрированный буфер MAIN.
+                display[gfx['mx_memcpyFar']:gfx['mx_memcpyFar']+2] = b'\xaf\xc9'
+                display = run(display, gfx['entry'], a=2, bc=length, hl=source)
                 if left[0x9000:0xc000] != display[0x9000:0xc000]:
                     at = next(index for index in range(0x9000, 0xc000) if left[index] != display[index])
                     raise AssertionError((font, panel, label, hex(at), left[at], display[at]))
                 # Command painting pads the field, then moves the logical cursor
                 # back to the text end. MAIN receives that position at KEY entry.
                 cursor_source = left if action == 'redrawCommandText' else display
-                assert cursor_source[bios['bios_vars.cursorY']:bios['bios_vars.cursorY']+2] == right[
+                assert cursor_source[bios['mon2_vars.cursorY']:bios['mon2_vars.cursorY']+2] == right[
                     core['ncBankCursor']:core['ncBankCursor']+2], (font, panel, label, 'cursor')
                 if action == 'ncPrintPanelCentered':
                     assert right[core['ncBankCursor']] == 120, (font, panel, action, 'wrapped')

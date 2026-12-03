@@ -1,15 +1,15 @@
 ; Lazy DOS file-operation engine. Native MXOS container, DRIVER placement.
-    INCLUDE "../include/mxos.inc"
+    INCLUDE "../common/system.inc"
     DEFINE BANKED_DOS_BUILD 1
 KD_OBJECT = DOS_BANK_OBJECT_ADDR
-    IFDEF MX_FLOPPY_BOOT
-    INCLUDE "../../bin/mx/fileops-imports.inc"
-    ELSE
-    INCLUDE "../../bin/fileops-imports.inc"
+    IFNDEF OVERLAY_ORIGIN
+OVERLAY_ORIGIN = 0
     ENDIF
-    ORG DOS_FILEOPS_ADDR
+    ORG OVERLAY_ORIGIN
+    RELOCATE_START
+overlayBody:
     jp foEntry
-    INCLUDE "../include/fileops-host.inc"
+    INCLUDE "../dos/fileops-host.inc"
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -98,5 +98,12 @@ foCapacity:
     INCLUDE "prepare.inc"
     INCLUDE "delete.inc"
 fileopsEnd:
-    ASSERT $ <= DOS_SERVICE_END
+    RELOCATE_END
+IMAGE_BODY_SIZE  = $-overlayBody
+IMAGE_MEM_BEGIN  = 0
+IMAGE_MEM_END    = IMAGE_BODY_SIZE
+IMAGE_BSS_SIZE   = 0
+IMAGE_RELOC_KIND = 0
+IMAGE_ALIGN_LOG2 = 0
+    RELOCATE_TABLE overlayBody
     END

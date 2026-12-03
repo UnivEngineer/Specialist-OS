@@ -12,7 +12,7 @@ if '--entries' in sys.argv:
         bios = dict(re.findall(r'^(\w+): EQU 0x([0-9A-Fa-f]+)', (root / 'bin/BIOS.sym').read_text(), re.M))
         (root / 'bin/FONTBEN.bios.entries.inc').write_text(''.join(f'BASE_{alias} = 0{bios[name]}h\n' for alias, name in [('PRINT_CHAR_BODY', 'printChar2'), ('DRAWCHAR', 'FONT_ENGINE_SCALAR'), ('BIOS_TABLE', 'sysBIOSTable')]), encoding='utf-8')
     raise SystemExit
-font = (root / 'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes()
+font = (root / 'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
 subprocess.run([sys.executable, str(root / 'source-apps/fontbench/analyze-fontkoi.py'), '--build', '--out', str(root / 'docs/bench/fontkoi-build')], check=True, stdout=subprocess.DEVNULL)
 assert len(font) == 2048
 data = bytearray(0x3000)
@@ -26,7 +26,7 @@ for code in range(256):
 (root / 'bin/FONTBEN.shifts.bin').write_bytes(data)
 
 # Шрифт CP/M хранится по строкам, с повторёнными полубайтами.
-flat4 = (root / 'assets/system-rom/fonts/4x8/Cpm4.pf').read_bytes()
+flat4 = (root / 'assets/system-rom/fonts/4x8-KOI8.pf').read_bytes()
 assert len(flat4) == 2048 and all(b < 16 for b in flat4)
 font4 = bytes(flat4[c*8+y]*17 for y in range(8) for c in range(256))
 assert len(font4) == 2048 and all(v >> 4 == v & 15 for v in font4)

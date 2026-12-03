@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', type=Path, required=True)
-    parser.add_argument('--port', type=int, choices=range(19781, 19785), required=True)
+    parser.add_argument('--port', type=int, choices=range(19781, 19797), required=True)
     parser.add_argument('--font', help='Switch font in MAIN before starting NC_BANK, e.g. 4x8/Packed')
     parser.add_argument('--reselect', action='store_true', help='Start NC_BANK again from its own command prompt')
     parser.add_argument('--editor', action='store_true', help='Check banked F4 and TXT handoff and return')
@@ -54,6 +54,9 @@ def main():
                 except AssertionError:
                     if attempt == 2:
                         raise
+                    typed = c.read(c.page, c.n['vars.cmdLine'], len('C:/DOS/NC.COM'))
+                    if any(byte >= 0x80 for byte in typed):
+                        c.tap('caps')  # РУС/LAT в раскладке Specialist-MX.
 
         if args.font:
             c.command('FONT '+args.font)
@@ -74,8 +77,6 @@ def main():
             filename = args.editor_h or 'README.TXT'
             stem, ext = filename.split('.')
             record_name = (stem.ljust(8) + ext.ljust(3)).encode('ascii')
-            drive = 'H' if panel else 'A'
-            path = (drive + ':\\' + filename).encode('ascii')
             payload = ROOT / 'assets' / ('games/rks' if panel else 'system-rom') / filename
             c.free()
             if c.panel()!=panel:
@@ -87,6 +88,8 @@ def main():
             def read_nc(name, length):
                 return c.read(c.page, n[name], length)
 
+            drive = chr(ord('A') + read_nc(f'state.panel{side}_drive', 1)[0])
+            path = (drive + ':\\' + filename).encode('ascii')
             count = read_nc(f'state.panel{side}_filesCnt', 1)[0]
             slot = read_nc('vars.cacheSlot'+side, 1)[0]
             base = int.from_bytes(c.read(c.page, n['ncCatalogBases'] + 2*slot, 2), 'little')
@@ -109,7 +112,8 @@ def main():
                 assert bank not in (0, 1, c.page)
                 assert c.read(bank, editor['ebKeyState.timed'], 1) == bytes([1])
                 assert c.read(bank, editor['ebQuiet'], 1) == bytes([1])
-                assert c.read(bank, editor['FILE_NAME_HISTORY'], 64).split(bytes(1))[0].upper() == path
+                actual_path = c.read(bank, editor['FILE_NAME_HISTORY'], 64).split(bytes(1))[0].upper()
+                assert actual_path == path, (actual_path, path)
                 start = int.from_bytes(c.read(bank, editor['v_textBeginLo'], 2), 'little')
                 end = int.from_bytes(c.read(bank, editor['v_textEnd'], 2), 'little')
                 # Immediately after opening, the whole file precedes the gap.
@@ -160,7 +164,8 @@ def main():
                                 assert c.read(bank,editor['v_charStep'],1)==b'\x03'
                                 editor_key('f6')
                                 assert c.read(bank,editor['hexTextCol'],1)==b'\x2e'
-                            gfx = profile['symbols']('UI_GFX')
+                            handle = int.from_bytes(c.read(bank,editor['ebGfxHandle'],2),'little')
+                            gfx = profile['graphics_symbols'](lambda at,size:c.read(1,at,size),c.k,handle)
                             def page(arrow, clear=False, individual=False):
                                 entry = 'hexPageDown' if arrow == 'down' else 'hexPageUp'
                                 c.free()
@@ -174,7 +179,7 @@ def main():
                                 code = editor['hexPacketEnable']
                                 saved = c.read(bank,code,1)
                                 if clear:
-                                    m.write(editor['hexCacheTags'],b'\xff'*editor['HEX_CACHE_ROWS'])
+                                    m.write(tags, bytes(slots*tag_size))
                                 if individual:
                                     m.write(code,b'\xc9')
                                 try:
@@ -189,10 +194,13 @@ def main():
                                 return c.read(0,0x9000,0x3000), last-first, batches
 
                             slots = c.read(bank,editor['hexCacheSlots'],1)[0]
+                            tags = int.from_bytes(c.read(bank,editor['ebCacheTagBase'],2),'little')
+                            tag_size = editor['EDIT_CACHE_TAG_BYTES']
                             assert slots in (64,128)
                             def cached(row):
-                                addr = editor['hexCacheTags']+(row&(slots-1))
-                                return c.read(bank,addr,1)[0]==row//64
+                                addr = tags+(row&(slots-1))*tag_size
+                                epoch = c.read(bank,editor['ebCacheEpoch'],1)
+                                return c.read(bank,addr,6)==epoch+row.to_bytes(2,'little')+bytes(3)
 
                             top = int.from_bytes(c.read(bank,editor['hexTop'],2),'little')
                             visible = c.read(bank,editor['hexBar.visible'],1)[0]
@@ -422,6 +430,20 @@ def main():
             finally:
                 m.call('kbd_send', keys=['shift'], action='release')
             c.free()
+            if command == 'nc':
+                missing = 'zzz404.com'
+                for key in missing:
+                    press('period' if key == '.' else key)
+                assert m.read(cli['CMD_LINE'],len(missing)).lower() == missing.encode()
+                m.stop_at(cli['cliPrompt'])
+                c.tap('enter')
+                c.wait(cli['cliPrompt'], 0)
+                # Имя CLI и сообщение об ошибке занимают две верхние строки.
+                assert m.read(c.b['mon2_vars.cursorY'],2) == bytes([28,0])
+                video = m.read(0x9000,0x3000)
+                assert any(any(video[y::256]) for y in range(1,8))
+                assert not any(any(video[y::256]) for y in range(28,256))
+                c.free()
             for key in command:
                 press('period' if key == '.' else key)
             assert c.read(0, cli['CMD_LINE'], len(command)).lower() == command.encode()

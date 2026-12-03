@@ -5,10 +5,10 @@ sysBIOSTable:
     DW printChar
     DW t_tapeWrite
     DW input
-    DW j_keyScan
+    DW keyScan2
     DW printHexByte
     DW printStringZ
-    DW j_keyScan
+    DW keyScan2
     DW getCursorPos
     DW setCursorPos
     DW t_tapeLoad
@@ -22,7 +22,7 @@ sysBIOSTable:
     DW sysDiskDriver
     DW printCharRaw
     DW printDecWord
-    DW setRAMDDriver
+    DW 0
     DW upperCase
     DW strcmp
     DW stricmp
@@ -34,7 +34,7 @@ sysBIOSTable:
     DW setInputHook
     DW blockIO
     DW memcpy_bc_hl
-    DW fileBodyLoad
+    DW 0
     DW glyphCacheService
     DW printStringZ
     DW FONT_ENGINE_SERVICE
@@ -42,58 +42,12 @@ sysBIOSTable:
     DW printStringRawZ
     DW printStringRawLim
     DW printStringRawLim
-    DW bankText.request
+    DW bankText.printStringLim
     DW FONT_ENGINE_ENCODING
     DW BIOS_BANK_GATE_ADDR
     DW printStringRawPseudo
+    DW bankText.printStringLim
+    DW biosSetProfile
+    DW drawCursor3
+    DW biosPrintLaunchFont
 sysBIOSCount = ($-sysBIOSTable)/2
-sysDOSTable:
-    DW dos_fileList
-    DW dos_fileGetSetDrive
-    DW dos_dosUnsupported
-    DW dos_dosUnsupported
-    DW dos_fileDelete
-    DW dos_fileRename
-    DW dos_fileLoadInfo
-    DW dos_dosUnsupported
-    DW dos_fileGetSetAttr
-    DW dos_fileNamePrepare
-    DW dos_fileExec
-    DW dos_dosUnsupported
-    DW dos_getDriveFreeSpace
-    DW dos_dosUnsupported
-    DW dos_dosUnsupported
-    DW dos_dosUnsupported
-    DW dos_mountVolume
-    DW dos_flushVolume
-    DW dos_fileAssociation
-    DW dos_fileChangeDrive
-    DW dos_dosUnsupported
-    DW dos_dosUnsupported
-    DW dos_fileCopy
-    DW dos_fileGetDrives
-    DW dos_dosGetError
-    DW dos_logicalSectorIO
-    DW timerService
-    DW dos_fileHandle
-    DW dos_directoryService
-    DW dos_cliService
-    DW dos_setShell
-    DW dos_dosUnsupported
-    DW dos_dosUnsupported
-    DW dosRawIO
-    DW dos_dosUnsupported
-    DW dosDriverInstall
-    DW dosDriverRefresh
-    DW dosMemoryService
-    DW moduleLoad
-    DW moduleCall
-    DW moduleUnload
-    DW fileExecNative
-    DW residentService
-    DW fileopsService
-    DW enumService
-    DW fontConfigService
-    DW moduleScope
-    DW dosCommandBatch
-sysDOSCount  = ($-sysDOSTable)/2

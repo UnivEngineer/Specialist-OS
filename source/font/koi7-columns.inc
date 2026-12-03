@@ -112,7 +112,7 @@
     ld l,a
     ENDIF
     IF K7_MODE == 3
-    ld h,page+(up)*7
+    K7_LOAD_PAGE page+(up)*7
     ld b,h
     DUP 7
     OR_RASTER inverse

@@ -5,38 +5,45 @@
 monitorOpen:
     ld a,(appArgs)
     or a
-    jp nz,argumentError
-    ld hl,descriptor
-    MXOS_CALL MXOS_DOS_FILE_LOAD_INFO
-    jp c,notFound
-    ld hl,(descriptor+FILE_DESCRIPTOR.size+2)
+    jp nz,usage
+    ld hl,(runHandle+FILE_DESCRIPTOR.size+2)
     ld a,h
     or l
     jp nz,badImage
-    ld hl,(descriptor+FILE_DESCRIPTOR.size)
+    ld hl,(runHandle+FILE_DESCRIPTOR.size)
     ld (monitorSize),hl
+    call adapterProfile
+    or a
+    jp nz,adapterShell
+    ld hl,(monitorSize)
     ld de,01000h
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     ld a,0
     jp z,monitorProfile
     ld de,02000h
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     ld a,1
     jp z,monitorProfile
     ld de,RAMFOS_IMAGE_SIZE
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp nz,badImage
     ld a,2
 monitorProfile:
     ld (monitorKind),a
+    cp 2
+    ld hl,launchMon
+    jp nz,.announce
+    ld hl,launchRf
+.announce:
+    call mon2_printStringOld
+    ld hl,foreignFontText
+    call mon2_printStringOld
     ; The staging buffer is video RAM. Hide both its writes and the old NC
     ; screen; error restores COLOR_BIOS before printing a diagnostic.
     xor a
     ld (IO_COLOR),a
-    call bios_clearScreenOld
-    ld hl,descriptor
-    ld de,RAMFOS_TEMP
-    call fileReadDescriptor
+    call mon2_clearScreenOld
+    call readCoreToScreen
     jp c,notFound
     ; Reject unrelated files of the same length before modifying the kernel.
     ld a,(RAMFOS_TEMP+0800h)
@@ -61,11 +68,11 @@ monitorCheckRF:
 monitorLoaded:
     ld a,(callerDrive)
     ld e,1
-    MXOS_CALL MXOS_DOS_FILE_GET_SET_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
     ld hl,monitorBootImage
     ld de,monitorBootImage+monitorBootEnd-monitorBoot
     ld bc,RAMFOS_BRIDGE
-    call bios_memcpy_bc_hl
+    call mon2_memcpy_bc_hl
     ld a,(monitorKind)
     ld (monitorBootKind+1),a
     ld hl,(monitorSize)
@@ -144,5 +151,5 @@ monitorMove:
     jp nz,monitorMove
     ret
 monitorBootEnd:
-    ASSERT $ <= RAMFOS_ARGS
+    ASSERT $ <= RAMFOS_BRIDGE+0100h
     ENT

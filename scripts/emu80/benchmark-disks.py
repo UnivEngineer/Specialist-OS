@@ -1,5 +1,6 @@
 """Матрица DISKBEN: реальные файловые вызовы и Raw, только отдельный Emu80-flash-test."""
 import argparse,hashlib,json,os,runpy,shutil,struct,subprocess,time
+from urllib.parse import urlsplit
 from datetime import datetime,timezone
 from pathlib import Path
 
@@ -21,6 +22,99 @@ def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
 def ps(text):return "'"+str(text).replace("'","''")+"'"
 def shell(script):
     return subprocess.run(['powershell.exe','-NoProfile','-Command',script],capture_output=True,text=True,check=True).stdout.strip()
+
+def main_bios(machine, entry, **registers):
+    """Выполнить регистровый CALL в MAIN автономного стенда."""
+    machine.write(0xfffc, b'\0')
+    machine.write(0x2000, b'\xcd' + struct.pack('<H', entry))
+    machine.stop_at(0x2003)
+    machine.call('regs_set', pc=0x2000, sp=0x8fdf, **registers)
+    state = machine.until(0x2003, 90, page=0)
+    assert state['registers']['sp']['dec'] == 0x8fdf
+
+def set_benchmark_speed(machine, pid):
+    if os.environ.get('MXOS_EMU80_SPEED') != '32':
+        return
+    def speed():
+        cpu = machine.call('sys_info')['cpu']
+        return cpu['speed_factor'] == 32 and not cpu['full_throttle']
+    if speed():
+        return
+    if os.environ.get('QT_QPA_PLATFORM') == 'offscreen':
+        raise RuntimeError('Для скрытого замера нужен Emu80 с установленной скоростью 32×.')
+    # Горячие клавиши получает только окно принадлежащего тесту процесса.
+    script = r'''
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class BenchWindow {
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr w, out uint p);
+    [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint source, uint target, bool attach);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
+    [DllImport("user32.dll")] public static extern void SwitchToThisWindow(IntPtr w, bool altTab);
+    [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
+    public static uint ForegroundPid() {
+        uint pid;
+        GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+        return pid;
+    }
+    public static void Activate(IntPtr window) {
+        uint ignored;
+        uint source = GetCurrentThreadId();
+        uint foreground = GetWindowThreadProcessId(GetForegroundWindow(), out ignored);
+        bool attached = foreground != 0 && foreground != source && AttachThreadInput(source, foreground, true);
+        try {
+            if (!SetForegroundWindow(window)) SwitchToThisWindow(window, true);
+        } finally {
+            if (attached) AttachThreadInput(source, foreground, false);
+        }
+    }
+}
+'@
+$lock = New-Object Threading.Mutex($false, 'Local\SpecialistOS.Emu80.SpeedKeys')
+$locked = $false
+try {
+    try { $locked = $lock.WaitOne(45000) }
+    catch [Threading.AbandonedMutexException] { $locked = $true }
+    if (-not $locked) { throw 'Emu80 keyboard is busy' }
+    $process = Get-Process -Id EMUPID
+    for ($i=0; $i -lt 50; $i++) {
+        $process.Refresh()
+        if ($process.HasExited) { throw 'Owned Emu80 process exited before speed setup' }
+        if ($process.MainWindowHandle -ne [IntPtr]::Zero) { break }
+        Start-Sleep -Milliseconds 100
+    }
+    if ($process.MainWindowHandle -eq [IntPtr]::Zero) { throw 'Owned Emu80 window did not appear' }
+    $ws = New-Object -ComObject WScript.Shell
+    foreach ($key in (@('%{HOME}') + (@('%{PGUP}') * 15))) {
+        for ($i=0; $i -lt 15 -and [BenchWindow]::ForegroundPid() -ne EMUPID; $i++) {
+            [void]$ws.AppActivate(EMUPID)
+            if ([BenchWindow]::ForegroundPid() -ne EMUPID) { [BenchWindow]::Activate($process.MainWindowHandle) }
+            Start-Sleep -Milliseconds 100
+        }
+        $foreground = [BenchWindow]::ForegroundPid()
+        if ($foreground -ne EMUPID) { throw "Cannot activate owned Emu80 PID EMUPID, foreground PID $foreground" }
+        $ws.SendKeys($key)
+        Start-Sleep -Milliseconds 100
+    }
+} finally {
+    if ($locked) { $lock.ReleaseMutex() }
+    $lock.Dispose()
+}
+'''
+    for _ in range(3):
+        try:
+            shell(script.replace('EMUPID', str(int(pid))))
+        except subprocess.CalledProcessError as error:
+            failure = RuntimeError(f'Cannot configure Emu80 speed: {error.stderr.strip()}')
+        else:
+            if speed():
+                return
+            failure = RuntimeError('Emu80 did not confirm fixed 32x speed')
+    raise failure
+
 def mcp_owner():
     return shell("$listener = Get-NetTCPConnection -State Listen -LocalPort 19781 -ErrorAction SilentlyContinue; if ($listener) { $listener[0].OwningProcess }; exit 0")
 def command(args):
@@ -80,7 +174,7 @@ class Matrix:
             self.appBinary = ROOT / 'bin/DISKBEN.i80'
             listing = ROOT / 'source-apps/diskbench/build/DISKBEN.sym'
         self.s = app_symbols(listing)
-        self.pageAddress=symbols(ROOT/'bin/banked/TRANSPORT.sym')['bankPage']
+        self.pageAddress=symbols(ROOT/'bin/banked/KERNEL.sym')['bankPage']
         self.report={'startedUtc':datetime.now(timezone.utc).isoformat(),'cpuHz':2000000,'pitHz':2000000,'fileBytes':SIZE,'passes':PASSES,'units':'KiB/s (1024 bytes); ms','rows':[],'inventory':{},'phases':{}}
     def save(self):
         (OUT/'raw.json').write_text(json.dumps(self.report,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
@@ -88,11 +182,12 @@ class Matrix:
         if self.pid:
             shell('$p=Get-Process -Id '+str(self.pid)+' -ErrorAction SilentlyContinue; if ($p -and $p.Path -eq '+ps(RUNTIME/'Emu80qt-mcp.exe')+') { Stop-Process -Id $p.Id; $p.WaitForExit() }')
             self.pid=None
-    def start(self,phase,flash=True,system=None,disk=None,locked=False,dos=None,chip_count=None,disk_locked=False,nc_binary=None,nc_symbols=None,bios=None):
+    def start(self,phase,flash=True,system=None,disk=None,locked=False,dos=None,chip_count=None,disk_locked=False,nc_binary=None,nc_symbols=None,bios=None,main_boot=False):
         self.stop()
-        # Порт MCP фиксирован upstream. Не подключаемся к чужому эмулятору.
+        port = urlsplit(self.m.url).port
+        if port not in range(19781, 19797): raise ValueError(f'Invalid MCP port {port}')
         owner=mcp_owner()
-        if owner:raise RuntimeError('MCP port 19781 is already owned by process '+owner+'; test emulator was not started')
+        if owner:raise RuntimeError(f'MCP port {port} is already owned by process '+owner+'; test emulator was not started')
         command(['powershell.exe','-NoProfile','-File','scripts/emu80/run.ps1','-EmulatorDirectory',RUNTIME,'-PrepareOnly','-Mcp']+(['-Flash','-ResetFlash'] if flash else [])+(['-ProtectSystemFlash'] if locked else []))
         if system:shutil.copyfile(system,RUNTIME/'specialist-os'/('system-flash.bin' if flash else 'system.bin'))
         if disk:shutil.copyfile(disk,RUNTIME/'specialist-os'/('flash-disk.bin' if flash else 'rom-disk.bin'))
@@ -105,7 +200,7 @@ class Matrix:
                 (RUNTIME/'specialist-os/flash-disk.bin.sdp').write_bytes(bytes(chip_count))
             if disk_locked:text+='\nflashDisk.readOnly = yes\n'
             config.write_text(text,encoding='utf-8')
-        self.pid=int(shell('$p=Start-Process -FilePath '+ps(RUNTIME/'Emu80qt-mcp.exe')+" -ArgumentList '--conf-file','specialist-os/launch.conf','--platform','specialist-os' -WorkingDirectory "+ps(RUNTIME)+" -WindowStyle Normal -PassThru; $p.Id"))
+        self.pid=int(shell(f"$env:SPECIALIST_EMU80_MCP_PORT='{port}'; "+'$p=Start-Process -FilePath '+ps(RUNTIME/'Emu80qt-mcp.exe')+" -ArgumentList '--conf-file','specialist-os/launch.conf','--platform','specialist-os' -WorkingDirectory "+ps(RUNTIME)+" -WindowStyle Normal -PassThru; $p.Id"))
         for _ in range(30):
             try:
                 owner=mcp_owner()
@@ -113,13 +208,14 @@ class Matrix:
                     time.sleep(.2);continue
                 self.m.call('debug_break');break
             except Exception:time.sleep(.2)
-        else:raise RuntimeError('Owned test emulator did not acquire MCP port 19781')
+        else:raise RuntimeError(f'Owned test emulator did not acquire MCP port {port}')
+        set_benchmark_speed(self.m, self.pid)
         nc_binary=nc_binary or ROOT/'bin/NC.i80'
         nc_symbols=nc_symbols or ROOT/'bin/NC.sym'
         nc=symbols(nc_symbols)
         # Existing MAIN measurements explicitly select that profile on new images.
         image=(RUNTIME/'specialist-os'/('system-flash.bin' if flash else 'system.bin')).read_bytes()
-        selected_main=b'NC_MN   COM' in image
+        selected_main=not main_boot and b'NC_MN   COM' in image
         if selected_main:
             core_path=nc_symbols.with_name('NC_CORE.sym')
             core=symbols(core_path if core_path.exists() else ROOT/'bin/NC_CORE.sym')
@@ -150,7 +246,7 @@ class Matrix:
                 self.m.tap('enter')
                 self.m.until(target,120,page=0)
             cli_command('FONT 6X8/ROTATE',cli['cliInput'])
-            assert self.m.read(0xD827,1)==b'\x00'
+            assert self.m.read(nc['FONT_ENGINE_HEADER']+7,1)==b'\x00'
             cli_command('C:/DOS/NC_MN.COM',nc['mainLoop'])
             assert self.m.read(0,4)==nc_binary.read_bytes()[:4]
         else:
@@ -158,7 +254,10 @@ class Matrix:
             # Быстрая загрузка может закончиться до подключения MCP: NC уже ждёт
             # клавишу внутри getch и сам до mainLoop не дойдёт. Escape возвращает
             # его в обычный цикл, сохраняя проверку кода и страницу breakpoint.
-            if self.m.read(0,32)==nc_binary.read_bytes()[:32]:
+            if main_boot:
+                # Ставим точку до Reset: на 32× NC уже может ждать клавишу после mainLoop.
+                self.m.call('emu_reset')
+            elif self.m.read(0,32)==nc_binary.read_bytes()[:32]:
                 self.m.tap('esc')
             if 'moduleLoadError' in nc:self.m.call('bp_set',addr=nc['moduleLoadError'],type='exec')
             diagnostic=symbols(dos.with_suffix('.sym') if dos else ROOT/'bin/DOS.sym')
@@ -202,8 +301,14 @@ class Matrix:
         cli=symbols(ROOT/'bin/CLI.sym')
         self.m.stop_at(cli['cliPrompt']);self.m.tap('f10');self.m.until(cli['cliPrompt'],120,page=0)
         self.m.call('bp_clear');self.m.call('emu_run_for',ms=500)
-        for key in ('esc','c','l','s'):self.m.tap(key)
-        assert self.m.read(cli['CMD_LINE'],3).upper()==b'CLS'
+        for _ in range(3):
+            self.m.tap('esc')
+            self.m.call('emu_run_for',ms=250)
+            for key in 'cls':self.m.tap(key)
+            length=self.m.read(cli['lineEditLength'],1)[0]
+            command=self.m.read(cli['CMD_LINE'],length) if length else b''
+            if command.upper()==b'CLS':break
+        else:raise AssertionError(('CLI did not receive CLS',command))
         self.m.stop_at(cli['cliPrompt']);self.m.tap('enter');self.m.until(cli['cliPrompt'],120,page=0)
         self.m.call('bp_clear')
         self.m.screenshot(OUT/'console-before-benchmark.png')
@@ -231,10 +336,10 @@ class Matrix:
         self.select(1)
     def init_app(self,drive,mode=1):
         self.m.write(0,self.appBinary.read_bytes());self.select(drive)
-        info=self.func(0xC863,bc=0x0300);capacity=info['registers']['de']['dec'];pointer=info['registers']['hl']['dec']
+        info=self.func(self.ds['sysDiskDriver'],bc=0x0300);capacity=info['registers']['de']['dec'];pointer=info['registers']['hl']['dec']
         self.m.write(self.s['v_info'],pointer.to_bytes(2,'little'));self.m.write(self.s['v_capacity'],capacity.to_bytes(2,'little'))
         self.m.write(self.s['v_drive'],bytes([drive]));self.m.write(self.s['v_budget'],bytes([PASSES]));self.m.write(self.s['v_writeMode'],bytes([mode]))
-        self.func(self.s['detect_driver']);self.func(0xC863,bc=0x0200,de=0,hl=self.s['sectorBuffer'])
+        self.func(self.s['detect_driver']);self.func(self.ds['sysDiskDriver'],bc=0x0200,de=0,hl=self.s['sectorBuffer'])
         assert not self.func(self.s['geometry'])['flags']['C'];self.func(self.s['select_layout'])
         self.func(0xC8A2);assert not self.func(self.s['timer_probe'])['flags']['Z']
         self.m.write(self.s['v_operations'],(32*PASSES).to_bytes(2,'little'))
@@ -260,7 +365,7 @@ class Matrix:
         raise RuntimeError(('timeout',self.m.call('cpu_state')))
     def snapshot_metadata(self):
         # Читаем Boot/FAT/root одним циклом вне измерений; на B: нет host-файла.
-        self.func(0xC863,bc=0x0200,de=0,hl=0x2000);boot=self.m.read(0x2000,256)
+        self.func(self.ds['sysDiskDriver'],bc=0x0200,de=0,hl=0x2000);boot=self.m.read(0x2000,256)
         word=lambda n:struct.unpack_from('<H',boot,n)[0]
         count=word(14)+boot[16]*word(22)+(word(17)*32+255)//256
         assert count<96
@@ -271,7 +376,7 @@ class Matrix:
     def inventory(self):
         for drive in range(8):
             self.func(0xC842,af=drive<<8,de=1)
-            info=self.func(0xC863,bc=0x0300)
+            info=self.func(self.ds['sysDiskDriver'],bc=0x0300)
             self.report['inventory'][chr(65+drive)]={'sectors':info['registers']['de']['dec'],'available':info['registers']['de']['dec']>0}
         self.save()
     def writable(self,drive,driver,mode,variant='Buffered'):
@@ -329,7 +434,7 @@ class Matrix:
         info=self.init_app(drive);assert not info['caps']&2
         initial=sha(image)
         # Отказы записи подтверждаются вне замера.
-        for op in [1,5]:assert self.func(0xC863,bc=op<<8,de=0,hl=0x2000)['flags']['C']
+        for op in [1,5]:assert self.func(self.ds['sysDiskDriver'],bc=op<<8,de=0,hl=0x2000)['flags']['C']
         for buf in range(2 if drive==0 else 1):
             self.m.write(self.s['v_bufferMode'],bytes([buf]));self.m.write(self.s['v_pass'],b'\1');self.m.write(self.s['statAll'],bytes(40))
             assert not self.func(0xC866,hl=self.s['tmpDescriptor'],de=0x2000)['flags']['C']
@@ -371,6 +476,8 @@ def main():
     if RUNTIME.name!='Emu80-flash-test' and not RUNTIME.is_relative_to(ROOT/'.local'):parser.error('Use isolated Emu80-flash-test or a workspace .local runtime')
     if (OUT/'raw.json').exists() and not args.resume:parser.error('Report already exists; choose a new --report-directory or --resume')
     if not args.resume:prepare_fixtures()
+    if 'bios_setRAMDDriver' not in SYSTEM:
+        raise SystemExit('Для сравнения R3/R4 требуется архивный BIOS.')
     matrix=Matrix(legacy=True)
     if args.resume:
         matrix.report=json.loads((OUT/'raw.json').read_text(encoding='utf-8'))
@@ -383,15 +490,15 @@ def main():
         for name in ['Flash','FlashFst']:
             matrix.install(name)
             for mode in [1,6]:matrix.writable(7,name,mode)
-        matrix.func(0xC860,af=0x0100,hl=matrix.ds['diskDriver'])
-        matrix.func(0xC86F,bc=0x0200,hl=matrix.ds['driverBlockStart'])
-        matrix.func(0xC86F,bc=0)
+        matrix.func(matrix.ds['installDriver'],af=0x0100,hl=matrix.ds['diskDriver'])
+        matrix.func(matrix.ds['bios_setRAMDDriver'],bc=0x0200,hl=matrix.ds['driverBlockStart'])
+        matrix.func(matrix.ds['bios_setRAMDDriver'],bc=0)
         matrix.select(1);matrix.format_ram()
         for mode in [1,6]:matrix.writable(1,'RAMD',mode,'R3')
         matrix.install('RAMD');matrix.select(1)
         for mode in [1,6]:matrix.writable(1,'RAMD',mode,'R4')
         matrix.start('rom512',system=OUT/'rom512/C-Flash-512k-MMX-System-Emu80.bin',locked=True)
-        matrix.func(0xC860,af=0,hl=matrix.ds['diskDriver']);matrix.func(0xC842,af=0x0100,de=1)
+        matrix.func(matrix.ds['installDriver'],af=0,hl=matrix.ds['diskDriver']);matrix.func(0xC842,af=0x0100,de=1)
         matrix.readonly(0,'A-native-ROM-512K',RUNTIME/'specialist-os/system-flash.bin')
         matrix.start('rom64',flash=False,system=OUT/'rom64/C-ROM-64k-MMX-System-Emu80.bin',disk=OUT/'external-rom64/H-ROM-64k-Games.bin')
         matrix.install('Rom');matrix.readonly(7,'H-ROM-64K',RUNTIME/'specialist-os/rom-disk.bin')

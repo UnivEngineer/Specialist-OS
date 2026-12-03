@@ -1,7 +1,9 @@
 ; Автономный тест ROM/main/ДОЗУ и межстраничного копирования. Intel 8080.
 ; Последние обнаруженные страницы временно используются с полным сохранением
 ; изменяемых данных, хвоста и общего окна. Файловые вызовы внутри теста запрещены.
-    INCLUDE "../../source/include/mxos.inc"
+    INCLUDE "../../source/common/system.inc"
+COPYBEN_READ  = 0FFC0h
+COPYBEN_WRITE = 0FFD0h
 IMAGE_FLAGS         = IMAGE_FLAG_MAIN
 IMAGE_MEMORY_POLICY = IMAGE_POLICY_EXCLUSIVE
 PIT_HZ              = 2000000
@@ -35,15 +37,15 @@ entry:
     ld hl,0
     add hl,sp
     ld (callerSP),hl
-    call bios_getMemTop
+    call mx_getMemTop
     ld de,088FFh
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp c,noMemory
     ld sp,08000h
     ld a,(bios_upper.koi7)
     ld (callerKoi),a
     xor a
-    call bios_setFontEncoding
+    call FONT_ENGINE_ENCODING
     ld a,(bios_upper.ramPageCount)
     or a
     jp z,noRAM
@@ -55,9 +57,13 @@ entry:
     ld e,a
     ld d,0
     ld b,0
-    call bios_printDecWord
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_DEC_WORD
     ld hl,working
     call puts
+    ld a,TIMER_RAW
+    MXOS_CALL_REGS MXOS_DOS_TIMER
+    ld hl,timerMessage
+    jp c,messageExit
     ld hl,0FFC0h
     ld de,oldWindow
     ld bc,32
@@ -75,6 +81,7 @@ entry:
     ld de,oldBankTail
     ld bc,192
     call bankRead
+    call selectROMReader
     call readROM
     ; Устанавливаем одинаковый хвост в основной и целевой памяти.
     call byteMode
@@ -121,7 +128,7 @@ blockLoop:
     push hl
     ld a,(targetPage)
     ld c,a
-    call bios_RAMDWrite
+    call COPYBEN_WRITE
     pop hl
     pop de
     pop bc
@@ -177,19 +184,35 @@ restore:
     ld de,BACKUP
     ld bc,LENGTH
     call bankWrite
+    call restorePrimaryTails
+    ld a,(timerError)
+    or a
+    jp nz,restoreWindow
+    call systemTests
+    ld a,(bios_upper.ramPageCount)
+    cp 2
+    jp c,restorePrimary
+    sub 2
+    ld (targetPage),a
+    call byteMode
     ld hl,0FF00h
-    ld de,oldBankTail
+    ld de,otherTail
     ld bc,192
     call bankWrite
-    ld hl,oldMainTail
-    ld de,0FF00h
-    ld bc,192
-    call localCopy
+restorePrimary:
+    ld a,(bios_upper.ramPageCount)
+    dec a
+    ld (targetPage),a
+    call byteMode
+    call restorePrimaryTails
+restoreWindow:
     ld hl,oldWindow
     ld de,0FFC0h
     ld bc,32
     call localCopy
 restored:
+    ld a,TIMER_RELEASE
+    MXOS_CALL_REGS MXOS_DOS_TIMER
     ld a,(timerError)
     or a
     ld hl,timerMessage
@@ -200,12 +223,12 @@ messageExit:
     ld hl,keyText
     call puts
 waitKey:
-    call bios_getch
+    call mon2_getchOld
     ld hl,exitNewline
     call puts
 exit:
     ld a,(callerKoi)
-    call bios_setFontEncoding
+    call FONT_ENGINE_ENCODING
     ld hl,(callerSP)
     ld sp,hl
     ret
@@ -216,6 +239,21 @@ noMemory:
     ld hl,noMemoryText
     call puts
     ret
+;----------------------------------------------------------------------------
+; Восстановить хвосты последней страницы и MAIN перед системными вызовами.
+; вход: targetPage = последняя физическая страница, установлен byteMode,
+;   oldBankTail и oldMainTail содержат исходные 192 байта каждой страницы.
+; выход: FF00h–FFBFh восстановлены в обеих страницах, AF/BC/DE/HL изменены.
+;----------------------------------------------------------------------------
+restorePrimaryTails:
+    ld hl,0FF00h
+    ld de,oldBankTail
+    ld bc,192
+    call bankWrite
+    ld hl,oldMainTail
+    ld de,0FF00h
+    ld bc,192
+    jp localCopy
 result:
     or a
     ld hl,okText
@@ -223,7 +261,7 @@ result:
     ld hl,failText
     jp puts
 puts:
-    jp bios_printString
+    jp mon2_printStringOld
 byteMode:
     ld hl,builtinByteImage
     ld de,0FFC0h
@@ -233,7 +271,7 @@ byteMode:
 bankRead:
     push bc
     ld a,(targetPage)
-    call bios_RAMDRead
+    call COPYBEN_READ
     ld a,c
     ld (de),a
     pop bc
@@ -260,7 +298,7 @@ bankWrite:
     ld a,(de)
     ld c,a
     ld a,(targetPage)
-    call bios_RAMDWrite
+    call COPYBEN_WRITE
     pop bc
     inc hl
     inc de
@@ -299,7 +337,7 @@ verify:
 verifyLoop:
     push bc
     ld a,(targetPage)
-    call bios_RAMDRead
+    call COPYBEN_READ
     ld a,(de)
     cp c
     pop bc
@@ -322,24 +360,25 @@ verifyBad:
     INCLUDE "banktests.inc"
     INCLUDE "copyengines.inc"
     INCLUDE "enginetests.inc"
+    INCLUDE "systemtests.inc"
 inputBuffer: DS 11,0
 ; Локальные настройки общей измерительной библиотеки приложений.
-    INCLUDE "../../source/include/timing-pit.inc"
-timer_read   = pitTimerRead
+    INCLUDE "../../sdk/asm/lib/timing-pit.inc"
+timer_read   = io_pitRead
 timing_print = puts
 
     MODULE copyMath
     DEFINE MATH_DIV
-    INCLUDE "../../source/include/math.inc"
+    INCLUDE "../../sdk/asm/lib/math.inc"
     ENDMODULE
 timing_div_hl_de    = copyMath.div_hl_de
 TIMING_NUMBER_WIDTH = 8
 DECIMAL             = inputBuffer
 timing_printChar:
     ld c,a
-    jp bios_printChar
-    INCLUDE "../../source/include/timing.inc"
-    INCLUDE "../../source/include/timing-ms.inc"
+    jp mon2_printCharOld
+    INCLUDE "../../sdk/asm/lib/timing.inc"
+    INCLUDE "../../sdk/asm/lib/timing-ms.inc"
 callerSP:           DW 0
 callerKoi:          DB 0
 targetPage:         DB 0
@@ -354,10 +393,13 @@ v_last:             DW 0
 directTicks:        DD 0
 blockTicks:         DD 0
 byteTicks:          DD 0
-oldWindow:          DS 32,0
-oldMainTail:        DS 192,0
-oldBankTail:        DS 192,0
     INCLUDE "text.inc"
-    INCLUDE "../../bin/COPYBEN.variants.inc"
+    INCLUDE "COPYBEN.variants.inc"
 programEnd:
-    ASSERT programEnd <= 02000h
+; Снимки заполняются перед первой подменой окна и хвостов страниц.
+oldWindow       = programEnd
+oldMainTail     = oldWindow+32
+oldBankTail     = oldMainTail+192
+otherTail       = oldBankTail+192
+IMAGE_BSS_SIZE  = otherTail+192-programEnd
+    ASSERT programEnd+IMAGE_BSS_SIZE <= 02000h

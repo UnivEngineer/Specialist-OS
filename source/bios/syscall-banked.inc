@@ -2,7 +2,7 @@
 ; только после установки хвостов/стеков и успешной инициализации DOS.
 ; Нулевой флаг оставляет штатную сборку с DOS в основной памяти.
     INCLUDE "../mem/abi.inc"
-    INCLUDE "../../bin/banked/transport-imports.inc"
+    INCLUDE "banked/transport-imports.inc"
 
 ; B=группа; Z=0 только для готового банкового маршрута DOS. AF разрушен.
 sysBankSelected:

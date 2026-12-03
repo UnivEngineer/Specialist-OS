@@ -93,7 +93,7 @@ engineArgLegacy:
     xor a
     call engineSelectAll
     ld hl,engineRecords+8+5
-    ld b,23
+    ld b,(sharedEngineRecords-engineRecords)/8-1
     ld a,1
     call engineSelectLoop
     ld a,1

@@ -1,9 +1,15 @@
 ; Заголовок MXOS-256/FAT16 занимает 3Eh байт. Исторический шаблон сохранён.
     IFDEF STAGED_BOOT
-    INCLUDE "../../bin/bootstrap/sector-config.inc"
+    INCLUDE "boot-layout.inc"
+    INCLUDE "bootstrap/sector-config.inc"
     ENDIF
     ORG 0
+    IFDEF MX_LINEAR_SECTOR
+    INCLUDE "mx-profile.inc"
+    jp MX_ROM_BOOT_ORIGIN
+    ELSE
     jp boot
+    ENDIF
     DB 053h,050h,045h,054h,053h,04Dh,058h,032h,000h,001h,001h,001h,000h,001h,000h,002h
     DB 000h,020h,0F8h,040h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h,000h
     DB 000h,080h,000h,029h,000h,000h,000h,000h,053h,059h,053h,054h,045h,04Dh,020h,052h
@@ -25,6 +31,9 @@
 ;----------------------------------------------------------------------------
 
 boot:
+    IFDEF MX_LINEAR_SECTOR
+    INCLUDE "monitor-copy.inc"
+    ELSE
     IFDEF STAGED_BOOT
     ; No calls or RAM variables before the screen has been cleared.
     di
@@ -56,6 +65,7 @@ copyBoot:
     or c
     jp nz,copyBoot
     jp BOOT_STAGE_BASE
+    INCLUDE "monitor-copy.inc"
     ELSE
     ld hl,0
     ld de,0C000h
@@ -68,5 +78,6 @@ copy:
     cp 0
     jp nz,copy
     jp 0C000h
+    ENDIF
     ENDIF
     DS 256-$,0FFh

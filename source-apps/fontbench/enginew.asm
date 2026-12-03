@@ -2,7 +2,7 @@
 ; Adapt only cursor storage/advance and font addresses to the FontBen ABI.
 ; Keep the 32-code block lookup, three DAD H, 8-iteration loop and per-row
 ; CALL -> JMP -> RET rendering operation. Do not unroll/optimize this control.
-    INCLUDE "../../source/include/mxos.inc"
+    INCLUDE "../../sdk/asm/mxos.inc"
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
     ORG 02000h
     jp initialize
@@ -30,15 +30,15 @@ initialize:
 ; Нарисовать один символ заменой восьми экранных строк в текущей позиции.
 ;
 ; вход:
-;   c = код KOI8. Позиция задана bios_vars.cursorY и bios_vars.cursorX,
+;   c = код KOI8. Позиция задана mon2_vars.cursorY и mon2_vars.cursorX,
 ;   положение должно допускать запись знакоместа без переноса строки.
 ;
 ; выход:
-;   bios_vars.cursorX увеличен на 4. AF, BC, DE, HL и флаги меняются.
+;   mon2_vars.cursorX увеличен на 4. AF, BC, DE, HL и флаги меняются.
 ;----------------------------------------------------------------------------
 
 scalar:
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     rrca
     rrca
@@ -46,9 +46,9 @@ scalar:
     add a,90h
     ld h,a
     ld (screenCursor),hl
-    ld a,(bios_vars.cursorX)
+    ld a,(mon2_vars.cursorX)
     add a,4
-    ld (bios_vars.cursorX),a
+    ld (mon2_vars.cursorX),a
     ld a,c
 glyph:
     ld hl,blockMap               ; D172: original table, relocated
@@ -127,6 +127,5 @@ screenCursor:   DW 0
 ; Identity KOI8 map for the common 256-code corpus. Historical default KOI7
 ; selects different blocks; the lookup machinery itself is unchanged.
 blockMap:       DW font,font+256,font+512,font+768,font+1024,font+1280,font+1536,font+1792
-    DS 02800h-$,0
+    ALIGN 8,0                   ; Глиф целиком помещается в одной странице.
 font: INCBIN "../../source/monitor_win/originals/monitor_win.rom",01800h,00800h
-    ASSERT $ == 03000h

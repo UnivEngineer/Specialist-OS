@@ -1,7 +1,7 @@
 ; Тест MXOS: физическое чтение и создание временного файла через DOS.
 ; ВИ53: CLK1 / 256 -> CLK2, GATE1/2=1, без прерываний.
 ; Запись включает выделение кластеров, FAT, каталог и штатные барьеры DOS.
-    INCLUDE "../../source/include/mxos.inc"
+    INCLUDE "../../source/common/system.inc"
     INCLUDE "layout.inc"
     IFDEF DISKBEN_BANK
 IMAGE_FLAGS = IMAGE_FLAG_BANK
@@ -63,7 +63,7 @@ entry:
     ld a,(bios_upper.koi7)
     ld (callerKoi),a
     xor a
-    call bios_setFontEncoding       ; Имена файлов — KOI-8.
+    call FONT_ENGINE_ENCODING       ; Имена файлов — KOI-8.
     ENDIF
     IF FAT_CACHE_ADDR == 0FB00h
     call bench_getMemTop
@@ -116,11 +116,12 @@ drive_value:
 drive_selected:
     ld (v_drive),a
     ld e,1
-    MXOS_CALL MXOS_DOS_FILE_GET_SET_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
     jp c,error
     ld b,3
+    ld hl,benchDriveInfo
     call raw_driver
-    ld (v_info),hl
+    jp c,error
     ld a,d
     or e
     jp z,error
@@ -254,7 +255,7 @@ fragment_selected:
 ; HL=строка десятичного размера; пустая строка = 8 КиБ.
 ; Выход A=1..24, CF=ошибка; AF/BC/DE/HL разрушены. Нет усечения/переполнения.
 parse_file_kib:
-    MXOS_CALL MXOS_BIOS_ARG_NEXT
+    MXOS_CALL_REGS MXOS_BIOS_ARG_NEXT
     ld a,DEFAULT_FILE_KIB
     jp nc,parse_size_word
     or a
@@ -282,7 +283,7 @@ parse_size_digit:
     inc hl
     jp parse_size_digit
 parse_size_done:
-    MXOS_CALL MXOS_BIOS_ARG_NEXT
+    MXOS_CALL_REGS MXOS_BIOS_ARG_NEXT
     jp nc,bad_geometry        ; Второе слово не является частью размера.
     ld a,c
     or a
@@ -301,7 +302,7 @@ exit_wait:
 finished:
     IFNDEF DISKBEN_BANK
     ld a,(callerKoi)
-    call bios_setFontEncoding
+    call FONT_ENGINE_ENCODING
     ENDIF
     ld hl,(callerSP)
     ld sp,hl
@@ -338,7 +339,7 @@ menu_executor:
     ld hl,txtExecutor
     call puts
     call read_line
-    MXOS_CALL MXOS_BIOS_ARG_NEXT
+    MXOS_CALL_REGS MXOS_BIOS_ARG_NEXT
     ld c,3                     ; Enter: MAIN DLL.
     jp c,argument_bank
     push hl
@@ -346,7 +347,7 @@ menu_executor:
     call argument_context
     pop hl
     jp c,menu_executor
-    MXOS_CALL MXOS_BIOS_ARG_NEXT
+    MXOS_CALL_REGS MXOS_BIOS_ARG_NEXT
     ret c
     xor a
     ld (argBank),a
@@ -441,7 +442,7 @@ read_line:
 ; Выход A=символ/0, CF=1 при лишнем тексте; HL/BC/DE разрушаются.
 read_choice:
     call read_line
-    MXOS_CALL MXOS_BIOS_ARG_NEXT
+    MXOS_CALL_REGS MXOS_BIOS_ARG_NEXT
     jp nc,choice_word
     xor a
     ret
@@ -451,7 +452,7 @@ choice_word:
     jp nz,choice_bad
     ld a,(de)
     ld c,a
-    MXOS_CALL MXOS_BIOS_ARG_NEXT
+    MXOS_CALL_REGS MXOS_BIOS_ARG_NEXT
     jp nc,choice_bad
     ld a,c
     or a
@@ -472,7 +473,7 @@ benchMapped:
 ; До обращения к неизвестному драйверу выбираем безопасный режим чтения.
 detect_driver:
     ld b,0FFh
-    ld hl,0
+    ld hl,benchDriverInfo
     call raw_driver
     jp c,detect_unknown
     ld a,h
@@ -500,7 +501,7 @@ detect_unknown:
 ; Вывести сводку настроек теста до начала измерения.
 ;
 ; вход:
-;   v_drive, v_info и v_driverInfo описывают выбранный том.
+;   v_drive, benchDriveInfo и v_driverInfo описывают выбранный том.
 ;   Геометрия проверена. Размер файла и v_budget заданы.
 ;
 ; выход:
@@ -534,9 +535,7 @@ summaryCaller:
     call bench_printChar
     ld hl,txtLabel
     call puts
-    ld hl,(v_info)
-    ld de,DISK_INFO.volumeLabel
-    add hl,de
+    ld hl,benchDriveInfo+DISK_INFO.volumeLabel
     call puts
     ld hl,txtType
     call puts
@@ -1084,7 +1083,6 @@ v_layout:        DB LAYOUT_SIMPLE
 v_drive:         DB 0
 v_technology:    DB 0
 v_caps:          DB 0
-v_info:          DW 0
 v_driverInfo:    DW 0
 v_writeMode:     DB 1
 v_budget:        DB 0

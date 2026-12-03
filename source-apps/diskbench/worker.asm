@@ -3,8 +3,9 @@
 ; секторов/кластер, страниц/сектор, dataStart:word, RAW/FILE mask, scatter, смещение буфера 0/1. Выход B=FAR-банк, HL=88 байт статистики.
 ; Первые 48 байт прежние; +48/+52 — RAW WRITE/READ HIGH, +56 — VERIFY HIGH U32.
 ; +60/+70 — FILE HIGH WRITE/READ (по 10 байт), +84 — VERIFY HIGH U32.
+; Контроллер удерживает TIMER_RAW на время вызова, включая восстановление опций.
 ; CF/A=ошибка DOS. Загрузка/пересылка результатов вне замеров.
-    INCLUDE "../../source/include/mxos.inc"
+    INCLUDE "../../source/common/system.inc"
     INCLUDE "layout.inc"
     IFDEF WORKER_MAIN
     ORG BENCH_MAIN_WORK_ADDR
@@ -12,10 +13,11 @@ IMAGE_FLAGS = IMAGE_FLAG_MAIN
 IMAGE_MEMORY_POLICY = IMAGE_POLICY_MANAGED
 IMAGE_API           = 2
     ELSE
-    ORG DOS_BANK_DRIVER_ADDR
     IFDEF WORKER_DOS
+    ORG DOS_ARENA_START
 IMAGE_FLAGS = IMAGE_FLAG_DRIVER
     ELSE
+    ORG DOS_BANK_DRIVER_ADDR
 IMAGE_FLAGS = IMAGE_FLAG_BANK
     ENDIF
     ENDIF
@@ -60,25 +62,26 @@ workerEntry:
     ld a,(config+10)
     cp 2
     jp nc,chainInvalid
-    ld hl,buffer
+    ld h,high buffer
     ld l,a
     ld (dataBuffer),hl
     ld (bufferAddress),hl
     ld a,(config)
-    MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
     ret c
     ld b,3
-    MXOS_CALL MXOS_DOS_RAW_IO
+    ld hl,0                     ; Нужна только ёмкость из регистров.
+    MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret c
     ex de,hl
     ld (capacity),hl
     ld b,0FFh
-    MXOS_CALL MXOS_DOS_RAW_IO
+    ex de,hl                    ; DOS вернула HL=0, строки драйвера не нужны.
+    MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret c
-    ld a,c
-    ld (caps),a
-    ld a,b
-    ld (technology),a
+    ld h,b
+    ld l,c
+    ld (caps),hl
     ld a,(config+5)
     ld (sectorPages),a
     ld hl,stats
@@ -91,10 +94,10 @@ clearStats:
     jp nz,clearStats
     call setOptions
     ret c
-    call pitTimerInit
+    call timerRange
+    call pitTimerInitDivisor
     ld a,DOS_ERR_UNSUPPORTED
     ret c
-    call timerRange
     ld a,(config+3)
     cp BUFFER_SECTORS+1
     jp nc,chainInvalid
@@ -102,9 +105,9 @@ clearStats:
     or a
     jp z,readOnly
     ld hl,descriptor
-    MXOS_CALL MXOS_DOS_FILE_LOAD_INFO
+    MXOS_CALL_REGS MXOS_DOS_FILE_LOAD_INFO
     jp nc,exists
-    MXOS_CALL MXOS_DOS_GET_ERROR
+    MXOS_CALL_REGS MXOS_DOS_GET_ERROR
     cp DOS_ERR_NOT_FOUND
     jp z,fileAbsent
     scf
@@ -115,22 +118,22 @@ fileAbsent:
 nextPass:
     ; Обратная связь вне измеряемого интервала.
     ld hl,txtPass
-    MXOS_CALL MXOS_BIOS_PRINT_STRING
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING
     ld a,(pass)
     add a,'0'
     ld c,a
-    MXOS_CALL MXOS_BIOS_PRINT_CHAR
+    call mx_printChar
     ld c,'/'
-    MXOS_CALL MXOS_BIOS_PRINT_CHAR
+    call mx_printChar
     ld a,(config+2)
     add a,'0'
     ld c,a
-    MXOS_CALL MXOS_BIOS_PRINT_CHAR
+    call mx_printChar
     ld a,(config+9)
     or a
     ld hl,txtScattered
     jp z,passAllocationReady
-    MXOS_CALL MXOS_BIOS_PRINT_STRING
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING
 passAllocationReady:
     ld a,1
     ld (operation),a
@@ -226,7 +229,7 @@ cleanup:
     or a
     ret z
     ld hl,descriptor
-    MXOS_CALL MXOS_DOS_FILE_DELETE
+    MXOS_CALL_REGS MXOS_DOS_FILE_DELETE
     ret c
     xor a
     ld (owned),a
@@ -266,9 +269,7 @@ fileReadPass:
     call timer_sample
     ld de,10
     call fileAddStats
-    call compareFileBuffer
-    ret c
-    ret
+    jp compareFileBuffer
 fileAddStats:
     ld hl,(fileStats)
     add hl,de
@@ -277,13 +278,9 @@ fileAddStats:
 
 ; Параметры/цепочка определены до начала обмена. CF=ошибка, регистры разрушены.
 begin:
-    xor a
-    ld (flushTicks),a
-    ld (flushTicks+1),a
-    ld (flushTicks+2),a
-    ld (flushTicks+3),a
-    ld (flushCount),a
-    ld (flushCount+1),a
+    ld hl,0
+    ld (flushTicks),hl
+    ld (flushTicks+2),hl
     jp reset_timing
 
 ; RAW использует один стабильный секторный буфер. Подготовка и обычная
@@ -539,9 +536,6 @@ flushDone:
     ld d,a
     ld hl,flushTicks
     call add_u16
-    ld hl,(flushCount)
-    inc hl
-    ld (flushCount),hl
     pop af
     ret
 
@@ -555,7 +549,7 @@ prepareRaw:
     ld c,0
     jp nz,prepareRawReady
     ld b,RAW_OP_PREPARE
-    MXOS_CALL MXOS_DOS_RAW_IO
+    MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret c
 prepareRawReady:
     ld (rawJump+1),hl
@@ -564,7 +558,7 @@ prepareRawReady:
     xor a
     ret
 rawViaDos:
-    MXOS_CALL MXOS_DOS_RAW_IO
+    MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret
 rawCall:
     ld c,0
@@ -611,7 +605,7 @@ fileHigh:
     cp 33
     ret nc
     ld hl,txtScreenBuffer
-    MXOS_CALL MXOS_BIOS_PRINT_STRING
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING
     ld a,(config+3)
     ld h,a
     ld a,(config+10)
@@ -621,7 +615,7 @@ fileHigh:
     ld (dataBuffer),hl
     ld hl,stats+60
     ld (fileStats),hl
-    MXOS_CALL MXOS_DOS_GET_ERROR ; Восстановить COMMAND вне таймера.
+    MXOS_CALL_REGS MXOS_DOS_GET_ERROR ; Восстановить COMMAND вне таймера.
     ld a,(config+2)
     or a
     jp z,fileHighRead
@@ -955,7 +949,7 @@ readOnlyFile:
     and 2
     jp z,readOnlyDone
     ld hl,descriptor
-    MXOS_CALL MXOS_DOS_FILE_LOAD_INFO
+    MXOS_CALL_REGS MXOS_DOS_FILE_LOAD_INFO
     jp c,readOnlyDone
     call fileReadPass
     ret c
@@ -1000,9 +994,11 @@ sectorOutside:
 
 ; Отсчёты не пересекают банк: иначе стоимость BIOS-маршрута искажает
 ; сравнение MAIN/DOS/BANK несколько раз на каждом секторе.
-    INCLUDE "../../source/include/timing-pit.inc"
-timer_read = pitTimerRead
-    INCLUDE "../../source/include/timing-counter.inc"
+    INCLUDE "../../sdk/asm/lib/timing-pit.inc"
+timer_read = io_pitRead
+    DEFINE TIMING_PROBE_READY pitTimerWaitReady
+    INCLUDE "../../sdk/asm/lib/timing-counter.inc"
+    UNDEFINE TIMING_PROBE_READY
     DEFINE BH_DESCRIPTOR descriptor
     DEFINE BH_SCATTER config+9
     DEFINE BH_DRIVE config
@@ -1038,11 +1034,14 @@ exchangeOptions:
     ld (bhHandle+FH_ORIGIN),a
     ld a,FILE_OP_OPTIONS
     ld hl,bhHandle
-    MXOS_CALL MXOS_DOS_FILEHANDLE
+    MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
     ret
 ; Дискеты и разбросанные цепочки медленнее: период 33,55 с вместо 8,39 с.
 ; В отчёт по-прежнему возвращаются эквивалентные тики по 128 мкс.
 timerRange:
+    ld hl,256
+    xor a
+    ld (elapsedShift),a
     ld a,(sectorPages)
     cp 2
     jp z,timerLongRange
@@ -1052,12 +1051,7 @@ timerRange:
 timerLongRange:
     ld a,2
     ld (elapsedShift),a
-    ld hl,IO_TIMER_MODE
-    ld (hl),074h
-    dec hl
-    dec hl
-    ld (hl),0
-    ld (hl),4
+    ld h,4
     ret
 ; HL=U32; сохранить DE (назначение накопления), BC/AF разрушены.
 scaleTime:
@@ -1111,20 +1105,13 @@ writeStat:          DW 0
 verifyStat:         DW 0
 flushStart:         DW 0
 flushTicks:         DD 0
-flushCount:         DW 0
 v_elapsed:          DD 0
 v_setup:            DD 0
 v_last:             DW 0
 fileStats:          DW stats+20
-    IFNDEF WORKER_MAIN
-stats:              DS BENCH_MAIN_STATS_SIZE,0
-    ENDIF
 descriptor:         DB "DISKBEN TMP",0
     DS 20,0
     ASSERT $-descriptor == FILE_DESCRIPTOR
-    IFNDEF WORKER_MAIN
-sectors: DS 24*4*2,0
-    ENDIF
     IFDEF WORKER_MAIN
 txtPass:            DB 10,"MAIN: Pass ",0
 txtScreenBuffer:    DB 10,"HIGH USES SCREEN BUFFER",10,0
@@ -1135,7 +1122,9 @@ txtPass: DB 10,"DOS:  Pass ",0
 txtPass: DB 10,"BANK: Pass ",0
     ENDIF
     ENDIF
-    ALIGN 256
+    IFNDEF WORKER_BANK
+    ALIGN 256                   ; База буфера DOS и верхняя граница MAIN.
+    ENDIF
 ; RAW использует один сектор в начале рабочего буфера.
 workerCodeEnd:
     IFDEF WORKER_MAIN
@@ -1151,13 +1140,23 @@ sectors = buffer+514
     IFDEF WORKER_DOS
 BUFFER_SECTORS = BENCH_DOS_BUFFER_KIB*4
 buffer = $
-IMAGE_BSS_SIZE = BUFFER_SECTORS*256+1
+; Как в MAIN, список LBA нужен только после FILE-фазы RAW-теста.
+sectors = buffer+514
+    ASSERT sectors+2*BUFFER_SECTORS <= buffer+1024
+; Отчёт переживает все передаваемые 8 КиБ даже при смещении буфера на байт.
+stats = buffer+BUFFER_SECTORS*256+1
+IMAGE_BSS_SIZE = BUFFER_SECTORS*256+1+BENCH_MAIN_STATS_SIZE
 IMAGE_MEM_END = buffer+IMAGE_BSS_SIZE
     ELSE
 BUFFER_SECTORS = 24*4
 ; EXEC-банк целиком принадлежит DLL; нижняя область свободна от её тела.
 buffer = 02000h
     ASSERT buffer+BUFFER_SECTORS*256+1 <= DOS_BANK_DRIVER_ADDR
+; Рабочие области заполняют clearStats и сбор списка LBA.
+stats          = workerCodeEnd
+sectors        = stats+BENCH_MAIN_STATS_SIZE
+IMAGE_BSS_SIZE = BENCH_MAIN_STATS_SIZE+2*BUFFER_SECTORS
+IMAGE_MEM_END  = workerCodeEnd+IMAGE_BSS_SIZE
     ENDIF
     ENDIF
     IFDEF WORKER_MAIN
@@ -1169,7 +1168,7 @@ IMAGE_MEM_END = workerCodeEnd
     IFDEF WORKER_DOS
 workerEnd = IMAGE_MEM_END
     ELSE
-workerEnd = $
+workerEnd = IMAGE_MEM_END
     ENDIF
     ENDIF
     IFDEF WORKER_MAIN
@@ -1178,6 +1177,6 @@ workerEnd = $
     IFDEF WORKER_DOS
     ASSERT workerEnd <= DOS_BANK_MODULE_END
     ELSE
-    ASSERT workerEnd <= DOS_SERVICE_END
+    ASSERT workerEnd <= DOS_BANK_STACK_BOTTOM
     ENDIF
     ENDIF

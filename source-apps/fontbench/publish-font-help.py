@@ -13,69 +13,54 @@ ORDINARY_ENGINES = (
     '8x8/Rotate', '8x8/Fast', '8x8/Packed',
     '4x8/Fast', '4x8/Packed', '4x8/Compact',
 )
-KOI7_ENGINES = ('6x8/K7Rotate', '6x8/K7Packed', '6x8/K7Hybrid')
+KOI7_ENGINES = ('6x8/RotateK7', '6x8/PackedK7', '6x8/HybridK7', '6x8/FastK7')
 PHASE_ENGINES = ('8x8/Rotate', '8x8/Fast', '8x8/Packed')
 
 
 def rows_in_section(text, heading):
     section = text.split(f'\n## {heading}\n', 1)[1].split('\n## ', 1)[0]
+    started = False
     for line in section.splitlines():
         if line.startswith('| `'):
+            started = True
             yield [cell.strip().strip('`') for cell in line.split('|')[1:-1]]
+        elif started:
+            break
 
 
 def main_time(cell):
-    time = cell.split(' / ', 1)[0]
-    if not re.fullmatch(r'\d+,\d{3}', time):
+    if not re.fullmatch(r'\d+,\d{3}', cell):
         raise ValueError(f'Некорректное время FontBen: {cell}')
-    return time
-
-
-def format_table(engines, readings, labels):
-    header = f'{"Движок":<14}' + ''.join(f'{label:>10}' for label in labels)
-    return [header, *(f'{engine:<14}' + ''.join(f'{time:>10}' for time in readings[engine])
-                      for engine in engines)]
+    return cell
 
 
 def main():
     results = RESULTS.read_text(encoding='utf-8')
-    ordinary = {r[0]: tuple(map(main_time, (r[7], r[9])))
-                for r in rows_in_section(results, 'Общая таблица')
-                if r[1:3] == ['Резидентный', 'Нет']}
-    koi7 = {r[0]: tuple(map(main_time, (r[4], r[6])))
-            for r in rows_in_section(results, '6×8 в KOI-7R')}
-    by_phase = {(r[0], r[3]): main_time(r[8])
-                for r in rows_in_section(results, '8×8 при явном позиционировании')
-                if r[1:3] == ['bios', 'Нет']}
-    phases = {engine: [by_phase[engine, str(x)] for x in (0, 2, 4, 6)]
-              for engine in PHASE_ENGINES}
-    tables = [
-        'Время в мс. Emu80, CPU и ВИ53 на 2 МГц. Путь MAIN',
-        'через BIOS, обычное начертание. Установка исключена.',
-        'Обычная сетка: 21 строка по 42 глифа с CR/LF, всего',
-        '924 байта. Замеры собраны из нескольких серий.',
-        '',
-        *format_table(ORDINARY_ENGINES, ordinary, ('StringZ', 'RawLim')),
-        '',
-        'KOI-7R, отдельный корпус той же длины:',
-        '',
-        *format_table(KOI7_ENGINES, koi7, ('StringZ', 'RawLim')),
-        '',
-        '8x8, RawLim при явной установке X каждой строки.',
-        '22 строки по 42 глифа. X дан в пикселях.',
-        '',
-        *format_table(PHASE_ENGINES, phases, ('X=0', 'X=2', 'X=4', 'X=6')),
-        '',
-        'Для своего замера запустите FontBen.com -E=BIOS.',
-    ]
+    ordinary = {name: tuple(map(main_time, (string_z, raw_lim)))
+                for name, string_z, raw_lim in rows_in_section(results, 'Время на корпус в MAIN')}
+    koi7 = {name: tuple(map(main_time, (string_z, raw_lim)))
+            for name, _, _, string_z, _, raw_lim in rows_in_section(results, 'Движки с ядром KOI-7R')}
+    phases = {name: tuple(map(main_time, times))
+              for name, *times in rows_in_section(results, '8×8 при явном позиционировании')}
+    # Обновляем значения на месте, сохраняя порядок таблиц и редакторский текст.
     text = HELP.read_bytes().decode('koi8-r')
-    heading = '\rЗамеры FontBen\r--------------\r\r'
-    start = text.index(heading) + len(heading)
-    end = text.index('\rФайлы и импорт\r', start)
-    updated = text[:start] + '\r'.join(tables) + '\r' + text[end:]
-    for line_number, line in enumerate(updated.split('\r'), 1):
-        if len(line) > 62:
-            raise ValueError(f'Строка {line_number}: {len(line)} символов')
+    heading = re.search(r'(?<=[\r\n])Замеры FontBen[^\r\n]*', text)
+    if not heading:
+        raise ValueError('В справке отсутствует раздел замеров FontBen')
+    start = heading.end()
+    end = text.index('Файлы и импорт', start)
+    updated = text[start:end]
+    for engines, readings in ((ORDINARY_ENGINES, ordinary), (KOI7_ENGINES, koi7),
+                              (PHASE_ENGINES, phases)):
+        for name in engines:
+            times = readings[name]
+            pattern = r'(?<=[\r\n])' + re.escape(name) + (r'( +\d+,\d{3})' * len(times)) + r'(?=[\r\n])'
+            def replace(match):
+                return name + ''.join(t.rjust(len(field)) for t, field in zip(times, match.groups()))
+            updated, count = re.subn(pattern, replace, updated)
+            if count != 1:
+                raise ValueError(f'Строка {name}, значений {len(times)}, совпадений {count}')
+    updated = text[:start] + updated + text[end:]
     HELP.write_bytes(updated.encode('koi8-r'))
 
 

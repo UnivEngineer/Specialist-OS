@@ -24,7 +24,8 @@ diskDriver:
     call dosSystemDriver
     jp kernelDiskDone
 kernelFloppyIO:
-    call DOS_FLOPPY_ADDR
+diFloppyCall:
+    call DOS_FLOPPY_ADDR     ; Операнд заменяет diCopyFloppy при установке драйвера.
     jp kernelDiskDone
 kernelExternalIO:
     call fastDriver
@@ -64,6 +65,7 @@ dosPhysicalExternal:
     pop hl
     ret
 dosPhysicalFloppy:
+    ASSERT kernelFloppyDrive+1 == kernelExternalDrive
     dec hl
     cp (hl)
     jp z,dosPhysicalIsFloppy

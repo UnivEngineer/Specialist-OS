@@ -78,11 +78,12 @@ def main():
         assert not m.subroutine(0xC842, af=drive<<8, de=1)['flags']['C']
     def native():
         select(1)
-        m.subroutine(0xC860, af=0, hl=syms['diskDriver'])
+        m.subroutine(SYSTEM['installDriver'], af=0, hl=syms['diskDriver'])
         select(0)
     if args.phase == 'boot':
-        assert m.read(SYSTEM['FONT_ADDR'], 2048) == (ROOT / 'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes()
-        assert m.read(SYSTEM['SYSTEM_FLASH_ADDR'],8)==m.resident_bytes('FlashSys')[:8]
+        assert m.read(SYSTEM['FONT_ADDR'], 2048) == (ROOT / 'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
+        driver = m.main_system_driver(SYSTEM)
+        assert m.read(driver,8)==m.resident_bytes('FlashSys',driver)[:8]
         assert m.read(SYSTEM['DISK_DRIVER_ADDR'],8)==m.resident_bytes('Flash')[:8]
         # Запускаем высоко размещённый AUTOEXEC непосредственно встроенным драйвером.
         select(1)
@@ -121,7 +122,7 @@ def main():
             assert m.read(0x4001,length) == logical[sector*256:sector*256+length], hex(sector)
             assert m.read(0x4000,1) == b'\xBE' and m.read(0x4101,1) == b'\xEF'
             assert m.read(0x123,1) == b'\x6A', 'Основное ОЗУ не восстановлено'
-    reads(0xC863, True)
+    reads(SYSTEM['sysDiskDriver'], True)
     # Необёрнутый вариант проверяем тем же аппаратным маппером, только чтение.
     legacy = (ROOT / 'bin/DOS-rom-legacy.sys').read_bytes()
     legsyms = symbols(ROOT / 'bin/DOS-rom-legacy.lst')

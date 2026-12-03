@@ -9,9 +9,9 @@ model = {'__file__': str(runner)}
 exec(compile(runner.read_text(encoding='utf8').split('cases=')[0], str(runner), 'exec'), model)
 bs, base, run, symbols = [model[key] for key in ('bs','base','run','symbols')]
 font_bin = ROOT / 'bin/fonts'
-cursor = bs['bios_vars.cursorY']
-inverse_flag = bs['bios_vars.inverse']
-encoding = bs['bios_setFontEncoding']
+cursor = bs['mon2_vars.cursorY']
+inverse_flag = bs['mon2_vars.inverse']
+encoding = bs['FONT_ENGINE_ENCODING']
 fixtures = {
     4: ('Cpm4','Cpm4Fast','Cpm4Compact'),
     6: ('Rotate','Packed6K','Fast12K','Compact'),
@@ -29,7 +29,7 @@ def seed(name):
         lower = (font_bin / f'{name}.pre').read_bytes()
         assert len(lower) == lower_size
         memory[lower_base:lower_base+lower_size] = lower
-    memory, _, _ = run(memory, bs['FONT_ENGINE_INIT'], de=lower_base)
+    memory, _, _ = run(memory, bs['FONT_ENGINE_BASE'], de=lower_base)
     return memory, lower_base, lower_size
 
 
@@ -39,7 +39,7 @@ def original_glyphs(width, name):
         lookup = (font_bin/'compact-map.bin').read_bytes()
         return tuple(data[i*8:i*8+8] for i in lookup)
     folder = ROOT/'assets/system-rom/fonts'
-    filename = {4: '4x8/Cpm4.pf', 6: '6x8/KOI8.pf', 8: '8x8/Win8.pf'}[width]
+    filename = {4: '4x8-KOI8.pf', 6: '6x8-KOI8.pf', 8: '8x8-KOI8.pf'}[width]
     data = (folder/filename).read_bytes()
     return tuple(data[i:i+8] for i in range(0,len(data),8))
 
@@ -74,11 +74,16 @@ def check_pixels(memory, glyphs, width, name, koi):
             seed[inverse_flag:inverse_flag+2] = bytes([255*inverse])*2
             seed[0x9000:0xc000] = bytes([0xa5])*12288
             seed[0x8600:0x8600+len(text)+1] = text + b'\0'
-            for api, output in (('bios_printChar', b'\x7f'), ('bios_printCharRaw', b'\x7f'),
-                                ('bios_printStringZ', text), ('bios_printStringRawZ', text),
-                                ('bios_printStringRawLim', text)):
-                rendered, _, _ = run(seed,bs[api],af=0x7f00,bc=0x7f if len(output)==1 else len(text),hl=0x8600)
-                assert rendered[0x9000:0xc000] == expected_pixels(output,glyphs,x*2,width,inverse), (name,koi,x,inverse,api)
+            for api, output in (('printChar', b'\x7f'), ('FONT_ENGINE_RAW', b'\x7f'),
+                                ('printChar', b'\xfe'), ('FONT_ENGINE_RAW', b'\xfe'),
+                                ('printStringZ', text), ('FONT_ENGINE_RAWZ', text),
+                                ('FONT_ENGINE_LIM', text)):
+                rendered, _, _ = run(seed, bs[api], af=output[0]<<8,
+                                     bc=output[0] if len(output)==1 else len(text), hl=0x8600)
+                glyph_codes = output
+                if koi == 7 and api in ('printChar', 'printStringZ'):
+                    glyph_codes = bytes(c & 0x7f if 0xe0 <= c < 0xff else c for c in output)
+                assert rendered[0x9000:0xc000] == expected_pixels(glyph_codes,glyphs,x*2,width,inverse), (name,koi,x,inverse,api)
                 assert rendered[cursor:cursor+2] == bytes([7,x+len(output)*width//2]), (name,api,'cursor')
 
 

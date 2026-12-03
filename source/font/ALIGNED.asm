@@ -4,7 +4,10 @@
 ; допускает любое значение X. При 4×8 сохраняется соседний полубайт.
 ; Attach: DE = база подготовленного нижнего пререндера или 0, если
 ; FONT_LOWER_BYTES=0. Возвращает A=0, CF=0 и выбирает KOI-8.
-    INCLUDE "../include/mxos.inc"
+    DEFINE FONT_MODULE
+    INCLUDE "../common/system.inc"
+    INCLUDE "bios-imports.inc"
+    INCLUDE "geometry.inc"
 FONT_MODE = 0
     IFNDEF GRAPH_PRE_MODE
 GRAPH_PRE_MODE = 0
@@ -15,9 +18,18 @@ FONT_LOWER_BYTES = FONT_BYTES
 FONT_LOWER_BYTES = GRAPH_PRE_MODE*6144
     ENDIF
     IFDEF FONT4_COMPACT
+    IFDEF FONT_BENCH_INLINE_RASTER
+    DEFINE FONT4_REVERSE_ADDR ((imageEnd+255)&0FF00h)
+    ELSE
 FONT4_REVERSE_ADDR = FONT_ADDR-0400h
     ENDIF
+    ENDIF
+    IFDEF FONT_SPLIT
+    ORG ENGINE_LINK_ORIGIN
+    ELSE
     ORG FONT_ENGINE_BASE
+    ENDIF
+fontModuleStart:
     IFDEF FONT_BENCH_MAIN
     jp benchInitialize
     ELSE
@@ -32,7 +44,9 @@ FONT4_REVERSE_ADDR = FONT_ADDR-0400h
     jp scalar
     jp service
     jp fontPseudoDraw
-    DS FONT_ENGINE_HEADER-$,0
+    ASSERT $ == FONT_ENGINE_TEXT_EXT
+    DW fontModuleStart+48
+    ASSERT $ == FONT_ENGINE_HEADER
     IFDEF FONT_GRAPHIC_X
     DB 'FNT1',FONT_ENGINE_VERSION,CELL_WIDTH,8,FONT_FORMAT_GRAPH8+GRAPH_PRE_MODE
     ELSE
@@ -50,20 +64,22 @@ FONT4_REVERSE_ADDR = FONT_ADDR-0400h
     ENDIF
     ENDIF
     ENDIF
-    DW imageEnd-FONT_ENGINE_BASE,FONT_ADDR,FONT_LOWER_BYTES,initializerName
+    DW imageEnd-fontModuleStart,FONT_ADDR,FONT_LOWER_BYTES,initializerName
+    ASSERT $ == FONT_ENGINE_TEXT_LIM
+    jp printStringLim
 initializerName: DB 'InitA.dll',0
-printChar2    = bios_fontControl
-printCharBody = bios_fontControl
+printChar2    = biosEngineControl
+printCharBody = biosEngineControl
     INCLUDE "char.inc"
 printCharRawHelper:
     call scalar
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     cp 192
     ret c
     jp fontLineEnd
 scalar:
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     cp 192
     jp nc,scalarWrap
@@ -74,7 +90,7 @@ scalarPosition:
     ld h,a
     ENDIF
     add a,CELL_WIDTH/2
-    ld (bios_vars.cursorX),a
+    ld (mon2_vars.cursorX),a
     ld a,l
     sub 7
     ld e,a
@@ -82,7 +98,7 @@ scalarPosition:
     rrca
     rrca
     and 63
-    add a,90h
+    add a,high MX_SCREEN_BASE
     ld d,a
     IFDEF FONT4_COMPACT
     INCLUDE "compact4-scalar.inc"
@@ -99,7 +115,7 @@ scalarPosition:
     jp nz,graphicScalar
     ENDIF
     ld h,FONT_ADDR/256
-    ld a,(bios_vars.inverse)
+    ld a,(mon2_vars.inverse)
     or a
     jp nz,scalarInverse
     IF CELL_WIDTH == 4
@@ -187,9 +203,9 @@ scalarWrap:
     ; Preserve the code only on the exceptional pre-render wrap. Normal
     ; aligned scalar calls do not save BC or reload the cursor twice.
     push bc
-    call bios_fontNewLine
+    call biosEngineNewLine
     pop bc
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     jp scalarPosition
 printChar_real2 = printCharRawHelper
     IF CELL_WIDTH == 8
@@ -207,6 +223,7 @@ printChar_real2 = printCharRawHelper
     ENDIF
     ENDIF
     INCLUDE "string.inc"
+    INCLUDE "string-lim.inc"
     INCLUDE "install.inc"
     INCLUDE "bench.inc"
 PSEUDO_STEP = CELL_WIDTH/2
@@ -216,22 +233,30 @@ PSEUDO_WRAP = 192
     ENDIF
     INCLUDE "pseudo.inc"
     FONT_PSEUDO_ENTRY
+    IFDEF FONT_SPLIT
+fontData = FONT_ADDR
+    ELSE
+    IFDEF FONT_BENCH_INLINE_RASTER
+    ALIGN 256,0
+    ELSE
     IFDEF FONT4_COMPACT
     ASSERT $ <= FONT4_REVERSE_ADDR
     ENDIF
     ASSERT $ <= FONT_ADDR
     DS FONT_ADDR-$,0
+    ENDIF
 fontData:
     IF CELL_WIDTH == 8
-    INCBIN "../../bin/fonts/win8-paged.bin"
+    INCBIN "fonts/win8-paged.bin"
     ELSE
     IFDEF FONT4_COMPACT
-    INCBIN "../../bin/fonts/cpm4-compact.bin"
+    INCBIN "fonts/cpm4-compact.bin"
     ELSE
     IFDEF FONT4_FAST
-    INCBIN "../../bin/fonts/cpm4-left.bin"
+    INCBIN "fonts/cpm4-left.bin"
     ELSE
-    INCBIN "../../bin/fonts/cpm4-paged.bin"
+    INCBIN "fonts/cpm4-paged.bin"
+    ENDIF
     ENDIF
     ENDIF
     ENDIF
@@ -240,19 +265,13 @@ imageEnd:
     ASSERT $ <= FONT_ENGINE_END
 
     IFDEF FONT_BENCH_MAIN
+    IFDEF FONT4_COMPACT
+IMAGE_BSS_SIZE = FONT4_REVERSE_ADDR+1024-imageEnd
+    ENDIF
     IFDEF FONT4_FAST
-    DS      05000h-$,0
-    INCBIN  "../../bin/fonts/Cpm4Fast.pre"
-    ENDIF
-    IFDEF FONT_MODE
-    IF FONT_MODE
-    DS 05000h-$,0
-    IF FONT_MODE == 1
-    INCBIN "../../bin/fonts/Packed6K.pre"
-    ELSE
-    INCBIN "../../bin/fonts/Fast12K.pre"
-    ENDIF
-    ENDIF
+    ALIGN 256,0
+benchPre:
+    INCBIN  "fonts/Cpm4Fast.pre"
     ENDIF
     ASSERT $ <= 07C00h
     ENDIF

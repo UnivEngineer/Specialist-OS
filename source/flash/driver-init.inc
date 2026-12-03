@@ -1,11 +1,12 @@
 ; Инициализаторы используют одну посадочную область. После RET всё тело
 ; можно затереть: реестр DOS владеет строками и копией подготовленной службы.
-    INCLUDE "../../bin/banked/flash-imports.inc"
+    INCLUDE "banked/flash-imports.inc"
     IFNDEF DRIVER_ORIGIN
-DRIVER_ORIGIN = DOS_BANK_DRIVER_ADDR
+DRIVER_ORIGIN = 0
     ENDIF
-DRIVER_LOAD_ADDR = DRIVER_ORIGIN
-    ORG DRIVER_LOAD_ADDR
+    ORG DRIVER_ORIGIN
+    RELOCATE_START
+driverBody:
     IFNDEF ROM_LEGACY
     DEFINE ROM_LEGACY 0
     ENDIF
@@ -28,7 +29,7 @@ DRIVER_LOAD_ADDR = DRIVER_ORIGIN
     ld a,b
     ld (registration+DRIVER_INSTALL.drive),a
     IF LOCAL_KIND == 0
-    MXOS_CALL MXOS_DOS_FLUSH_VOLUME
+    MXOS_CALL_REGS MXOS_DOS_FLUSH_VOLUME
     ret c
     call initRom.detect
     jp c,installNoMedia
@@ -45,7 +46,7 @@ DRIVER_LOAD_ADDR = DRIVER_ORIGIN
     ENDIF
 installDriver:
     ld hl,registration
-    MXOS_CALL MXOS_DOS_DRIVER_INSTALL
+    MXOS_CALL_REGS MXOS_DOS_DRIVER_INSTALL
     ret
     INCLUDE "../common/argNext.inc"
     INCLUDE "../common/driver-letter.inc"
@@ -66,12 +67,12 @@ registration:
     DW serviceImage,serviceEnd-serviceImage,description
 serviceImage:
     IF LOCAL_KIND == 0
-    INCBIN "../../bin/banked/LOCALDRV0.bin"
+    INCBIN "banked/LOCALDRV0.bin"
     ELSE
         IF LOCAL_KIND == 1
-    INCBIN "../../bin/banked/LOCALDRV1.bin"
+    INCBIN "banked/LOCALDRV1.bin"
         ELSE
-    INCBIN "../../bin/banked/LOCALDRV2.bin"
+    INCBIN "banked/LOCALDRV2.bin"
         ENDIF
     ENDIF
 serviceEnd:
@@ -227,4 +228,11 @@ PPI_MODE_READ  = 090h
     INCLUDE "../bootstrap/tests/flash-init.inc"
     ENDMODULE
     ENDIF
-    ASSERT $ <= DOS_BANK_DRIVER_END
+    RELOCATE_END
+IMAGE_BODY_SIZE  = $-driverBody
+IMAGE_MEM_BEGIN  = 0
+IMAGE_MEM_END    = IMAGE_BODY_SIZE
+IMAGE_BSS_SIZE   = 0
+IMAGE_RELOC_KIND = 0
+IMAGE_ALIGN_LOG2 = 0
+    RELOCATE_TABLE driverBody

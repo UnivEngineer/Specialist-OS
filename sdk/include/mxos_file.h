@@ -1,10 +1,7 @@
 /* Двоичный файловый ABI MXOS2; структура не зависит от выравнивания C. */
 #ifndef MXOS_FILE_H
 #define MXOS_FILE_H
-typedef unsigned char mxos_u8;
-typedef unsigned short mxos_u16;
-typedef unsigned long mxos_u32;
-typedef signed long mxos_i32;
+#include "mxos_types.h"
 typedef struct { mxos_u8 bytes[64]; } MXOS_FILE;
 /* Целый файл по пути: 40 байт, рабочий дескриптор принадлежит вызывающему.
  * count — вместимость загрузки / длина сохранения; actual — результат.
@@ -16,16 +13,6 @@ typedef struct {
 
 mxos_u8 mxos_file_read_all(MXOS_PATH_IO *request);
 mxos_u8 mxos_file_write_all(MXOS_PATH_IO *request);
-
-/* MXOS_BIOS_FILE_BODY: общий загрузчик main, без разбора контейнера.
- * descriptor — готовая запись выбранного диска; header/tail — байты.
- * trailer=0 пропускает хвост, иначе получает tail байт; actual — тело. */
-typedef struct {
-    mxos_u8 descriptor[32];
-    mxos_u16 buffer;
-    mxos_u8 header, tail;
-    mxos_u16 trailer, actual, parent;
-} MXOS_BODY_IO;
 
 /* Low-level mxos_file_call: bytes[63]=operation, bytes[41]=mode.
  * OPTIONS: bytes[57]=0 query / 1 exchange; word at 51 is flags, returns old flags. */
@@ -55,13 +42,9 @@ typedef struct {
 #define MXOS_ERR_CANCELLED 12
 
 /* Переходники компилятора: один указатель на 64-байтный блок; код DOS=0 при успехе. */
-#ifdef __Z88DK
-#define MXOS_FASTCALL __z88dk_fastcall
-#else
-#define MXOS_FASTCALL
-#endif
 mxos_u8 mxos_file_call(MXOS_FILE *file) MXOS_FASTCALL;
 mxos_u8 mxos_current_drive(void);
+mxos_u8 mxos_boot_drive(void);
 
 /* Объект выделяет вызывающий; функции не используют malloc и скрытые буферы. */
 int mxos_fopen(MXOS_FILE *file, const char *path, const char *mode);

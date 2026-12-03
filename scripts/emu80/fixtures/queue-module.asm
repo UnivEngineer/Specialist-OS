@@ -1,5 +1,5 @@
 ; Leaf module for benchmark-command-queue.py. Scalar calls return HL+1.
-    INCLUDE "../../../source/include/mxos.inc"
+    INCLUDE "../../../sdk/asm/mxos.inc"
     ORG 06000h
     ld d,a                  ; submitting bank for a DLL batch
     ld a,b
@@ -8,6 +8,11 @@
     inc hl
     ret
 batch:
+    push hl
+    ld hl,0
+    add hl,sp
+    ld (moduleSP),hl
+    pop hl
     push hl
     ld h,b
     ld l,c
@@ -22,7 +27,8 @@ batch:
     ld b,MEM_ALLOC_ANY
     ld hl,17
     ld a,MEM_OP_ALLOC
-    MXOS_CALL MXOS_DOS_MEMORY
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
     ret
 receivedBytes:  DW 0
 firstByte:      DB 0
+moduleSP:       DW 0

@@ -26,7 +26,7 @@ def page(bank):
 def call(op, hl=0, de=0, bc=0, af=0, error=None):
     page(0)
     m.write(0x3000, struct.pack('<4H', hl, de, bc, af))
-    m.write(0x2000, bytes.fromhex('cd00f8c30070'))
+    m.write(0x2000, bytes.fromhex('cd60f8c30070'))
     m.stop_at(0x7000)
     m.call('regs_set', pc=0x2000, sp=0x8fdf, bc=op, de=0x3000)
     z=m.until(0x7000, 50)
@@ -77,17 +77,17 @@ try:
     call(k['MXOS_DOS_MEMORY'],hl=address,bc=bank<<8,af=k['MEM_OP_FREE']<<8)
     print('PASS: remote FILL, atomic range error and QUERY',flush=True)
     # Приложение намеренно оставляет MAIN-блок: завершение обязано его убрать.
-    asm=f' INCLUDE "{(ROOT/"source/include/mxos.inc").as_posix()}"\n ORG 00100h\n'+'''
+    asm=f' INCLUDE "{(ROOT/"source/common/system.inc").as_posix()}"\n ORG 00100h\n'+'''
     ld hl,06000h
     ld de,01000h
     ld b,0
     ld a,MEM_OP_ARENA
-    MXOS_CALL MXOS_DOS_MEMORY
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
     ret c
     ld hl,64
     ld b,0
     ld a,MEM_OP_ALLOC
-    MXOS_CALL MXOS_DOS_MEMORY
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
     ret
  END
 '''

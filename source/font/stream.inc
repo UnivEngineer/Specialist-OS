@@ -1,34 +1,34 @@
 ; Plan a whole aligned run before borrowing SP. Each pass writes one
 ; horizontal pixel row of the run. The scalar frontend handles partial cells.
-; HL = text. BC = remaining length for RawLim. AF/BC/DE/HL are volatile.
+; HL = text. BC = remaining length for Lim and RawLim. AF/BC/DE/HL are volatile.
 ; CF clear: HL points past the rendered run. CF set: HL is unchanged.
     MODULE rowStream
 tryGroup:
     ld (text),hl
-    ld a,(bios_vars.cursorX)
+    ld a,(mon2_vars.cursorX)
     cp 192
     jp nc,empty
     and 3
     jp nz,empty
     IFNDEF CELL_WIDTH
-    ld a,(bios_vars.cursorY)
+    ld a,(mon2_vars.cursorY)
     cp 7
     jp c,empty
     ENDIF
     ld a,(fast6.realMode)
-    or a
+    add a,a
     jp nz,streamCapacity
     ld a,(bios_upper.escMode)
     inc a
     jp nz,empty
 streamCapacity:
-    ld a,(bios_vars.cursorX)
+    ld a,(mon2_vars.cursorX)
     rrca
     rrca
-    add a,90h
+    add a,high MX_SCREEN_BASE
     ld (streamStart),a
     ld d,a
-    ld a,0C0h
+    ld a,high MX_SCREEN_END
     sub d
     IFDEF CELL_WIDTH
     add a,a
@@ -45,7 +45,7 @@ streamCapacity:
     jp z,empty
     ld a,(fast6.realMode)
     cp 2
-    jp z,streamLimited
+    jp nc,streamLimited
     or a
     ld b,1
     jp nz,streamScanReady
@@ -68,9 +68,16 @@ streamLimited:
     jp nz,streamUseCapacity
     ld a,c
     cp e
-    jp c,streamPlanned
+    jp c,streamCountReady
 streamUseCapacity:
     ld c,e
+streamCountReady:
+    ld a,(fast6.realMode)
+    add a,a
+    jp nz,streamPlanned
+    ld e,c
+    ld b,32
+    jp streamScanReady
 streamPlanned:
     ld a,c
     IFDEF CELL_WIDTH
@@ -99,13 +106,13 @@ streamPlanned:
     ld (streamInverseLimit+1),a
     xor a
     ld (streamRow),a
-    ld a,(bios_vars.cursorY)
+    ld a,(mon2_vars.cursorY)
     sub 7
     ld e,a
     ld hl,0
     add hl,sp
     ld (streamSavedSP+1),hl
-    ld a,(bios_vars.inverse)
+    ld a,(mon2_vars.inverse)
     or a
     jp nz,streamInverse
 
@@ -267,13 +274,13 @@ limit: cp 0
 streamFinish:
 streamSavedSP: ld sp,0
     ld a,d
-    sub 90h
+    sub high MX_SCREEN_BASE
     add a,a
     add a,a
-    ld (bios_vars.cursorX),a
+    ld (mon2_vars.cursorX),a
     cp 192
     jp c,streamReturn
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     call fontLineEnd
 streamReturn:
     ld hl,(streamNext)

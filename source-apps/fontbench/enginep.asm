@@ -1,13 +1,15 @@
 ; Preserved full post-row standalone engines; MAIN descriptor ABI.
-    INCLUDE "../../source/include/mxos.inc"
+    INCLUDE "../../sdk/asm/mxos.inc"
+    INCLUDE "../../sdk/asm/formats/font.inc"
 IMAGE_FLAGS     = IMAGE_FLAG_MAIN
 PAGED_FONT_BASE = 02800h
 PAGED_PRE_BASE  = 03000h
-    ORG 02000h
+; Нижние таблицы строятся при initialize в объявленной рабочей памяти MAIN.
+IMAGE_MEM_BEGIN = 02000h
+    ORG 06000h
 entry: jp initialize
 descriptor: DB 6,4
     DW scalarSix,batch6Raw,empty
-    DS 06000h-$,0
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -168,7 +170,7 @@ name:
     push bc
     push de
     push hl
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     rrca
     rrca
@@ -186,7 +188,7 @@ name:
     add a,a
     ENDIF
     add a,h
-    ld (bios_vars.cursorX),a
+    ld (mon2_vars.cursorX),a
     pop hl
     push hl
     call renderer
@@ -212,7 +214,7 @@ batch8: ret
 ; Вывести одно восьмипиксельное знакоместо из построчной таблицы.
 ;
 ; вход:
-;   c = код символа. Текущую позицию задают bios_vars.cursorY и cursorX.
+;   c = код символа. Текущую позицию задают mon2_vars.cursorY и cursorX.
 ;   Рендерер выбирается дескриптором после initialize.
 ;
 ; выход:
@@ -222,7 +224,7 @@ batch8: ret
 
 scalar8:
     ld e,c
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     rrca
     rrca
@@ -237,7 +239,7 @@ scalar8:
     ld e,a
     ld a,h
     add a,4
-    ld (bios_vars.cursorX),a
+    ld (mon2_vars.cursorX),a
     ld h,PAGED_FONT_BASE >> 8
     DUP 7
     ld a,(hl)
@@ -252,7 +254,7 @@ scalar8:
 ; Вывести одно шестипиксельное знакоместо в текущей позиции.
 ;
 ; вход:
-;   c = код символа, позиция в bios_vars.cursorY. Таблица глифов
+;   c = код символа, позиция в mon2_vars.cursorY. Таблица глифов
 ;   подготовлена при initialize.
 ;
 ; выход:
@@ -268,7 +270,7 @@ scalarSix:
     ld d,PAGED_FONT_BASE >> 8
     ENDIF
     ld e,c
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     rrca
     rrca
@@ -278,7 +280,7 @@ scalarSix:
     inc h
     inc h
     inc h
-    ld (bios_vars.cursorY),hl
+    ld (mon2_vars.cursorY),hl
     ld a,l
     sub 7
     ld c,a

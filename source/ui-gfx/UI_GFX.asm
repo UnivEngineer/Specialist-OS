@@ -1,8 +1,8 @@
-    INCLUDE "../include/mxos.inc"
-    INCLUDE "abi.inc"
-    INCLUDE "../include/ui.inc"
+    INCLUDE "../../sdk/asm/mxos.inc"
+    INCLUDE "../../sdk/asm/abi/ui-gfx.inc"
+    INCLUDE "../../sdk/asm/lib/ui.inc"
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
-    ORG GFX_BASE
+    ORG 01B00h
 entry:
     cp MODULE_ACTIVATE
     jp z,ngActivate
@@ -38,29 +38,70 @@ ngActivate:
     ld h,a
     ld l,a
     ld (ngBatches),hl
+    ld (ngPacketLimit),hl
     ret
-; BIND: BC = доступная длина буфера MAIN по GFX_PACKET (1..GFX_MAX_PACKET).
-; При успехе сбрасывает состояние справки, заполняет GFX_RESULT и возвращает
-; A=0, CF=0. Недопустимая длина возвращает A=MEM_ERROR_RANGE, CF=1.
+
+;----------------------------------------------------------------------------
+; MXOS
+; Привязать приёмный пакет клиента и получить состояние рисования.
+; вход:
+;   HL = начало зарегистрированного клиентом буфера MAIN, BC = ёмкость
+;   1..GFX_MAX_PACKET. Весь буфер принадлежит клиенту до конца MODULE_SCOPE.
+; выход:
+;   При успехе CF=0, A=0, HL = адрес результата в MAIN до выгрузки, DE = база DLL.
+;   Справка сброшена. При недопустимом интервале CF=1, A=MEM_ERROR_RANGE,
+;   прежняя привязка сохранена. BC и прочие флаги разрушаются.
+;----------------------------------------------------------------------------
 ngBind:
-    ld hl,GFX_MAX_PACKET
     ld a,b
     or c
     jp z,ngBad
-    ld d,b
-    ld e,c
-    call bios_cmp_hl_de
-    jp c,ngBad
     ex de,hl
+    ld hl,GFX_MAX_PACKET
+    ld a,h
+    cp b
+    jp c,ngBad
+    jp nz,ngBindCapacityOK
+    ld a,l
+    cp c
+    jp c,ngBad
+ngBindCapacityOK:
+    ex de,hl
+    push hl
+    add hl,bc
+    jp c,ngBindBad
+    ld de,APP_MEMORY_END
+    call mon2_cmp_hl_de
+    jp z,ngBindCheckDll
+    jp nc,ngBindBad
+ngBindCheckDll:
+    ld de,entry
+    call mon2_cmp_hl_de
+    pop hl
+    jp c,ngBindReady
+    jp z,ngBindReady
+    ld de,ngFileEnd
+    call mon2_cmp_hl_de
+    jp c,ngBad
+ngBindReady:
+    ld (ngTransfer+4),hl
+    ld h,b
+    ld l,c
     ld (ngPacketLimit),hl
     call ngHelpReset
     ld a,(bios_upper.cursorCfg)
-    ld (GFX_RESULT+4),a
+    ld (ngResult+4),a
     ld hl,FONT_ENGINE_HEADER
     ld de,FONT_ENGINE_HEADER+8
-    ld bc,GFX_RESULT+8
-    call bios_memcpy_bc_hl
-    jp ngSaveCursor
+    ld bc,ngResult+8
+    call mon2_memcpy_bc_hl
+    call ngSaveCursor
+    ld hl,ngResult
+    ld de,entry
+    ret
+ngBindBad:
+    pop hl
+    jp ngBad
 ngPadding:
     ; HL=first glyph, C=number. Returns D/E = free left/right pixel.
     ld a,(FONT_ENGINE_HEADER+5)
@@ -100,30 +141,30 @@ ngPaddingGlyph:
 ngPaddingReady:
     ld e,l
 ngStorePadding:
-    ld hl,GFX_RESULT+16
+    ld hl,ngResult+16
     ld (hl),d
     inc hl
     ld (hl),e
     xor a
     ret
 ngSaveCursor:
-    ld hl,(bios_vars.cursorY)
-    ld (GFX_RESULT),hl
-    ld hl,(bios_vars.inverse)
-    ld (GFX_RESULT+2),hl
+    ld hl,(mon2_vars.cursorY)
+    ld (ngResult),hl
+    ld hl,(mon2_vars.inverse)
+    ld (ngResult+2),hl
     xor a
     ret
 ; CURSOR: HL = позиция BIOS, B = конфигурация курсора на один вывод,
 ; C = цвет. Восстанавливает прежнюю конфигурацию и возвращает A=0, CF=0.
 ngCursor:
-    ld (bios_vars.cursorY),hl
+    ld (mon2_vars.cursorY),hl
     ld a,c
     ld (IO_COLOR),a
     ld a,(bios_upper.cursorCfg)
     push af
     ld a,b
     ld (bios_upper.cursorCfg),a
-    call bios_drawCursorOld
+    MXOS_CALL_REGS MXOS_BIOS_DRAW_CURSOR
     pop af
     ld (bios_upper.cursorCfg),a
     xor a
@@ -138,7 +179,7 @@ ngBatch:
     ex de,hl
     ld hl,(ngPacketLimit)
     ex de,hl
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp z,ngBatchSizeOK
     jp nc,ngBad
 ngBatchSizeOK:
@@ -146,8 +187,6 @@ ngBatchSizeOK:
     or l
     jp z,ngBad
     ld (ngTransfer+6),hl
-    ld hl,GFX_PACKET
-    ld (ngTransfer+4),hl
     ld hl,ngTransfer
     call mx_memcpyFar
     ret c
@@ -159,16 +198,16 @@ ngBatchSizeOK:
     ld hl,(ngPacketBytes)
     add hl,de
     ld (ngPacketBytes),hl
-    ex de,hl
-    ld de,GFX_PACKET
+    ld hl,(ngTransfer+4)
+    push hl
     add hl,de
     ld (ngEnd),hl
-    ex de,hl
+    pop hl
 ngRecord:
     ex de,hl
     ld hl,(ngEnd)
     ex de,hl
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp z,ngSaveCursor
     jp nc,ngBad
     ld a,(hl)
@@ -186,14 +225,14 @@ ngRecord:
     ld d,(hl)
     inc hl
     ex de,hl
-    ld (bios_vars.cursorY),hl
+    ld (mon2_vars.cursorY),hl
     ex de,hl
     ld e,(hl)
     inc hl
     ld d,(hl)
     inc hl
     ex de,hl
-    ld (bios_vars.inverse),hl
+    ld (mon2_vars.inverse),hl
     ex de,hl
     ld (ngRegisters),hl
     ld de,8
@@ -208,7 +247,7 @@ ngRecord:
     ex de,hl
     ld hl,(ngEnd)
     ex de,hl
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp z,ngDispatch
     jp nc,ngBad
 ngDispatch:
@@ -264,10 +303,10 @@ ngBad:
     ret
 ngVector:
     DW ngDraw,uiFillRectPixels,uiFrameRectPixels,uiInverseRectPixels
-    DW uiFillRectBytes,uiInverseRect,ngText,bios_printChar
+    DW uiFillRectBytes,uiInverseRect,ngText,mon2_printCharOld
     DW uiCopyTextRect,ngCopyColors,ngRecolor,uiDrawCheckbox
     DW ngToolbar,uiBitmapSave,ngRestoreColors,ngTileColumn
-    DW ngStore,uiBitmapRestore,ngStoreText,bios_printStringRawLim
+    DW ngStore,uiBitmapRestore,ngStoreText,FONT_ENGINE_LIM
     DW ngScrollbar,uiRecolorRectBytes,ngPseudoRows,ngTextPseudo,uiCopyRect,ngTextRows
     INCLUDE "text-rows.inc"
 ngScrollbar:
@@ -283,10 +322,11 @@ ngDraw:
     jp uiDraw
 ngText:
     ld hl,(ngPayload)
-    jp bios_printStringRawLim
+    jp FONT_ENGINE_LIM
 ngTextPseudo:
     ld hl,(ngPayload)
-    jp bios_printStringRawPseudo
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING_RAW_PSEUDO
+    ret
 ngStore:
     push de
     ld hl,(ngPayload)
@@ -294,7 +334,7 @@ ngStore:
     ld hl,(ngNextRecord)
     ex de,hl
     pop bc
-    jp bios_memcpy_bc_hl
+    jp mon2_memcpy_bc_hl
 ngRestoreColors:
     ld hl,(ngPayload)
     jp uiBitmapRestoreColors
@@ -387,7 +427,7 @@ ngStoreText:
     add hl,de
     ex de,hl
     ld hl,(ngPayload)
-    call bios_memcpy_bc_hl
+    call mon2_memcpy_bc_hl
     ld hl,(ngStoredTexts)
     inc hl
     ld (ngStoredTexts),hl
@@ -410,7 +450,7 @@ ngPadLoop:
 ngSlotReady:
     pop hl
     ld b,0
-    jp bios_printStringRawLim
+    jp FONT_ENGINE_LIM
 ngBatches:      DW 0
 ngStoredTexts:  DW 0
 ngPacketBytes:  DW 0
@@ -427,19 +467,20 @@ ngOperation:    DB 0
     DEFINE UI_TEXT_RECT
     DEFINE UI_TEXT_RECT_COLORS
     DEFINE UI_MODAL_BORDER
+    INCLUDE "bios-imports.inc"
+    DEFINE UI_BIOS_COPY_RECT
     DEFINE UI_IMPLEMENTATION
-    INCLUDE "../include/ui.inc"
+    INCLUDE "../../sdk/asm/lib/ui.inc"
     INCLUDE "help.inc"
 ngTransfer: DB 0
     DW 0
     DB 0
-    DW GFX_PACKET,0
+    DW 0,0
 ngPacketLimit: DW 0
+ngResult:      DS GFX_RESULT_BYTES,0
 ngFileEnd:
-IMAGE_BSS_SIZE      = GFX_PACKET-ngFileEnd
+IMAGE_MEM_END       = ngFileEnd
 IMAGE_CACHEABLE     = IMAGE_OPTION_CACHEABLE|IMAGE_OPTION_REUSABLE
 IMAGE_MEMORY_POLICY = IMAGE_POLICY_MANAGED
-IMAGE_MEM_END       = GFX_PACKET
 IMAGE_API           = 2
-    ASSERT ngFileEnd <= GFX_RESULT
     END

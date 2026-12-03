@@ -4,13 +4,13 @@ checkWorkspace:
     ld hl,0
     ld bc,FONT_INIT_END
     ld a,MEM_OP_MAINCLAIM
-    MXOS_CALL MXOS_DOS_MEMORY
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
     ret c
     ld hl,FONT_INIT_END
     ld (workspaceEnd),hl
     ld de,FONT_INIT_END-1
     call bios_getMemTop
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     ret nc
     ld a,MEM_ERROR_NOMEM
     scf
@@ -26,7 +26,7 @@ loadPrepared:
     ld (preparedIO+FILE_PATH_IO.count),hl
     ld hl,(lowerBase)
     ld (preparedIO+FILE_PATH_IO.buffer),hl
-    ld hl,path
+    ld hl,(request+FILE_PATH_IO.path)
     ld de,preparedPath
     call copyPath
     ld hl,preparedPath
@@ -41,7 +41,7 @@ loadPrepared:
     ld hl,(staging+IMAGE_HEADER_SIZE+44)
     ex de,hl
     ld hl,(preparedIO+FILE_PATH_IO.actual)
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp nz,badImage
     xor a
     ret

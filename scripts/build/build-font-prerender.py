@@ -20,6 +20,10 @@ def build(font, mode):
                     payload.extend(a | b for a, b in zip(head, tail))
         return bytes(payload)
     paged = bytes(font[c * 8 + y] & 63 for y in range(8) for c in range(256))
+    return build_planes(paged, mode)
+
+
+def build_planes(paged, mode):
     if mode == 'packed':
         transforms = (lambda b: (b << 2) | (b >> 4),
                       lambda b: (b << 4) | (b >> 2))

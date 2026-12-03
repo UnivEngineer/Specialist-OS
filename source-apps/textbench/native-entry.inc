@@ -1,6 +1,6 @@
 ; Штатный BANK COM. Аргумент — четыре hex-цифры адреса согласованного
-; блока main: MX_REGS, ownArena:word, corpus:word, FAR-код:byte, резерв.
-; Для FontBen ownArena — свободный MAIN блок для Own/отчёта; TEXTBEN его не использует.
+; блока main: MX_REGS, scratch:word, corpus:word, FAR-код:byte, резерв.
+; Для FontBen scratch — свободный MAIN блок для Far1024 и отчёта.
 ; Загрузка/возврат FILE_EXEC_NATIVE остаются вне измеряемого интервала.
 nativeEntry:
     push de
@@ -54,7 +54,6 @@ nativeNibble:
     ld hl,controlCopy
     call mx_memcpyFar
     ret c
-    IF FONT_TEST
     ld a,(nativeBank)
     ld (bulkRequest),a
     ld (lineRequest),a
@@ -74,7 +73,6 @@ nativeNibble:
     jp c,nativeFailure
     ld hl,(nativeControl)
     ld (lineRequest+4),hl
-    ENDIF
     ld hl,(nativeControl+4)
     ld b,h
     ld c,l
@@ -95,7 +93,7 @@ nativeFailure:
     ret
 nativeUsage:
     ld hl,nativeUsageText
-    MXOS_CALL MXOS_BIOS_PRINT_STRING_BANK
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING_BANK
     ret
 nativeBank:     DB 0
 nativeControl:  DS 14,0
@@ -107,12 +105,8 @@ resultCopy: DB 0
     DW nativeControl
     DB 0
     DW 0,8
-    IF FONT_TEST
 corpusCopy: DB 0
     DW 0
     DB 0
     DW 02000h,GRID_TEXT_BYTES+1
-nativeUsageText: DB 'Run FONTBEN.COM to select tests.',13,10,0
-    ELSE
-nativeUsageText: DB 'Run TEXTBEN.COM to select tests.',13,10,0
-    ENDIF
+nativeUsageText: DB 'Run FONTLAB.COM to select tests.',13,10,0

@@ -9,7 +9,7 @@ import struct
 import subprocess
 import sys
 
-ROOT = Path(__file__).absolute().parents[2]
+ROOT = Path(__file__).resolve().parents[2]
 START, END = 0x2000, 0xFFFC
 REGISTRY = ROOT / 'assets/games/ramfos-candidates.json'
 MX_MANIFEST = ROOT / 'assets/C-ROM-32k-MX-RAMFOS.txt'
@@ -75,13 +75,12 @@ def system_prefix(mx_rom32=False, prebuilt=False):
     (ROOT / 'bin').mkdir(exist_ok=True)
     prefix = 'RAMFOS-MX32-' if mx_rom32 else 'RAMFOS-ROM-'
     platform = ['-DMX_LINEAR_ROM32=1'] if mx_rom32 else []
-    start_page = '080h' if mx_rom32 else '0'
     if prebuilt:
         kernel = (ROOT / f'bin/{prefix}ramfos.bin').read_bytes()
         boot = (ROOT / f'bin/{prefix}romboot.bin').read_bytes()
     else:
         kernel = assemble('ramfos', ['-DMXOS_KERNEL=0', '-DROM_PAGE_START=02000h',
-                                     '-DDLG_START_PAGE=' + start_page, *platform], prefix)
+                                     '-DDLG_START_PAGE=0', *platform], prefix)
         boot = assemble('romboot', platform, prefix)
     assert len(kernel) == 0x3FE0
     packed = kernel[:0x1300] + kernel[0x3800:]
@@ -118,6 +117,11 @@ def build_mx_rom(entries, prebuilt=False):
 def build(library):
     prefix = system_prefix()
     entries = json.loads(REGISTRY.read_text(encoding='utf-8'))['entries']
+    entries.insert(0, dict(id='MAGIE', name='MAGIE.EXE', disk_name='MAGIE',
+                           verified_source=str(ROOT / 'assets/games/mx/magie_.i80'),
+                           payload_bytes=32446, load_address='0B50', load_evidence='cpu',
+                           status='Архивный оригинал', payload_sha256=
+                           'c149fe8d2d0f0fb73fbe835e0b40880e9a17b906beda6986c02f192fe6e453e0'))
     monitor = (library / 'OS/RAMFOS-master/RomDisk/Monitor2.49152.sys').read_bytes()
     # Системный монитор доступен в каждом томе для штатного RKS-загрузчика.
     if len(monitor) != 0x1000:
@@ -134,12 +138,13 @@ def build(library):
         extension = 'RKS' if entry['load_evidence'] == 'rks' else 'EXE'
         size = 32 + len(data)
         # Первый подходящий диск сохраняет порядок реестра при плотной упаковке.
-        page = next((p for p in range(16) if offsets[p] + size + 30 <= 0xFFBB), None)
+        # Цветная MAGIE использует 9000h–BFFFh страницы 3 как рабочее ОЗУ.
+        page = next((p for p in range(16) if p != 3 and offsets[p] + size + 30 <= 0xFFBB), None)
         if page is None:
             raise ValueError(f"{entry['id']}: набор не помещается в 16 RAM-страниц")
         offset = offsets[page]
         stem = re.sub('[^A-Za-z0-9_]', '', Path(entry['name']).stem)
-        name = (stem[:5] or 'GAME') + entry['id'][-3:]
+        name = entry.get('disk_name') or (stem[:5] or 'GAME') + entry['id'][-3:]
         encoded = record(name, extension, address, data, offset)
         pages[page][offset:offset + len(encoded)] = encoded
         listing.append(dict(id=entry['id'], name=name + '.' + extension,
@@ -214,6 +219,7 @@ if __name__ == '__main__':
             entries = json.loads(REGISTRY.read_text(encoding='utf-8'))['entries']
             monitor = args.library / 'OS/RAMFOS-master/RomDisk/Monitor2.49152.sys'
             options = ['image: RAMFOS', '--input', str(REGISTRY), '--input', str(monitor), '--hash', str(monitor)]
+            options.extend(('--input', str(ROOT / 'assets/games/mx/magie_.i80')))
             for entry in entries:
                 options.extend(('--input', str(source_path(entry, args.library))))
             for name in ('ramfos', 'romboot'):

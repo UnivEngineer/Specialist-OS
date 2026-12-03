@@ -1,5 +1,5 @@
 ; Нативное банковое приложение: локальные аргументы DE, завершение через RET.
-    INCLUDE "../../source/include/mxos.inc"
+    INCLUDE "../../source/common/system.inc"
 IMAGE_FLAGS = IMAGE_FLAG_BANK
     ORG 00100h
 
@@ -13,7 +13,7 @@ IMAGE_FLAGS = IMAGE_FLAG_BANK
 ;   регистра.
 ;
 ; выход:
-;   При распознанном EXEC и успешном выделении 128 байт в MAIN по 5200h записывается
+;   При распознанном EXEC и успешном выделении 128 байт в MAIN по 8800h записывается
 ;   55AAh. При неверных аргументах или странице — 0DEADh. Отказ выделения возвращается
 ;   с cf = 1 до записи маркера.
 ;----------------------------------------------------------------------------
@@ -34,20 +34,20 @@ entry:
     cp MEM_BANK_EXEC
     jp nz,failed
     ld hl,message
-    MXOS_CALL MXOS_BIOS_PRINT_STRING
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING
     ld hl,(arguments)
-    MXOS_CALL MXOS_BIOS_PRINT_STRING
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING
     ld b,MEM_ALLOC_ANY
     ld hl,128
     ld a,MEM_OP_ALLOC
-    MXOS_CALL MXOS_DOS_MEMORY
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
     ret c
     ld de,055AAh
     jp result
 failed:
     ld de,0DEADh
 result:
-    ld hl,05200h
+    ld hl,08800h
     ld b,0
     ld a,MEM_OP_PUT16
     call mx_memory

@@ -12,10 +12,11 @@ saveImported:
     ld (exportDrive),a
 exportProbe:
     ld a,(exportDrive)
-    MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
     jp c,exportNextDrive
     ld b,0FFh
-    MXOS_CALL MXOS_DOS_RAW_IO
+    ld hl,0                     ; Для выбора диска достаточно технологии и флагов.
+    MXOS_CALL_REGS MXOS_DOS_RAW_IO
     jp c,exportNextDrive
     ld a,b
     cp DISK_TECH_RAM
@@ -43,14 +44,14 @@ exportNextDrive:
     cp 8
     jp c,exportProbe
     ld a,(oldDrive)
-    MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
     ld hl,exportNoRam
-    call bios_printStringZ
+    call mon2_printStringOld
     xor a
     ret
 exportChosen:
     ld a,(oldDrive)
-    MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE ; Replace a supplied extension, or append .fnt to a bare output prefix.
+    MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE ; Replace a supplied extension, or append .fnt to a bare output prefix.
     ld hl,outputPath
     call exportLeaf
 exportStem:
@@ -74,6 +75,7 @@ exportExtension:
     pop hl
     call equalOption
     jp z,badImage
+    call exportFixedImage
     ; Native executable checksum is needed for reloading this changed image.
     ld hl,(imageBytes)
     ld de,staging+IMAGE_HEADER_SIZE-1
@@ -147,12 +149,57 @@ exportInitializer:
     ret c
 exportFinished:
     ld hl,exportSaved
-    call bios_printStringZ
+    call mon2_printStringOld
     ld hl,outputPath
-    call bios_printStringZ
+    call mon2_printStringOld
     ld hl,newline
-    call bios_printStringZ
+    call mon2_printStringOld
     xor a
+    ret
+; Собрать физический образ по адресам уже проверенной установки. Код берём
+; до самомодификации attach, растр — после применения импортированного PF.
+exportFixedImage:
+    ld a,(splitImage)
+    or a
+    ret z
+    ld hl,(fontPair.prefixBytes)
+    ex de,hl
+    ld hl,(fontPair.codeTarget)
+    ex de,hl
+    call biosEngineSubtract
+    ld de,staging+IMAGE_HEADER_SIZE
+    add hl,de
+    push hl
+    ex de,hl
+    ld hl,(fontPair.codeBytes)
+    ld bc,staging+IMAGE_HEADER_SIZE
+    add hl,bc
+.clear:
+    call mon2_cmp_hl_de
+    jp z,.raster
+    ld (hl),0
+    inc hl
+    jp .clear
+.raster:
+    pop de
+    ld hl,(fontPair.rasterBytes)
+    ld b,h
+    ld c,l
+    ld hl,(fontPair.prefixBytes)
+    call moveBytesForwardForFont
+    ld hl,(fontPair.rasterBytes)
+    ex de,hl
+    ld hl,(fontPair.prefixBytes)
+    add hl,de
+    ld (staging+18),hl
+    ex de,hl
+    ld hl,(fontPair.codeTarget)
+    ld (staging+16),hl
+    ex de,hl
+    call biosEngineSubtract
+    ld (imageBytes),hl
+    ld (staging+10),hl
+    ld (staging+IMAGE_HEADER_SIZE+40),hl
     ret
 exportWrite:
     ld hl,exportIO

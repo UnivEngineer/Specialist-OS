@@ -17,39 +17,55 @@
 dosBoot:
     jp kernelCold
     jp kernelWarm
+    ASSERT $ == DOS_FAST_ERROR_ENTRY
+    jp kdLeafGetError
+    ASSERT $ == DOS_BIOS_RECOVERY_IMAGE
+    INCBIN "BIOS.recovery.bin"
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Холодный запуск файлового ядра и выбор системного тома A:.
+; Холодный запуск файлового ядра и выбор загрузочного тома.
 ;
 ; вход:
 ;   Образ DOS загружен, транспорт и стек установлены. memoryRamFresh
-;   содержит признак состояния RAM-диска, переданный загрузчиком.
+;   содержит признак состояния RAM-диска. Bootstrap передал число банков и границу службы A:.
 ;
 ; выход:
-;   cf = 0: a = 0, выбран A:, v_dosModuleReady = 1, AUTOEXEC разрешён.
-;   cf = 1: a = ошибка подготовки драйверов или выбора A:.
+;   cf = 0: a = 0, выбран загрузочный том, v_dosModuleReady = 1, AUTOEXEC разрешён.
+;   cf = 1: a = ошибка подготовки драйверов или выбора загрузочного тома.
 ;   Начальное состояние памяти, модулей и кэша установлено заново.
 ;   bc, de, hl и прочие флаги не сохраняются.
 ;----------------------------------------------------------------------------
 
 kernelCold:
     call dosInitVariables
+    call batDiscard             ; BAT_HANDLE находится вне блока переменных DOS.
     call resetAllSectorCaches
     ld a,1
     ld (v_bootAutoexec),a
     xor a
+    ld (fontModeScope),a
+    ld (fontModeTier),a
     ld (fontConfigValid),a
     ld (fontConfigPending),a
     ld (fontConfigRestoring),a
+    ld a,(bankPageCount)
+    dec a
+    jp nz,.shellReady
+    ld hl,0
+    ld (residentShellKey),hl
+.shellReady:
     call memoryInit
     call moduleInit
     call registryBoot
     ret c
+    ld a,(kernelBootVolume)
+    add a,'A'
+    ld (v_cliPath),a
 kernelNoFlash:
     ld hl,kernelVersion
     call bankDosPrintString
-    ld a,BOOT_VOLUME
+    ld a,(kernelBootVolume)
     call fileChangeDrive
     ret c
     ld a,1
@@ -75,13 +91,32 @@ dosInitVariables:
     ld de,dosWorkStart
     ld bc,dosDefaultsEnd-dosWorkStart
     call moveBytesForward
+    ld hl,v_cliPath
+    ld bc,MAX_PATH
+    call cliZero
+    ld hl,dosInitialPath
+    ld de,v_cliPath
+    ld bc,7
+    call moveBytesForward
+    ld hl,DOS_RESIDENT_WORK
+    ld bc,dosResidentWorkEnd-DOS_RESIDENT_WORK
+    call cliZero
+    ld hl,dosFileState
+    ld bc,dosFileStateEnd-dosFileState
+    call cliZero
+    ld hl,dosStreamWork
+    ld bc,dosStreamEnd-dosStreamWork
+    call cliZero
+    ld hl,DOS_ARENA_WORK
+    ld bc,dosArenaWorkEnd-DOS_ARENA_WORK
+    call cliZero
     ld hl,dosDefaultsEnd
     ld bc,dosZeroEnd-dosDefaultsEnd
     jp cliZero
 
 j_reboot3:
     jp dosBoot
-kernelVersion:      DB "DOS ",'0'+DOS_VERSION_MAJOR,'.','0'+DOS_VERSION_MINOR,0Dh,0Ah,0
+kernelVersion:      DB "DOS ",MXOS_VERSION,'.',MXOS_REVISION,'.',VERSION_BUILD,0Dh,0Ah,0
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -110,6 +145,13 @@ kernelWarm:
     ld (v_batFrame),hl
     ld a,c
     ld (v_bootAutoexec),a
+    or a
+    jp nz,.resetLegacyError
+    call legacyReportError
+.resetLegacyError:
+    xor a
+    ld (dosLegacyRamfosError),a
+    call legacyReleaseOnReset
     call klReclaim
     ret c
     call klInvalidate
@@ -118,7 +160,11 @@ kernelWarm:
     ld (kdFarActive),a
     ld (ksDirect),a
     ld (diActive),a
-    call moduleWarm
+    call moduleWarmAfterPageRelease
+    xor a
+    ld (pressureCommandReady),a
+    ld (pressureBusy),a
+    call pressureRestore
     ld a,(v_bootAutoexec)
     or a
     call nz,fontConfigReset
@@ -126,3 +172,45 @@ kernelWarm:
     ld hl,0
     call cliSetObserver
     jp flushVolume
+
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Сообщить об отказе выделения страницы RAMFOS перед возвратом из игры.
+;
+; вход:
+;   legacyReportOwner вызывается при обычном RET, appOwner ещё указывает
+;   на выходящую программу. legacyReportError вызывается после сброса её
+;   стеков при возврате в оболочку. DOS имеет действующий стек и транспорт.
+;
+; выход:
+;   После сообщения и Enter отложенная ошибка погашена. При отсутствии
+;   ошибки или возврате другой программы вывода нет. AF, BC, DE, HL рабочие.
+;----------------------------------------------------------------------------
+legacyReportOwner:
+    ld a,(dosLegacyRamfosErrorOwner)
+    ld hl,appOwner
+    cp (hl)
+    ret nz
+legacyReportError:
+    ld hl,dosLegacyRamfosError
+    ld a,(hl)
+    or a
+    ret z
+    ld (hl),0
+    push af
+    ld hl,legacyPageMessage
+    call bankDosPrintString
+    pop af
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_HEX_BYTE
+    ld hl,legacyEnterMessage
+    call bankDosPrintString
+.wait:
+    call bankDosGetch
+    cp 0Dh
+    jp nz,.wait
+    ld c,0Ah
+    jp bankDosPrintChar
+
+legacyPageMessage:  DB 0Dh,0Ah,"RAMFOS PAGE UNAVAILABLE, ERROR ",0
+legacyEnterMessage: DB "H",0Dh,0Ah,"PRESS ENTER",0

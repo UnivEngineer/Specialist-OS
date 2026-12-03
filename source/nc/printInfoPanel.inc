@@ -11,6 +11,7 @@ printInfoPanel:
 pip_prepareInfo:
             xor a
             ld (pipHasVolume),a
+            ld (pipDiskState),a
             ; The info panel follows the opposite (active file) panel's drive.
             ld hl,state.panelB_drive
             ld a,(state.activePanel)
@@ -20,13 +21,13 @@ pip_prepareInfo:
 pip_infoDrive:
             ld a,(hl)
             ld (ncInfoDrive),a
-            MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+            MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
             call pip_readMain
             ex de,hl
             ld (pipMainFree),hl
             ld a,MEM_OP_RAMDISK
             ld c,MEM_RAMDISK_STATUS
-            MXOS_CALL MXOS_DOS_MEMORY
+            MXOS_CALL_REGS MXOS_DOS_MEMORY
             ld a,b
             inc a ; DOS page plus the RAMDISK pool.
     IF NC_BANKED
@@ -34,14 +35,24 @@ pip_infoDrive:
     ENDIF
             ld (pipReservedPages),a
             ld b,3
-            call bios_diskDriver
-            ld (vars.diskInfoPtr),hl
+            call ncDiskDriver
+            jp c,pip_readDriver
             ex de,hl
             ld (pipDiskBlocks),hl
             ex de,hl
-            ld bc,DISK_INFO.isValid
+            ; Следующий запрос RAW вернёт строки драйвера в тот же буфер.
+            ld bc,DISK_INFO.volumeLabel
             add hl,bc
+            ld de,pipGeometry
+            ld b,pipGeometryEnd-pipGeometry
+pip_copyGeometry:
             ld a,(hl)
+            ld (de),a
+            inc hl
+            inc de
+            dec b
+            jp nz,pip_copyGeometry
+            ld a,(pipGeometry+DISK_INFO.isValid-DISK_INFO.volumeLabel)
             ld (pipDiskState),a
             cp DISK_VALID
             jp nz,pip_readDriver
@@ -50,7 +61,7 @@ pip_infoDrive:
 pip_readDriver:
             ld hl,0
             ld b,0FFh
-            call bios_diskDriver
+            call ncDiskDriver
             jp c,pip_driverUnknown
             ld a,h
             or l
@@ -141,14 +152,7 @@ pip_fieldLimits:
             jp z,pip_printDiskError
             ld hl,(pipDiskBlocks)
             ex de,hl
-            ld hl,(vars.diskInfoPtr)
-            ld bc,DISK_INFO.blockSize
-            add hl,bc
-            ld c,(hl)
-            inc hl
-            ld b,(hl)
-            ld h,b
-            ld l,c
+            ld hl,(pipGeometry+DISK_INFO.blockSize-DISK_INFO.volumeLabel)
             call pip_unitsKiB
             ld a,120
             ld hl,aDiskTotal
@@ -207,8 +211,7 @@ pip_metadataCounted:
             ld a,(pipHasVolume)
             or a
             jp z,pip_drawDriver
-            call pip_volumeLabel
-            ex de,hl
+            ld de,pipGeometry
             ld hl,aVolumeLabel
             call pip_printDetail
             call pip_nextInfoRow
@@ -265,16 +268,9 @@ pip_freeSpaceLast:
     IF NC_BANKED
             call ncBankFlush
     ENDIF
-            MXOS_CALL MXOS_DOS_GET_DRIVE_FREE_SPACE
+            MXOS_CALL_REGS MXOS_DOS_GET_DRIVE_FREE_SPACE
             ret c
-            ld hl,(vars.diskInfoPtr)
-            ld bc,DISK_INFO.clusterBytes
-            add hl,bc
-            ld c,(hl)
-            inc hl
-            ld b,(hl)
-            ld h,b
-            ld l,c
+            ld hl,(pipGeometry+DISK_INFO.clusterBytes-DISK_INFO.volumeLabel)
             call pip_unitsKiB
             ld a,130
             jp pip_printNumberOnly
@@ -360,11 +356,8 @@ pipFontText:            DS 28,0
     IF NC_BANKED
 pipFontName: DS 8,0
     ENDIF
-pip_volumeLabel:
-            ld hl,(vars.diskInfoPtr)
-            ld de,DISK_INFO.volumeLabel
-            add hl,de
-            ret
+pipGeometry:            DS DISK_INFO.clusterBytes+2-DISK_INFO.volumeLabel
+pipGeometryEnd:
 pipHasVolume:           DB 0
 pipDiskState:           DB 0
 pipMainFree:            DW 0
@@ -384,7 +377,7 @@ ncInfoFreeDeferred:     DB 0
 ; Preserve the original string pointer in HL and the value pointer in DE.
 pip_nextInfoRow:
             push hl
-            ld hl,(bios_vars.cursorY)
+            ld hl,(mon2_vars.cursorY)
             ld a,l
             add a,10
             ld l,a
@@ -398,7 +391,7 @@ pip_nextInfoRow:
 pip_readMain:
             ld bc,MEM_RESIDENT_FONT
             ld a,MEM_OP_RESIDENT
-            MXOS_CALL MXOS_DOS_MEMORY
+            MXOS_CALL_REGS MXOS_DOS_MEMORY
             jp c,pip_readMainFallback
             ex de,hl
             ld (pipFontBytes),hl
@@ -410,8 +403,12 @@ pip_readMain:
             ; The scope pins GFX while NC draws. FILE_EXEC can evict it.
             ; This is the upper limit with FONT retained, from address 0.
             push hl
-            ld hl,GFX_BASE
-            call bios_cmp_hl_de
+            ld hl,(ncGfxBase)
+            call mon2_cmp_hl_de
+            jp z,pip_shellMainLimit
+            ld hl,NC_MAIN_PACKET
+            call mon2_cmp_hl_de
+pip_shellMainLimit:
             pop hl
             ret nz
             ld a,h
@@ -424,7 +421,7 @@ pip_readMain:
 pip_readMainFallback:
             ld hl,0
             ld (pipFontBytes),hl
-            call bios_getMemTop
+            call mx_getMemTop
             inc hl
             ex de,hl
             ret
@@ -471,7 +468,7 @@ pip_numberPadding:
             COLOR COLOR_INFONUMBER
             call nz,printSpaces
             ld hl,ncDecimalText
-            jp bios_printStringReal
+            jp FONT_ENGINE_RAWZ
 pip_printDiskNumber:
             call pip_printNumber
             jp pip_printInfoDrive ; Same color as the label, no color seam.
@@ -500,7 +497,7 @@ pip_unitsDivide:
 pip_printDetail:
             push de
             push hl
-            ld hl,(bios_vars.cursorY)
+            ld hl,(mon2_vars.cursorY)
             ld e,l
             pop hl
             COLOR COLOR_INFOTEXT
@@ -515,7 +512,7 @@ pip_detailAlign:
             call ncPrintPanelAligned
             pop hl
             push hl
-            ld hl,(bios_vars.cursorY)
+            ld hl,(mon2_vars.cursorY)
             ld a,(pipDetailX)
             ld h,a
             call setCursorPosPanel

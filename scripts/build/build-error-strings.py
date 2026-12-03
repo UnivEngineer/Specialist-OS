@@ -4,7 +4,8 @@ import re
 import struct
 import sys
 
-MXOS_INCLUDE = Path(__file__).resolve().parents[2] / 'source/include/mxos.inc'
+MXOS_INCLUDE = Path(__file__).resolve().parents[2] / 'sdk/asm/abi/dos-errors.inc'
+MEM_INCLUDE = MXOS_INCLUDE.with_name('memory.inc')
 MESSAGES = {
     'DOS_ERR_IO':              'Disk input/output error',
     'DOS_ERR_NOT_FOUND':       'File or path not found',
@@ -20,6 +21,16 @@ MESSAGES = {
     'DOS_ERR_CANCELLED':       'Operation cancelled',
     'DOS_ERR_WRITE_PROTECTED': 'Disk is write-protected',
     'DOS_ERR_NO_MEDIA':        'No media',
+}
+MEM_MESSAGES = {
+    'MEM_ERROR_BANK':        'Invalid memory bank',
+    'MEM_ERROR_STACK':       'Application stack limit reached',
+    'MEM_ERROR_RANGE':       'Invalid memory range',
+    'MEM_ERROR_NOMEM':       'Not enough memory',
+    'MEM_ERROR_OWNER':       'Memory belongs to another owner',
+    'MEM_ERROR_HANDLE':      'Invalid memory handle',
+    'MEM_ERROR_ACTIVE':      'Memory is in use',
+    'MEM_ERROR_UNSUPPORTED': 'Unsupported memory operation',
 }
 
 
@@ -38,7 +49,14 @@ def ordered_messages(path):
     if sorted(codes.values()) != list(range(1, codes['DOS_ERR_NO_MEDIA'] + 1)):
         raise ValueError('DOS error codes must be contiguous, ending at DOS_ERR_NO_MEDIA')
     names = sorted(codes, key=codes.__getitem__)
-    return ['Unknown error', *(MESSAGES[name] for name in names)]
+    mem_codes = {name: int(value, 16) for name, value in re.findall(
+        r'^[ \t]*(MEM_ERROR_\w+)[ \t]*=[ \t]*([0-9A-Fa-f]+)h\b',
+        MEM_INCLUDE.read_text(encoding='utf-8'), re.MULTILINE)}
+    if mem_codes.keys() != MEM_MESSAGES.keys() or sorted(mem_codes.values()) != list(
+            range(mem_codes['MEM_ERROR_BANK'], mem_codes['MEM_ERROR_UNSUPPORTED'] + 1)):
+        raise ValueError('Memory error texts out of sync with memory.inc')
+    return ['Unknown error', *(MESSAGES[name] for name in names),
+            *(MEM_MESSAGES[name] for name in sorted(mem_codes, key=mem_codes.__getitem__))]
 
 
 def encode(messages):

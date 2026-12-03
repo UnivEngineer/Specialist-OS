@@ -107,13 +107,18 @@ sysInstall:
     ld (MAIN_RAW_LEASE+5),a
     ld hl,sysCall
     ld (MEM_NATIVE_CALL),hl
-    ld hl,bios_memcpy_bc_hl
+    ; Привязать регистровый вызов MAIN к его диспетчеру.
+    ld hl,sysRegsEntry
+    ld (bankMxRegsRouteCall+1),hl
+    ld hl,mon2_memcpy_bc_hl
     ld (MEM_NEAR_COPY),hl
-    ld hl,bios_blockIO
+    ld hl,blockIO
     ld (MEM_LOCAL_SYSTEM),hl
     ld hl,localBlockChecked
     ld (MEM_LOCAL_CHECKED),hl
     ld a,MEM_BANK_EXEC
     ld (MEM_BANK_KIND),a
+    ld a,MEM_EXEC_READY_VALUE
+    ld (MEM_EXEC_READY),a
     ret
 sysRawEnd:

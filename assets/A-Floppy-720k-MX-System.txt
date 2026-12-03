@@ -15,8 +15,8 @@
 
 # Оболочка и редактор. NC_MN и EDIT_MN работают в MAIN даже при одном банке ДОЗУ.
 # NC и EDIT загружают свои DLL в EXEC. Чтобы выбрать банковую оболочку, укажите A:\DOS\NC.COM в конце AUTOEXEC.BAT.
-DOS/NC_MN.COM                  ../bin/mx/NC.cpu
-DOS/EDIT_MN.COM                ../bin/mx/EDIT.cpu
+DOS/NC_MN.COM                  ../bin/NC.cpu
+DOS/EDIT_MN.COM                ../bin/EDIT.cpu
 DOS/NC.COM                     ../bin/NC_DOS.cpu
 DOS/EDIT.COM                   ../bin/EDIT_DOS.cpu
 DOS/NC_CORE.DLL                ../bin/NC_CORE.cpu
@@ -24,7 +24,12 @@ DOS/EDITCORE.DLL               ../bin/EDITCORE.cpu
 DOS/EDITTEXT.DLL               ../bin/EDITTEXT.cpu
 DOS/EDITHEX.DLL                ../bin/EDITHEX.cpu
 DOS/UI_GFX.DLL                 ../bin/UI_GFX.cpu
-DOS/CLI.COM                    ../bin/mx/CLI.cpu
+DOS/CLI.COM                    ../bin/CLI.cpu
+DOS/RUN.COM                    ../bin/RUN.cpu
+DOS/MONLOAD.DLL                ../bin/MonLoad.cpu
+DOS/MONITOR2.MON               ../bin/Monitor2X.mon
+DOS/RAMFOS.MON                 ../bin/RamfosX.mon
+DOS/SP580.MON                  ../bin/SP580.mon
 DOS/FORMAT.COM                 ../bin/FORMAT.cpu
 DOS/DEBUG.COM                  ../bin/Debug.cpu
 DOS/CHKDSK.COM                 ../bin/CHKDSK.cpu
@@ -45,12 +50,20 @@ README.TXT                     system-rom/mx-readme.txt
 GUIDE1.TXT                     ../bin/mx/GUIDE1.TXT
 GUIDE2.TXT                     ../bin/mx/GUIDE2.TXT
 GUIDE3.TXT                     ../bin/mx/GUIDE3.TXT
+
+# Диагностика, которая также есть в системном ПЗУ 48 КиБ.
+TEST-MX.COM                    ../bin/TESTMX.cpu
+TEST-SCR.COM                   ../bin/test-scr.cpu
+DOSTEST.BAT                    system-rom/dostest.bat
+DOSTEST.TXT                    system-rom/dostest.txt
 # AUTOEXEC подключает ROM-диск H:. Без носителя драйвер регистрируется с нулевой ёмкостью.
 AUTOEXEC.BAT                   system-rom/autoexec.mx.bat
 
 # Файловые службы DOS, ассоциации, настройки и справка.
-DOS/ENUM.DLL                   ../bin/mx/ENUM.cpu
-DOS/FILEOPS.DLL                ../bin/mx/FILEOPS.cpu
+DOS/ENUM.DLL                   ../bin/ENUM.cpu
+DOS/FONTLOAD.DLL               ../bin/FONTLOAD.cpu
+DOS/FONTMODE.DLL               ../bin/FONTMODE.cpu
+DOS/FILEOPS.DLL                ../bin/FILEOPS.cpu
 DOS/ERRORS.DAT                 ../bin/ERRORS.DAT
 DOS/CLI.EXT                    system-rom/CLI-MX.EXT
 DOS/NC.CFG                     system-rom/NC-MX.CFG
@@ -62,29 +75,64 @@ DRIVERS/ROM2MX.COM             ../bin/Rom.cpu                                   
 DRIVERS/ROM64KX.COM            ../bin/Rom64.cpu                                       0         RS
 DRIVERS/AT2MX.COM              ../bin/Flash.cpu                                       0         RS
 DRIVERS/AT2MXF.COM             ../bin/FlashFst.cpu                                    0         RS
-DRIVERS/RAMDISK.COM            ../bin/mx/RAMDISK.cpu                                  0         RS
+DRIVERS/RAMDISK.COM            ../bin/RAMDISK.cpu                                     0         RS
 DRIVERS/README.TXT             system-rom/drivers/README.TXT
 
 # Утилита выбора шрифта, движки, таблицы знаков и модули инициализации.
-DOS/FONT.COM                   ../bin/mx/FONT.cpu                                     0         RS
+FONTS/FONT.COM                 ../bin/FONT.cpu                                        0         RS
+FONTS/FONT.CFG                 system-rom/fonts/FONT-MX.CFG
+FONTS/CtrlMXOS.dll             ../bin/fonts/CtrlMXOS.cpu                              0         S
+FONTS/CtrlRF.dll               ../bin/fonts/CtrlRF.cpu                                0         S
+FONTS/CtrlMon2.dll             ../bin/fonts/CtrlMon2.cpu                              0         S
 FONTS/README.TXT               system-rom/fonts/README.TXT
-FONTS/4x8/Compact.fnt          ../bin/fonts/Cpm4Compact.cpu                           0xD800    S
-FONTS/4x8/Packed.fnt           ../bin/fonts/Cpm4.cpu                                  0xD800    S
-FONTS/4x8/Fast.fnt             ../bin/fonts/Cpm4Fast.cpu                              0xD800    S
-FONTS/4x8/Cpm4.pf              system-rom/fonts/4x8/Cpm4.pf                           0         S
+FONTS/4x8/Compact.fnt          ../bin/fonts/4x8/Compact.fnt                           0xD800    S
+FONTS/4x8/Compact.dll          ../bin/fonts/4x8/Compact.dll                           0xD800    S
+FONTS/4x8/Packed.fnt           ../bin/fonts/4x8/Packed.fnt                            0xD800    S
+FONTS/4x8/Packed.dll           ../bin/fonts/4x8/Packed.dll                            0xD800    S
+FONTS/4x8/Fast.fnt             ../bin/fonts/4x8/Fast.fnt                              0xD800    S
+FONTS/4x8/Fast.dll             ../bin/fonts/4x8/Fast.dll                              0xD800    S
+FONTS/4x8-KOI8.pf              system-rom/fonts/4x8-KOI8.pf                           0         S
 FONTS/4x8/InitA.dll            ../bin/fonts/InitA.cpu                                 0x5000    S
-FONTS/6x8/Fast.fnt             ../bin/fonts/Fast12K.cpu                               0xD800    S
-FONTS/6x8/Packed.fnt           ../bin/fonts/Packed6K.cpu                              0xD800    S
-FONTS/6x8/Rotate.fnt           ../bin/fonts/Rotate.cpu                                0xD800    S
-FONTS/6x8/K7Rotate.fnt         ../bin/fonts/K7Rotate.cpu                              0xD800    S
-FONTS/6x8/K7Packed.fnt         ../bin/fonts/K7Packed.cpu                              0xD800    S
-FONTS/6x8/K7Hybrid.fnt         ../bin/fonts/K7Hybrid.cpu                              0xD800    S
+FONTS/6x8/Fast.fnt             ../bin/fonts/6x8/Fast.fnt                              0xD800    S
+FONTS/6x8/Fast.dll             ../bin/fonts/6x8/Fast.dll                              0xD800    S
+FONTS/6x8/Packed.fnt           ../bin/fonts/6x8/Packed.fnt                            0xD800    S
+FONTS/6x8/Packed.dll           ../bin/fonts/6x8/Packed.dll                            0xD800    S
+FONTS/6x8/Default.fnt          ../bin/fonts/6x8/Default.fnt                           0xD800    S
+FONTS/6x8/Rotate.fnt           ../bin/fonts/6x8/Rotate.fnt                            0xD800    S
+FONTS/6x8/Rotate.dll           ../bin/fonts/6x8/Rotate.dll                            0xD800    S
+FONTS/6x8/RotateK7.fnt         ../bin/fonts/6x8/RotateK7.fnt                          0xD800    S
+FONTS/6x8/RotateK7.dll         ../bin/fonts/6x8/RotateK7.dll                          0xD800    S
+FONTS/6x8/Small.fnt            ../bin/fonts/6x8/Small.fnt                             0xD800    S
+FONTS/6x8/SmallRF.fnt          ../bin/fonts/6x8/SmallRF.fnt                           0xD800    S
+FONTS/6x8/Small.dll            ../bin/fonts/6x8/Small.dll                             0xD800    S
+FONTS/6x8/SmallRF.dll          ../bin/fonts/6x8/SmallRF.dll                           0xD800    S
+FONTS/6x8/PackedK7.fnt         ../bin/fonts/6x8/PackedK7.fnt                          0xD800    S
+FONTS/6x8/PackedK7.dll         ../bin/fonts/6x8/PackedK7.dll                          0xD800    S
+FONTS/6x8/HybridK7.fnt         ../bin/fonts/6x8/HybridK7.fnt                          0xD800    S
+FONTS/6x8/HybridK7.dll         ../bin/fonts/6x8/HybridK7.dll                          0xD800    S
+FONTS/6x8/FastK7.fnt           ../bin/fonts/6x8/FastK7.fnt                            0xD800    S
+FONTS/6x8/FastK7.dll           ../bin/fonts/6x8/FastK7.dll                            0xD800    S
 FONTS/6x8/Init6.dll            ../bin/fonts/Init6.cpu                                 0x5000    S
+FONTS/6x8/InitKoi.dll          ../bin/fonts/InitKoi.cpu                               0x5000    S
 FONTS/6x8/Init7.dll            ../bin/fonts/Init7.cpu                                 0x5000    S
-FONTS/6x8/KOI8.pf              system-rom/fonts/6x8/KOI8.pf                           0         S
-FONTS/6x8/KOI8_IT.pf           system-rom/fonts/6x8/KOI8_IT.pf                        0         S
-FONTS/8x8/Rotate.fnt           ../bin/fonts/Graph8x4.cpu                              0xD800    S
-FONTS/8x8/Packed.fnt           ../bin/fonts/GraphP8K.cpu                              0xD800    S
-FONTS/8x8/Fast.fnt             ../bin/fonts/Graph14K.cpu                              0xD800    S
+FONTS/6x8-KOI8.pf              system-rom/fonts/6x8-KOI8.pf                           0         S
+FONTS/6x8-IT.pf                system-rom/fonts/6x8-IT.pf                        0         S
+FONTS/6x10/Rotate.fnt          ../bin/fonts/6x10/Rotate.fnt                           0xD800    S
+FONTS/6x10/Rotate.dll          ../bin/fonts/6x10/Rotate.dll                           0xD800    S
+FONTS/6x10/Packed.fnt          ../bin/fonts/6x10/Packed.fnt                           0xD800    S
+FONTS/6x10/Packed.dll          ../bin/fonts/6x10/Packed.dll                           0xD800    S
+FONTS/6x10/Fast.fnt            ../bin/fonts/6x10/Fast.fnt                             0xD800    S
+FONTS/6x10/Fast.dll            ../bin/fonts/6x10/Fast.dll                             0xD800    S
+FONTS/6x10/RotateRF.fnt        ../bin/fonts/6x10/RotateRF.fnt                         0xD800    S
+FONTS/6x10/PackedRF.fnt        ../bin/fonts/6x10/PackedRF.fnt                         0xD800    S
+FONTS/6x10/FastRF.fnt          ../bin/fonts/6x10/FastRF.fnt                           0xD800    S
+FONTS/6x8-RF.pf                system-rom/fonts/6x8-RF.pf                        0         S
+FONTS/6x10/Init6x10.dll        ../bin/fonts/Init6x10.cpu                              0x5000    S
+FONTS/8x8/Rotate.fnt           ../bin/fonts/8x8/Rotate.fnt                            0xD800    S
+FONTS/8x8/Rotate.dll           ../bin/fonts/8x8/Rotate.dll                            0xD800    S
+FONTS/8x8/Packed.fnt           ../bin/fonts/8x8/Packed.fnt                            0xD800    S
+FONTS/8x8/Packed.dll           ../bin/fonts/8x8/Packed.dll                            0xD800    S
+FONTS/8x8/Fast.fnt             ../bin/fonts/8x8/Fast.fnt                              0xD800    S
+FONTS/8x8/Fast.dll             ../bin/fonts/8x8/Fast.dll                              0xD800    S
 FONTS/8x8/InitA.dll            ../bin/fonts/InitA.cpu                                 0x5000    S
-FONTS/8x8/Win8.pf              system-rom/fonts/8x8/Win8.pf                           0         S
+FONTS/8x8-KOI8.pf              system-rom/fonts/8x8-KOI8.pf                           0         S

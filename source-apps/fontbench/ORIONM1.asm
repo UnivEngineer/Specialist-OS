@@ -1,7 +1,7 @@
 ; Orion-128 Monitor M1, m1rk.bin FCFAh-FD25h.
 ; Keep the paired DAD H shifts, masked merge and eight-row loop.
 ; FontBen supplies its common KOI8 font, text frontends and screen geometry.
-    INCLUDE "../../source/include/mxos.inc"
+    INCLUDE "../../sdk/asm/mxos.inc"
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
     ORG 02000h
     jp initialize
@@ -26,11 +26,11 @@ scalar:
     add hl,de
     push hl
 
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld c,h
     ld a,h
     add a,3
-    ld (bios_vars.cursorX),a
+    ld (mon2_vars.cursorX),a
     ld a,h
     rrca
     rrca
@@ -65,7 +65,7 @@ scalar:
 entry:
     push af
     push hl
-    ld a,(bios_vars.inverse)
+    ld a,(mon2_vars.inverse)
     xor (hl)
     and 3Fh
     ld l,a
@@ -131,5 +131,5 @@ batch:
     ret
 shiftPairs: DB 0
 masks: DB 0FCh,0,03Fh,0,00Fh,0C0h,003h,0F0h
-font: INCBIN "../../assets/system-rom/fonts/6x8/KOI8.pf"
+font: INCBIN "../../assets/system-rom/fonts/6x8-KOI8.pf"
 

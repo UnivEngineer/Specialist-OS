@@ -4,11 +4,8 @@ enumService:
     cp ENUM_CLOSE+1
     jp nc,kdBad
     ld (eqOperation),a
-    ld hl,(kdRegs)
-    ld (kdClientObject),hl
-    ld de,KD_OBJECT
     ld bc,ENUM_REQUEST
-    call kdFetch
+    call kdFetchObject
     jp c,kdBad
     ld hl,0
     ld (KD_OBJECT+ENUM_REQUEST.count),hl
@@ -112,21 +109,8 @@ eqOpen:
     or l
     jp z,kdBad
     ld hl,(KD_OBJECT+ENUM_REQUEST.path)
-    ld de,KD_PATH
-    ld bc,MAX_PATH
-    call kdFetch
+    call kdFetchPath
     jp c,kdBad
-    ld hl,KD_PATH
-    ld b,MAX_PATH
-eqPathCheck:
-    ld a,(hl)
-    or a
-    jp z,eqPathReady
-    inc hl
-    dec b
-    jp nz,eqPathCheck
-    jp kdBad
-eqPathReady:
     ld a,(KD_OBJECT+ENUM_REQUEST.flags)
     ld c,a
     ld hl,KD_PATH
@@ -152,11 +136,8 @@ eqPublish:
     xor a
 eqError:
     push af
-    ld hl,(kdClientObject)
-    ex de,hl
-    ld hl,KD_OBJECT
     ld bc,ENUM_REQUEST
-    call kdStore
+    call kdStoreObject
     pop bc
     jp c,kdBad
     push bc

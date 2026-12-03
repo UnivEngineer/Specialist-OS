@@ -2,13 +2,17 @@
 ; Exact public requests preserve the caller's own allocations. Loader requests
 ; use the image policy and full declared interval, including BSS/below-load data.
 memoryMainClaim:
+    ld a,2                      ; Обычная заявка приложения сохраняет текущий движок.
+    jp mmcPublic
+memoryRunClaim:
+    ld a,1
+mmcPublic:
+    ld (mmcAllowOwner),a
     push bc
     push de
     push hl
     ld a,IMAGE_POLICY_MANAGED
     ld (mmcPolicy),a
-    ld a,1
-    ld (mmcAllowOwner),a
     ld (mmcStart),hl
     add hl,bc
     jp c,mmcRange
@@ -58,11 +62,8 @@ mmcFullMain:
     ld hl,APP_MEMORY_END
     ld (mmcEnd),hl
 mmcBegin:
-    ld a,(mmcPolicy)
-    or a
-    jp z,mmcBeginReady
     ld hl,(mmcEnd)
-    MD_GET_DE memorySystemEnd
+    ld de,APP_MEMORY_END
     call cmp_hl_de
     jp c,mmcBeginReady
     jp nz,mmcRange
@@ -154,8 +155,8 @@ mmcMayRelease:
     call mdCanRelease
     jp c,mmcGuardFailed
     ld a,(mmcPhase)
-    or a
-    call nz,mdReleaseChecked
+    dec a
+    call z,mdReleaseChecked
 mmcGuardFailed:
     pop hl
     pop bc
@@ -219,8 +220,8 @@ mmcNonApp:
     or a
     jp nz,mmcAllocationActive
     ld a,(mmcPhase)
-    or a
-    jp z,mmcAllocationPop
+    cp 1
+    jp nz,mmcAllocationPop
     pop bc
     pop hl
     ld (hl),0FFh
@@ -234,12 +235,27 @@ mmcAllocationNext:
     dec b
     jp nz,mmcAllocation
     ld a,(mmcPhase)
+    cp 2
+    jp nc,mmcProbeDone
     or a
     jp nz,mmcSuccess
-    ld a,(mmcPolicy)
-    or a
-    call z,mainRestoreFont
+    ld hl,(mmcEnd)
+    ld (fontModeFloor),hl
+    MD_GET_DE memorySystemEnd
+    call cmp_hl_de
+    jp c,.fits
+    jp z,.fits
+    ld a,(mmcAllowOwner)
+    cp 2
+    jp nz,.fitFont
+    call memoryNoMem
+    jp mmcDone
+.fitFont:
+    ld de,FONT_CONFIG_FIT
+    call mfInstall
+    call nc,fontTrackMode
     jp c,mmcDone
+.fits:
     ld a,1
     ld (mmcPhase),a
     jp mmcRestart
@@ -249,10 +265,15 @@ mmcSuccess:
     ld hl,(mmcStart)
     call mdReuseInvalidate
     call memoryPublishTop
+mmcProbeDone:
     xor a
 mmcDone:
     push af
+    ld a,(mmcPhase)
+    cp 2
+    jp nc,mmcProbeReturn
     call imageRestoreContext
+mmcProbeReturn:
     pop af
     pop hl
     pop de
@@ -297,69 +318,103 @@ mmcOverlap:
     jp z,mmcSeparate
     jp c,mmcSeparate
     ld hl,(mmcStart)
+    push de
     ld d,b
     ld e,c
-    jp cmp_hl_de
+    call cmp_hl_de
+    pop de
+    ret nc
+    ex de,hl
+    ld (arenaObstacle),hl
+    ret
 mmcSeparate:
     or a
     ret
 
-; A whole-MAIN launch releases a lower font prerender. The system font is
-; trusted: load it directly into its fixed slot, using the normal image loader.
-; No staging allocation, reread or separate verification pass.
-mainRestoreFont:
-    ld bc,MEM_RESIDENT_FONT
-    call memoryResident
-    ret c
-    ld a,h
-    or l
-    ret z
-    ld a,(kdPage)
-    ld (mfCaller),a
-    ld hl,mfFontPath
-    ld de,v_curFileDescr
-    call fileNamePrepare
-    jp c,mfDone
-    ld hl,v_curFileDescr
-    call imageOpen
-    jp c,mfDone
-    ld hl,(v_tmpFileDescr+6)
-    ld (kdFarCurrent),hl
-    ld hl,0
-    ld (kiSum),hl
-    xor a
-    ld (kdPage),a
-    inc a
-    ld (kiSumActive),a
-    ld (kdFarActive),a
-    ld de,KD_DATA
-    call imageLoad
+;----------------------------------------------------------------------------
+; MXOS
+; Загрузить обработчик профиля или выбрать шрифт по требованиям нового образа.
+; Вход: DE — номер операции, D — токен для восстановления.
+; Выход: CF=0 при успехе, иначе CF=1/A=ошибка. Регистры рабочие.
+; Чтение и контрольная сумма выполняются во временной свободной арене DOS.
+;----------------------------------------------------------------------------
+loadFontProfile:
+    push de
+    call imageSaveContext
+    pop de
+    call mfInstall
     push af
-    xor a
-    ld (kiSumActive),a
-    ld (kdFarActive),a
-    pop af
-    jp c,mfDone
-    ld hl,FONT_ENGINE_INIT
-    ld de,0
-    xor a
-    call bankCall
-    ld hl,mfFallbackName
-    ld de,io_vars.fontName
-    ld bc,8
-    call kdStore
-    ld bc,0100h+MEM_RESIDENT_FONT
-    ld hl,0
-    ld de,0
-    call memoryResident
-    ld a,(fontConfigValid)
-    ld (fontConfigPending),a
-    xor a
-mfDone:
-    push af
-    ld a,(mfCaller)
-    ld (kdPage),a
+    call imageRestoreContext
     pop af
     ret
-mfFontPath:         DB BOOT_VOLUME_LETTER,':',05Ch,'FONTS',05Ch,'6X8',05Ch,'ROTATE.FNT',0
-mfFallbackName:     DB "Rotate  "
+mfInstall:
+    ; На время одной операции модуль и буфер результата занимают общую свободную дыру.
+    push hl
+    push de
+    ld hl,mfLoaderPath
+    ld a,e
+    cp FONT_CONFIG_FAST
+    jp c,.path
+    ld hl,mfModePath
+.path:
+    ld de,v_curFileDescr
+    call fileNamePrepare
+    jp c,.fail
+    ld hl,v_curFileDescr
+    call imageOpenModule
+    jp c,.fail
+    ld a,h
+    or l
+    or d
+    or e
+    jp nz,.invalid
+    ld hl,(v_imageHeader+4)
+    ld de,IMAGE_FLAG_DRIVER*256+IMAGE_RELOC_VERSION
+    call cmp_hl_de
+    jp nz,.invalid
+    pop de
+    push de
+    ld a,e
+    ld hl,FONT_SWITCH_CAPACITY+512
+    cp FONT_CONFIG_FAST
+    jp nc,.reserve
+    ld hl,1024                   ; При замене одного Ctrl нужен лишь буфер DLL.
+    cp FONT_CONFIG_CTRL_RF
+    jp c,.reserve
+    ld hl,2048+IMAGE_HEADER_SIZE+FONT_PROFILE_RF_LIMIT
+.reserve:
+    add hl,bc
+    jp c,.invalid
+    ld b,h
+    ld c,l
+    call rfScratchHole
+    jp c,.fail
+    call relocPlaced
+    call imageLoad
+    jp c,.fail
+    push hl
+    inc hl
+    inc hl
+    inc hl
+    ld de,mfHost
+    ld c,mfHostEnd-mfHost
+    call strcmp
+    jp nz,.mismatch
+    call imageRestoreContext
+    pop hl
+    pop de
+    ex (sp),hl
+    ret
+.mismatch:
+    pop hl
+.invalid:
+    call imageError
+.fail:
+    pop de
+    pop hl
+    ret
+mfModePath: DB BOOT_VOLUME_LETTER,':',05Ch,'DOS',05Ch,'FONTMODE.DLL',0
+mfLoaderPath: DB BOOT_VOLUME_LETTER,':',05Ch,'DOS',05Ch,'FONTLOAD.DLL',0
+mfHost:
+    INCLUDE "fontload-host.inc"
+mfHostEnd:

@@ -1,7 +1,7 @@
 ; Только публичные API. Новые системные движки добавляются в эту группу.
 kernelCoreStart:
 kernelChar:
-    MXOS_CALL MXOS_BIOS_PRINT_CHAR
+    call mx_printChar
     ret
 kernelReal:
     push af
@@ -9,17 +9,17 @@ kernelReal:
     push de
     push hl
     ld a,c
-    MXOS_CALL MXOS_BIOS_PRINT_CHAR_REAL
+    call mx_printCharRaw
     pop hl
     pop de
     pop bc
     pop af
     ret
-; Эти адреса также служат тегами CASE; общий цикл делает один MXOS_CALL на поток.
+; Эти адреса также служат тегами CASE; общий цикл делает один MXOS_CALL_REGS на поток.
 kernelString:
-    jp bios_printString
+    jp mon2_printStringOld
 kernelRealString:
-    jp bios_printStringReal
+    jp FONT_ENGINE_RAWZ
 kernelCoreEnd:
 ; HL=описатель CASE. A=1 для API, A=0 для standalone, ZF; BC/DE/HL сохранены.
 benchIsKernel:
@@ -63,7 +63,7 @@ kernelRealBatch:
     pop hl
     push af
     push hl
-    MXOS_CALL MXOS_BIOS_PRINT_STRING_REAL_MAIN
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING_RAW_Z_MAIN
     pop hl
     push hl
     ld b,0
@@ -79,7 +79,7 @@ apiCharBank:        DD 0
 labelApiReal:       DB 'API real chr:',0
 apiRealMain:        DD 0
 apiRealBank:        DD 0
-labelApiString:     DB 'API Win20 :  ',0
+labelApiString:     DB 'API Win32 :  ',0
 apiStringMain:      DD 0
 apiStringBank:      DD 0
 labelApiFar48:      DB 'API Far48:   ',0

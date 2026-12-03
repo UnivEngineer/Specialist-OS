@@ -1,5 +1,6 @@
 """Exercise IO.SYS keyboard entries installed by bootstrap and by MODULE_LOAD."""
 import argparse
+import base64
 import re
 import runpy
 import struct
@@ -9,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 word = lambda n: struct.pack('<H', n)
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--runtime', type=Path, required=True)
-parser.add_argument('--port', type=int, choices=range(19781, 19785), required=True)
+parser.add_argument('--port', type=int, choices=range(19781, 19797), required=True)
 args = parser.parse_args()
 matrix = runpy.run_path(str(ROOT/'scripts/emu80/benchmark-disks.py'))
 context = matrix['Matrix'].__init__.__globals__
@@ -28,6 +29,7 @@ t = symbols(ROOT/'bin/banked/TRANSPORT.sym')
 driver = (ROOT/'bin/banked/KEYBANK.bin').read_bytes()
 bios = symbols(ROOT/'bin/BIOS.sym')
 key = symbols(ROOT/'bin/banked/KEYBANK.sym')
+driver = driver[key['IO_BANK_KEYS']-key['BANK_MOVE_BACKWARD']:]
 api = runpy.run_path(str(ROOT/'scripts/emu80/file-api.py'))
 
 def page(n):
@@ -96,14 +98,16 @@ def check_keys(bank, timed=False):
         assert event >> 8 == 13 and not event & 0x41,hex(event)
         if timed:
             def countdown():
-                m.write(k['IO_TIMER_MODE'],bytes([0x80]))
-                return int.from_bytes(m.read(k['IO_TIMER_CH2'],1)+m.read(k['IO_TIMER_CH2'],1),'little')
+                m.write(key['IO_TIMER_MODE'],bytes([0x80]))
+                return int.from_bytes(m.read(key['IO_TIMER_CH2'],1)+m.read(key['IO_TIMER_CH2'],1),'little')
             before=countdown()
             m.write(end,b'\xc3'+word(end))
             m.call('bp_clear')
-            m.call('emu_run_for',ms=12)
+            m.call('emu_run_for',ms=10)
+            middle=countdown()
+            m.call('emu_run_for',ms=11)
             after=countdown()
-            assert 0 < before <= k['KEY_CLICK_TICKS'] and after > 0xff00,(before,after)
+            assert 0 < middle < before <= k['KEY_CLICK_TICKS'] and after > 0xff00,(before,middle,after)
             print('PASS nonblocking one-shot across terminal count while application runs',flush=True)
         held_window=m.read(0xffc0,32)
         idle()
@@ -122,6 +126,25 @@ def check_keys(bank, timed=False):
             m.write(state+k['IO_KEY_STATE.repeatCount'],bytes([0]))
             assert poll() >> 8 == 13
         release('enter'); idle()
+        if timed:
+            def expect_first_delay(code):
+                assert poll() >> 8 == code
+                assert m.read(state+k['IO_KEY_STATE.repeatCount'],1)==bytes([k['KEY_REPEAT_FIRST']])
+                m.write(end,b'\xc3'+word(end))
+                m.call('bp_clear')
+                m.call('emu_run_for',ms=120)
+                idle()
+
+            press('down'); expect_first_delay(0x1a)
+            assert call('io_bankGetCh') >> 8 == 0x1a
+            release('down'); idle()
+            assert m.read(state+k['IO_KEY_STATE.lastKey'],1)==b'\xff'
+            press('down'); expect_first_delay(0x1a)
+            assert call('io_bankGetCh') >> 8 == 0x1a
+            release('down'); press('tab')  # Та же строка матрицы, без промежуточного опроса.
+            expect_first_delay(9)
+            release('tab'); idle()
+            print('PASS first-repeat delay after release/repress and Down-to-Tab', flush=True)
         press('rpt')
         idle()
         ctrl_window = m.read(0xffc0,32)
@@ -144,7 +167,9 @@ def check_keys(bank, timed=False):
         assert m.read(state+2,1)==b'\x01'
         release('caps'); idle()
         press('a')
-        assert poll() >> 8 == (raw ^ 0x20) + 0x80
+        # В КОИ-8 регистр кириллицы инвертирует бит 5 относительно латиницы.
+        event = poll() >> 8
+        assert event == raw ^ 0x80, (hex(raw),hex(event))
         release('a'); idle()
         m.write(state+3,b'\xff'); press('caps'); idle()
         assert m.read(state+2,1)==b'\x81'
@@ -239,7 +264,35 @@ try:
         assert module_timer(k[op]) & 1, op
     call(k['MXOS_DOS_TIMER'], a=k['TIMER_RELEASE'])
     assert call(k['MXOS_DOS_TIMER'], a=k['TIMER_QUERY'])['registers']['af']['dec'] >> 8 == 0
+    # Исполняем весь путь EXEC → DOS → MAIN и обратно с остановленным и быстрым CLK.
+    entry = bios['io_pitRead']
+    stationary = bytes.fromhex('21 00 00 7D C9')  # HL=0, A=L, флаги сохранены.
+    # При каждом чтении H меняется на 10h и копируется в L: оба байта движутся.
+    scratch = 0x31f0
+    fast = b'\xf5\x2a'+word(scratch)+bytes.fromhex('7C EE 10 67 6F 22')+word(scratch)+bytes.fromhex('F1 7D C9')
+    original = m.read(entry, len(fast))
+    try:
+        for reader in (stationary,fast):
+            m.write(entry, reader)
+            failure = module_timer(k['TIMER_CLOCK'])
+            assert failure & 1 and failure >> 8 == k['DOS_ERR_UNSUPPORTED'], hex(failure)
+            assert module_timer(k['TIMER_QUERY']) >> 8 == 0
+    finally:
+        m.write(entry, original)
+    print('PASS stopped and fast clock report UNSUPPORTED and release the lease', flush=True)
     assert not module_timer(k['TIMER_CLOCK']) & 1
+    m.write(0x8b00,b'\xc3'+word(0x8b00))
+    m.call('bp_clear')
+    m.call('emu_speed',factor=1)
+    m.call('mx_audio',action='start')
+    try:
+        m.call('emu_run_for',ms=80)
+    finally:
+        capture=m.call('mx_audio',action='stop')
+        m.call('emu_speed',factor=32)
+    pcm=base64.b64decode(capture['pcm_base64'])
+    assert len(pcm)>100 and pcm==pcm[:2]*(len(pcm)//2), capture['samples']
+    print('PASS hardware sound stays quiet after acquiring the input clock', flush=True)
     check_keys(bank, timed=True)
     page(0)
     assert not module_timer(k['TIMER_RELEASE']) & 1
@@ -252,14 +305,14 @@ try:
     # press, observe the software beep, then compare the live counters.
     call(k['MXOS_DOS_TIMER'], a=k['TIMER_RAW'])
     for channel, divisor in enumerate((1001,4096,0)):
-        m.write(k['IO_TIMER_MODE'],bytes([0x34+64*channel]))
+        m.write(key['IO_TIMER_MODE'],bytes([0x34+64*channel]))
         for part in word(divisor):
-            m.write(k['IO_TIMER_CH0']+channel,bytes([part]))
+            m.write(key['IO_TIMER_CH0']+channel,bytes([part]))
     def latched(channel):
-        m.write(k['IO_TIMER_MODE'],bytes([channel*64]))
-        port=k['IO_TIMER_CH0']+channel
+        m.write(key['IO_TIMER_MODE'],bytes([channel*64]))
+        port=key['IO_TIMER_CH0']+channel
         return int.from_bytes(m.read(port,1)+m.read(port,1),'little')
-    m.write(0x2800,b'\xcd'+word(k['bios_getch'])+b'\xc3'+word(0x8b00))
+    m.write(0x2800,b'\xcd'+word(k['mon2_getchOld'])+b'\xc3'+word(0x8b00))
     m.stop_at(bios['loc_C23C'])
     m.call('regs_set',pc=0x2800,sp=0x8fdf)
     start=m.until(bios['loc_C23C'],10,page=0)['cpu_ticks']
@@ -279,8 +332,9 @@ try:
     print('PASS C803h software click preserves game carrier and clock',flush=True)
     page(1); m.write(k['IO_BANK_KEYS'],bytes(3))
     page(0)
-    boot = symbols(ROOT/'bin/BIOS.sym')['biosTryShell']
-    m.stop_at(boot); m.call('emu_reset'); m.until(boot,120,page=0)
+    # Обе копии IO установлены перед передачей BIOS, независимо от выбранной оболочки.
+    boot = symbols(ROOT/'bin/bootstrap/BOOT.sym')['bootDone']
+    m.stop_at(boot); m.call('emu_reset'); m.until(boot,120)
     page(1); assert m.read(k['IO_BANK_KEYS'],len(driver)) == driver
     print('PASS Reset reinstalls keyboard segment',flush=True)
 finally:

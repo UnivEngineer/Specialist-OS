@@ -12,7 +12,8 @@
 
 
 
-    INCLUDE "../include/mxos.inc"
+    INCLUDE "../common/system.inc"
+    INCLUDE "../common/version.inc"
 
     IFNDEF NC_BANKED
 NC_BANKED = 0
@@ -27,7 +28,7 @@ NC_CATALOG_SLOTS = 2
 IMAGE_FLAGS      = IMAGE_FLAG_MAIN
     ENDIF
 
-    INCLUDE "../include/ui.inc"
+    INCLUDE "../../sdk/asm/lib/ui.inc"
 
 
 
@@ -115,7 +116,7 @@ NC_FILE_COLORS = ENABLE_COLOR
     INCLUDE "overwrite.inc"
 
 
-    INCLUDE "../include/errors.inc"
+    INCLUDE "../../sdk/asm/lib/errors.inc"
 
 
 
@@ -165,9 +166,11 @@ NC_FILE_COLORS = ENABLE_COLOR
 
     DEFINE UI_MODAL_BORDER
 
+    INCLUDE "bios-imports.inc"
+    DEFINE UI_BIOS_COPY_RECT
     DEFINE UI_IMPLEMENTATION
 
-    INCLUDE "../include/ui.inc"
+    INCLUDE "../../sdk/asm/lib/ui.inc"
 
 
     UNDEFINE UI_PIXEL_RECT
@@ -254,7 +257,7 @@ inverseRect = uiInverseRect
 
     DEFINE MATH_MUL
 
-    INCLUDE "../include/math.inc"
+    INCLUDE "../../sdk/asm/lib/math.inc"
 
     ENDMODULE
 
@@ -264,22 +267,36 @@ inverseRect = uiInverseRect
     INCLUDE "bank-runtime.inc"
     ELSE
     INCLUDE "memory.inc"
+ncKeyScan:
+    MXOS_CALL_REGS MXOS_BIOS_KEY_SCAN
+    ret
+ncDiskDriver:
+    MXOS_CALL_REGS MXOS_BIOS_DISK_DRIVER
+    ret
     ENDIF
 
-    INCLUDE "../include/ui-text-align.inc"
+    MODULE nativeMath
+    DEFINE MATH_SUB
+    INCLUDE "../../sdk/asm/lib/math.inc"
+    ENDMODULE
+    MODULE ncStrings
+    INCLUDE "../common/strcmp.inc"
+    ENDMODULE
+
+    INCLUDE "../../sdk/asm/lib/ui-text-align.inc"
     INCLUDE "align.inc"
     IF ENABLE_COLOR
     DEFINE UI_BUTTON_COLOR ncSetColor
     ENDIF
-    INCLUDE "../include/ui-button.inc"
+    INCLUDE "../../sdk/asm/lib/ui-button.inc"
     DEFINE UI_MODAL_SNAPSHOT ncModalSnapshot
     DEFINE UI_MODAL_BUTTON_DRAW ncDrawButton
     DEFINE UI_MODAL_KEYS
-    INCLUDE "../include/ui-modal.inc"
+    INCLUDE "../../sdk/asm/lib/ui-modal.inc"
     INCLUDE "modal.inc"
-    INCLUDE "../include/file-io.inc"
+    INCLUDE "../../sdk/asm/lib/file-io.inc"
     IF !NC_BANKED
-    INCLUDE "../include/ui-scrollbar.inc"
+    INCLUDE "../../sdk/asm/lib/ui-scrollbar.inc"
     ENDIF
     IF NC_BANKED
     DEFINE UI_HELP_HANDLE ncGfxHandle
@@ -287,14 +304,14 @@ inverseRect = uiInverseRect
     DEFINE UI_HELP_BANK ncBankNumber
     DEFINE UI_HELP_PIXELS 0
     DEFINE UI_HELP_KEY uiModalGetch
-    INCLUDE "../include/ui-bank-help.inc"
+    INCLUDE "../../sdk/asm/lib/ui-bank-help.inc"
     ELSE
     DEFINE UI_HELP_OPEN ncModalOpen
     DEFINE UI_HELP_KEY uiModalGetch
     DEFINE UI_HELP_CLOSE ncDialogClose
     DEFINE UI_HELP_COLOR ncHelpColor
     DEFINE UI_HELP_BUFFER vars.pathArg
-    INCLUDE "../include/ui-help.inc"
+    INCLUDE "../../sdk/asm/lib/ui-help.inc"
     ASSERT MAX_PATH >= UI_HELP_BLOCK
     ENDIF
     INCLUDE "help.inc"
@@ -317,11 +334,16 @@ inverseRect = uiInverseRect
 
 
 
+aCommanderVer:      DB "Commander ",NC_VERSION
     IF NC_BANKED
-aCommanderVer:      DB "Commander 3.0 BANK",0
-    ELSE
-aCommanderVer:      DB "Commander 3.0",0
+                    DB " BANK"
     ENDIF
+                    DB 0
+aCommanderBuild:    DB "Commander ",NC_VERSION,'.',NC_REVISION,'.',VERSION_BUILD
+    IF NC_BANKED
+                    DB " BANK"
+    ENDIF
+                    DB 0
 
 aCopyright:         DB "(C) Omsk/SPb 1992-2026",0
 
@@ -570,7 +592,7 @@ panelA_dirLow       DB    0
 
 panelB_dirLow       DB    0
 
-panelA_drive        DB    BOOT_VOLUME     ; номер диска панели A
+panelA_drive        DB    SYSTEM_DRIVE     ; номер диска панели A
 
 panelB_drive        DB    7     ; номер диска панели B
 
@@ -675,6 +697,7 @@ cacheSortA          DB                 0
 cacheSortB          DB                 0
 
 fileColorRules      BLOCK              4*32+1,0             ; Runtime NC.CFG extension rules, terminated by 0.
+stateFile           BLOCK              MAX_PATH,0           ; Путь снимка из главной конфигурации.
 
 savedSelectedA      BLOCK              13,0
 
@@ -707,8 +730,6 @@ scrollRows          DB                 0                    ; Модуль из�
 scrollPixels        DB                 0                    ; Высота новых строк, не более одной колонки.
 
 scrollRemain        DB                 0                    ; Высота сохраняемой части колонки.
-
-diskInfoPtr         DW                 0                    ; адрес структуны DISK_INFO
 
 driveCount          DB                 0                    ; число установленных дисковых драйверов
 
@@ -825,9 +846,12 @@ NC_END_MAX = APP_MEMORY_END
     IF NC_BANKED
     ASSERT NC_END < ncBankQueue
     ELSE
-    ASSERT NC_END_MAX <= bios_vars
+    ASSERT NC_END_MAX <= mon2_vars
     ENDIF
 
 
 
+    IF !NC_BANKED
+IMAGE_FONT_OPTION = IMAGE_OPTION_FONT_FREE
+    ENDIF
     END

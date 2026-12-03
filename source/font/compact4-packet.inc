@@ -1,8 +1,9 @@
 ; DE указывает на экран. Выбираем порог Z/RawZ/RawLim и полярность на пакет.
     ld a,(realMode)
     ld b,32
-    or a
+    add a,a
     jp z,compactThresholdReady
+    rrca
     dec a
     ld b,1
     jp z,compactThresholdReady
@@ -13,7 +14,7 @@ compactThresholdReady:
     ld (compactRightMin+1),a
     ld (compactLeftUpMin+1),a
     ld (compactRightUpMin+1),a
-    ld a,(bios_vars.inverse)
+    ld a,(mon2_vars.inverse)
     sub 1
     sbc a,a
     cpl

@@ -20,10 +20,7 @@ kmDescriptor:
     ld (kmSize),a
     ld c,b
     ld b,0
-    ld hl,(kdRegs)
-    ld (kdClientObject),hl
-    ld de,KD_OBJECT
-    call kdFetch
+    call kdFetchObject
     jp c,kdBad
     ld hl,KD_OBJECT
     ld (kdRegs),hl
@@ -36,10 +33,7 @@ kmDescriptor:
     ld a,(kmSize)
     ld c,a
     ld b,0
-    ld hl,(kdClientObject)
-    ex de,hl
-    ld hl,KD_OBJECT
-    call kdStore
+    call kdStoreObject
     jp c,kdBad
     jp kdRestorePointer
 
@@ -49,15 +43,13 @@ kmRename:
 ; CLI_OP_RENAME uses the same two fixed 8.3 names, but invokes cliService
 ; to retain its directory/file change notification (including case-only edits).
 kmRenameArgs:
-    ld hl,(kdRegs)
-    ld (kdClientObject),hl
-    ld de,KD_OBJECT
     ld bc,FILE_NAME_LENGTH+3
-    call kdFetch
+    call kdFetchObject
     jp c,kdBad
     ld hl,(kdRegs+2)
     ld (kmSecond),hl
     ld de,KD_PATH
+    ld bc,FILE_NAME_LENGTH+3
     call kdFetch
     jp c,kdBad
     ld hl,KD_OBJECT
@@ -76,21 +68,8 @@ kmRenameArgs:
 kmName:
     ld hl,(kdRegs)
     ld (kdClientObject),hl
-    ld de,KD_PATH
-    ld bc,MAX_PATH
-    call kdFetch
+    call kdFetchPath
     jp c,kdBad
-    ld hl,KD_PATH
-    ld b,MAX_PATH
-kmNameScan:
-    ld a,(hl)
-    or a
-    jp z,kmNameReady
-    inc hl
-    dec b
-    jp nz,kmNameScan
-    jp kdBad
-kmNameReady:
     ld hl,(kdRegs+2)
     ld (kmSecond),hl
     ld de,KD_OBJECT
@@ -150,9 +129,6 @@ kmDrivesSize:
     ld hl,(kdClientObject)
     add hl,bc
     ld (kdRegs),hl
-    ld hl,(kdClientObject)
-    ex de,hl
-    ld hl,KD_OBJECT
-    call kdStore
+    call kdStoreObject
     jp c,kdBad
     jp kdFinish

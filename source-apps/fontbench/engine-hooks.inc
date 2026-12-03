@@ -3,25 +3,25 @@
 ; Public Char/Raw preserve all registers; strings preserve AF/BC/DE and return
 ; the first unread HL. Scalar backends may clobber registers; batch backends
 ; take HL/C=bounded run and preserve BC/DE/HL. No duplicate saves in helpers.
-; Saving/restoring only public JMPs would miss COMMAND and *_MAIN MXOS_CALL slots.
+; Saving/restoring only public JMPs would miss COMMAND and *_MAIN MXOS_CALL_REGS slots.
 engineSave:
-    ld hl,(0D816h)
+    ld hl,(FONT_ENGINE_SCALAR+1)
     ld (savedModuleScalar),hl
-    ld hl,(bios_setFontEncoding+1)
+    ld hl,(FONT_ENGINE_ENCODING+1)
     ld (savedEncoding),hl
-    ld a,(0D825h)
+    ld a,(FONT_ENGINE_HEADER+5)
     ld (savedWidth),a
-    ld hl,bios_printChar
+    ld hl,mon2_printCharOld
     ld de,originalChar
     ld bc,3
     call gridCopy
-    ld hl,bios_printCharRaw
+    ld hl,FONT_ENGINE_RAW
     ld de,originalRaw
     ld bc,3
     call gridCopy
     ld hl,hookSlots
     ld de,savedSlots
-    ld a,13
+    ld a,HOOK_SLOTS
     ld (hookLeft),a
 saveSlot:
     ld c,(hl)
@@ -45,11 +45,11 @@ engineInstall:
     and 80h
     jp z,engineInstallLegacy
     ld a,(engineWidth)
-    ld (0D825h),a
+    ld (FONT_ENGINE_HEADER+5),a
     ld hl,(directScalar)
-    ld (0D816h),hl
+    ld (FONT_ENGINE_SCALAR+1),hl
     ld hl,(directEncoding)
-    ld (bios_setFontEncoding+1),hl
+    ld (FONT_ENGINE_ENCODING+1),hl
     ld de,directTargets
     ld hl,hookSlots
     jp writeSlots
@@ -61,15 +61,15 @@ engineInstallLegacy:
     jp writeSlots
 engineRestore:
     ld a,(savedWidth)
-    ld (0D825h),a
+    ld (FONT_ENGINE_HEADER+5),a
     ld hl,(savedModuleScalar)
-    ld (0D816h),hl
+    ld (FONT_ENGINE_SCALAR+1),hl
     ld hl,(savedEncoding)
-    ld (bios_setFontEncoding+1),hl
+    ld (FONT_ENGINE_ENCODING+1),hl
     ld de,savedSlots
     ld hl,hookSlots
 writeSlots:
-    ld a,13
+    ld a,HOOK_SLOTS
     ld (hookLeft),a
 writeSlot:
     ld c,(hl)
@@ -88,8 +88,8 @@ writeSlot:
     ld (hookLeft),a
     jp nz,writeSlot
     ret
-originalChar: jp bios_printChar
-originalRaw: jp bios_printCharRaw
+originalChar: jp mon2_printCharOld
+originalRaw: jp FONT_ENGINE_RAW
 hookChar:
     push af
     push bc
@@ -126,7 +126,7 @@ engineBatch: jp 0
 engineResetStage: jp engineEmpty
 engineEmpty: ret
 engineWrap:
-    ld a,(bios_vars.cursorX)
+    ld a,(mon2_vars.cursorX)
     cp 192
     ret c
     push bc
@@ -180,13 +180,13 @@ hookCountCheck:
     pop hl
     jp z,hookDone
 hookTryBatch:
-    ld a,(bios_vars.cursorX)
+    ld a,(mon2_vars.cursorX)
     and 3
     jp nz,hookOne
     ; Byte-column lookup yields a run fitting the screen, capped at 48.
     ; The table depends on width; no repeated division in the hot path.
     push hl
-    ld a,(bios_vars.cursorX)
+    ld a,(mon2_vars.cursorX)
     rrca
     rrca
     and 63
@@ -279,6 +279,22 @@ hookDone:
     pop bc
     pop af
     ret
+; Исторические ядра принимают символ. Длина и регистровый контракт — адаптер стенда.
+hookTextLim:
+    push af
+    push bc
+    push de
+.next:
+    ld a,b
+    or c
+    jp z,hookDone
+    push bc
+    ld c,(hl)
+    call hookChar
+    pop bc
+    inc hl
+    dec bc
+    jp .next
 hookMode:       DB 0
 hookLeft:       DB 0
 hookRemaining:  DW 0
@@ -290,15 +306,20 @@ hookRemaining:  DW 0
     ENDIF
     ENDM
 hookSlots:
-    HOOK_SLOT bios_printChar,MXOS_BIOS_PRINT_CHAR,0
-    HOOK_SLOT bios_printCharRaw,MXOS_BIOS_PRINT_CHAR_RAW,0
-    HOOK_SLOT bios_printStringZ,MXOS_BIOS_PRINT_STRING_Z,MXOS_BIOS_PRINT_STRING_Z_MAIN
-    HOOK_SLOT bios_printStringRawZ,MXOS_BIOS_PRINT_STRING_RAW_Z,MXOS_BIOS_PRINT_STRING_RAW_Z_MAIN
-    HOOK_SLOT bios_printStringRawLim,MXOS_BIOS_PRINT_STRING_RAW_LIM,MXOS_BIOS_PRINT_STRING_RAW_LIM_MAIN
+    DW mon2_printCharOld+1,FONT_ENGINE_RAW+1
+    HOOK_SLOT mon2_printStringOld,MXOS_BIOS_PRINT_STRING_Z,MXOS_BIOS_PRINT_STRING_Z_MAIN
+    HOOK_SLOT FONT_ENGINE_RAWZ,MXOS_BIOS_PRINT_STRING_RAW_Z,MXOS_BIOS_PRINT_STRING_RAW_Z_MAIN
+    HOOK_SLOT FONT_ENGINE_LIM,MXOS_BIOS_PRINT_STRING_RAW_LIM,MXOS_BIOS_PRINT_STRING_RAW_LIM_MAIN
+    HOOK_SLOT FONT_ENGINE_TEXT_LIM,MXOS_BIOS_PRINT_STRING_LIM,MXOS_BIOS_PRINT_STRING_LIM_MAIN
+HOOK_SLOTS = ($-hookSlots)/2
 hookTargets:
-    DW hookChar,hookChar,hookRaw,hookRaw
-    DW hookZ,hookZ,hookZ,hookRawZ,hookRawZ,hookRawZ,hookLim,hookLim,hookLim
-savedSlots: DS 26,0
+    DW hookChar,hookRaw
+hookStringZTargets:
+    DW hookZ,hookZ,hookZ
+    DW hookRawZ,hookRawZ,hookRawZ,hookLim,hookLim,hookLim
+    DW hookTextLim,hookTextLim,hookTextLim
+    ASSERT $-hookTargets == 2*HOOK_SLOTS
+savedSlots: DS 2*HOOK_SLOTS,0
 bounds6:
     DB 48,48,48,48,48,48,48,48,48,48,48,48,48,44,44,44,40,40,40,36,36,36,32,32,32,28,28,28,24,24,24,20,20,20,16,16,16,12,12,12,8,8,8,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 bounds4:
@@ -320,9 +341,11 @@ directOpen:
     ld (directScalar),hl
     ex de,hl
     ld de,directTargets
-    ld c,2
+    ld c,1
     call directEntry
-    ld c,2
+    ld c,1
+    call directEntry
+    ld c,3
     call directEntry
     ld c,3
     call directEntry
@@ -354,7 +377,7 @@ directEntryCopy:
     dec c
     jp nz,directEntryCopy
     ret
-directTargets:      DS 26,0
+directTargets:      DS 2*HOOK_SLOTS,0
 directScalar:       DW 0
 directEncoding:     DW 0
 savedModuleScalar:  DW 0

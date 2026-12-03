@@ -14,7 +14,7 @@ prepareLower:
 
 preparePackedPhase:
     call prepareSource
-    ld a,8
+    ld a,FONT_ROWS
 preparePackedPage:
     push af
 preparePackedGroup:

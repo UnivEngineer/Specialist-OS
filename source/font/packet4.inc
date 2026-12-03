@@ -6,19 +6,19 @@
     MODULE fast6
 tryGroup:
     ld (text),hl
-    ld a,(bios_vars.cursorX)
+    ld a,(mon2_vars.cursorX)
     cp 192
     jp nc,empty
     and 3
     jp nz,empty
     ld a,(realMode)
-    or a
+    add a,a
     jp nz,escReady
     ld a,(bios_upper.escMode)
     inc a
     jp nz,empty
 escReady:
-    ld a,(bios_vars.cursorX)
+    ld a,(mon2_vars.cursorX)
     rrca
     rrca
     ld d,a
@@ -27,7 +27,7 @@ escReady:
     ld e,a ; pairs remaining before the screen edge
     ld a,(realMode)
     cp 2
-    jp nz,quotaReady
+    jp c,quotaReady
     ld a,b
     or a
     jp nz,quotaReady
@@ -42,10 +42,11 @@ quotaReady:
     or a
     jp z,empty
     ld a,d
-    add a,90h
+    add a,high MX_SCREEN_BASE
     ld d,a
     ld (startColumn+1),a
-    ; D advances once per full video byte. Only RawLim needs a column limit below C0h.
+    ; D продвигается на каждом байте экрана. Для Lim задаём границу
+    ; обычных петель, для RawLim — сырой. У RawZ граница всегда C0h.
     IFDEF FONT4_COMPACT
     ld a,d
     add a,e
@@ -54,7 +55,20 @@ quotaReady:
     ELSE
     ld a,(realMode)
     cp 2
+    jp z,rawBound
+    add a,a
     jp nz,limitReady
+    ld a,high MX_SCREEN_END
+    jp nc,zBoundReady
+    ld a,d
+    add a,e
+zBoundReady:
+    ld (normalZLimit+1),a
+    ld (normalZReverseLimit+1),a
+    ld (inverseZLimit+1),a
+    ld (inverseZReverseLimit+1),a
+    jp limitReady
+rawBound:
     ld a,d
     add a,e
     ld (normalLimit+1),a
@@ -63,7 +77,7 @@ quotaReady:
     ld (inverseReverseLimit+1),a
 limitReady:
     ENDIF
-    ld a,(bios_vars.cursorY)
+    ld a,(mon2_vars.cursorY)
     sub 7
     ld e,a
     IFDEF FONT4_COMPACT
@@ -74,7 +88,7 @@ limitReady:
     ld l,a
     ld h,0
     ld bc,normalRoutes
-    ld a,(bios_vars.inverse)
+    ld a,(mon2_vars.inverse)
     or a
     jp z,routeReady
     ld bc,inverseRoutes
@@ -138,10 +152,10 @@ page: ld b,0
     PAIR_ROWS inverse,0
     inc d
     ld a,d
-    IF kind == 2
+    IF kind != 1
 limit: cp 0
     ELSE
-    cp 0C0h
+    cp high MX_SCREEN_END
     ENDIF
     jp z,finish
     ; E и B уже у последней строки, начинаем с неё следующую пару.
@@ -149,10 +163,10 @@ limit: cp 0
     PAIR_ROWS inverse,1
     inc d
     ld a,d
-    IF kind == 2
+    IF kind != 1
 reverseLimit: cp 0
     ELSE
-    cp 0C0h
+    cp high MX_SCREEN_END
     ENDIF
     jp nz,.forward
     jp finish
@@ -171,10 +185,10 @@ reverseLimit: cp 0
     ENDIF
     ld (de),a
     ENDM
-    PAIR_LOOP normalZ,32,0,unused,unused,normalZRightPage
+    PAIR_LOOP normalZ,32,0,normalZLimit,normalZReverseLimit,normalZRightPage
     PAIR_LOOP normalRawZ,1,0,unused,unused,normalRawZRightPage
     PAIR_LOOP normalLim,2,0,normalLimit,normalReverseLimit,normalLimRightPage
-    PAIR_LOOP inverseZ,32,1,unused,unused,inverseZRightPage
+    PAIR_LOOP inverseZ,32,1,inverseZLimit,inverseZReverseLimit,inverseZRightPage
     PAIR_LOOP inverseRawZ,1,1,unused,unused,inverseRawZRightPage
     PAIR_LOOP inverseLim,2,1,inverseLimit,inverseReverseLimit,inverseLimRightPage
     ENDIF
@@ -189,13 +203,13 @@ savedSP: ld sp,0
     ld a,d
 startColumn: cp 0
     jp z,empty
-    sub 90h
+    sub high MX_SCREEN_BASE
     add a,a
     add a,a
-    ld (bios_vars.cursorX),a
+    ld (mon2_vars.cursorX),a
     cp 192
     jp c,done
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     call fontLineEnd
 done:
     ld hl,(text)

@@ -10,7 +10,7 @@ quadPreparePacked:
     ld hl,04000h
     ld bc,01000h
     ELSE
-    MXOS_CALL MXOS_BIOS_GLYPH_CACHE
+    MXOS_CALL_REGS MXOS_BIOS_GLYPH_CACHE
     ret c
     ENDIF
     ld a,b
@@ -176,7 +176,7 @@ quadPackedGroup:
     ld (quadRaw),hl
     ex de,hl
     ld (quadText),hl
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     rrca
     rrca
@@ -244,7 +244,7 @@ packedRestore:
 packedBase:     DW      0
 packedWrite:    DW      0
 packedCount:    DB      0
-packedHeader:   INCBIN  "../../../bin/FONTKOI.packed.bin",0,32
-packedIndex:    INCBIN  "../../../bin/FONTKOI.packed.index.bin"
-packedCodes:    INCBIN  "../../../bin/FONTKOI.packed.codes.bin"
-    INCLUDE "../../../bin/FONTKOI.packed.overrides.inc"
+packedHeader:   INCBIN  "FONTKOI.packed.bin",0,32
+packedIndex:    INCBIN  "FONTKOI.packed.index.bin"
+packedCodes:    INCBIN  "FONTKOI.packed.codes.bin"
+    INCLUDE "FONTKOI.packed.overrides.inc"

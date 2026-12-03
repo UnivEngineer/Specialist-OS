@@ -83,11 +83,14 @@ klNotRam:
     jp m,klInvoke
 klSystemRead:
     ld hl,(klRegs+2)
-    IFDEF MX_FLOPPY_BOOT
+    ld a,(kernelBootVolume)
+    or a
+    jp nz,.paged
     ld a,080h
     ld (klRamCopy),a
     ld a,l
-    ELSE
+    jp .mapped
+.paged:
     ld a,l
     add a,a
     ld a,h
@@ -96,7 +99,7 @@ klSystemRead:
     ld (klRamCopy),a
     ld a,l
     and 07Fh
-    ENDIF
+.mapped:
     ld h,a
     ld l,0
     ld (klRamCopy+1),hl

@@ -8,6 +8,8 @@
 memoryInit:
     ld hl,memcpy_bc_hl
     ld (MEM_NEAR_COPY),hl
+    ld a,MEM_EXEC_READY_VALUE
+    ld (MEM_EXEC_READY),a
     ld hl,MEM_ALLOC_TABLE
     ld b,MEM_ALLOC_RECORDS
 memoryInitLoop:
@@ -16,15 +18,14 @@ memoryInitLoop:
     add hl,de
     dec b
     jp nz,memoryInitLoop
-    IFDEF MX_FLOPPY_BOOT
-    xor a                         ; RAMDISK сам запросит пул при установке из AUTOEXEC.
-    ELSE
     ld a,(bankPageCount)
     dec a
-    ENDIF
     ld (memoryRamPages),a
     xor a
     ld (memoryRamOwner),a
+    IFDEF BANKED_DOS_BUILD
+    ld (legacyPageOwner),a
+    ENDIF
     ld hl,0
     ld (memoryMainStart),hl
     ld (memoryMainEnd),hl
@@ -58,7 +59,13 @@ timerService:
     ld a,b
     or a
     ret z               ; exclusive raw access, no PIT writes
-    call pitTimerInit
+    IFDEF BANKED_DOS_BUILD
+    xor a
+    ld hl,BIOS_BANK_KEY_CLOCK_INIT
+    call bankCall
+    ELSE
+    call ioKeyClockInit
+    ENDIF
     ret nc
     xor a
     ld (timerOwner),a
@@ -81,42 +88,55 @@ timerQuery:
     or a
     ret
 
-    DEFINE TIMING_PIT_INPUT_CLOCK
-    INCLUDE "../include/timing-pit.inc"
-    UNDEFINE TIMING_PIT_INPUT_CLOCK
-
 dosMemoryService:
-    cp MEM_OP_MAINRETIRE
-    jp z,memoryRetireMain
-    cp MEM_OP_MAINREGISTER
-    jp z,memoryRegisterMain
-    cp MEM_OP_MAINCLAIM
-    jp z,memoryMainClaim
-    cp MEM_OP_RESIDENT
-    jp z,memoryResident
-    cp MEM_OP_RAMDISK
-    jp z,memoryRamDisk
-    cp MEM_OP_DISKCLAIM
-    jp z,memoryDiskClaim
-    cp MEM_OP_FILL
-    jp z,memoryFill
-    cp MEM_OP_QUERY
-    jp z,memoryQuery
-    cp MEM_OP_ALLOC
-    jp z,memoryAlloc
-    cp MEM_OP_FREE
-    jp z,memoryFree
-    cp MEM_OP_REALLOC
-    jp z,memoryRealloc
-    cp MEM_OP_ARENA
-    jp z,memoryArena
-    cp MEM_OP_RAMLIMIT
-    jp z,memoryRamLimit
-    cp MEM_OP_MOVE
-    jp z,memoryUnsupported
-    cp MEM_OP_PRINT
+    cp MEM_OP_RUN_CLAIM+1
     jp nc,memoryUnsupported
-    jp mx_memory
+    push hl
+    push de
+    push af
+    add a,a
+    ld e,a
+    ld d,0
+    ld hl,.ops
+    add hl,de
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    ex de,hl
+    pop af
+    pop de
+    ex (sp),hl
+    cp a                       ; Как после совпадения номера операции.
+    ret
+.ops:
+    dw memoryUnsupported,mx_memory,mx_memory,mx_memory,mx_memory,memoryUnsupported
+    dw pressureAlloc,memoryFree,memoryRealloc,memoryArena,memoryRamLimit
+    dw memoryFill,memoryQuery,memoryDiskClaim,memoryRamDisk,memoryResident
+    dw memoryMainClaim,memoryRegisterMain,memoryRetireMain
+    IFDEF BANKED_DOS_BUILD
+    dw memoryBootTakeover,memoryLegacyPage,memoryRunClaim
+    ELSE
+    dw memoryUnsupported,memoryUnsupported,memoryUnsupported
+    ENDIF
+    ASSERT $-.ops == (MEM_OP_RUN_CLAIM+1)*2
+    IFDEF BANKED_DOS_BUILD
+    INCLUDE "legacy-page.inc"
+; После возврата приложение может заменить верхний BIOS. Выход только через ROM.
+; Требуется вызов из зарегистрированной MAIN-программы, вне контекста DLL.
+memoryBootTakeover:
+    ld a,(kdPage)
+    ld hl,moduleActor
+    or (hl)
+    jp nz,memoryDenied
+    ASSERT MEM_ALLOC_TABLE >= 0100h
+    ld a,(appImage+1)          ; Ноль либо указатель на запись MEM_ALLOC_TABLE.
+    or a
+    jp z,memoryDenied
+    ld hl,0C000h
+    ld de,BANK_WINDOW-0C000h   ; До общего окна; IO/MEM только в странице MAIN.
+    xor a
+    ret
+    ENDIF
 memoryUnsupported:
     ld a,DOS_ERR_UNSUPPORTED
     scf
@@ -503,7 +523,7 @@ memoryRealloc:
     jp nz,memoryResizeExisting
     ex de,hl
     ld b,MEM_ALLOC_ANY
-    jp memoryAlloc
+    jp pressureAlloc
 memoryResizeExisting:
     ld a,d
     or e
@@ -541,7 +561,7 @@ memoryResizeGrow:
     jp z,memoryResizeAllocate
     ld b,MEM_ALLOC_ANY
 memoryResizeAllocate:
-    call memoryAlloc
+    call pressureAlloc
     ret c
     ld (memoryCopy+4),hl
     ld a,b

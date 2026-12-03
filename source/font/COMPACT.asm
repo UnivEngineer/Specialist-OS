@@ -1,11 +1,21 @@
+    DEFINE FONT_MODULE
+    INCLUDE "../../sdk/asm/hardware/spec_mx.inc"
 ; Компактный движок KOI-8 6×8, 162 встроенных глифа по 8 байт.
 ; Карта заменяет отсутствующие коды исходным глифом DEL. Переключение
 ; KOI-7R меняет карту и подставляет пробел для кода 7Fh.
 ; Attach не требует нижних таблиц, восстанавливает KOI-8 и подключает
 ; входы BIOS. Выход A=0, CF=0.
-    INCLUDE "../include/mxos.inc"
+    INCLUDE "../../sdk/asm/mxos.inc"
+    INCLUDE "bios-imports.inc"
+    INCLUDE "../../sdk/asm/formats/font.inc"
+    INCLUDE "geometry.inc"
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
+    IFDEF FONT_SPLIT
+    ORG ENGINE_LINK_ORIGIN
+    ELSE
     ORG FONT_ENGINE_BASE
+    ENDIF
+fontModuleStart:
     IFDEF FONT_BENCH_MAIN
     jp benchInitialize
     ELSE
@@ -20,17 +30,21 @@ IMAGE_FLAGS = IMAGE_FLAG_MAIN
     jp scalar
     jp service
     jp fontPseudoDraw
-    DS FONT_ENGINE_HEADER-$,0
+    ASSERT $ == FONT_ENGINE_TEXT_EXT
+    DW fontModuleStart+48
+    ASSERT $ == FONT_ENGINE_HEADER
     DB 'FNT1',FONT_ENGINE_VERSION,6,8,3
-    DW imageEnd-FONT_ENGINE_BASE,fontData,0,initializerName
+    DW imageEnd-fontModuleStart,fontData,0,initializerName
+    ASSERT $ == FONT_ENGINE_TEXT_LIM
+    jp printStringLim
 initializerName: DB 'InitKoi.dll',0
-printChar2     = bios_fontControl
-printCharBody  = bios_fontControl
-calcCursorAd_0 = bios_fontPosition
+printChar2     = biosEngineControl
+printCharBody  = biosEngineControl
+calcCursorAd_0 = biosEnginePosition
     INCLUDE "char.inc"
 printCharRawHelper:
     call scalar
-    ld hl,(bios_vars.cursorY)
+    ld hl,(mon2_vars.cursorY)
     ld a,h
     cp 192
     ret c
@@ -98,6 +112,24 @@ limNext:
     inc hl
     dec bc
     jp limNext
+; Компактный движок использует тот же посимвольный путь, что и обычный Z.
+printStringLim:
+    push af
+    push bc
+    push de
+stringLimNext:
+    ld a,b
+    or c
+    jp z,stringDone
+    push bc
+    push hl
+    ld c,(hl)
+    call printCharBody
+    pop hl
+    pop bc
+    inc hl
+    dec bc
+    jp stringLimNext
 stringDone:
     pop de
     pop bc
@@ -114,44 +146,7 @@ attach:
     INCLUDE "bind.inc"
     xor a
     ret
-setEncoding:
-    push af
-    push bc
-    push de
-    push hl
-    or a
-    jp z,encodingReady
-    ld a,0FFh
-encodingReady:
-encodingOld: cp 0
-    jp z,encodingDone
-    ld (encodingOld+1),a
-    ld (bios_upper.koi7),a
-    ld hl,glyphMap+060h
-    ld de,glyphMap+0E0h
-    ld b,31
-encodingSwap:
-    ld c,(hl)
-    ld a,(de)
-    ld (hl),a
-    ld a,c
-    ld (de),a
-    inc hl
-    inc de
-    dec b
-    jp nz,encodingSwap
-    ; HL указывает на 7Fh. Не меняем глиф-заполнитель пропущенных кодов.
-    ld a,(encodingDel)
-    ld c,(hl)
-    ld (hl),a
-    ld a,c
-    ld (encodingDel),a
-encodingDone:
-    pop hl
-    pop de
-    pop bc
-    pop af
-    ret
+    INCLUDE "encoding-map.inc"
 encodingDel: DB (blankGlyph-fontData)/8
 service:
     or a
@@ -173,11 +168,17 @@ PSEUDO_WRAP = 190
     DEFINE PSEUDO_COMPACT
     INCLUDE "pseudo.inc"
     FONT_PSEUDO_ENTRY
+    IFDEF FONT_SPLIT
+glyphMap   = FONT_ADDR-256
+fontData   = FONT_ADDR
+blankGlyph = fontData+162*8
+    ELSE
     DS (-$)&255,0
 ; Byte-aligned table gives the glyph index in two loads, no range search.
-glyphMap:       INCBIN  "../../bin/fonts/compact-map.bin"
-fontData:       INCBIN  "../../bin/fonts/compact-font.bin"
+glyphMap:       INCBIN  "fonts/compact-map.bin"
+fontData:       INCBIN  "fonts/compact-font.bin"
 blankGlyph:     DS      8,0
+    ENDIF
     FONT_PSEUDO_TAIL
 imageEnd:
     ASSERT $ <= FONT_ENGINE_END
@@ -187,9 +188,9 @@ imageEnd:
     IF FONT_MODE
     DS 05000h-$,0
     IF FONT_MODE == 1
-    INCBIN "../../bin/fonts/Packed6K.pre"
+    INCBIN "fonts/Packed6K.pre"
     ELSE
-    INCBIN "../../bin/fonts/Fast12K.pre"
+    INCBIN "fonts/Fast12K.pre"
     ENDIF
     ENDIF
     ENDIF

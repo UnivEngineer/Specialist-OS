@@ -18,8 +18,7 @@
       {
         "id": 2,
         "name": "PRINT_CHAR",
-        "target": "printChar",
-        "legacy": "bios_printChar"
+        "target": "printChar"
       },
       {
         "id": 3,
@@ -36,14 +35,13 @@
       {
         "id": 5,
         "name": "KEY_CHECK",
-        "target": "j_keyScan",
+        "target": "keyScan2",
         "legacy": "bios_keyCheck"
       },
       {
         "id": 6,
         "name": "PRINT_HEX_BYTE",
-        "target": "printHexByte",
-        "legacy": "bios_printHexByte"
+        "target": "printHexByte"
       },
       {
         "id": 7,
@@ -59,20 +57,18 @@
       {
         "id": 8,
         "name": "KEY_SCAN",
-        "target": "j_keyScan",
+        "target": "keyScan2",
         "legacy": "bios_keyScan"
       },
       {
         "id": 9,
         "name": "GET_CURSOR_POS",
-        "target": "getCursorPos",
-        "legacy": "bios_getCursorPos"
+        "target": "getCursorPos"
       },
       {
         "id": 10,
         "name": "SET_CURSOR_POS",
-        "target": "setCursorPos",
-        "legacy": "bios_setCursorPos"
+        "target": "setCursorPos"
       },
       {
         "id": 11,
@@ -95,20 +91,17 @@
       {
         "id": 14,
         "name": "PRINT_HEX_WORD",
-        "target": "printHexWord",
-        "legacy": "bios_printHexWord"
+        "target": "printHexWord"
       },
       {
         "id": 15,
         "name": "SET_MEM_TOP",
-        "target": "setMemTop",
-        "legacy": "bios_setMemTop"
+        "target": "setMemTop"
       },
       {
         "id": 16,
         "name": "GET_MEM_TOP",
-        "target": "getMemTop",
-        "legacy": "bios_getMemTop"
+        "target": "getMemTop"
       },
       {
         "id": 17,
@@ -131,23 +124,13 @@
       {
         "id": 20,
         "name": "PRINT_CHAR_RAW",
-        "target": "printCharRaw",
-        "legacy": "bios_printCharReal",
-        "aliases": [
-          "PRINT_CHAR_REAL"
-        ]
+        "target": "printCharRaw"
       },
       {
         "id": 21,
         "name": "PRINT_DEC_WORD",
         "target": "printDecWord",
         "legacy": "bios_printDecWord"
-      },
-      {
-        "id": 22,
-        "name": "SET_RAMD_DRIVER",
-        "target": "setRAMDDriver",
-        "legacy": "bios_setRAMDDriver"
       },
       {
         "id": 23,
@@ -216,11 +199,6 @@
         "legacy": "bios_memcpy_bc_hl"
       },
       {
-        "id": 34,
-        "name": "FILE_BODY",
-        "target": "fileBodyLoad"
-      },
-      {
         "id": 35,
         "name": "GLYPH_CACHE",
         "target": "glyphCacheService"
@@ -242,19 +220,15 @@
         "id": 38,
         "name": "PRINT_STRING_RAW_Z",
         "target": "printStringRawZ",
-        "legacy": "bios_printStringReal",
+        "legacy": "bios_printStringRawZ",
         "aliases": [
-          "PRINT_STRING_REAL",
           "PRINT_STRING_RAW_Z_BANK"
         ]
       },
       {
         "id": 39,
         "name": "PRINT_STRING_RAW_Z_MAIN",
-        "target": "printStringRawZ",
-        "aliases": [
-          "PRINT_STRING_REAL_MAIN"
-        ]
+        "target": "printStringRawZ"
       },
       {
         "id": 40,
@@ -272,8 +246,8 @@
       },
       {
         "id": 42,
-        "name": "TEXT_PRINT",
-        "target": "bankText.request"
+        "name": "PRINT_STRING_LIM_MAIN",
+        "target": "bankText.printStringLim"
       },
       {
         "id": 43,
@@ -289,8 +263,67 @@
       {
         "id": 45,
         "name": "PRINT_STRING_RAW_PSEUDO",
-        "aliases": ["PRINT_STRING_RAW_PSEUDO_BANK"],
+        "aliases": [
+          "PRINT_STRING_RAW_PSEUDO_BANK"
+        ],
         "target": "printStringRawPseudo"
+      },
+      {
+        "id": 46,
+        "name": "PRINT_STRING_LIM",
+        "aliases": [
+          "PRINT_STRING_LIM_BANK"
+        ],
+        "target": "bankText.printStringLim"
+      },
+      {
+        "id": 47,
+        "name": "PROFILE",
+        "target": "biosSetProfile"
+      },
+      {
+        "id": 48,
+        "name": "DRAW_CURSOR",
+        "target": "drawCursor3"
+      },
+      {
+        "id": 49,
+        "name": "PRINT_LAUNCH_FONT",
+        "target": "biosPrintLaunchFont"
+      }
+    ],
+    "commands": [
+      {
+        "id": 2,
+        "name": "PRINT_CHAR"
+      },
+      {
+        "id": 6,
+        "name": "PRINT_HEX_BYTE"
+      },
+      {
+        "id": 9,
+        "name": "GET_CURSOR_POS"
+      },
+      {
+        "id": 10,
+        "name": "SET_CURSOR_POS"
+      },
+      {
+        "id": 14,
+        "name": "PRINT_HEX_WORD"
+      },
+      {
+        "id": 15,
+        "name": "SET_MEM_TOP"
+      },
+      {
+        "id": 16,
+        "name": "GET_MEM_TOP"
+      },
+      {
+        "id": 20,
+        "name": "PRINT_CHAR_RAW"
       }
     ]
   },
@@ -498,6 +531,11 @@
         "id": 47,
         "name": "COMMAND_BATCH",
         "target": "dosCommandBatch"
+      },
+      {
+        "id": 48,
+        "name": "FILE_EXEC_OPEN",
+        "target": "fileExecOpen"
       }
     ]
   }

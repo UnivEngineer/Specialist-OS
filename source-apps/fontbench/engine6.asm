@@ -1,13 +1,14 @@
 ; Standalone MAIN DLL; descriptor width/quantum/scalar/batch/reset.
-    INCLUDE "../../source/include/mxos.inc"
+    INCLUDE "../../source/common/system.inc"
     DEFINE FONT_ENGINE_DLL
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
-    ORG 02000h
+; Нижние таблицы строятся при initialize в объявленной рабочей памяти MAIN.
+IMAGE_MEM_BEGIN = 02000h
+    ORG 06000h
 entry: jp initialize
 descriptor: DB 6,4
     DW monitor.scalar,serialBIOS,stageReset
     DW monitor.body     ; historical printString uses the unwrapped pixel body
-    DS 06000h-$,0
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -134,9 +135,10 @@ packedCheck:
     ld h,0
     ld de,packedIndex
     add hl,de
-    ld a,(hl)
+    ; Генератор присваивает отсутствующим кодам индекс глифа 7Fh.
+    ld a,(packedIndex+127)
+    cp (hl)
     pop hl
-    or a
     jp z,packedScalar
 packedNext:
     inc hl

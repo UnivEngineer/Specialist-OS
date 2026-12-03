@@ -28,7 +28,7 @@ ncFileopsMode:
     ld hl,vars.copyRequest
     ld de,vars.copyRequest+FILE_COPY_REQUEST
     ld bc,vars.fileJob.request
-    call bios_memcpy_bc_hl
+    call mon2_memcpy_bc_hl
     xor a
     ld (vars.fileJob.flags),a
     ld (ncProgressVisible),a
@@ -45,12 +45,12 @@ ncFileopsMode:
     ld (ncProgressKey),a
     ENDIF
     ld a,TIMER_CLOCK
-    MXOS_CALL MXOS_DOS_TIMER
+    MXOS_CALL_REGS MXOS_DOS_TIMER
     jp c,ncFileopsBegin
     call ncFileopsClockReady
     push af
     ld a,TIMER_RELEASE
-    MXOS_CALL MXOS_DOS_TIMER
+    MXOS_CALL_REGS MXOS_DOS_TIMER
     pop af
     ret
 ncFileopsClockReady:
@@ -63,6 +63,7 @@ ncFileopsBegin:
     ld a,FILEOPS_BEGIN
     call ncFileopsCall
     ret c
+    call ncRateReset
 ncFileopsLoop:
     call ncProgressInput
     call ncFileopsCall
@@ -78,8 +79,24 @@ ncFileopsConfirm:
     ld hl,vars.fileJob.request.destination
     call ncOverwriteBody
     ld (vars.fileJob.answer),a
+    IF !NC_BANKED
+    ; Щелчок блокирующего ввода BIOS перенастраивает ВИ53. После ответа
+    ; восстановить тот же режим часов через службу владельца таймера.
+    ld a,(ncProgressTimer)
+    or a
+    jp z,ncFileopsAnswerReady
+    ld a,TIMER_RELEASE
+    MXOS_CALL_REGS MXOS_DOS_TIMER
+    ld a,TIMER_CLOCK
+    MXOS_CALL_REGS MXOS_DOS_TIMER
+    sbc a,a
+    inc a
+    ld (ncProgressTimer),a
+ncFileopsAnswerReady:
+    ENDIF
     xor a
     ld (ncProgressVisible),a
+    call ncRateReset
     call ncProgressPaint
     ld a,FILEOPS_ANSWER
     call ncFileopsCall
@@ -137,7 +154,7 @@ ncFileopsCall:
     call ncBankFlush
     ENDIF
     ld hl,vars.fileJob
-    MXOS_CALL MXOS_DOS_FILEOPS
+    MXOS_CALL_REGS MXOS_DOS_FILEOPS
     ret
 ; Only newly pressed keys activate buttons; held Enter from the input is ignored.
 ;----------------------------------------------------------------------------
@@ -168,7 +185,7 @@ ncProgressInput:
     jp z,ncProgressStep
     ld a,c
     ELSE
-    call bios_keyScan
+    call ncKeyScan
     ld b,a
     ld a,(ncProgressKey)
     cp b
@@ -226,6 +243,14 @@ ncProgressAbortKey:
     ret
 ; Paint at most four times a second; phase changes are immediate once visible.
 ncProgressUpdate:
+    ; Подсчёт дерева и пропуски не должны попадать в скорость записи.
+    ld a,(vars.fileJob.phase)
+    cp FILEOPS_PHASE_PREPARE
+    call z,ncRateReset
+    ld a,(vars.fileJob.skipSerial)
+    ld hl,ncRateSkip
+    cp (hl)
+    call nz,ncRateReset
     ld a,(ncProgressVisible)
     or a
     jp z,ncProgressThrottle
@@ -274,6 +299,7 @@ ncProgressContent:
     call ncProgressModal
     call uiModalClear
 ncProgressFocusDone:
+    call ncRateLayout
     ld a,0FFh
     ld (ncProgressPercent),a
     ld (ncProgressLastPath),a
@@ -332,7 +358,7 @@ ncProgressFilesReady:
     call uiModalBodyY
     ld h,36
     ld l,e
-    call bios_setCursorPos
+    call mx_setCursorPos
     ld hl,96
     call ncProgressFieldWidth
     ld hl,ncProgressText
@@ -353,7 +379,7 @@ ncProgressSizeReady:
     call uiModalBodyY
     ld h,84
     ld l,e
-    call bios_setCursorPos
+    call mx_setCursorPos
     ld hl,144
     call ncProgressFieldWidth
     ld hl,ncProgressText
@@ -404,8 +430,9 @@ ncProgressActivityReady:
     call uiFillRectPixels
     jp ncProgressPathLine
 ncProgressPathLine:
-    ld hl,240
-    call ncProgressFieldWidth
+    call ncRateDraw
+    ld a,(ncProgressPathChars)
+    ld b,a
     ld hl,ncProgressPath
     call compactPath
     push hl
@@ -431,11 +458,12 @@ ncProgressPathCompare:
     call uiModalBodyY
     ld h,36
     ld l,e
-    call bios_setCursorPos
-    ld hl,240
-    call ncProgressFieldWidth
+    call mx_setCursorPos
+    ld a,(ncProgressPathChars)
+    ld b,a
     pop hl
     jp ncPrintField
+    INCLUDE "copyRate.inc"
 ncProgressFieldWidth:
     ld a,(ncFontWidth)
     ld e,a
@@ -472,11 +500,11 @@ ncProgressBar:
     ld hl,vars.fileJob.total
     ld de,vars.fileJob.total+4
     ld bc,ncProgressDenom
-    call bios_memcpy_bc_hl
+    call mon2_memcpy_bc_hl
     ld hl,vars.fileJob.bytes
     ld de,vars.fileJob.bytes+4
     ld bc,ncProgressNumer
-    call bios_memcpy_bc_hl
+    call mon2_memcpy_bc_hl
 ncProgressScale:
     ld hl,(ncProgressDenom+2)
     ld a,h
@@ -484,7 +512,7 @@ ncProgressScale:
     jp nz,ncProgressScaleOne
     ld hl,(ncProgressDenom)
     ld de,656
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp c,ncProgressRatio
 ncProgressScaleOne:
     ld hl,ncProgressDenom+3
@@ -542,7 +570,7 @@ ncProgressBarFrameReady:
     ld hl,(uiModalCurrent)
     ld l,(hl)
     ld h,140
-    call bios_setCursorPos
+    call mx_setCursorPos
     ld hl,ncProgressText
     ld b,4
     call ncPrintRightField
@@ -592,7 +620,7 @@ ncProgressNumberCopy:
     jp nz,ncProgressKiB
     ld hl,(ncProgressNumber)
     ld de,1024
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp nc,ncProgressKiB
     ex de,hl
     call ncProgressAppendWord
@@ -602,7 +630,7 @@ ncProgressKiB:
     ld hl,ncProgressNumber
     ld de,ncProgressNumber+4
     ld bc,ncProgressRemainder
-    call bios_memcpy_bc_hl
+    call mon2_memcpy_bc_hl
     ld c,10
     call ncProgressNumberShift
     ld hl,ncProgressKiBText
@@ -613,13 +641,13 @@ ncProgressKiB:
     jp nz,ncProgressUseMiB
     ld hl,(ncProgressNumber)
     ld de,1024
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp c,ncProgressUnitsReady
 ncProgressUseMiB:
     ld hl,ncProgressNumber
     ld de,ncProgressNumber+4
     ld bc,ncProgressRemainder
-    call bios_memcpy_bc_hl
+    call mon2_memcpy_bc_hl
     ld c,10
     call ncProgressNumberShift
     ld hl,ncProgressMiB
@@ -659,7 +687,7 @@ ncProgressCounts:
     jp nz,ncProgressCountKiB
     ld hl,(vars.fileJob.total)
     ld de,1024
-    call bios_cmp_hl_de
+    call mon2_cmp_hl_de
     jp nc,ncProgressCountKiB
     xor a
     ld hl,ncProgressB
@@ -689,7 +717,7 @@ ncProgressInteger:
     ex de,hl
     pop hl
     ld bc,ncProgressNumber
-    call bios_memcpy_bc_hl
+    call mon2_memcpy_bc_hl
     ld a,(ncProgressCountShift)
     or a
     jp z,ncProgressIntegerReady
@@ -838,11 +866,6 @@ ncProgressPath EQU vars.pathArg  ; Reuse the existing modal path buffer.
     IF NC_BANKED
 ncProgressReadClock = io_bankClockRead
     ELSE
-    DEFINE TIMING_PIT_READ_ONLY
-    MODULE ncProgressClock
-    INCLUDE "../include/timing-pit.inc"
-    ENDMODULE
-    UNDEFINE TIMING_PIT_READ_ONLY
-ncProgressReadClock = ncProgressClock.pitTimerRead
+ncProgressReadClock = io_pitRead
     ENDIF
 

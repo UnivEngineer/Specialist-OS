@@ -1,6 +1,8 @@
 ; Самостоятельная консоль MXOS. Общие команды выполняет DOS в своей странице.
-    INCLUDE "../include/mxos.inc"
-IMAGE_FLAGS = IMAGE_FLAG_MAIN
+    INCLUDE "../common/system.inc"
+    INCLUDE "bios-imports.inc"
+IMAGE_FLAGS         = IMAGE_FLAG_MAIN
+IMAGE_MEMORY_POLICY = IMAGE_POLICY_TRANSIENT
     ORG 0000h
 
 ;----------------------------------------------------------------------------
@@ -13,7 +15,7 @@ IMAGE_FLAGS = IMAGE_FLAG_MAIN
 ;   регистрах не требуется.
 ;
 ; выход:
-;   При EXIT сохраняется история и управление передаётся bios_reboot. Внешняя программа
+;   При EXIT сохраняется история и управление передаётся mon2_init. Внешняя программа
 ;   получает строку из CMD_LINE и собственный путь возврата в оболочку. Сохранённый код
 ;   отказа FILE_EXEC печатается один раз перед первым приглашением.
 ;----------------------------------------------------------------------------
@@ -21,37 +23,46 @@ IMAGE_FLAGS = IMAGE_FLAG_MAIN
 cliStart:
     ld hl,0
     ld a,CLI_OP_OBSERVER
-    MXOS_CALL MXOS_DOS_CLI
+    MXOS_CALL_REGS MXOS_DOS_CLI
     xor a
-    call bios_setFontEncoding
+    call FONT_ENGINE_ENCODING
     ld a,2
-    MXOS_CALL MXOS_DOS_SET_SHELL
-    MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_SET_SHELL
+    MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
+    ld hl,cliFileEnd
+    ld bc,IMAGE_BSS_SIZE
+cliClearBss:
+    ld (hl),0
+    inc hl
+    dec bc
+    ld a,b
+    or c
+    jp nz,cliClearBss
     call cliHistoryLoad
-    ld hl,bios_cliExecError
+    ld hl,biosCliExecError
     ld a,(hl)
     ld (hl),0
     or a
     jp nz,cliShowError
 cliPrompt:
     ld a,1
-    MXOS_CALL MXOS_DOS_SET_SHELL
+    MXOS_CALL_REGS MXOS_DOS_SET_SHELL
     ld a,DIR_OP_GETCWD
     ld hl,cliPromptPath
-    MXOS_CALL MXOS_DOS_DIRECTORY
+    MXOS_CALL_REGS MXOS_DOS_DIRECTORY
     jp c,cliError
     ld hl,cliPromptPath
-    call bios_printString
+    call mon2_printStringOld
     ld c,'>'
-    call bios_printChar
+    call mon2_printCharOld
     call cliInput
     call cliHistoryAdd
     ld c,0Ah
-    call bios_printChar
+    call mon2_printCharOld
     ld hl,CMD_LINE
     ld de,cliOverwritePrompt
     ld a,CLI_OP_COMMAND
-    MXOS_CALL MXOS_DOS_CLI
+    MXOS_CALL_REGS MXOS_DOS_CLI
     jp c,cliError
     cp 0FFh
     jp z,cliExternal
@@ -61,15 +72,14 @@ cliPrompt:
     jp cliPrompt
 cliExternal:
     call cliHistorySave
-    ; Нижнее ОЗУ может быть затёрто программой; возврат через загрузку оболочки.
     ld a,1
-    MXOS_CALL MXOS_DOS_SET_SHELL
+    MXOS_CALL_REGS MXOS_DOS_SET_SHELL
+    ; Внешняя команда может занять MAIN. BIOS загрузит CLI заново.
     ld hl,CMD_LINE
-    ; После RET приложения код CLI в main уже может быть затёрт.
-    MXOS_EXEC bios_cliExecDone
+    MXOS_EXEC biosCliExecReturn
 cliLeave:
     call cliHistorySave
-    jp bios_reboot
+    jp mon2_init
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -84,18 +94,29 @@ cliLeave:
 ;   на cliPrompt, обычного возврата через RET нет. Все регистры рабочие.
 ;----------------------------------------------------------------------------
 cliError:
-    MXOS_CALL MXOS_DOS_GET_ERROR
+    MXOS_CALL_REGS MXOS_DOS_GET_ERROR
 cliShowError:
     call dosErrorText
-    call bios_printStringReal
+    call FONT_ENGINE_RAWZ
     ld c,0Ah
-    call bios_printChar
+    call mon2_printCharOld
     jp cliPrompt
 cliPromptPath: DS MAX_PATH,0
     INCLUDE "overwrite.inc"
-    INCLUDE "../include/errors.inc"
+    INCLUDE "../../sdk/asm/lib/errors.inc"
     INCLUDE "input.inc"
     INCLUDE "history.inc"
-    INCLUDE "../include/file-io.inc"
-    ASSERT $ < APP_MEMORY_END
+    INCLUDE "../../sdk/asm/lib/file-io.inc"
+cliFileEnd:
+; Черновик и кольцо находятся в BSS после кода и рабочих дескрипторов.
+cliHistoryDraft   = cliFileEnd
+cliHistoryRecord  = cliHistoryDraft+MAX_PATH
+cliHistoryData    = cliHistoryRecord+MAX_PATH
+cliHistoryCount   = cliHistoryData+4
+cliHistoryNext    = cliHistoryCount+1
+cliHistoryEntries = cliHistoryNext+1
+cliHistoryEnd     = cliHistoryEntries+CLI_HISTORY_COUNT*MAX_PATH
+IMAGE_BSS_SIZE = cliHistoryEnd-cliFileEnd
+IMAGE_MEM_END  = cliHistoryEnd
+    ASSERT IMAGE_MEM_END < APP_MEMORY_END
     END

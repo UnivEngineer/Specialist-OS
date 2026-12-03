@@ -25,12 +25,17 @@ $running = Get-CimInstance Win32_Process -Filter "Name='Emu80qt.exe' OR Name='Em
     $_.ExecutablePath -and (Split-Path -Parent $_.ExecutablePath) -eq $runtime -and
         $_.CommandLine -match 'specialist-mx[/\\]'
 }
-if ($running) { throw 'Close the running Specialist-MX profile before starting it again with the same working floppy.' }
+if ($running -and -not $Ramfos) { throw 'Close the running Specialist-MX profile before starting it again with the same working floppy.' }
 
-$deployment = Join-Path $runtime 'specialist-mx'
+$platform = if ($Ramfos) { 'specialist-mx-ramfos' } else { 'specialist-mx' }
+$deployment = Join-Path $runtime $platform
 # Each system disk build gets a writable copy shared by both ROM sizes.
 New-Item -ItemType Directory -Force -Path $deployment | Out-Null
-if (-not $Ramfos) {
+if ($Ramfos) {
+    $games = Get-Item -LiteralPath (Join-Path $images 'RAMFOS-games.ramdisk')
+    if ($games.Length -ne 1MB) { throw 'Invalid RAMFOS RAM disk size.' }
+    Copy-Item -LiteralPath $games.FullName -Destination (Join-Path $deployment 'games.ramdisk') -Force
+} else {
     $seed = Get-Item -LiteralPath (Join-Path $images 'A-Floppy-720k-MX-System.img')
     if ($seed.Length -ne 720KB) { throw "Invalid floppy size: $seed" }
     if ($Flash) {
@@ -50,7 +55,8 @@ if (-not $Ramfos) {
     if ((Get-Item -LiteralPath $workingDisk).Length -ne 720KB) { throw "Invalid working floppy size: $workingDisk" }
 }
 Copy-Item -LiteralPath $rom.FullName -Destination (Join-Path $deployment $romName) -Force
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'specialist-mx.conf') -Destination $deployment -Force
+$template = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'specialist-mx.conf'))
+[IO.File]::WriteAllText((Join-Path $deployment 'specialist-mx.conf'), $template.Replace('specialist-mx/', "$platform/"), [Text.UTF8Encoding]::new($false))
 $launch = @(
     if ($Ramfos) { 'define MX_RAMFOS' }
     else {
@@ -60,10 +66,10 @@ $launch = @(
         if ($Flash) { 'define MX_EXTERNAL_FLASH' } else { 'define MX_EXTERNAL_ROM' }
         "@FLOPPY = `"specialist-mx/$relativeDisk`""
     }
-    if ($Mute -or $Ramfos) { 'define MX_MUTE' }
-    'include specialist-mx/specialist-mx.conf'
+    if ($Mute) { 'define MX_MUTE' }
+    "include $platform/specialist-mx.conf"
 )
-$config = if ($Ramfos) { 'specialist-mx/launch-ramfos.conf' } else { "specialist-mx/launch$RomKiB.conf" }
+$config = if ($Ramfos) { "$platform/launch-ramfos.conf" } else { "$platform/launch$RomKiB.conf" }
 [IO.File]::WriteAllLines((Join-Path $runtime $config), [string[]]$launch, [Text.UTF8Encoding]::new($false))
 Write-Host "[deploy] $romName"
 if (-not $Ramfos) {
@@ -75,5 +81,5 @@ if (-not $Ramfos) {
     Write-Host "[deploy] Drive 0: $workingDisk"
 }
 if (-not $PrepareOnly) {
-    Start-Process -FilePath $executable -ArgumentList '--conf-file', $config, '--platform', 'specialist-mx' -WorkingDirectory $runtime -WindowStyle Normal
+    Start-Process -FilePath $executable -ArgumentList '--conf-file', $config, '--platform', $platform -WorkingDirectory $runtime -WindowStyle Normal
 }

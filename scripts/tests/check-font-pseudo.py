@@ -10,23 +10,23 @@ exec(compile(runner.read_text(encoding='utf-8').split('cases=')[0], str(runner),
 bios, run, base, word = [model[k] for k in ('bs', 'run', 'base', 'w')]
 
 variants = (
-    ('Cpm4', 4, '4x8/Cpm4.pf'),
-    ('Cpm4Compact', 4, '4x8/Cpm4.pf'),
-    ('Cpm4Fast', 4, '4x8/Cpm4.pf'),
-    ('Rotate', 6, '6x8/KOI8.pf'),
-    ('Packed6K', 6, '6x8/KOI8.pf'),
-    ('Fast12K', 6, '6x8/KOI8.pf'),
-    ('Compact', 6, '6x8/KOI8.pf'),
-    ('Fast8', 8, '8x8/Win8.pf'),
-    ('Graph8x4', 8, '8x8/Win8.pf'),
-    ('GraphP8K', 8, '8x8/Win8.pf'),
-    ('Graph14K', 8, '8x8/Win8.pf'),
+    ('Cpm4', 4, '4x8-KOI8.pf'),
+    ('Cpm4Compact', 4, '4x8-KOI8.pf'),
+    ('Cpm4Fast', 4, '4x8-KOI8.pf'),
+    ('Rotate', 6, '6x8-KOI8.pf'),
+    ('Packed6K', 6, '6x8-KOI8.pf'),
+    ('Fast12K', 6, '6x8-KOI8.pf'),
+    ('Compact', 6, '6x8-KOI8.pf'),
+    ('Fast8', 8, '8x8-KOI8.pf'),
+    ('Graph8x4', 8, '8x8-KOI8.pf'),
+    ('GraphP8K', 8, '8x8-KOI8.pf'),
+    ('Graph14K', 8, '8x8-KOI8.pf'),
 )
 font_dir = ROOT / 'bin/fonts'
 start = 0xD800
 screen = 0x9000
-cursor = bios['bios_vars.cursorY']
-inverse_flag = bios['bios_vars.inverse']
+cursor = bios['mon2_vars.cursorY']
+inverse_flag = bios['mon2_vars.inverse']
 
 
 def put_pixel(memory, x, y, value):
@@ -67,7 +67,7 @@ def seed(name):
     lower = 0x7000 - size if size else 0
     if size:
         m[lower:lower + size] = (font_dir / (name + '.pre')).read_bytes()
-    m, _, _ = run(m, bios['FONT_ENGINE_INIT'], de=lower)
+    m, _, _ = run(m, bios['FONT_ENGINE_BASE'], de=lower)
     return m
 
 
@@ -99,7 +99,7 @@ with tempfile.TemporaryDirectory(prefix='font-pseudo-') as work:
                 m[inverse_flag] = inv
                 expected = bytearray(m)
                 position = oracle(expected, font, name, width, text, x, y, bool(inv))
-                result, regs, _ = run(m, bios['bios_printStringRawPseudo'], af=0x0097, hl=0x200, bc=len(text), de=0x2468)
+                result, regs, _ = run(m, bios['FONT_ENGINE_PSEUDO'], af=0x0097, hl=0x200, bc=len(text), de=0x2468)
                 assert result[screen:0xc000] == expected[screen:0xc000], (
                     name, inv, x, y, [(hex(i), result[i], expected[i])
                                       for i in range(screen, 0xc000) if result[i] != expected[i]][:24])
@@ -120,8 +120,8 @@ with tempfile.TemporaryDirectory(prefix='font-pseudo-') as work:
             for i, code in enumerate(text):
                 draw_cell(expected, font, name, width, code, x + i * (width // 2), y, bool(inv))
             expected[cursor:cursor + 2] = bytes([y, 192])
-            expected, _, _ = run(expected, bios['bios_fontNewLine'], hl=(192 << 8) | y)
-            result, _, _ = run(m, bios['bios_printStringRawPseudo'], hl=0x200, bc=len(text))
+            expected, _, _ = run(expected, bios['printChar_c0A'], hl=(192 << 8) | y)
+            result, _, _ = run(m, bios['FONT_ENGINE_PSEUDO'], hl=0x200, bc=len(text))
             assert result[screen:0xc000] == expected[screen:0xc000], (name, inv, 'bottom-right scroll')
             assert result[cursor:cursor + 2] == expected[cursor:cursor + 2], (name, inv, 'scroll cursor')
         print(name, 'margins, adjacent pixels, wrap and public registers PASS', flush=True)

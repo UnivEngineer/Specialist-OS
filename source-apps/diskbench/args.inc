@@ -1,5 +1,5 @@
 ; Аргументы: [A:..H:] [-C:MAIN|DOS|BANK|ALL] [-M:RAW|FILE|ALL] [-B:ALIGNED|UNALIGNED] [-V=0..2] [-W=0..9] [-S=1..24].
-; Слова выделяет штатный bios_argNext; исходная строка не изменяется.
+; Слова выделяет разбор аргументов DOS; исходная строка не изменяется.
 ; parse_arguments: HL=строка, CF=ошибка, AF/BC/DE/HL разрушены.
 ; FFh отмечает отсутствующий диск/режим/проходы, ноль — отсутствующий размер.
 parse_arguments:
@@ -15,7 +15,7 @@ parse_arguments:
     ld (argBank),a
     ld (argMode),a
 argument_next:
-    MXOS_CALL MXOS_BIOS_ARG_NEXT
+    MXOS_CALL_REGS MXOS_BIOS_ARG_NEXT
     jp c,arguments_done
     push hl
     ex de,hl

@@ -32,7 +32,7 @@ copyUntilDE:
         ADD HL,DE
         EX DE,HL
         POP HL
-        CALL bios_memcpy_bc_hl
+        CALL mon2_memcpy_bc_hl
         POP DE
         LD H,D
         LD L,E
@@ -72,7 +72,7 @@ Beep4:
 
         ; Печать b раз символа с кодом c
 TypeCharCtimesB:
-        CALL  bios_printChar
+        CALL  mon2_printCharOld
         DEC   B
         JP    NZ,TypeCharCtimesB
         RET
@@ -111,7 +111,7 @@ editorScanEnd:
 ; Запомнить координаты курсора для restoreCursor.
 ;
 ; вход:
-;   В bios_vars.cursorY и следующем байте хранятся текущие Y и X. Операнд
+;   В mon2_vars.cursorY и следующем байте хранятся текущие Y и X. Операнд
 ;   восстановления доступен для записи.
 ;
 ; выход:
@@ -119,14 +119,14 @@ editorScanEnd:
 ;----------------------------------------------------------------------------
 
 saveCursor:  PUSH  HL            ; [7]
-        LD    HL,(bios_vars.cursorY)
+        LD    HL,(mon2_vars.cursorY)
         ; САМОМОДИФИКАЦИЯ: сохранение курсора в операнде LD HL,nn.
         LD    (smc_restoreCursor+1),HL
         POP   HL
         RET
 restoreCursor:  PUSH  HL            ; [7]
 smc_restoreCursor:   LD    HL,0000H
-        LD    (bios_vars.cursorY),HL
+        LD    (mon2_vars.cursorY),HL
         POP   HL
         RET
 resumeAtTextPointer:
@@ -173,7 +173,7 @@ drawStatusBar:
         PUSH HL
         PUSH DE
         PUSH BC
-        LD HL,(bios_vars.cursorY)
+        LD HL,(mon2_vars.cursorY)
         PUSH HL
         CALL editorLayoutStatus
         COLOR COLOR_STATUSBAR
@@ -186,23 +186,22 @@ drawStatusBar:
         LD C,0
         CALL editorStatusPosition
         LD HL,editorStatusLnText
-        CALL bios_printString
+        CALL mon2_printStringOld
         LD A,(editorStatusColPos)
         LD C,A
         CALL editorStatusPosition
         LD HL,editorStatusColText
-        CALL bios_printString
+        CALL mon2_printStringOld
         LD A,(editorStatusTabPos)
         LD C,A
         CALL editorStatusPosition
         LD HL,editorStatusTabText
-        CALL bios_printString
-        LD A,(editorStatusLangPos)
-        SUB 7
+        CALL mon2_printStringOld
+        LD A,(editorStatusEncodingPos)
         LD C,A
         CALL editorStatusPosition
         LD HL,editorEncodingLabel
-        CALL bios_printString
+        CALL mon2_printStringOld
         LD HL,0FFFFh
         LD (editorLastLine),HL
         LD (editorLastCol),HL
@@ -210,34 +209,38 @@ drawStatusBar:
         LD (editorLastColHi),A
         LD (editorLastTab),A
         LD (editorLastLanguage),A
+        LD (editorLastWrap),A
         LD A,2
         LD (editorLastMode),A
         CALL disableInverse
         CALL updateStatusBar
         JP editorStatusRestore
 
-; Leave room for the six-character encoding label before RUS/LAT.
+; Позиции подписей в знакоместах каждого поддерживаемого шрифта.
 editorLayoutStatus:
-        LD A,(editorScreenColumns)
-        RRCA
-        RRCA
-        SUB 2
-        LD (editorStatusColPos),A
-        LD B,A
-        ADD A,A
-        LD (editorStatusTabPos),A
-        ADD A,B
-        LD (editorStatusModePos),A
-        LD A,(editorScreenColumns)
-        SUB 3
-        LD (editorStatusLangPos),A
+        LD A,(v_charStep)
+        LD HL,editorStatusLayout4
+        CP 2
+        JP Z,editorStatusLayoutReady
+        LD HL,editorStatusLayout6
+        CP 3
+        JP Z,editorStatusLayoutReady
+        LD HL,editorStatusLayout8
+editorStatusLayoutReady:
+        PUSH HL
+        LD DE,6
+        ADD HL,DE
+        EX DE,HL
+        POP HL
+        LD BC,editorStatusColPos
+        CALL mon2_memcpy_bc_hl
         ; v_charStep is pixels / 2. Derive both widths in screen bytes.
         LD A,(v_charStep)
         LD B,A
         ADD A,A
         ADD A,B
         INC A
-        RRA                    ; ceil(6 glyphs / 8 pixels)
+        RRA                    ; ceil(6 знакомест / 8 пикселей)
         LD (editorStatusNumBytes),A
         LD A,B
         ADD A,A
@@ -253,7 +256,7 @@ updateStatusBar:
         PUSH HL
         PUSH DE
         PUSH BC
-        LD HL,(bios_vars.cursorY)
+        LD HL,(mon2_vars.cursorY)
         PUSH HL
         LD HL,(editorLastLine)
         EX DE,HL
@@ -265,7 +268,15 @@ updateStatusBar:
         LD C,4
         CALL editorStatusNumber
 editorStatusColumn:
+        LD A,(editorWrap)
+        OR A
+        JP Z,editorStatusMeasureColumn
+        LD HL,(v_visualColumn)
+        LD A,(v_visualColumnHi)
+        JP editorStatusColumnMeasured
+editorStatusMeasureColumn:
         CALL editorMeasureCursor
+editorStatusColumnMeasured:
         INC HL
         LD B,A
         LD A,H
@@ -296,7 +307,7 @@ editorStatusTab:
         LD B,A
         LD A,(v_tabWidth)
         CP B
-        JP Z,editorStatusMode
+        JP Z,editorStatusWrap
         LD (editorLastTab),A
         ADD A,'0'
         LD (editorStatusTabValue),A
@@ -307,6 +318,25 @@ editorStatusTab:
         LD D,A
         LD HL,editorStatusTabValue
         CALL editorStatusField
+editorStatusWrap:
+        LD A,(editorWrap)
+        LD HL,editorLastWrap
+        CP (HL)
+        JP Z,editorStatusMode
+        LD (HL),A
+        LD A,(editorStatusWrapPos)
+        LD C,A
+        CALL editorStatusPosition
+        COLOR COLOR_STATUSBAR
+        CALL enableInverse
+        LD A,(editorWrap)
+        OR A
+        LD HL,editorStatusNoWrap
+        JP Z,editorStatusPaintWrap
+        LD HL,editorStatusWrapText
+editorStatusPaintWrap:
+        CALL mon2_printStringOld
+        CALL disableInverse
 editorStatusMode:
         LD A,(editorLastMode)
         LD B,A
@@ -325,13 +355,13 @@ editorStatusMode:
         JP NZ,editorStatusPrintMode
         LD HL,txtOvr
 editorStatusPrintMode:
-        CALL bios_printString
+        CALL mon2_printStringOld
         CALL disableInverse
 editorStatusLanguageCheck:
         CALL editorStatusLanguage
 editorStatusRestore:
         POP HL
-        LD (bios_vars.cursorY),HL
+        LD (mon2_vars.cursorY),HL
         POP BC
         POP DE
         POP HL
@@ -356,8 +386,35 @@ editorStatusLanguage:
         JP Z,editorStatusPrintLanguage
         LD HL,editorStatusRus
 editorStatusPrintLanguage:
-        CALL bios_printString
+        CALL mon2_printStringOld
         JP disableInverse
+
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Вывести новую цифру кодировки поверх прежней в строке состояния.
+;
+; вход:
+;   editorEncodingDigit = '7' или '8', editorStatusEncodingPos и v_charStep заданы.
+;
+; выход:
+;   Курсор восстановлен, инверсия выключена, установлен COLOR_STATUSBAR.
+;   AF, BC, DE и HL рабочие. В EXEC вывод передаётся через очередь графики.
+;----------------------------------------------------------------------------
+
+editorStatusEncodingDigit:
+        CALL saveCursor
+        LD A,(editorStatusEncodingPos)
+        ADD A,editorEncodingDigit-editorEncodingLabel
+        LD C,A
+        CALL editorStatusPosition
+        COLOR COLOR_STATUSBAR
+        CALL enableInverse
+        LD A,(editorEncodingDigit)
+        LD C,A
+        CALL mon2_printCharOld
+        CALL disableInverse
+        JP restoreCursor
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -365,14 +422,14 @@ editorStatusPrintLanguage:
 ; Получить бит раскладки клавиатуры из состояния BIOS.
 ;
 ; вход:
-;   bios_vars.keyLocks содержит выбранные переключатели клавиатуры.
+;   mon2_vars.keyLocks содержит выбранные переключатели клавиатуры.
 ;
 ; выход:
 ;   a = значение бита 0, z = 1 если он сброшен, cf = 0. bc, de и hl сохранены.
 ;----------------------------------------------------------------------------
 
 editorReadLanguage:
-        LD A,(bios_vars.keyLocks)
+        LD A,(mon2_vars.keyLocks)
         AND 1
         RET
 editorStatusNumber:
@@ -424,9 +481,9 @@ editorStatusField:
         LD A,UI_ALIGN_CENTER
         CALL uiAlignText
         EX DE,HL
-        LD (bios_vars.cursorY),HL
+        LD (mon2_vars.cursorY),HL
         EX DE,HL
-        JP bios_printStringReal
+        JP FONT_ENGINE_RAWZ
 editorFormatFour:
         CALL editorFormatColumn
         LD A,(editorNumberBuffer)
@@ -457,7 +514,7 @@ editorStatusMultiply:
 editorStatusXY:
         LD H,A
         LD L,8
-        LD (bios_vars.cursorY),HL
+        LD (mon2_vars.cursorY),HL
         RET
 editorStatusLnText:     DB 'Ln',0
 editorStatusColText:    DB 'Col',0
@@ -469,9 +526,17 @@ editorStatusNumBytes:   DB 5
 editorStatusTabBytes:   DB 2
 editorStatusLat:        DB 'LAT',0
 editorStatusRus:        DB 'RUS',0
-editorStatusColPos:     DB 16
-editorStatusTabPos:     DB 34
-editorStatusModePos:    DB 47
+editorStatusWrapText:   DB 'WRAP',0
+editorStatusNoWrap:     DB '    ',0
+;                          Col TAB Wrap Mode KOI Lang
+editorStatusLayout4:    DB  16, 33,  49,  62, 76,  93
+editorStatusLayout6:    DB  12, 24,  35,  44, 53,  61
+editorStatusLayout8:    DB  10, 20,  27,  31, 37,  45
+editorStatusColPos:     DB  12
+editorStatusTabPos:     DB  24
+editorStatusWrapPos:    DB  35
+editorStatusModePos:    DB  44
+editorStatusEncodingPos: DB 53
 editorStatusLangPos:    DB 61
 editorLastLine:         DW 0FFFFh
 editorLastCol:          DW 0FFFFh
@@ -479,6 +544,7 @@ editorLastColHi:        DB 255
 editorLastMode:         DB 2
 editorLastTab:          DB 255
 editorLastLanguage:     DB 255
+editorLastWrap:         DB 255
 
 ; The public input hook updates RUS/LAT even when the modifier itself does
 ; not return from getch. It lives only during the main editor key wait.
@@ -486,7 +552,7 @@ editorPreviousHook: DW 0
 editorGetch:
         CALL editorUpdateToolbarKeys
         LD HL,editorKeyboardIdle
-        CALL bios_setInputHook
+        CALL editSetInputHook
         LD (editorPreviousHook),HL
         ; Use the document caret only for this wait. Modal fields and the
         ; calling shell keep the original BIOS cursor configuration.
@@ -503,14 +569,14 @@ editorGetch:
 editorSetCaret:
         LD (bios_upper.cursorCfg),A
 editorWaitKey:
-        CALL bios_getch
+        CALL mon2_getchOld
         PUSH AF
         POP HL
         EX (SP),HL
         LD A,H
         LD (bios_upper.cursorCfg),A
         LD HL,(editorPreviousHook)
-        CALL bios_setInputHook
+        CALL editSetInputHook
         POP AF
         RET
 editorKeyboardIdle:
@@ -518,18 +584,18 @@ editorKeyboardIdle:
         PUSH BC
         PUSH DE
         PUSH HL
-        LD HL,(bios_vars.cursorY)
+        LD HL,(mon2_vars.cursorY)
         PUSH HL
-        LD HL,(bios_vars.inverse)
+        LD HL,(mon2_vars.inverse)
         PUSH HL
         CALL editorUpdateToolbarKeys
         LD A,(hexActive)
         OR A
         CALL Z,editorStatusLanguage
         POP HL
-        LD (bios_vars.inverse),HL
+        LD (mon2_vars.inverse),HL
         POP HL
-        LD (bios_vars.cursorY),HL
+        LD (mon2_vars.cursorY),HL
         COLOR COLOR_TEXT
         POP HL
         POP DE
@@ -556,6 +622,9 @@ editorColumnsLoop:
 
 ; В документе хранится столбец, в BIOS передаётся только экранная координата.
 editorPositionCursor:
+        LD A,(editorWrap)
+        OR A
+        RET NZ
         CALL editorClampToText
         CALL editorMeasureCursor
         LD B,A
@@ -574,7 +643,7 @@ editorPositionCursor:
         CALL compareHLDE
         JP C,editorWindowLeft
 editorWindowDistance:
-        CALL bios_sub_hl_de
+        CALL nativeMath.sub_hl_de
         LD A,B
         SBC A,C
         OR A
@@ -593,7 +662,7 @@ editorWindowRight:
         DEC A
         LD E,A
         LD D,0
-        CALL bios_sub_hl_de
+        CALL nativeMath.sub_hl_de
         LD A,(v_visualColumnHi)
         SBC A,0
         LD B,A
@@ -619,7 +688,7 @@ editorWindowChanged:
         EX DE,HL
         POP HL
         LD (v_leftColumn),HL
-        CALL bios_sub_hl_de
+        CALL nativeMath.sub_hl_de
         LD A,B
         SBC A,C
         OR A
@@ -658,7 +727,7 @@ editorCursorMultiply:
         ADD A,B
         JP editorCursorMultiply
 editorCursorReady:
-        LD (bios_vars.cursorY+1),A
+        LD (mon2_vars.cursorY+1),A
         RET
 
 ; HL = new left column - old left column. Large jumps render the full page.
@@ -740,16 +809,16 @@ editorShiftGapReady:
         LD A,8
         LD (editorSliceWidth),A
         LD A,EDITOR_FIRST_Y
-        LD (bios_vars.cursorY),A
+        LD (mon2_vars.cursorY),A
         LD HL,(v_topLine)
         LD B,EDITOR_ROWS
 editorShiftDraw:
         CALL drawTextSlice
         OR A
         JP Z,restoreCursor
-        LD A,(bios_vars.cursorY)
+        LD A,(mon2_vars.cursorY)
         ADD A,10
-        LD (bios_vars.cursorY),A
+        LD (mon2_vars.cursorY),A
         DEC B
         JP NZ,editorShiftDraw
         JP restoreCursor
@@ -893,7 +962,7 @@ clearTextViewport:
         RET
 enableInverse:  PUSH  HL            ; [5]
         LD    HL,0FFFFH   ; 65535
-setVideoInverse: LD    (bios_vars.inverse),HL
+setVideoInverse: LD    (mon2_vars.inverse),HL
         POP   HL
         RET
 disableInverse:  PUSH  HL            ; [6]

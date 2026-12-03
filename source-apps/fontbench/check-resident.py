@@ -1,10 +1,10 @@
 """Paired resident/standalone FontBen matrix, real local PIT in visible Emu80.
-Install with FONT via NC, then execute the existing 18-stage caller grid.
+Install with FONT via NC, then execute the caller grid with Far1024.
 Never patch the native BIOS case. Standalone hooks belong to FontBen itself.
 """
 from pathlib import Path
 import runpy,re,time,json,hashlib,sys,os
-R=Path(__file__).resolve().parents[2];O=R/os.environ.get('FONTBEN_REPORT_DIR','docs/bench/resident-vs-standalone');O.mkdir(parents=True,exist_ok=True)
+R=Path(__file__).resolve().parents[2];O=R/os.environ.get('FONTBEN_REPORT_DIR','docs/bench/resident-far1024');O.mkdir(parents=True,exist_ok=True)
 sy=lambda p:{k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9a-fA-F]+)',p.read_text(),re.M)}
 s=sy(R/'bin/FONTCOM.sym');n=sy(R/'bin/NC.sym');f=sy(R/'bin/FONT.sym');t=sy(R/'bin/banked/TRANSPORT.sym')
 h=runpy.run_path(str(R/'scripts/emu80/benchmark-disks.py'));h['Matrix'].__init__.__globals__.update(OUT=O,RUNTIME=R/'.local/font-import-runtime')
@@ -71,28 +71,28 @@ try:
   predata=m.read(prebase,lower) if lower else b''
   if lower:assert predata==(R/('bin/fonts/'+tag+'.pre')).read_bytes(),(tag,'generated planes')
   if engine=='WIN8':font=(R/'source/monitor_win/originals/monitor_win.rom').read_bytes()[0x1800:0x2000]
-  elif width==8:font=(R/'assets/system-rom/fonts/8x8/Win8.pf').read_bytes()
+  elif width==8:font=(R/'assets/system-rom/fonts/8x8-KOI8.pf').read_bytes()
   elif width==4:
-   font=(R/'assets/system-rom/fonts/4x8/Cpm4.pf').read_bytes()
+   font=(R/'assets/system-rom/fonts/4x8-KOI8.pf').read_bytes()
   elif tag in ('Compact','SharedCompact'):
    src=(R/'bin/fonts/compact-font.bin').read_bytes();lookup=(R/'bin/fonts/compact-map.bin').read_bytes();font=bytes(src[lookup[c]*8+y] for c in range(256) for y in range(8))
-  else:font=bytes(b&63 for b in (R/'assets/system-rom/fonts/6x8/KOI8.pf').read_bytes())
+  else:font=bytes(b&63 for b in (R/'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes())
   command('H:/Bench/FontBen/FontBen.com -E '+engine+' -P '+pre+' -Q'+(' -I' if inverse else ''),s['gridMeasured'])
   if lower:assert m.read(prebase,lower)==predata,(tag,'corpus preparation damaged resident table')
   corpus=m.read(s['gridText'],s['GRID_TEXT_BYTES']);refs=[oracle(corpus,font,width,r) for r in (False,True)]
   (folder/'corpus.bin').write_bytes(corpus);results=[]
-  for stage in range(18):
+  for stage in range(s['GRID_FULL_STAGES']):
    kind=m.read(s['gridKind'],1)[0];route=m.read(s['gridRoute'],1)[0]
    expect,cursor=refs[kind in (1,3,4)];actual=m.read(0x9000,12288)
    diffs=[i for i in range(12288) if i%256<240 and actual[i]!=expect[i]]
    assert not diffs,(tag,stage,kind,route,'pixels',diffs[:12])
-   assert m.read(s['bios_vars.cursorY'],2)==cursor,(tag,stage,'cursor')
+   assert m.read(s['mon2_vars.cursorY'],2)==cursor,(tag,stage,'cursor')
    ticks=int.from_bytes(m.read(s['v_elapsed'],4),'little');assert 0<ticks<65536,(tag,stage,ticks)
    results.append(dict(kind=kind,route=route,ticks=ticks,ms=round(ticks*.128,3)))
    (folder/'results.json').write_text(json.dumps(dict(module=module,engine=engine,results=results),indent=2))
    print(tag,stage+1,kind,route,results[-1]['ms'],flush=True)
    if stage==0:m.screenshot(folder/'first.png')
-   if stage<17:resume(s['gridMeasured'])
+   if stage+1<s['GRID_FULL_STAGES']:resume(s['gridMeasured'])
   resume(s['gridAdvanceEngine'])
   assert m.read(0xc800,0xf6)==baseline,(tag,'ABI restoration')
   if lower:assert m.read(prebase,lower)==predata,(tag,'resident table damaged')

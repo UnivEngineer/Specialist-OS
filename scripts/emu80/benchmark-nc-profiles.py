@@ -12,6 +12,21 @@ def symbols(name):
 def graphics_name():
  # Historical snapshots contain the earlier separate NC graphics DLL.
  return 'UI_GFX' if (SNAP/'bin/UI_GFX.sym').is_file() else 'NC_GFX'
+
+def graphics_symbols(read_dos, kernel, handle):
+ gfx=symbols(graphics_name())
+ if 'IMAGE_RELOC_KIND' not in gfx:return gfx
+ stride=kernel['MODULE_RECORD_SIZE']
+ records=read_dos(kernel['MODULE_TABLE'],kernel['MODULE_MAX']*stride)
+ for i in range(0,len(records),stride):
+  if records[i:i+2]==W(handle) and records[i+3]==0:
+   base=int.from_bytes(records[i+10:i+12],'little')
+   # Доступны символы кода и данных DLL, внешние ABI и поля структур остаются абсолютными.
+   for key in gfx:
+    if key.startswith(('ng','ui','fl')) or key=='entry':
+     gfx[key]+=base
+   return gfx
+ raise ValueError(f'Нет загруженного UI_GFX handle={handle:04X}')
 def standard_names():
  return b'NC_MN   COM' in (SNAP/'A.bin').read_bytes()
 class Campaign:
@@ -114,7 +129,8 @@ class Campaign:
   try:
    stamps=[self.wait(self.b['loc_C311'],0)['cpu_ticks']]
    stamps.append(self.wait(self.n['ncBankGetch'],self.page)['cpu_ticks'])
-   gfx=symbols(graphics_name())
+   handle=int.from_bytes(self.read(self.page,self.n['ncGfxHandle'],2),'little')
+   gfx=graphics_symbols(lambda a,n:self.read(1,a,n),self.k,handle)
    stamps.append(self.wait(gfx['ngBatch'],0)['cpu_ticks'])
    stamps.append(self.wait(gfx['ngSaveCursor'],0)['cpu_ticks'])
    stamps.append(self.wait(self.b['getch2'],0)['cpu_ticks'])
@@ -175,21 +191,26 @@ class Campaign:
    assert state['registers']['de']['dec']==128,state
    rows['list_ticks'].append(ticks)
   # Nonblocking raw key scans, without a pressed key; no cursor/repeat delay.
-  scanner=self.n['ncBankKeyScan'] if self.page else self.n['bios_keyScan']
+  scanner=self.n['ncBankKeyScan'] if self.page else self.n['ncKeyScan']
   code=b'\x06\x64\xc5\xcd'+W(scanner)+b'\xc1\x05\xc2'+W(origin+2)
   rows['scan100_ticks']=[timed(code)[0] for _ in range(3)]
   # Prototype only: same BIOS scan source and key table in local EXEC RAM.
   # No banked application or public ABI is patched by this comparison.
   local=origin+0xc00
   table=self.read(0,self.b['v_keybTbl'],96)
-  asm=f'''    INCLUDE "{(ROOT/'source/include/mxos.inc').as_posix()}"
+  asm=f'''    INCLUDE "{(ROOT/'sdk/asm/mxos.inc').as_posix()}"
+    INCLUDE "{(ROOT/'sdk/asm/hardware/spec_mx.inc').as_posix()}"
     ORG {local}
     jp keyScan2
-setKeybMode82:
+ioKeyMode82:
     ld a,082h
     ld (IO_KEYB_MODE),a
     ret
+    INCLUDE "{(ROOT/'source/io/key-scan.inc').as_posix()}"
     INCLUDE "{(ROOT/'source/bios/keyScan.inc').as_posix()}"
+keyColumn: DW 0
+keyRow: DB 0
+    ALIGN 256
 v_keybTbl:
     DB {','.join(str(v) for v in table)}
     END
@@ -227,13 +248,15 @@ def verify_snapshot():
  executables=[('NC_MN.COM','NC'),('NC.COM','NC_DOS')] if standard_names() else [('NC.COM','NC'),('NC_BANK.COM','NC_BANK')]
  executables += [('NC_CORE.DLL','NC_CORE'),(graphics_name()+'.DLL',graphics_name()),('CLI.COM','CLI')]
  for name,stem in executables:
-  assert payload(name)[symbols('NC')['IMAGE_HEADER_SIZE']:]==(SNAP/'bin'/(stem+'.i80')).read_bytes(),('stale application',name)
+  data=payload(name)
+  header_bytes=data[symbols('NC')['IMAGE_HEADER_BYTES']] if data[4] in (2,3) else 16
+  assert data[header_bytes:]==(SNAP/'bin'/(stem+'.i80')).read_bytes(),('stale application',name)
 
 def main():
  global RUNTIME,PORT
  parser=argparse.ArgumentParser(description=__doc__)
  parser.add_argument('--runtime',type=Path,default=RUNTIME)
- parser.add_argument('--port',type=int,choices=range(19781,19785),default=PORT)
+ parser.add_argument('--port',type=int,choices=range(19781,19797),default=PORT)
  parser.add_argument('--resume',action='store_true',help='Continue incomplete rows from this frozen build')
  parser.add_argument('--refresh',action='store_true',help='Build OS/image and freeze current outputs before measuring')
  parser.add_argument('--verify-only',action='store_true',help='Check frozen image against binaries; no emulator')

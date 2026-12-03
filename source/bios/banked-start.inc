@@ -1,17 +1,7 @@
 ; Bootstrap уже установил транспорт и образ DOS; повторного чтения DOS нет.
-biosBankCold:
-    ld a,(biosBootPages)
-    ld (bios_upper.ramPageCount),a
-    call biosPrintPhysicalRam
-    call biosInstallBootDrive
-    ld hl,08BFFh
-    call setMemTop
-    ld a,1
-    ld hl,BANK_DOS_GATE+6
-    call bankCall
-    jp c,biosLoadHalt
-    ld hl,biosAutoexecPath
+biosBootFinish:
     call biosBootExec
+biosBootShellReady:
     ld c,0
     ld a,1
     ld hl,BANK_DOS_GATE+9
@@ -20,155 +10,100 @@ biosBankCold:
 ; Имя загрузочного сценария выводится до запуска. Ошибка не скрывается,
 ; но не мешает входу в оболочку (B: может отсутствовать).
 biosBootExec:
-    push hl
-    call bios_printString
-    ld c,0Ah
-    call bios_printChar
-    pop hl
-    MXOS_CALL MXOS_DOS_FILE_EXEC
+    call biosPrintBootCommand
+    MXOS_CALL_REGS MXOS_DOS_FILE_EXEC
     ret nc
 biosBootCommandFailed:
-    MXOS_CALL MXOS_DOS_GET_ERROR
-    ld hl,biosBootError
-    jp biosReportBootError
-biosNcResumeFailed:
-    ld hl,biosNcResumeError
-; A=error, HL=prefix. Return CF set so the caller can enter recovery.
+    MXOS_CALL_REGS MXOS_DOS_GET_ERROR
 biosReportBootError:
+    ld hl,biosBootError
+    ; A — код ошибки. CF=1 возвращает управление в ветку восстановления.
     push af
-    call bios_printString
+    call printStringZ
     pop af
-    call bios_printHexByte
+    call printHexByte
     ld c,0Ah
-    call bios_printChar
+    call printChar
     ld hl,biosBootWaitText
-    call bios_printString
+    call printStringZ
 biosBootWaitEnter:
-    call bios_getch
+    call getch
     cp 0Dh
     jp nz,biosBootWaitEnter
     ld c,0Ah
-    call bios_printChar
+    call printChar
     scf
     ret
 biosBootError:      DB 'BOOT ERROR ',0
-biosNcResumeError:  DB 'NC BANK ERROR ',0
 biosBootWaitText:   DB 'Press Enter',0
 
- ; Только холодный старт: физический объём, включая зарезервированный банк DOS.
-; Геометрия и свободный объём B: определяются отдельно драйвером и MEM.
-biosPrintPhysicalRam:
-    ld hl,biosRamText
-    call printString
-    ld a,(biosBootPages)
-    ld l,a
-    ld h,0
-    DUP 6
-        add hl,hl
-    EDUP
-    ex de,hl
-    ld b,0
-    call printDecWord
-    ld hl,biosRamBanksText
-    call printString
-    ld a,(biosBootPages)
-    ld e,a
-    ld d,0
-    ld b,0
-    call printDecWord
-    ld hl,biosRamEndText
-    jp printString
-biosRamText:        DB 'RAM: ',0
-biosRamBanksText:   DB ' KiB, ',0
-biosRamEndText:     DB ' banks',10,0
+;----------------------------------------------------------------------------
+; MXOS. Напечатать команду загрузки с фактической буквой загрузочного тома.
+; вход: HL — строка ASCIIZ в MAIN, доступен DOS.
+; выход: строка и перевод строки на экране. HL и строка сохранены.
+; AF, BC и DE рабочие.
+;----------------------------------------------------------------------------
+biosPrintBootCommand:
+    push hl
+    ld e,DRIVE_GET_BOOT
+    MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
+    add a,'A'
+    ld b,a
+.next:
+    ld a,(hl)
+    or a
+    jp z,.done
+    ld c,a
+    inc hl
+    cp BOOT_VOLUME_LETTER
+    jp nz,.print
+    ld a,(hl)
+    cp ':'
+    jp nz,.print
+    ld c,b
+.print:
+    call printChar
+    jp .next
+.done:
+    pop hl
+    ld c,0Ah
+    jp printChar
 
-biosInstallBootDrive:
-    ld hl,(biosBootRomBlocks)
-    ld (v_diskInfo.totalSectors),hl
-    ld a,SYSTEM_DRIVE
-    ld (v_drive),a
-    jp sysInstall
-
-biosBankWarm:
-    ; Bootstrap уже восстановил транспорт и стеки. До AUTOEXEC доступен
-    ; встроенный ROM-драйвер A:, без знания файлов внешних драйверов.
-    ld a,(biosBootPages)
-    ld (bios_upper.ramPageCount),a
-    call biosInstallBootDrive
-    ld c,1
-    ld a,1
-    ld hl,BANK_DOS_GATE+9
-    call bankCall
-    ; Reset preserves DOS, so kernelCold does not print its version here.
-    ; Report the resident DOS once per bootstrap start, before AUTOEXEC.
-    ld hl,biosDosVersion
-    call printString
-    ld hl,08BFFh
-    call setMemTop
-    ; Согласовать реестр DOS со встроенным ROM после восстановления BIOS.
-    ; Драйверы повторно устанавливает только явный сценарий пользователя.
-    ld hl,0                     ; ROM512KS: описание по умолчанию из DOS
-    ld a,SYSTEM_DRIVE
-    MXOS_CALL MXOS_DOS_DRIVER_REFRESH
-    ld hl,biosAutoexecPath
-    call biosBootExec
-    ld c,0
-    ld a,1
-    ld hl,BANK_DOS_GATE+9
-    call bankCall
 biosBankShell:
     call biosRestoreFont
     call biosRunShell
     jp nc,biosBankShell
     ; A failed preferred shell must never be retried without a prompt.
     ld a,3
-    MXOS_CALL MXOS_DOS_SET_SHELL
+    MXOS_CALL_REGS MXOS_DOS_SET_SHELL
     xor 1
-    MXOS_CALL MXOS_DOS_SET_SHELL
+    MXOS_CALL_REGS MXOS_DOS_SET_SHELL
     call biosRunShell
     jp nc,biosBankShell
     jp biosRecoveryStart
 biosRunShell:
     ld a,3
-    MXOS_CALL MXOS_DOS_SET_SHELL
+    MXOS_CALL_REGS MXOS_DOS_SET_SHELL
     or a
     ld hl,biosCliPath
     jp nz,biosTryShell
     ld a,RESIDENT_SHELL_RESUME
-    MXOS_CALL MXOS_DOS_RESIDENT
+    MXOS_CALL_REGS MXOS_DOS_RESIDENT
     ret nc
     or a
-    scf
-    jp nz,biosNcResumeFailed
+    jp nz,biosReportBootError
     ld a,h
     or l
     ld hl,biosNcPath
     jp nz,biosTryShell
     ld hl,biosNcMainPath
     jp biosTryShell
-biosAutoexecPath:   DB "C:",05Ch,"AUTOEXEC.BAT",0
-biosNcPath:         DB "C:",05Ch,"DOS",05Ch,"NC.COM",0
-biosNcMainPath:     DB "C:",05Ch,"DOS",05Ch,"NC_MN.COM",0
-biosCliPath:        DB "C:",05Ch,"DOS",05Ch,"CLI.COM",0
+biosNcPath:         DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"NC.COM",0
+biosNcMainPath:     DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"NC_MN.COM",0
+biosCliPath:        DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"CLI.COM",0
 biosBootRomBlocks:   DW 2048
 biosBootPages:      DB 16
 biosBootWarm:       DB 0
-biosBootEntered:    DB 0
-
-; Повторный C000h возвращается в DOS, как C800h; bootstrap нужен для Reset.
-; Свежая копия BIOS имеет нулевой флаг; native-вариант сохраняет старый вход.
-; Вход: нет. Выход: AF разрушены, BC/DE/HL сохранены.
-biosCheckReentry:
-    ld a,(v_dosBanked)
-    or a
-    ret z
-    ld a,(biosBootEntered)
-    or a
-    jp nz,biosBankReturn
-    inc a
-    ld (biosBootEntered),a
-    ret
-
 ; Секторный ABI основной памяти обслуживает драйвер выбранного тома DOS.
 sysDiskDriver:
     push af
@@ -187,12 +122,21 @@ sysDiskDriver:
     pop af
     jp sysRawBlock
 sysDiskRequest:
+    ld a,b
+    cp 3
+    jp z,sysDiskMetadata
+    inc a
+    jp nz,sysDiskDispatch
+sysDiskMetadata:
+    ld hl,MAIN_RAW_INFO
+sysDiskDispatch:
     pop af
-    MXOS_CALL MXOS_DOS_RAW_IO
+    MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret
 sysDiskNative:
     pop af
-    jp diskDriver
+j_diskDriver:
+    jp systemDriverBase
 
 ; Программный возврат без перезагрузки BIOS/DOS и переустановки драйверов.
 ; Старые кадры вызовов main -> DOS -> приложение больше не будут возвращены.
@@ -200,65 +144,30 @@ sysDiskNative:
 ; не затрагивая её код, кэш, драйверы и выбранную оболочку.
 ; Вход/выход: нет возврата. Все регистры и прежние стеки уничтожаются.
 biosBankReturn:
-    di
-    ; В STD селектор находится по F7FCh, а FFFCh относится к клавиатуре.
-    ; В MX это RAM: запись прочитанного байта сохраняет резидентный хвост.
-    ld a,(IO_PAGE_RAM-0800h)
-    ld (IO_PAGE_RAM-0800h),a
-    ld (IO_PAGE_RAM),a
-    ld sp,STACK_ADDR
     ; The installed renderer and system-owned font resources survive app exit.
-    call biosRecoverCopyTail
-    push af
-    call sysInstall
-    ld a,2
-    call glyphCacheService
-    xor a
-    ld (bankDepth),a
-    ld (bankPage),a
-    ld hl,BIOS_BANK_STACK_BOTTOM+64
-    ld (bankStackFloor),hl
+    jp biosRecoverCopyTail
+
+;----------------------------------------------------------------------------
+; MXOS. Очистить экран перед восстановлением шрифта и входом в оболочку.
+; вход: MAIN, аппаратура MX, установлен профиль BIOS по умолчанию.
+; выход: очищен экран, курсоры MXOS и RAMFOS в начале. AF/HL рабочие.
+;----------------------------------------------------------------------------
+biosClearReturnScreen:
+    ld a,COLOR_BIOS
+    ld (IO_COLOR),a
     ld hl,0
-    ld (bankOwner),hl
-    ld hl,BIOS_BANK_STACK_TOP
-    ld (bankServiceSP),hl
-    pop af
-    or a
-    call nz,biosMemWarning
-    ld hl,biosResetDosContext
-    call bankCopyFar
-    jp c,biosLoadHalt
-    call bios_reset_sound
-    ld c,0
-    ld a,1
-    ld hl,BANK_DOS_GATE+9
-    call bankCall
-    jp biosBankShell
-biosResetDosContext:
-    DB 0
-    DW biosEmptyDosContext
-    DB 1
-    DW bankOwner
-    DW 5
-biosEmptyDosContext:
-    DB 0,0,0
-    DW DOS_BANK_STACK_TOP
-    ASSERT bankHome == bankOwner+1
-    ASSERT bankDepth == bankOwner+2
-    ASSERT bankServiceSP == bankOwner+3
+    ld (mon2_vars.inverse),hl
+    ld l,8                     ; Базовая линия первой строки, как у кода 0Ch.
+    ld (mon2_vars.cursorY),hl
+    ld (ramfos_cursorPos),hl
+    jp clearScreen
 
 bios_reset_sound:
-    ld a,0B6h
-    ld (IO_TIMER_MODE),a
-    ld a,076h
-    ld (IO_TIMER_MODE),a
-    ld a,036h
-    ld (IO_TIMER_MODE),a
-    ld a,00Ah
-    ld (IO_KEYB_MODE),a
-    ld hl,(initVars.beepFreq)
-    ld (bios_vars.beepFreq),hl
+    call ioResetSound
+    ld hl,BIOS_BEEP_DURATION_DEFAULT*256+BIOS_BEEP_FREQ_DEFAULT
+    ld (mon2_vars.beepFreq),hl
     ret
+    ASSERT mon2_vars.beepDuration == mon2_vars.beepFreq+1
 
 ; В банковой системе BIOS обслуживает только физический C:. B:/H:
 ; принадлежат DOS; старый BIOS-драйвер B: иначе затёр бы её страницу.
@@ -279,3 +188,83 @@ biosPhysicalNative:
     cp 8
     ccf
     ret
+
+;----------------------------------------------------------------------------
+; MXOS. Напечатать параметры запуска, пока MAIN доступна в режиме MX.
+; вход: A=0 — шрифт и KOI, A=1 — BIOS, аппаратура и шрифт, A=2 — BIOS и аппаратура.
+; выход: BC/DE/HL сохранены, AF рабочий. Имя FNT в IO занимает ровно 8 байт.
+;----------------------------------------------------------------------------
+biosPrintLaunchFont:
+    push hl
+    push bc
+    or a
+    jp z,.font
+    push af
+    ld a,(biosProfile)
+    cp BIOS_PROFILE_MON2
+    ld hl,.ramfos
+    jp nz,.core
+    ld hl,.mon2
+.core:
+    call .text
+    ld hl,.hardware
+    call .text
+    pop af
+    dec a
+    jp nz,.done
+.font:
+    ld hl,.label
+    call printStringZ
+    ld hl,io_vars.fontName
+    ld b,8
+    ld a,(hl)
+    cp ' '+1
+    jp nc,.name
+    ld c,'?'
+    call printChar
+    jp .encoding
+.name:
+    call .ascii
+    inc hl
+    dec b
+    jp z,.encoding
+    ld a,(hl)
+    cp ' '+1
+    jp nc,.name
+.encoding:
+    ld hl,.koi
+    call printStringZ
+    ld a,(bios_upper.koi7)
+    or a
+    ld c,'8'
+    jp z,.digit
+    dec c
+.digit:
+    call printChar
+    ld c,10
+    call printChar
+.done:
+    pop bc
+    pop hl
+    ret
+.text:
+    ld a,(hl)
+    or a
+    ret z
+    call .ascii
+    inc hl
+    jp .text
+.ascii:
+    ld c,a
+    ld a,(bios_upper.koi7)
+    or a
+    jp z,printChar
+    ld a,c
+    call upperCase
+    ld c,a
+    jp printChar
+.ramfos:   DB "BIOS: RAMFOS core",10,0
+.mon2:     DB "BIOS: Monitor-2 core",10,0
+.hardware: DB "Hardware: MX",10,0
+.label:    DB "FONT: ",0
+.koi:      DB "  KOI-",0

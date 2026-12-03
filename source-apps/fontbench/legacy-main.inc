@@ -1,5 +1,5 @@
-    INCLUDE "../../source/include/mxos.inc"
-    INCLUDE "../../bin/FONTBEN.bios.entries.inc"
+    INCLUDE "../../source/common/system.inc"
+    INCLUDE "FONTBEN.bios.entries.inc"
     DEFINE FONT_CORPUS_TEST
 FONT_COLUMNS     = 48
 FONT_ROWS        = 24
@@ -20,10 +20,10 @@ bankImage:
     INCLUDE "options-runtime.inc"
     ALIGN 8,0
 font4Source:
-    INCBIN "../../bin/FONTBEN.font4.bin"
+    INCBIN "FONTBEN.font4.bin"
     ASSERT $ <= 02000h
     DS      02000h-$,0
-    INCBIN  "../../bin/FONTBEN.renderer.bin"
+    INCBIN  "FONTBEN.renderer.bin"
     INCLUDE "engines/aligned8.inc"
     ASSERT $ <= 02200h
     DS 02200h-$,0
@@ -31,9 +31,9 @@ font4Source:
 matrixPageText: DB 'Press Enter for next page',13,10,0
     ASSERT $ <= 02800h
     DS      02800h-$,0
-    INCBIN  "../../assets/system-rom/fonts/6x8/KOI8.pf"
+    INCBIN  "../../assets/system-rom/fonts/6x8-KOI8.pf"
     ASSERT $ == 03000h
-    INCBIN "../../bin/FONTBEN.shifts.bin",0,00800h
+    INCBIN "FONTBEN.shifts.bin",0,00800h
     INCLUDE "engines/legacy.inc"
     ASSERT $ <= 04000h
     DS 04000h-$,0
@@ -41,7 +41,7 @@ matrixPageText: DB 'Press Enter for next page',13,10,0
     INCLUDE "corpus.inc"
     ASSERT $ <= 05000h
     DS      05000h-$,0
-    INCBIN  "../../bin/FONTBEN.shifts.bin",02000h,01000h
+    INCBIN  "FONTBEN.shifts.bin",02000h,01000h
     ASSERT $ == 06000h
     INCLUDE "engines/monitor.inc"
     INCLUDE "engines/kernel-api.inc"

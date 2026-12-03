@@ -6,6 +6,21 @@
 ; 2013-11-01 Дизассемблировано и доработано vinxru
 ;----------------------------------------------------------------------------
 
+    MACRO INIT_TIMER
+        ld hl, IO_TIMER+3
+        ld (hl), 36h
+        ld (hl), 76h
+        ld (hl), 90h
+        dec hl
+        ld (hl), 10h
+        dec hl
+        ld (hl), 20h
+        ld (hl), 4Eh
+        dec hl
+        ld (hl), 10h
+        ld (hl), 15h
+    ENDM
+
 biosInit:	 ; Очистка переменных начиная с v_dblClear
 		ld hl, v_dblClear
 		ld b, 47
@@ -34,21 +49,7 @@ loc_C8EA:	ld (hl), a
 		call	clearScreen
 		
 		; Настройка таймера
-		ld hl, IO_TIMER+3
-
-;----------------------------------------------------------------------------
-
-		ld (hl), 36h
-		ld (hl), 76h
-		ld (hl), 90h
-		dec hl
-		ld (hl), 10h
-		dec hl
-		ld (hl), 20h
-		ld (hl), 4Eh
-		dec hl
-		ld (hl), 10h
-		ld (hl), 15h
+        INIT_TIMER
 		
     IF MXOS_KERNEL == 0
 		; *** Определение размера ДОЗУ ***

@@ -2,6 +2,7 @@
 ; MXOS
 ;
 ; Показать имя и размер выбранного файла либо действие для каталога.
+; Размер занимает до пяти знаков, включая суффикс единицы.
 ;
 ; вход:
 ;   Активная панель, её каталог и геометрия NC готовы. Регистровых параметров нет.
@@ -62,12 +63,7 @@ ncStatusFile:
         call ncStatusPad
         pop hl
         push de
-        ld de,FILE_INFO.size
-        add hl,de
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        call ncFormatDecimal
+        call ncFormatFileSize
         ld a,(ncDecimalCount)
         ld c,a
         pop de
@@ -127,7 +123,7 @@ ncStatusDraw:
         ld c,a
         ld b,0
         ld hl,ncTextBuffer
-        jp bios_printStringRawLim
+        jp FONT_ENGINE_LIM
 
 infoDirectoryText:  DB '<DIR>'
 infoRootText:       DB 'Go to drive root'
@@ -193,7 +189,7 @@ ncStatusReadPlatform:
         ; OPEN_AT принимает диск и кластер каталога активной панели.
         ; Возврат к прежнему диску восстанавливает его сохранённый каталог.
         ld de,0
-        MXOS_CALL MXOS_DOS_FILE_GET_SET_DRIVE
+        MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
         push af
         ld hl,state.panelA_drive
         call readBytePanel
@@ -220,7 +216,7 @@ ncStatusRestoreDrive:
         pop bc
         push af
         ld a,b
-        MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+        MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
         pop bc
         jp c,ncStatusNoPlatform
         ld a,c
@@ -228,7 +224,7 @@ ncStatusRestoreDrive:
         jp c,ncStatusNoPlatform
         ld hl,(flHandle+FH_COUNT)
         ld de,IMAGE_HEADER_SIZE
-        call bios_cmp_hl_de
+        call mon2_cmp_hl_de
         jp nz,ncStatusNoPlatform
 
         ld hl,ncStatusHeader
@@ -258,7 +254,7 @@ ncStatusHeaderMagic:
         jp c,ncStatusNoPlatform
         ex de,hl
         ld hl,(flHandle+FILE_DESCRIPTOR.size)
-        call bios_cmp_hl_de
+        call mon2_cmp_hl_de
         jp nz,ncStatusNoPlatform
         ld hl,ncStatusHeader
         ld de,ncStatusHeader+IMAGE_HEADER_CHECKSUM-1
@@ -270,10 +266,10 @@ ncStatusHeaderMagic:
         ld hl,(ncStatusHeader+IMAGE_HEADER_CHECKSUM)
         ld d,b
         ld e,c
-        call bios_cmp_hl_de
+        call mon2_cmp_hl_de
         jp nz,ncStatusNoPlatform
         ld a,(ncStatusHeader+IMAGE_MODE)
-        cp IMAGE_MODE_RF+1
+        cp IMAGE_MODE_MXRF+1
         jp nc,ncStatusNoPlatform
         ld b,a
         ld a,(ncStatusHeader+5)
@@ -284,7 +280,7 @@ ncStatusHeaderMagic:
         cp IMAGE_FLAG_BANK+1
         jp nc,ncStatusNoPlatform
 ncStatusNative:
-        ld a,IMAGE_MODE_MX
+        ld a,IMAGE_MODE_MXOS
         ret
 ncStatusCompatibility:
         ld a,b
@@ -299,7 +295,7 @@ ncStatusNoPlatform:
 ; Нарисовать только метку платформы в её колонке.
 ;
 ; вход:
-;   A = IMAGE_MODE_MX..IMAGE_MODE_RF. Статус активной панели уже выведен,
+;   A = IMAGE_MODE_MXOS..IMAGE_MODE_MXRF. Статус активной панели уже выведен,
 ;   цвет рамки установлен, инверсия выключена.
 ;
 ; выход:
@@ -333,12 +329,13 @@ ncStatusPlacePlatform:
         ld l,P_FILE_NAME_Y
         call setCursorPosPanel
         pop hl
-        jp bios_printStringRawLim
+        jp FONT_ENGINE_LIM
 ncStatusPlatforms:
         DB 'MXOS  ','MX'
         DB 'STD   ','ST'
         DB 'MON2  ','M2'
         DB 'RAMFOS','RF'
+        DB 'MXRF  ','MR'
 ncStatusImageMagic:
         MXOS_IMAGE_SIGNATURE
 ncStatusHeader: DS IMAGE_HEADER_SIZE,0
@@ -414,12 +411,12 @@ ncStatusIdle:
         or a
         jp z,ncStatusIdleDone
         ld c,a
-        ld hl,(bios_vars.cursorY)
+        ld hl,(mon2_vars.cursorY)
         push hl
-        ld hl,(bios_vars.inverse)
+        ld hl,(mon2_vars.inverse)
         push hl
         ld hl,0
-        ld (bios_vars.inverse),hl
+        ld (mon2_vars.inverse),hl
         ld a,(ncCurrentColor)
         push af
         call ncSetPanelBorder
@@ -430,9 +427,9 @@ ncStatusIdle:
         call ncSetColor
     ENDIF
         pop hl
-        ld (bios_vars.inverse),hl
+        ld (mon2_vars.inverse),hl
         pop hl
-        ld (bios_vars.cursorY),hl
+        ld (mon2_vars.cursorY),hl
     IF NC_BANKED
         call ncBankFlush
     ENDIF

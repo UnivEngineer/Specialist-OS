@@ -1,5 +1,5 @@
 ; Автономный тест полного текстового пути BIOS с прокруткой, Intel 8080.
-    INCLUDE "../../source/include/mxos.inc"
+    INCLUDE "../../source/common/system.inc"
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
     ORG 0
 
@@ -34,7 +34,7 @@ charLoop:
     or a
     jp z,charEnd
     ld c,a
-    MXOS_CALL MXOS_BIOS_PRINT_CHAR
+    call mx_printChar
     inc hl
     jp charLoop
 charEnd:
@@ -52,7 +52,7 @@ charEnd:
     ld de,32
 stringLine:
     ld hl,text
-    MXOS_CALL MXOS_BIOS_PRINT_STRING
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING
     call timer_sample
     dec de
     ld a,d
@@ -64,8 +64,7 @@ stringLine:
     ld (stringTicks+2),hl
     call bench_clear
     xor a
-    ld (bankTextMode),a
-    call bank_run_native
+    call bank_run
     jp c,moduleFailed
     ld hl,(v_elapsed)
     ld (bankCharTicks),hl
@@ -73,8 +72,7 @@ stringLine:
     ld (bankCharTicks+2),hl
     call bench_clear
     ld a,1
-    ld (bankTextMode),a
-    call bank_run_native
+    call bank_run
     jp c,moduleFailed
     ld hl,summary
     call puts
@@ -111,8 +109,9 @@ charTicks:          DD 0
 stringTicks:        DD 0
 bankCharTicks:      DD 0
     DEFINE APP_COMMAND_ADDR MAIN_COMMAND_ADDR
-    INCLUDE "../../source/include/app-drive.inc"
+    INCLUDE "../../sdk/asm/lib/app-drive.inc"
     INCLUDE "bank-runtime.inc"
+    DEFINE TEXTBEN_BANK_DLL
     INCLUDE "standalone.inc"
 programEnd:
     ASSERT programEnd < 08000h

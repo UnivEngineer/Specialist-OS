@@ -635,6 +635,8 @@ def check_command_input(data, symbols, matrix, pit, calls):
         require(data[entry] == 0xC3 and word(data, entry+1) == entry_target, "Editor entry adapter missing")
         at = symbols[name]
         body = bytes.fromhex("31 ff 7f")
+        if symbols["ALMAZ_MXOS_TIMER"]:
+            body += b"\xcd" + u16("audio_claim_timer") + b"\xda" + u16("app_bios_return")
         if pit:
             body += b"\xcd" + u16("audio_init")
         body += b"\xcd" + u16("input_editor_release") + b"\xcd" + u16("input_initialize") + b"\xc3" + u16(destination)
@@ -735,6 +737,19 @@ def check_audio_exit(data, symbols):
     u16 = lambda name: symbols[name].to_bytes(2, "little")
     at = symbols["audio_game_exit"]
     expected = b"\xcd" + u16("audio_stop")
+    if symbols["ALMAZ_MXOS_TIMER"]:
+        expected += b"\x3e" + bytes([symbols["TIMER_RELEASE"]])
+        expected += b"\xcd" + u16("mx_callRegs") + u16("MXOS_DOS_TIMER")
+        claim = data[symbols["audio_claim_timer"]:symbols["v_audio_claimed"]]
+        require(b"\x3e" + bytes([symbols["TIMER_RAW"]]) + b"\xcd" + u16("mx_callRegs") +
+                u16("MXOS_DOS_TIMER") in claim and b"\xcd" + u16("pitTimerBindWrites") in claim,
+                "MXOS timer lease or register binding is missing")
+        read = b"\xcd" + u16("io_pitRead")
+        require(read in data[symbols["audio_update"]:symbols["audio_next"]],
+                "MXOS effects must use the local IO read")
+        if symbols["app_frame_pacing_enabled"]:
+            require(read in data[symbols["frame_clock_sample"]:symbols["frame_clock_sample_saved"]],
+                    "MXOS frame clock must use the local IO read")
     if symbols["app_optimizations_enabled"] and not symbols["app_monitor_target"]:
         expected += b"\xcd" + u16("color_exit_clear")
     expected += b"\xc3" + u16("app_bios_return")
@@ -747,6 +762,7 @@ def check_audio_exit(data, symbols):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pit-clock-hz", type=int, choices=(2000000, 2500000))
+    parser.add_argument("--published", action="store_true", help="сверить контейнеры с файлами в builds/")
     args = parser.parse_args()
     for stride in range(1, 256, 2):
         require(gcd(stride, 512) == 1 and len({(stride * i) % 512 for i in range(512)}) == 512,
@@ -779,7 +795,12 @@ def main():
                     0x09AA, 0x09B6, 0x09B7}
     for stem in ("Almaz2-8color", "Almaz2-mx", "Almaz2-ramfos"):
         payload, _ = load(stem)
-        allowed = color_hooks | (ramfos_hooks if stem == "Almaz2-ramfos" else set())
+        allowed = color_hooks.copy()
+        if stem in ("Almaz2-mx", "Almaz2-ramfos"):
+            allowed |= ramfos_hooks
+        if stem == "Almaz2-mx":
+            allowed |= {0x0819, 0x081A}  # Ввод редактора через C337h.
+            require(word(payload, 0x0819) == 0xC337, "MX editor input ABI")
         differences = {i for i in range(0x09D4) if payload[i] != reference[i]}
         require(differences <= allowed, f"{stem}: original logic differs at {sorted(differences-allowed)}")
     # Оптимизированные сборки очищают экран перед возвратом в свою оболочку.
@@ -802,6 +823,7 @@ def main():
                         f"{stem}: direct MXOS entry {target}")
         check_diamond_explosion(payload, symbols)
         require(bool(symbols["app_monitor_target"]) == monitor, f"{stem}: monitor target")
+        require(symbols["app_bios_beep"] == (0xC170 if monitor else 0xC851), f"{stem}: BIOS tone entry")
         if monitor and optimized:
             exit_address = symbols["monitor_game_exit"]
             require(payload[0x003D] == 0xCA and word(payload, 0x003E) == exit_address,
@@ -834,6 +856,9 @@ def main():
         require((image.load, image.entry, image.mode, image.flags) == (0, 0, mode, flags),
                 f"{stem}: container addresses or platform differ")
         require(image.data == payload, f"{stem}: container payload differs")
+        if args.published:
+            published = ROOT / "assets/games/families/almaz-2/builds" / f"{stem}.{kind}"
+            require(published.read_bytes() == packed, f"{stem}: published container differs from build")
     report = {"reference_sha256": sha256(data).hexdigest(), "pit_clock_hz": None,
               "variants": [], "runtime_emulation": False}
 
@@ -948,11 +973,12 @@ def main():
         check_command_input(data, symbols, matrix, pit, calls)
         require(len(data) == symbols["game_end"] < 0x7F00, f"{stem}: size/stack overlap")
         require(data[0x0C00:0x3400] == reference[0x0C00:0x3400], f"{stem}: graphics/maps changed")
-        require(word(data, 0x0134) == (0xC64E if ramfos else 0x8FF1), f"{stem}: frequency ABI")
-        require(word(data, 0x0137) == (0xC64F if ramfos else 0x8FF2), f"{stem}: duration ABI")
+        monitor = bool(symbols["app_monitor_target"])
+        require(word(data, 0x0134) == (0x8FF1 if monitor else 0xC64E), f"{stem}: frequency ABI")
+        require(word(data, 0x0137) == (0x8FF2 if monitor else 0xC64F), f"{stem}: duration ABI")
         require(word(data, 0x0140) == (0xC63E if ramfos else 0x8FFC), f"{stem}: cursor ABI")
         require(word(data, 0x0166) == (symbols["input_game_command"] if optimized else
-                                     (0xC81B if ramfos else 0xC812)), f"{stem}: keyboard ABI")
+                                     (0xC812 if monitor else 0xC81B)), f"{stem}: keyboard ABI")
         if optimized:
             require(data[0x013C:0x013F] == bytes.fromhex("21 0b 52"), f"{stem}: TIME baseline")
             require(word(data, 0x019C) == symbols["hud_screen_position"], f"{stem}: SCREEN baseline")
@@ -962,7 +988,7 @@ def main():
                     data[0x019B:0x019E] == reference[0x019B:0x019E] and
                     "hud_clear_panels" not in symbols, f"{stem}: original HUD differs")
         require(word(data, 0x06EA) == (symbols["input_take_direction"] if buffered else
-                                     (0xC81B if ramfos else 0xC812)), f"{stem}: player input hook")
+                                     (0xC812 if monitor else 0xC81B)), f"{stem}: player input hook")
         if buffered:
             address = symbols["input_poll"]
             body = data[address:symbols["input_poll_done"]]
@@ -1132,7 +1158,7 @@ def main():
                 require(data[cursor:cursor + 4] == bytes(4), f"{stem}: {name} termination")
         else:
             require("audio_update" not in symbols, f"{stem}: PIT module was not excluded")
-            require(word(data, 0x09B6) == (0xC851 if ramfos else 0xC170), f"{stem}: software sound ABI")
+            require(word(data, 0x09B6) == (0xC170 if monitor else 0xC851), f"{stem}: software sound ABI")
             for name, address, _ in TABLES:
                 require(symbols[name] == address, f"{stem}: legacy sound table moved")
                 require(events(data, address) == events(reference, address), f"{stem}: legacy sound differs")
@@ -1156,7 +1182,7 @@ def main():
     path = ROOT / ".codex-tmp/almaz2-source-checks.json"
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    print(f"OK: byte-exact recovery, five build modes, ABI, original sequences, PIT conversion; {path}")
+    print(f"OK: byte-exact recovery, {len(containers)} build modes, ABI, original sequences, PIT conversion; {path}")
 
 
 if __name__ == "__main__":

@@ -21,10 +21,13 @@ historicalStringSelect:
     dec a
     jp z,historicalSelected
     ld hl,historicalWindowZ
+    dec a
+    jp z,historicalSelected
+    ld hl,historicalZidaneZ
 historicalSelected:
-    ld (hookTargets+8),hl
-    ld (hookTargets+10),hl
-    ld (hookTargets+12),hl
+    ld (hookStringZTargets),hl
+    ld (hookStringZTargets+2),hl
+    ld (hookStringZTargets+4),hl
     ret
 
 ; Copy of MXOS-1 printString: save BC/AF once, public char for each byte.
@@ -110,6 +113,27 @@ historicalCharDone:
     pop af
     ret
 historicalGlyph: jp 0
+
+;----------------------------------------------------------------------------
+; MXOS
+; Цикл print_string Zidane с сохранением указателя на каждый глиф.
+; Вход: HL = строка с NUL в MAIN. Выход: HL указывает на NUL, экран
+; и курсор обновлены, AF/BC/DE сохранены. Управляющие коды принимает BIOS.
+;----------------------------------------------------------------------------
+historicalZidaneZ:
+    push af
+    push bc
+    push de
+.next:
+    ld a,(hl)
+    or a
+    jp z,historicalStringDone
+    push hl
+    ld c,a
+    call historicalChar
+    pop hl
+    inc hl
+    jp .next
 
 ; Window monitor CA4D-CA5E: BC/AF saved once, full character call per byte.
 historicalWindowZ:

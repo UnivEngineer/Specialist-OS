@@ -68,13 +68,10 @@ cliDriveOnly:
     or a
     jp nz,cliContextChanged
     ld hl,(cliArgs)
-    ld a,(hl)
-    and 0DFh
-    sub 'A'
-    call fileChangeDrive
+    call directoryDrive
     ret c
     jp cliContextChanged
-    IFDEF MX_FLOPPY_BOOT
+    IFDEF BANKED_DOS_BUILD
 ; SYSROM C: публикует существующую службу BIOS в файловой системе MX.
 cliSysRom:
     call cliOnePath
@@ -263,7 +260,7 @@ cliPwd:
     call directoryCwdUnchecked
     ret c
     ld hl,cliPath1
-    call bios_printString
+    call mon2_printStringOld
     jp cliNewLine
 cliMkdir:
     call cliOnePath
@@ -287,7 +284,7 @@ cliEcho:
     ld a,1
     ld (cliOutput),a
     ld hl,(cliArgs)
-    call bios_printString
+    call mon2_printStringOld
     jp cliNewLine
 cliEchoOn:
     ld a,1
@@ -303,7 +300,7 @@ cliEchoOffText:     DB 'OFF',0
 cliEchoOnText:      DB 'ON',0
 cliNewLine:
     ld c,0Ah
-    call bios_printChar
+    call mon2_printCharOld
     jp cliSuccess
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -323,7 +320,7 @@ cliPause:
     or a
     jp nz,blockArgument
     ld hl,cliPauseText
-    call bios_printString
+    call mon2_printStringOld
 cliPauseWait:
     call j_getch
     jp cliNewLine
@@ -331,14 +328,25 @@ cliPauseText: DB 'PRESS ANY KEY TO CONTINUE',10,0
 
 cliCls:
     ld c,01Fh
-    call bios_printChar
+    call mon2_printCharOld
     jp cliSuccess
 cliHelp:
     ld a,1
     ld (cliOutput),a
-    ld hl,cliHelpText
-    call bios_printString
-    jp cliNewLine
+    ld hl,cliHelpDrive
+    call mon2_printStringOld
+    ld hl,cliCommands
+cliHelpNext:
+    call mon2_printStringOld
+    ld de,4          ; От NUL перейти через адрес и флаги записи.
+    add hl,de
+    ld a,(hl)
+    or a
+    jp z,cliNewLine
+    ld c,' '
+    call mon2_printCharOld
+    jp cliHelpNext
+cliHelpDrive: DB 'A: ',0
 cliExit:
     ld a,2
     ld (cliOutput),a
@@ -347,7 +355,7 @@ cliExit:
     IFDEF BANKED_DOS_BUILD
     call setShell
     ELSE
-    MXOS_CALL MXOS_DOS_SET_SHELL
+    MXOS_CALL_REGS MXOS_DOS_SET_SHELL
     ENDIF
     jp cliSuccess
 ; Файловые команды не меняют выбранные пользователем диск и каталог.
@@ -594,7 +602,7 @@ cliDirLoop:
     jp z,cliDirShort
     ld de,32
     add hl,de
-    call bios_printString
+    call mon2_printStringOld
     jp cliDirNext
 cliDirShort:
     push hl
@@ -608,14 +616,14 @@ cliDirShort:
     cp ' '
     jp z,cliDirNoExt
     ld c,'.'
-    call bios_printChar
+    call mon2_printCharOld
     ld b,3
     call cliPrintNamePart
 cliDirNoExt:
     ; Колонка 15 (с нуля): 15 символов по 6 пикселей, X хранится в полупикселях.
-    MXOS_CALL MXOS_BIOS_GET_CURSOR_POS
+    call mx_getCursorPos
     ld h,45
-    MXOS_CALL MXOS_BIOS_SET_CURSOR_POS
+    call mx_setCursorPos
     pop hl
     ld de,11
     add hl,de
@@ -623,7 +631,7 @@ cliDirNoExt:
     and 010h
     jp z,cliDirSize
     ld hl,cliDirText
-    call bios_printString
+    call mon2_printStringOld
     jp cliDirNext
 cliDirSize:
     ld de,17
@@ -632,10 +640,10 @@ cliDirSize:
     inc hl
     ld d,(hl)
     ld b,' '
-    call bios_printDecWord
+    call printDecWord
 cliDirNext:
     ld c,0Ah
-    call bios_printChar
+    call mon2_printCharOld
     jp cliDirLoop
 cliDirEnd:
     push af
@@ -649,7 +657,7 @@ cliDirHadItems:
     or a
     jp nz,cliSuccess
     ld hl,cliDirNoMatches
-    call bios_printString
+    call mon2_printStringOld
     jp cliNewLine
 cliDirNoMatches: DB 'No matching files',0
 cliPrintNamePart:
@@ -657,7 +665,7 @@ cliPrintNamePart:
     cp ' '
     ret z
     ld c,a
-    call bios_printChar
+    call mon2_printCharOld
     inc hl
     dec b
     jp nz,cliPrintNamePart
@@ -706,7 +714,7 @@ cliTypePrint:
     push bc
     push hl
     ld c,a
-    call bios_printChar
+    call mon2_printCharOld
     pop hl
     pop bc
     dec bc
@@ -714,7 +722,13 @@ cliTypePrint:
     or c
     jp nz,cliTypePrint
     jp cliTypeLoop
-; HL=остаток -> BC=min(256,остаток), остаток уменьшен.
+;----------------------------------------------------------------------------
+; MXOS
+; Разрешить путь команды и подставить ассоциацию для файлов данных.
+; вход: HL = строка команды, текущий диск и каталоги вызывающего.
+; выход: CF=0, HL = CMD_LINE, для банкового DOS C=1 при прямом COM/EXE.
+; При CF=1 A = ошибка; AF/BC/DE/HL рабочие. Диск и каталоги восстановлены.
+;----------------------------------------------------------------------------
 cliResolveExternal:
     call cliCopyLine
     ret c
@@ -755,6 +769,7 @@ cliTryExtension:
     ld bc,3
     call cliCopyBytes
     ld (cliExtPtr),hl
+cliTryFile:
     ld hl,cliRequest.source
     call fileLoadInfo
     jp nc,cliFoundExtension
@@ -763,12 +778,9 @@ cliTryExtension:
     jp nz,cliResolveFail
     jp cliTryExtension
 cliTryExplicit:
-    ld hl,cliRequest.source
-    call fileLoadInfo
-    jp nc,cliFoundExtension
-    ld a,(v_dosError)
-    cp DOS_ERR_NOT_FOUND
-    jp nz,cliResolveFail
+    ld hl,cliExtensionsEnd
+    ld (cliExtPtr),hl
+    jp cliTryFile
 cliSearchNextDirectory:
     call cliCanSearchSystem
     jp c,cliResolveNotFound
@@ -851,17 +863,14 @@ cliFoundCopy:
     call cliEmit
     ret c
     ld hl,cliRequest.source+8
+    ld c,3
+cliFoundAppendExt:
     ld a,(hl)
     call cliEmit
     ret c
     inc hl
-    ld a,(hl)
-    call cliEmit
-    ret c
-    inc hl
-    ld a,(hl)
-    call cliEmit
-    ret c
+    dec c
+    jp nz,cliFoundAppendExt
 cliFoundReady:
     xor a
     ld (de),a
@@ -875,25 +884,42 @@ cliResolveAssociation:
     ld de,aCom
     ld c,3
     call stricmp
-    jp z,cliCheckNativeImage
+    jp z,cliExecutable
     ld hl,cliRequest.source+8
     ld de,aExe
     ld c,3
     call stricmp
     jp nz,cliFindAssociation
-cliCheckNativeImage:
+cliExecutable:
+    IFDEF BANKED_DOS_BUILD
+    call cliAssociationAbsent
+    ld c,1
+    ret
+    ELSE
     ld hl,cliRequest.source
     call imageOpen
     jp c,cliResolveFail
     ld a,(v_tmpFileDescr+5)
     or a
     jp nz,cliAssociationAbsent
+    ENDIF
 cliFindAssociation:
     ld hl,cliRequest.source+8
     ld de,cliAssociationBuffer
     ld bc,512
     call fileAssociation
     jp c,cliNoAssociation
+cliPreparePrefix:
+    call cliBuildPrefix
+    jp cliResolveFinish
+    IFDEF BANKED_DOS_BUILD
+; Собрать команду RUN из разрешённого пути и исходных аргументов CLI.
+; вход: cliPath1/cliTail действительны после cliResolveExternal.
+; выход: CF=0, HL = CMD_LINE; CF=1, A = ошибка. AF/BC/DE/HL рабочие.
+cliResolveRun:
+    ld hl,cliRunPath
+    ENDIF
+cliBuildPrefix:
     ld de,CMD_LINE
     ld b,MAX_PATH-1
 cliResolvePrefix:
@@ -906,6 +932,9 @@ cliResolvePrefix:
     ret c
     inc hl
     jp cliResolvePrefix
+    IFDEF BANKED_DOS_BUILD
+cliRunPath: DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"RUN.COM",0
+    ENDIF
 cliResolveSpace:
     ld a,' '
     call cliEmit
@@ -920,6 +949,12 @@ cliNoAssociation:
 cliAssociationAbsent:
     ld de,CMD_LINE
     ld b,MAX_PATH-1
+    call cliResolvePath
+cliResolveFinish:
+    call cliFileDone
+    ld c,0
+    ld hl,CMD_LINE
+    ret
 cliResolvePath:
     ld hl,cliPath1
     call cliEmitString
@@ -929,9 +964,6 @@ cliResolvePath:
     ret c
     xor a
     ld (de),a
-    xor a
-    call cliFileDone
-    ret c
     ld hl,CMD_LINE
     ret
 cliResolveNotFound:
@@ -950,15 +982,13 @@ cliEmitString:
     inc hl
     jp cliEmitString
 cliEmit:
-    ld c,a
-    ld a,b
     or a
+    inc b
+    dec b
     jp z,blockArgument
-    ld a,c
     ld (de),a
     inc de
     dec b
-    or a
     ret
 
 ; Внутренние буферы модуля не принадлежат приложению; публичная проверка
@@ -1014,7 +1044,7 @@ cliPathPrint:
     ld a,1
     ld (cliOutput),a
     ld hl,v_cliPath
-    call bios_printString
+    call mon2_printStringOld
     jp cliNewLine
 
 ; Cooperative cancellation; no interrupts and no forced abort inside a driver.
@@ -1022,7 +1052,7 @@ cliCheckCancel:
     push bc
     push de
     push hl
-    MXOS_CALL MXOS_BIOS_KEY_SCAN
+    MXOS_CALL_REGS MXOS_BIOS_KEY_SCAN
     cp 01Bh
     jp z,cliCancelled
     cp 3

@@ -24,7 +24,7 @@ function Read-CpuDescriptor {
 function New-CpuDescriptor {
     param([int]$Load,[int]$Entry=-1,[int]$Flags=0,[string]$Monitor='',[System.Collections.IDictionary]$Fields=@{})
     if($Entry -lt 0){$Entry=$Load}
-    if(-not $Monitor){$Monitor=if($Flags){'mxos2.mon'}else{'mon2.mon'}}
+    if(-not $Monitor){$Monitor='mxos2.mon'}
     $text="{0:X4}`r`n{1:X4}`r`n{2}`r`nFLAGS={3:X2}`r`n" -f $Load,$Entry,$Monitor,$Flags
     foreach($key in $Fields.Keys) { $text += "{0}={1}`r`n" -f $key,$Fields[$key] }
     $null=Read-CpuDescriptor ([Text.Encoding]::ASCII.GetBytes($text))
@@ -32,7 +32,7 @@ function New-CpuDescriptor {
 }
 function Get-CpuFieldsFromSymbols {
     param([string]$Symbols)
-    $names=[ordered]@{IMAGE_BSS_SIZE='BSS';IMAGE_MEM_BEGIN='MEM_BEGIN';IMAGE_MEM_END='MEM_END';IMAGE_MIN_HEAP_SIZE='MIN_HEAP';IMAGE_STACK_SIZE='STACK';IMAGE_MEMORY_POLICY='POLICY';IMAGE_API='API';IMAGE_COMPAT_MODE='MODE';IMAGE_CACHEABLE='CACHEABLE'}
+    $names=[ordered]@{IMAGE_BSS_SIZE='BSS';IMAGE_MEM_BEGIN='MEM_BEGIN';IMAGE_MEM_END='MEM_END';IMAGE_MIN_HEAP_SIZE='MIN_HEAP';IMAGE_STACK_SIZE='STACK';IMAGE_MEMORY_POLICY='POLICY';IMAGE_API='API';IMAGE_COMPAT_MODE='MODE';IMAGE_CACHEABLE='CACHEABLE';IMAGE_FONT_OPTION='FONT_OPTION';IMAGE_BODY_SIZE='BODY_SIZE';IMAGE_RELOC_KIND='RELOC_KIND';IMAGE_ALIGN_LOG2='ALIGN_LOG2'}
     $fields=[ordered]@{}
     foreach($key in $names.Keys) {
         $match=[regex]::Match($Symbols,'(?m)^'+$key+': EQU 0x([0-9A-Fa-f]+)')

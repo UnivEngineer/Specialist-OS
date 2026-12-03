@@ -1,0 +1,21 @@
+; Продолжение верхней таблицы RAMFOS с F824h.
+    jp ramfosCancel
+    jp ramfosCancel
+    jp calcCS
+    jp ramfosFileType
+    jp ramfosGetTop
+    jp ramfosSetTop
+    jp ramfosReadAny
+    jp ramfosWriteAny
+    jp ramfosSetCursor
+    jp ramfosNoFile
+    jp ramfosNoFile
+    jp ramfosNoFile
+    jp ramfosNoFile
+    jp ramfosNoFile
+    jp ramfosNoFile
+    jp ramfosNoFile
+    jp biosCompatExit
+    jp ramfosNoFile
+    jp ramfosStart
+    jp biosCompatExit

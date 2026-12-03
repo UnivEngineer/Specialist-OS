@@ -22,6 +22,16 @@ editorBankEntry:
     ex de,hl
     ld (ebArguments),hl
     call editorOverlayDrive
+    ld bc,RESIDENT_PRIORITY_EDIT*256
+    ld a,RESIDENT_POLICY
+    MXOS_CALL_REGS MXOS_DOS_RESIDENT
+    ret c
+    ld c,1
+    ld de,v_documentDirty
+    ld hl,ebDirtyReason
+    ld a,RESIDENT_VETO
+    MXOS_CALL_REGS MXOS_DOS_RESIDENT
+    ret c
     call mx_memInfo
     ld (ebNumber),a
     ld hl,(ebArguments)
@@ -30,29 +40,29 @@ editorBankEntry:
     ld a,(ebArgBank)
     call ebFromBank
     ret c
+    call ebRegisterWorkspace
+    ret c
     ld hl,ebGfxPath
     ld a,MODULE_TARGET_MAIN
-    MXOS_CALL MXOS_DOS_MODULE_LOAD
-    ret c
+    MXOS_CALL_REGS MXOS_DOS_MODULE_LOAD
+    jp c,ebFreeWorkspace
     ld (ebGfxHandle),hl
-    call ebRegisterWorkspace
-    jp c,ebUnload
     MXOS_KEY_BEGIN ebKeyState
     ld hl,(ebGfxHandle)
     ld de,ebController
-    MXOS_CALL MXOS_DOS_MODULE_SCOPE
+    MXOS_CALL_REGS MXOS_DOS_MODULE_SCOPE
     push af
     MXOS_KEY_END ebKeyState
-    ld hl,GFX_PACKET
-    ld b,0
-    ld a,MEM_OP_FREE
-    MXOS_CALL MXOS_DOS_MEMORY
-    pop af
-ebUnload:
-    push af
     ld hl,(ebGfxHandle)
     xor a
-    MXOS_CALL MXOS_DOS_MODULE_UNLOAD
+    MXOS_CALL_REGS MXOS_DOS_MODULE_UNLOAD
+    pop af
+ebFreeWorkspace:
+    push af
+    ld hl,EDIT_MAIN_PACKET
+    ld b,0
+    ld a,MEM_OP_FREE
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
     pop af
     ret c
     ld a,(ebStatus)
@@ -73,12 +83,13 @@ ebController:
     ld a,MX_QUEUE_DLL
     call commandQueueSelect
     jp c,ebFailed
+    ld hl,EDIT_MAIN_PACKET
+    ld (ebGfxRegisters),hl
     ld hl,EDIT_QUEUE_BYTES
     ld (ebGfxRegisters+4),hl
     ld a,GFX_BIND
     call ebCall
     jp c,ebFailed
-    ld hl,GFX_RESULT
     ld de,ebCursor
     ld bc,16
     call ebFromMain
@@ -677,17 +688,31 @@ ebIdleSlice:
     jp z,ebPollKey
     push bc
     push de
-    ld a,(hexActive)
-    or a
-    jp z,ebIdleText
-    call hexPrefetchRow
-    jp ebIdleDone
-ebIdleText:
-    call ebPrefetch
-ebIdleDone:
+    call ebIdlePrefetch
     pop de
     pop bc
     jp ebPollKey
+
+; Общая фоновая задача выбирает менеджер следующего экранного ряда.
+ebIdlePrefetch:
+    ld a,(ebCacheRows)
+    cp EDITOR_ROWS+2
+    ret c
+    ld a,(hexActive)
+    or a
+    jp nz,hexPrefetchRow
+    ld a,(editorWrap)
+    or a
+    jp nz,ebWrapPrefetch
+    jp ebPrefetch
+
+; A = смещение, C = ширина, HL = начало строки. Выход editorPrepareRow,
+; а ebRowOp описывает источник глифов для общего текстового вывода.
+ebPrepareRow:
+    push af
+    xor a
+    ld (ebRowOp),a
+    jp ebPrepareCachedRow
 ebInputReady:
     push af
     ld a,(ebCaretVisible)
@@ -756,30 +781,21 @@ ebSetHook:
     ret
 ebEncoding:
     ld (ebKeyState.koi7),a
-    MXOS_CALL MXOS_BIOS_SET_FONT_ENCODING
+    MXOS_CALL_REGS MXOS_BIOS_SET_FONT_ENCODING
     ret
 ebMemTop:
-    ld hl,EDITOR_MEMORY_END-1
-    ret
-ebSubtract:
-    ld a,l
-    sub e
-    ld l,a
-    ld a,h
-    sbc a,d
-    ld h,a
+    ld hl,(ebCacheTagBase)
+    dec hl
     ret
     MODULE ebCopy
     INCLUDE "../common/memcpy_bc_hl.inc"
     INCLUDE "../common/move8080.inc"
     ENDMODULE
-    MODULE ebArgs
-    INCLUDE "../common/argNext.inc"
-    ENDMODULE
     INCLUDE "bank-cache.inc"
-    INCLUDE "../include/command-queue.inc"
+    INCLUDE "../../sdk/asm/lib/command-queue.inc"
 ebNumber:           DB 0
 ebQuiet:            DB 0
+ebDirtyReason:      DB 'EDIT.COM',0,'Document has unsaved changes',0
 ebArgBank:          DB 0
 ebArguments:        DW 0
 ebGfxHandle:        DW 0

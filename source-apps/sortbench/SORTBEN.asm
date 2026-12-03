@@ -1,7 +1,9 @@
 ; Independent MAIN index-sort benchmark. DOS and output are outside PIT intervals.
-    INCLUDE "../../source/include/mxos.inc"
-IMAGE_FLAGS = IMAGE_FLAG_MAIN
-PIT_HZ      = 2000000
+    INCLUDE "../../sdk/asm/mxos.inc"
+    INCLUDE "../../sdk/asm/formats/font.inc"
+IMAGE_FLAGS   = IMAGE_FLAG_MAIN
+IMAGE_MEM_END = 08B00h          ; Верх рабочей области и собственный стек.
+PIT_HZ        = 2000000
     DEFINE SORTBEN_STANDALONE
     ORG 0
     jp start
@@ -32,26 +34,26 @@ start:
     ld hl,0
     add hl,sp
     ld (savedSP),hl
-    call bios_getMemTop
-    ld de,08AFFh
+    call mx_getMemTop
+    ld de,IMAGE_MEM_END-1
     call math.sub_hl_de
     jp c,noMemory
-    ld sp,08B00h
+    ld sp,IMAGE_MEM_END
     ld hl,REPORT
     ld (reportEnd),hl
     xor a
     ld (failed),a
-    call bios_setFontEncoding
+    call FONT_ENGINE_ENCODING
     ld a,FONT_RENDER_DISABLE
-    MXOS_CALL MXOS_BIOS_FONT_RENDER
+    MXOS_CALL_REGS MXOS_BIOS_FONT_RENDER
     ld hl,clearScreen
-    call bios_printStringZ
+    call mon2_printStringOld
     ld hl,title
     call output
     ld hl,sourcePrompt
     call output
 chooseSource:
-    call bios_getch
+    call mon2_getchOld
     cp 01Bh
     jp z,exit
     and 0DFh
@@ -71,7 +73,7 @@ sourceChosen:
     ld hl,sizePrompt
     call output
 chooseSize:
-    call bios_getch
+    call mon2_getchOld
     cp 01Bh
     jp z,exit
     cp 13
@@ -119,6 +121,11 @@ sourceDescription:
     call number
     ld hl,crlf
     call output
+    ld a,TIMER_RAW
+    MXOS_CALL_REGS MXOS_DOS_TIMER
+    jp c,timerFailed
+    ld a,1
+    ld (timerHeld),a
     ld a,(count)
     ld (raw.state.panelA_filesCnt),a
     ld (upper.state.panelA_filesCnt),a
@@ -237,9 +244,9 @@ showRadix:
     cp 1
     jp nz,advanceMode
     ld hl,betweenText
-    call bios_printStringZ
+    call mon2_printStringOld
 waitBetweenTables:
-    call bios_getch
+    call mon2_getchOld
     cp 13
     jp nz,waitBetweenTables
 advanceMode:
@@ -272,13 +279,21 @@ timerFailed:
     ld hl,timerErrorText
     call output
 save:
+    ld a,(timerHeld)
+    or a
+    jp z,saveReport
+    xor a
+    ld (timerHeld),a
+    ld a,TIMER_RELEASE
+    MXOS_CALL_REGS MXOS_DOS_TIMER
+saveReport:
     ld hl,(reportEnd)
     ld de,REPORT
     call math.sub_hl_de
     ld (saveIO+FILE_PATH_IO.count),hl
     ld c,MEM_RAMDISK_STATUS
     ld a,MEM_OP_RAMDISK
-    MXOS_CALL MXOS_DOS_MEMORY
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
     jp c,saveFailed
     ld a,e
     add a,'A'
@@ -290,37 +305,37 @@ save:
 saveFailed:
     ld hl,saveErrorText
 saveMessage:
-    call bios_printStringZ
+    call mon2_printStringOld
     ld hl,waitText
-    call bios_printStringZ
+    call mon2_printStringOld
 waitForExit:
-    call bios_getch
+    call mon2_getchOld
 exit:
     ld hl,(savedSP)
     ld sp,hl
     ret
 noMemory:
     ld hl,noMemoryText
-    call bios_printStringZ
+    call mon2_printStringOld
     jp exit
 
 ; DOS selection, root context and enumeration are deliberately not timed.
 loadH:
     ld e,0
-    MXOS_CALL MXOS_DOS_FILE_GET_SET_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
     ld (oldDrive),a
     ld a,7
     ld e,1
-    MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
     jp c,loadDriveError
     ld a,DIR_OP_GET
-    MXOS_CALL MXOS_DOS_DIRECTORY
+    MXOS_CALL_REGS MXOS_DOS_DIRECTORY
     jp c,loadDriveError
     ex de,hl
     ld (oldDirectory),hl
     ld de,0
     ld a,DIR_OP_SET
-    MXOS_CALL MXOS_DOS_DIRECTORY
+    MXOS_CALL_REGS MXOS_DOS_DIRECTORY
     jp c,loadDirectoryError
     ld hl,raw.benchRaw
     ld bc,0
@@ -328,7 +343,7 @@ loadH:
     ld e,a
     ld d,0
     ld a,DIR_OP_LIST
-    MXOS_CALL MXOS_DOS_DIRECTORY
+    MXOS_CALL_REGS MXOS_DOS_DIRECTORY
     push af
     ld a,d
     or a
@@ -342,10 +357,10 @@ loadRestore:
     ld hl,(oldDirectory)
     ex de,hl
     ld a,DIR_OP_SET
-    MXOS_CALL MXOS_DOS_DIRECTORY
+    MXOS_CALL_REGS MXOS_DOS_DIRECTORY
     ld a,(oldDrive)
     ld e,1
-    MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
     pop af
     ret
 loadDirectoryError:
@@ -355,7 +370,7 @@ loadDriveError:
     push af
     ld a,(oldDrive)
     ld e,1
-    MXOS_CALL MXOS_DOS_FILE_SELECT_DRIVE
+    MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
     pop af
     ret
 
@@ -569,7 +584,7 @@ outputCopied:
     ex de,hl
     ld (reportEnd),hl
     pop hl
-    jp bios_printStringZ
+    jp mon2_printStringOld
 character:
     ld (oneChar),a
     ld hl,oneChar
@@ -619,7 +634,7 @@ millisecondsReady:
     MODULE math
     DEFINE MATH_DIV
     DEFINE MATH_SUB
-    INCLUDE "../../source/include/math.inc"
+    INCLUDE "../../sdk/asm/lib/math.inc"
     ENDMODULE
     MODULE timer
     MACRO LOAD_DE address
@@ -631,12 +646,12 @@ millisecondsReady:
 timing_print     = output
 timing_printChar = character
 timing_div_hl_de = math.div_hl_de
-timer_read       = raw.pitTimerRead
+timer_read       = io_pitRead
 v_elapsed:      DD 0
 v_setup:        DD 0
 v_last:         DW 0
-    INCLUDE "../../source/include/timing.inc"
-    INCLUDE "../../source/include/timing-ms.inc"
+    INCLUDE "../../sdk/asm/lib/timing.inc"
+    INCLUDE "../../sdk/asm/lib/timing-ms.inc"
     ENDMODULE
 
     MACRO ROW prepared,divider,method,text
@@ -705,6 +720,7 @@ rowUpper:           DB 0
 divisor:            DB 1
 random:             DB 05Ah
 failed:             DB 0
+timerHeld:          DB 0
 saveIO:
     DW savePath,REPORT,0,0
     DS FILE_DESCRIPTOR,0
@@ -712,6 +728,9 @@ savePath: DB 'B:\SORTBEN.TXT',0
     DS MAX_PATH-($-savePath),0
 REFERENCE = 07200h
 REPORT    = 07300h
+    MODULE sortStrings
+    INCLUDE "../../source/common/strcmp.inc"
+    ENDMODULE
     ASSERT $ < raw.benchRaw
-    INCLUDE "../../source/include/file-io.inc"
+    INCLUDE "../../sdk/asm/lib/file-io.inc"
     END

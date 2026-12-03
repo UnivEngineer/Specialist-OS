@@ -1,5 +1,5 @@
 ; Нативная main-программа: затирает нижний RUN, завершает работу через RET.
-    INCLUDE "../../source/include/mxos.inc"
+    INCLUDE "../../sdk/asm/mxos.inc"
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
     ORG 0000h
 
@@ -9,18 +9,18 @@ IMAGE_FLAGS = IMAGE_FLAG_MAIN
 ; Проверить запуск приложения MAIN и возврат в загрузчик.
 ;
 ; вход:
-;   Выбран профиль MAIN, слово по 5200h доступно для записи. Параметры в регистрах не
+;   Выбран профиль MAIN, слово по 8800h доступно для записи. Параметры в регистрах не
 ;   используются.
 ;
 ; выход:
-;   Сообщение выведено через BIOS, в 5200h записано 55AAh, hl = 55AAh. Управление
+;   Сообщение выведено через BIOS, в 8800h записано 55AAh, hl = 55AAh. Управление
 ;   возвращается через RET.
 ;----------------------------------------------------------------------------
 
 entry:
     ld hl,message
-    call bios_printString
+    call mon2_printStringOld
     ld hl,055AAh
-    ld (05200h),hl
+    ld (08800h),hl
     ret
 message: DB 'Native main application',13,10,0

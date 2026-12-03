@@ -26,12 +26,12 @@
 ; Поддерживаются AT29C010A (128 КБ, физическая страница записи 128 байт),
 ; AT29C020 и AT29C040A (256/512 КБ, страница записи 256 байт).
 ; Ёмкость и физическая страница определяются по software ID, независимо от BPB.
-; COM загружается с 0000h; ID выполняется временным кодом в 8C00h–8CFFh,
-; после успешного ID резидент копируется в SYSTEM_FLASH_ADDR (F6C0h–F7FFh).
+; COM загружается с 0000h; ID проверяется из временного буфера BIOS,
+; после успешного ID установщик применяет поправки WORD16 и публикует резидент C:.
 ;----------------------------------------------------------------------------
 
-    INCLUDE "../include/mxos.inc"
-    INCLUDE "../../bin/bios-copy-imports.inc"
+    INCLUDE "../common/system.inc"
+    INCLUDE "bios-copy-imports.inc"
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
 
 DRIVE             = SYSTEM_DRIVE
@@ -46,7 +46,7 @@ FLASHSYS_READ_MODE = 2
     ENDIF
     ASSERT FLASHSYS_READ_MODE >= 0 && FLASHSYS_READ_MODE <= 3
     IF FLASHSYS_READ_MODE == 3
-    INCLUDE "../../bin/banked/transport-imports.inc"
+    INCLUDE "banked/transport-imports.inc"
     ENDIF
     IF FLASHSYS_READ_MODE == 2
     IFNDEF FLASHSYS_READ_BUFFER
@@ -59,13 +59,14 @@ FLASHSYS_READ_BUFFER = BIOS_DISK_BUFFER
 ;----------------------------------------------------------------------------
 
     ; Слот FLASHSYS в MAIN отделён от слотов RAMD и внешнего Flash.
-RESIDENT_ADDRESS = SYSTEM_FLASH_ADDR
+RESIDENT_ADDRESS = systemDriverBase
 SYSTEM_FLASH     = 1
 
     ORG 0
     jp Install
 resident_file:
-    DISP RESIDENT_ADDRESS
+    DISP 0
+    RELOCATE_START
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -321,18 +322,20 @@ ProgramChunk:
     ld      (02AAAh), a
     ld      a, 0A0h
     ld      (05555h), a
-    ; ROM и верхний буфер доступны одновременно. Страница 128/256 байт.
-    ld      a, (v_halfPage)
+    ; После команды A0h первая запись и каждый следующий байт должны
+    ; поступить за 150 мкс. C = конечный E (80h для первой полустраницы).
+    ld      a, (v_chunkEnd)
     ld      c, a
-    ld      b, 0
-    or      a
-    jp nz,  ProgramLength
-    inc     b
 ProgramLength:
-    ; HL=источник, DE=flash, BC=128/256; области не пересекаются.
-    call    bios_copyForward
-    ld      d, b
-    ld      e, c                ; копировщик: BC=конец flash, HL=конец источника
+    DUP 4
+        ld      a, (hl)
+        ld      (de), a
+        inc     hl
+        inc     de
+    EDUP
+    ld      a, e
+    cp      c
+    jp nz,  ProgramLength
 ProgramEnd:
     dec     de
     dec     hl
@@ -388,7 +391,7 @@ FuncInfo:
 FuncWriteChecked:
     push    bc
     ld      bc, Driver
-    call    bios_diskWriteChecked
+    MXOS_CALL_REGS MXOS_BIOS_DISK_WRITE_CHECKED
     pop     bc
     ret
 
@@ -399,14 +402,23 @@ v_halfPage:     DB 0
 ;----------------------------------------------------------------------------
 
 resident_end:
-    ASSERT_DONT_FIT SYSTEM_FLASH_END
+    ASSERT resident_end-Driver <= SYSTEM_DRIVER_CAPACITY
+    RELOCATE_END
+    RELOCATE_TABLE Driver
     ENT
-resident_file_end:
+resident_file_end = resident_file+resident_end-Driver
+fixupsEnd:
 ; Одноразовое описание установщика; в MAIN-резидент не копируется.
 DriverInfo:        DB "AT512KS",0
 DriverDescription: DB "000K ONBOARD FLASH",0
     DS 64-($-DriverInfo),0
     INCLUDE "flash-install.inc"
+; Рабочая память COM для отката сохраняет предыдущий драйвер до публикации DOS.
+previousEntry EQU $
+previousBody  EQU previousEntry+2
+IMAGE_BSS_SIZE  = SYSTEM_DRIVER_CAPACITY+2
+IMAGE_MEM_BEGIN = 0
+IMAGE_MEM_END   = previousBody+SYSTEM_DRIVER_CAPACITY
 
 
     END

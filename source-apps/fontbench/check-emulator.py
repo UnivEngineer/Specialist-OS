@@ -138,14 +138,14 @@ try:
     finally:
         m.write(0xfffc, b'\0')
     bios_draw_before = m.read(s['BASE_DRAWCHAR'], 3)
-    bios_hooks_before = [m.read(s[k], n) for k,n in [('bios_printChar',3), ('bios_printString',3), ('BASE_BIOS_TABLE',102)]]
+    bios_hooks_before = [m.read(s[k], n) for k,n in [('mon2_printCharOld',3), ('mon2_printStringOld',3), ('BASE_BIOS_TABLE',102)]]
     if args.missing_module:
         # Проверяем ошибку штатного загрузчика, не меняя файлов системного диска.
         m.write(s['bankPath'], b'A:\\ABSENT.COM\0')
         free_until(s['waitKey'])
         assert m.read(s['bankHandle'], 2) == b'\0\0'
         assert m.read(s['matrixStage'], 1) == b'\0'
-        assert [m.read(s[k], n) for k,n in [('bios_printChar',3), ('bios_printString',3), ('BASE_BIOS_TABLE',102)]] == bios_hooks_before, 'BIOS hooks not restored after load failure'
+        assert [m.read(s[k], n) for k,n in [('mon2_printCharOld',3), ('mon2_printStringOld',3), ('BASE_BIOS_TABLE',102)]] == bios_hooks_before, 'BIOS hooks not restored after load failure'
         m.screenshot(O / 'missing-module.png')
         m.call('bp_clear')
         m.call('emu_run_for', ms=250)
@@ -209,7 +209,7 @@ try:
     assert int.from_bytes(m.read(s['reportMessage'], 2), 'little') == s['benchSkippedText'] if options[4] else int.from_bytes(m.read(s['reportMessage'], 2), 'little') == s['reportSavedText']
     assert m.read(s['reportHandle'] + 42, 1) == b'\0'
     assert m.read(s['BASE_DRAWCHAR'], 3) == bios_draw_before
-    assert [m.read(s[k], n) for k,n in [('bios_printChar',3), ('bios_printString',3), ('BASE_BIOS_TABLE',102)]] == bios_hooks_before, 'BIOS hooks not restored'
+    assert [m.read(s[k], n) for k,n in [('mon2_printCharOld',3), ('mon2_printStringOld',3), ('BASE_BIOS_TABLE',102)]] == bios_hooks_before, 'BIOS hooks not restored'
     assert m.read(s['bankHandle'], 2) == b'\0\0', 'module not unloaded'
     kernel = sy(R / 'bin/banked/KERNEL.sym')
     try:
@@ -234,7 +234,7 @@ try:
     assert all(case[-1].encode().startswith(b'label') for case in cases)
     result = dict(corpusBytes=1152, rows=24, columns=48, stages=expected_stages, engineFilter=engines, arguments=args.bench_args, options=list(options), cases=[c[-1] for c in cases], bitmap='PASS', continuousRun=True, firstFailedStage=m.read(s['bitmapFailedStage'], 1)[0],
                   ticks=ticks, ms={k: round(v * .128, 3) for k, v in ticks.items()}, misses=misses,
-                  reportBytes=size, file=None if options[4] else 'B:\\FONTBEN.TXT', publicMemoryABI=True, biosHooksRestored=True, mainStringCalls=1, bankWindowStringCalls=1, far48StringCalls=24, farBulkStringCalls=1, crlfInText=True, bankStringChunkBytes=256, timerLocal=True, nativeBankLaunch=True, modulesUnloaded=True, allocationLeaks=0, dosReserveUnchanged=True, executionBank=m.read(s['bankPageCode'], 1)[0] if options[2] & 2 else None, unsupportedBankCases=[c[-1] for c in cases if not bank_supported(c)])
+                  reportBytes=size, file=None if options[4] else 'B:\\FONTBEN.TXT', publicMemoryABI=True, biosHooksRestored=True, mainStringCalls=1, bankWindowStringCalls=1, far48StringCalls=24, farBulkStringCalls=1, crlfInText=True, bankStringChunkBytes=32, timerLocal=True, nativeBankLaunch=True, modulesUnloaded=True, allocationLeaks=0, dosReserveUnchanged=True, executionBank=m.read(s['bankPageCode'], 1)[0] if options[2] & 2 else None, unsupportedBankCases=[c[-1] for c in cases if not bank_supported(c)])
     (O / 'results.json').write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
     print('FONTBEN', expected_stages, 'stages PASS; report bytes:', size, flush=True)
 

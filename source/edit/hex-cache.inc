@@ -1,112 +1,59 @@
-; Cached glyphs use the same registered MAIN slots as text, with a private
-; direct-mapped index. A tag is row/64, which fits in one byte even for a
-; full EXEC buffer at eight bytes per screen row.
-HEX_CACHE_ROWS = 128
-hexCacheReset:
-    ld a,(ebCacheRows)
-    cp 128
-    ld b,128
-    jp nc,hexCacheSized
-    cp 64
-    ld b,64
-    jp nc,hexCacheSized
-    cp 32
-    ld b,32
-    jp nc,hexCacheSized
-    ld b,0
-hexCacheSized:
-    ld a,b
-    ld (hexCacheSlots),a
-    dec a
-    ld (hexCacheMask),a
-    ld hl,hexCacheTags
-    ld b,HEX_CACHE_ROWS
-    ld a,0FFh
-hexCacheClear:
-    ld (hl),a
-    inc hl
-    dec b
-    jp nz,hexCacheClear
-    ld hl,0FFFFh
-    ld (hexPrefetchTop),hl
-    ret
+; Менеджер HEX передаёт общему кэшу номер экранного ряда. Индекс по
+; младшим битам номера сохраняет смежность слотов для пакетного вывода.
+hexCacheSlots   = ebCacheRows
+hexCacheMask    = ebCacheMask
+hexCacheAddress = ebSlotAddress
+hexCacheReset   = ebInvalidateRows
 
-; Return Z on hit. Regardless of hit, remember the destination and tag.
 hexCacheLookup:
-    ld hl,0
-    ld (hexCacheAddress),hl
-    ld a,(hexCacheSlots)
-    cp 1
-    ret c
     ld hl,(hexDisplayRow)
-    ld a,l
-    rlca
-    rlca
-    and 3
-    ld c,a
-    ld a,h
-    add a,a
-    add a,a
-    or c
-    ld (hexCacheValue),a
-    ld a,l
-    ld hl,hexCacheMask
-    and (hl)
-    push af
-    ld e,a
-    ld d,0
-    ld hl,hexCacheTags
-    add hl,de
-    ld (hexCacheTag),hl
-    pop af
-    call ebGlyphOffset
-    ld de,EDIT_MAIN_CACHE
-    add hl,de
-    ld (hexCacheAddress),hl
-    ld hl,(hexCacheTag)
-    ld a,(hexCacheValue)
-    cp (hl)
+hexLookupRow:
+    ld a,(ebCacheRows)
+    or a
+    jp z,hexCacheDisabled
+    push hl
+    ld hl,0
+    ld (ebCacheLeft),hl
+    xor a
+    ld (ebCacheLeft+2),a
+    pop de
+    ld a,e
+    jp ebCacheFind
+hexCacheDisabled:
+    ld hl,0
+    ld (ebSlotAddress),hl
+    or 1
     ret
 
 hexCachePublish:
-    ld hl,(hexCacheAddress)
-    ld a,h
-    or l
+    ld a,(ebCacheRows)
+    or a
     ret z
-    ld hl,(hexCacheTag)
-    ld a,(hexCacheValue)
-    ld (hl),a
-    ret
+    jp ebCachePublish
 
-; Invalidate just the affected physical row even when it is off-screen.
+; HL = номер изменённого ряда. Удалить совпавший тег из общего кэша.
 hexCacheDrop:
     push hl
-    ld a,l
-    ld hl,hexCacheMask
-    and (hl)
-    ld e,a
-    ld d,0
-    ld hl,hexCacheTags
-    add hl,de
-    ld (hl),0FFh
+    call hexLookupRow
+    jp nz,hexCacheDropDone
+    ld hl,(ebCacheTag)
+    ld (hl),0
+hexCacheDropDone:
     ld hl,0FFFFh
-    ld (hexPrefetchTop),hl
+    ld (ebHexPrefetchTop),hl
     pop hl
     ret
 
 ; Prepare one glyph row per idle slice, first ahead, then behind. Leave
 ; all visible rows in the cache window.
 hexPrefetchRow:
-    ld a,(hexCacheSlots)
-    or a
-    ret z
     ld hl,(hexTop)
     ex de,hl
-    ld hl,(hexPrefetchTop)
+    ld hl,(ebHexPrefetchTop)
     call compareHLDE
     jp z,hexPrefetchNext
     ex de,hl
-    ld (hexPrefetchTop),hl
+    ld (ebHexPrefetchTop),hl
     xor a
     ld (hexPrefetchBack),a
     ld a,(hexBar.visible)
@@ -175,15 +122,11 @@ hexPrefetchBlock:
 hexPrefetchEOF:
     call hexMakeEOF
 hexPrefetchCopy:
-    ld hl,(hexCacheAddress)
-    ex de,hl
     ld hl,hexRow
     ld a,(hexLineLen)
     ld c,a
     ld b,0
-    call ebToMain
-    ret c
-    jp hexCachePublish
+    jp ebPrefetchPublish
 
 hexPrefetchReverse:
     ld a,(hexPrefetchBack)
@@ -205,12 +148,7 @@ hexPrefetchReverse:
     ld (hexPrefetchLeft),a
     jp hexPrefetchNext
 
-hexCacheAddress:    DW 0
-hexCacheTag:        DW 0
-hexCacheSlots:      DB 0
-hexCacheMask:       DB 0
-hexCacheValue:      DB 0
-hexPrefetchTop:     DW 0
+ebHexPrefetchTop:   DW 0FFFFh
 hexPrefetchAt:      DW 0
 hexPrefetchLeft:    DB 0
 hexPrefetchBack:    DB 0

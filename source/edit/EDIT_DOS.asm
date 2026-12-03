@@ -1,9 +1,11 @@
-; One-shot DOS launcher for the banked editor.
-    INCLUDE "../include/mxos.inc"
+; Одноразовый загрузчик банкового редактора в свободном участке DOS.
+    INCLUDE "../common/system.inc"
+    INCLUDE "../common/version.inc"
     IFNDEF DRIVER_ORIGIN
-DRIVER_ORIGIN = DOS_BANK_DRIVER_ADDR
+DRIVER_ORIGIN = 0
     ENDIF
     ORG DRIVER_ORIGIN
+    RELOCATE_START
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -30,11 +32,11 @@ entry:
     ld (registers+5),a           ; B = drive containing the editor DLL
     ld hl,corePath
     ld a,MODULE_TARGET_BANK
-    MXOS_CALL MXOS_DOS_MODULE_LOAD
+    MXOS_CALL_REGS MXOS_DOS_MODULE_LOAD
     jp c,failed
     ld (coreHandle),hl
     ld de,registers
-    MXOS_CALL MXOS_DOS_MODULE_CALL
+    MXOS_CALL_REGS MXOS_DOS_MODULE_CALL
     jp c,unload
     ld hl,(registers+6)
     push hl
@@ -43,32 +45,39 @@ unload:
     push af
     ld hl,(coreHandle)
     xor a
-    MXOS_CALL MXOS_DOS_MODULE_UNLOAD
+    MXOS_CALL_REGS MXOS_DOS_MODULE_UNLOAD
     pop af
     ret nc
 failed:
     push af
     ld hl,error
-    MXOS_CALL MXOS_BIOS_PRINT_STRING
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING
     pop af
     push af
     ld c,a
-    MXOS_CALL MXOS_BIOS_PRINT_HEX_BYTE
+    call mx_printHexByte
     ld hl,prompt
-    MXOS_CALL MXOS_BIOS_PRINT_STRING
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING
 waitEnter:
-    MXOS_CALL MXOS_BIOS_GETCH
+    MXOS_CALL_REGS MXOS_BIOS_GETCH
     cp 13
     jp nz,waitEnter
     pop af
     ret
 corePath:       DB 'C:',05Ch,'DOS',05Ch,'EDITCORE.DLL',0
-error:          DB 'EDIT BANK: load/call error ',0
+error:          DB 'EDIT ',EDIT_VERSION,'.',EDIT_REVISION,'.',VERSION_BUILD,' BANK: load/call error ',0
 prompt:         DB 13,10,'Press Enter to return.',13,10,0
 coreHandle:     DW 0
 registers:      DS MX_REGS,0
-    INCLUDE "../include/app-drive.inc"
+    DEFINE APP_COMMAND_ADDR DOS_BANK_CMD_ADDR
+    INCLUDE "../../sdk/asm/lib/app-drive.inc"
+    RELOCATE_END
+IMAGE_FONT_OPTION = IMAGE_OPTION_FONT_FAST
+IMAGE_BODY_SIZE     = $-entry
 IMAGE_BSS_SIZE      = 0
-IMAGE_MEM_END       = $
+IMAGE_MEM_END       = IMAGE_BODY_SIZE
 IMAGE_MEMORY_POLICY = IMAGE_POLICY_MANAGED
 IMAGE_API           = 2
+IMAGE_RELOC_KIND    = IMAGE_RELOC_WORD16
+IMAGE_ALIGN_LOG2    = 0
+    RELOCATE_TABLE entry
