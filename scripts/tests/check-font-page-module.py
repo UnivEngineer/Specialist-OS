@@ -25,7 +25,7 @@ def render(module, base, planes, encoding, bios, ticks, work):
     memory[0x5800:0x5810] = bytes.fromhex('80 81 82 83 84 85 86 41 60 7e 7f e0 e1 fe ff 00')
     word, call = CPU['word'], CPU['call']
     code = b'\x11'+word(lower)+call(base) + bytes([0x3e, encoding])+call(base+18)
-    cursor = bios['mon2_vars.cursorY']
+    cursor = bios['mx_cursorY']
     for phase in range(4):
         code += CPU['store'](cursor, ((12+phase) << 8) | (50+12*phase))
         code += bytes.fromhex('21 00 58 01 10 00') + call(base+15)

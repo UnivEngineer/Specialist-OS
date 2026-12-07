@@ -161,7 +161,15 @@ getMemTop:
     ret
 getSelected:
     ld hl,8000h
+    ld a,(separateSelection)
+    or a
+    ret z
+    ld a,({n['state.activePanel']})
+    or a
+    ret z
+    ld hl,8010h
     ret
+separateSelection: DB 0
 stopCount:
     ld (visibleCount),a
     ret
@@ -218,7 +226,7 @@ statusClosed: DB 0
         runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['install'](m,b,main=True)
         for at,path in [(0,'NC.i80'),(b['ctrlArenaBase'],'bootstrap/CtrlMXOS.bin'),(0xd800,f'fonts/{font}.i80')]:
             data=(ROOT/'bin'/path).read_bytes();m[at:at+len(data)]=data
-        m[b['mon2_vars']:b['mon2_vars']+b['MON2_VARIABLES']]=(ROOT/'bin/BIOS.defaults.bin').read_bytes()[:b['MON2_VARIABLES']]
+        m[b['mx_vars']:b['mx_vars']+b['MON2_VARIABLES']]=(ROOT/'bin/BIOS.defaults.bin').read_bytes()[:b['MON2_VARIABLES']]
         m[b['bios_upper.escMode']]=255
         m=call(m,'FONT_ENGINE_INIT');m=call(m,'ncLayoutInit')
         data=(OUT/'fixture.bin').read_bytes();m[0x8200:0x8200+len(data)]=data
@@ -232,13 +240,13 @@ statusClosed: DB 0
         m[0x8640:0x8640+len(driver)]=driver
         return m
 
-    for font in ('Cpm4','Compact','Fast8'):
+    for font in ('Cpm4','Compact','Graph8'):
         m=seed(font)
         prompt=bytearray(m)
-        prompt[n['mon2_vars.cursorY']:n['mon2_vars.cursorY']+2]=W(50)
+        prompt[n['mx_cursorY']:n['mx_cursorY']+2]=W(50)
         newline=call(prompt,'mon2_printCharOld',bc=10)
         banner=call(prompt,'ncStartupCopyright')
-        assert banner[n['mon2_vars.cursorY']:n['mon2_vars.cursorY']+2]==newline[n['mon2_vars.cursorY']:n['mon2_vars.cursorY']+2],(font,'extra newline before copyright')
+        assert banner[n['mx_cursorY']:n['mx_cursorY']+2]==newline[n['mx_cursorY']:n['mx_cursorY']+2],(font,'extra newline before copyright')
         koi7=call(m,'FONT_ENGINE_ENCODING',a=1)
         assert koi7[n['bios_upper.koi7']]!=0
         restored=call(koi7,'Start',stop=n['ncLayoutInit'])
@@ -249,9 +257,9 @@ statusClosed: DB 0
         arena = slice(b['FONT_ENGINE_BASE'], b['FONT_ARENA_END'])
         assert restored[arena]==baseline[arena],(font,'startup did not restore physical KOI-8 font layout')
         for panel in (0,1):
-            value_x=28 if font=='Fast8' else 32
-            label_end=26 if font=='Fast8' else 28
-            numeric_end=6 if font=='Fast8' else 7
+            value_x=28 if font=='Graph8' else 32
+            label_end=26 if font=='Graph8' else 28
+            numeric_end=6 if font=='Graph8' else 7
             q=bytearray(m);q[n['state.activePanel']]=panel
             fast=call(q,'printInfoContents',stop=s['slowQuery'])
             final=call(q,'printInfoContents')
@@ -263,13 +271,13 @@ statusClosed: DB 0
                 start=0x9000+col*256+113
                 assert total[start:start+8]==fast[start:start+8],(font,panel,'disk capacity')
             label=bytearray(q)
-            label[n['mon2_vars.cursorY']:n['mon2_vars.cursorY']+2]=bytes([46,value_x+96*panel])
+            label[n['mx_cursorY']:n['mx_cursorY']+2]=bytes([46,value_x+96*panel])
             label=call(label,'FONT_ENGINE_RAWZ',hl=n['aMainRAM'])
             for x in range(value_x//4+24*panel,23+24*panel):
                 assert fast[0x9000+x*256+39:0x9000+x*256+47]==label[0x9000+x*256+39:0x9000+x*256+47], (font,'memory label')
             # Independently place each label/value: common left value edge,
             # right-aligned labels, no colon, and no label padding over values.
-            char_width={'Cpm4':2,'Compact':3,'Fast8':4}[font]
+            char_width={'Cpm4':2,'Compact':3,'Graph8':4}[font]
             assert fast[n['pipDetailX']]==value_x
             rows = [(160,b'Label',b'SYSTEM'),(170,b'Driver',b'AT512KS'),(180,b'Type',b'Flash'),
                     (190,b'Info',b'512K ONBOARD FLASH')]
@@ -277,10 +285,10 @@ statusClosed: DB 0
                 value = value[:(92-value_x)//char_width]
                 expected=bytearray(m)
                 expected[0x8500:0x8500+len(label)+1]=label+b'\0'
-                expected[n['mon2_vars.cursorY']:n['mon2_vars.cursorY']+2]=bytes([y,label_end-len(label)*char_width+96*panel])
+                expected[n['mx_cursorY']:n['mx_cursorY']+2]=bytes([y,label_end-len(label)*char_width+96*panel])
                 expected=call(expected,'FONT_ENGINE_RAWZ',hl=0x8500)
                 expected[0x8500:0x8500+len(value)+1]=value+b'\0'
-                expected[n['mon2_vars.cursorY']:n['mon2_vars.cursorY']+2]=bytes([y,value_x+96*panel])
+                expected[n['mx_cursorY']:n['mx_cursorY']+2]=bytes([y,value_x+96*panel])
                 expected=call(expected,'FONT_ENGINE_RAWZ',hl=0x8500)
                 for x in range(24*panel,23+24*panel):
                     assert fast[0x9000+x*256+y-7:0x9000+x*256+y+1]==expected[0x9000+x*256+y-7:0x9000+x*256+y+1],(font,panel,y,'metadata column alignment')
@@ -307,6 +315,21 @@ statusClosed: DB 0
             patch(deferred,'fullPanelFiles','filesDrawn')
             before_scan=call(deferred,'fullRedraw',stop=s['slowQuery'])
             assert before_scan[s['didFiles']]==2 and before_scan[n['ncInfoFreeDeferred']]==0
+            # После возврата из программы полная перерисовка должна оставлять
+            # запрос метки активного файла, независимо от соседнего каталога.
+            redraw=bytearray(m)
+            redraw[n['state.activePanel']]=panel
+            redraw[s['separateSelection']]=1
+            redraw[n['state.panelA_filesCnt']:n['state.panelA_filesCnt']+2]=b'\1\1'
+            for entry in ('fullPanelLoad','updateCommandPath','printPanelPath','fullPanelFiles'):
+                redraw[n[entry]]=0xc9
+            exe=file_info(b'GAME',b'EXE',12345)
+            directory=file_info(b'GAMES',b'   ',attrib=16)
+            for selected, neighbor, pending in ((exe,directory,1),(directory,exe,0)):
+                redraw[0x8000:0x8020]=(neighbor+selected) if panel else (selected+neighbor)
+                restored=call(redraw,'fullRedraw')
+                assert restored[n['state.activePanel']]==panel
+                assert restored[n['ncStatusPending']]==pending,(font,panel,pending)
             # Status navigation clears old size; ordinary files show only a leaf.
             q=bytearray(m);q[n['state.activePanel']]=panel;q[n['state.panelA_filesCnt']+panel]=1
             for name,text,suffix,isdir in [
@@ -317,14 +340,18 @@ statusClosed: DB 0
                 q[0x8000:0x8010]=file_info(name,b'   ' if isdir else b'TXT',42,16 if isdir else 0)
                 result=call(q,'printInfoLine')
                 width=m[n['ncStatusChars']]
-                assert width=={'Cpm4':43,'Compact':29,'Fast8':21}[font],(font,'right margin')
+                assert width=={'Cpm4':43,'Compact':29,'Graph8':22}[font],(font,'right margin')
                 line=text.ljust(width-len(suffix))+suffix
                 assert len(line)==width
                 expected=bytearray(q)
-                expected[n['mon2_vars.cursorY']:n['mon2_vars.cursorY']+2]=W((n['P_FILE_NAME_X']+panel*96)*256+n['P_FILE_NAME_Y'])
+                expected[n['mx_cursorY']:n['mx_cursorY']+2]=W((n['P_FILE_NAME_X']+panel*96)*256+n['P_FILE_NAME_Y'])
                 expected[0x8700:0x8700+width]=line
                 expected=call(expected,'FONT_ENGINE_LIM',hl=0x8700,bc=width)
                 assert result[0x9000:0xc000]==expected[0x9000:0xc000],(font,panel,name,'status text')
+                if font=='Graph8' and name==b'GAMES   ':
+                    detailed=call(q,'printFileNamOnPanel',hl=0x8000)
+                    start=n['ncTextBuffer']
+                    assert detailed[start:start+23]==b'GAMES   \\        <DIR>\0',(panel,name)
                 q=result
             for size, suffix in [(0,b'0'),(65535,b'65535'),(65536,b'64K'),(443802,b'433K'),
                                  (10000*1024-1,b'9999K'),(10000*1024,b'9M'),(0xffffffff,b'4095M')]:
@@ -332,15 +359,16 @@ statusClosed: DB 0
                 result=call(q,'printInfoLine')
                 start=n['ncTextBuffer']
                 assert result[start:start+width]==b'FILE.TXT'.ljust(width-len(suffix))+suffix,(font,panel,size)
-                if font=='Fast8':
+                if font=='Graph8':
                     detailed=call(q,'printFileNamOnPanel',hl=0x8000)
-                    assert detailed[start:start+18]==b'FILE     TXT'+suffix.rjust(5)+b'\0',(panel,size)
+                    assert detailed[start:start+23]==b'FILE     TXT'+suffix.rjust(10)+b'\0',(panel,size)
             for stem,flags,mode,extension,full,short,bad in [
-                    (b'PLATFORM',4,0,b'COM',b'MXOS',b'MX',False),
-                    (b'P',0,1,b'EXE',b'MXOS',b'MX',False),
-                    (b'STD',0,2,b'exe',b'STD',b'ST',False),
-                    (b'MONITOR',0,3,b'EXE',b'MON2',b'M2',False),
-                    (b'LEGACY',0,4,b'EXE',b'RAMFOS',b'RF',False),
+                    (b'PLATFORM',4,0,b'COM',b'MXOS',b'MXOS',False),
+                    (b'P',0,1,b'EXE',b'MXOS',b'MXOS',False),
+                    (b'STANDARD',0,2,b'exe',b'STD',b'STD ',False),
+                    (b'MONITOR',0,3,b'EXE',b'MON2',b'MON2',False),
+                    (b'LEGACY',0,4,b'EXE',b'RAMFOS',b'RF  ',False),
+                    (b'COMPATRF',0,5,b'EXE',b'MXRF',b'MXRF',False),
                     (b'AUTO',0,0,b'EXE',b'',b'',False),
                     (b'BAD',0,4,b'EXE',b'',b'',True)]:
                 q=bytearray(m);q[n['state.activePanel']]=panel;q[n['state.panelA_filesCnt']+panel]=1
@@ -373,24 +401,29 @@ statusClosed: DB 0
                 result[quiet:quiet+2]=W(2)
                 waiting=call(result,'ncStatusIdle')
                 assert waiting[quiet:quiet+2]==W(1) and waiting[s['statusClosed']]==0
-                position=n['mon2_vars.cursorY']
-                inverse=n['mon2_vars.inverse']
+                position=n['mx_cursorY']
+                inverse=n['mx_vars.inverse']
                 waiting[position:position+2]=W(0x16f2)
                 waiting[inverse:inverse+2]=W(1)
                 waiting[n['ncCurrentColor']]=0x71
                 result=call(waiting,'ncStatusIdle')
                 assert result[position:position+2]==W(0x16f2)
                 assert result[inverse:inverse+2]==W(1) and result[n['ncCurrentColor']]==0x71
-                platform=short if font=='Fast8' else full
-                expected=leaf
+                reference=bytearray(waiting)
+                platform=short if font=='Graph8' else full
                 if platform:
-                    expected=expected.ljust(13 if font=='Fast8' else 14)+platform
-                expected=expected.ljust(width-5)+b'12345'
-                reference=bytearray(q)
-                reference[position:position+2]=W((n['P_FILE_NAME_X']+panel*96)*256+n['P_FILE_NAME_Y'])
-                reference[0x8700:0x8700+width]=expected
-                reference=call(reference,'FONT_ENGINE_LIM',hl=0x8700,bc=width)
-                assert result[0x9000:0xc000]==reference[0x9000:0xc000],(font,panel,expected)
+                    x=(50 if font=='Graph8' else 14*{'Cpm4':2,'Compact':3}[font])+n['P_FILE_NAME_X']+panel*96
+                    y=n['P_FILE_NAME_Y']
+                    reference[position:position+2]=W(x*256+y)
+                    reference[inverse:inverse+2]=W(0)
+                    reference[0x8700:0x8700+len(platform)]=platform
+                    reference=call(reference,'FONT_ENGINE_LIM',hl=0x8700,bc=len(platform))
+                    if font=='Graph8':
+                        for column, mask in ((x//4,0xf0),(x//4+4,0x0f)):
+                            start=0x9000+column*256+y-7
+                            unchanged=zip(waiting[start:start+8],result[start:start+8])
+                            assert all((before^after)&mask==0 for before,after in unchanged),(panel,platform,mask)
+                assert result[0x9000:0xc000]==reference[0x9000:0xc000],(font,panel,leaf,platform)
                 assert result[s['statusOpenedDrive']]==panel+2
                 assert result[s['statusOpenedParent']:s['statusOpenedParent']+2]==W(0x1234)
                 assert result[s['statusRequested']:s['statusRequested']+2]==W(n['IMAGE_HEADER_SIZE'])
@@ -441,18 +474,18 @@ statusClosed: DB 0
         trace_tools['replay_trace'](trace,initial,attrs,final,attrs,write_observer=watch_prefix)
         assert not seen and final[n['vars.cmdLine']:n['vars.cmdLine']+12].split(b'\0')[0]==b'A:\\FILE.TXT'
         print(font,'KOI7 -> KOI8 before layout; prompt stable on first key and Ctrl+Enter PASS')
-        if font=='Fast8':
+        if font=='Graph8':
             q=bytearray(m)
             label=b'ABCDEFGHIJK\0'
             at=0x8600+n['DISK_INFO.volumeLabel'];q[at:at+12]=label
             driver=b'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\0'+b'LONG FLASH DESCRIPTION\0'
             q[0x8640:0x8640+len(driver)]=driver
             fast=call(q,'printInfoContents',stop=s['slowQuery'])
-            assert fast[n['pipRows']]==4 and fast[n['mon2_vars.cursorY']]==219,'fixed fields must never wrap'
+            assert fast[n['pipRows']]==4 and fast[n['mx_cursorY']]==219,'fixed fields must never wrap'
             for y, prefix in [(170,b'ABCDEFGHIJKLMNOP\0'),(190,b'LONG FLASH DESCR\0')]:
                 expected=bytearray(m)
                 expected[0x8500:0x8500+len(prefix)]=prefix
-                expected[n['mon2_vars.cursorY']:n['mon2_vars.cursorY']+2]=bytes([y,28])
+                expected[n['mx_cursorY']:n['mx_cursorY']+2]=bytes([y,28])
                 expected=call(expected,'FONT_ENGINE_RAWZ',hl=0x8500)
                 for col in range(7,24):
                     start=0x9000+col*256+y-7

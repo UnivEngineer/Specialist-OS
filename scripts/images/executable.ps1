@@ -29,7 +29,7 @@ function Test-RelocatableTarget($Format, $Flags) {
 }
 
 function Get-MonitorBytes([string]$Name) {
-    if ($Name.Length -gt 63 -or $Name -cnotmatch '\A(?:[a-zA-Z]:)?[a-zA-Z0-9_.~\\-]+\z') {
+    if ($Name.Length -gt 63 -or $Name -cnotmatch '\A(?:[a-zA-Z]:)?[a-zA-Z0-9_.~\\/-]+\z') {
         throw 'Invalid DOS monitor name'
     }
     return ,[Text.Encoding]::ASCII.GetBytes($Name)
@@ -40,7 +40,8 @@ function Convert-ExecutableFile {
         [string]$Path,
         [ValidateSet('com','exe','dll','fnt','rks')][string]$Format,
         [int]$LoadAddress=0,
-        [ValidatePattern('^(AUTO|MXOS|MX|STD|MON(:.+)?|RF|MXRF|NATIVE)$')][string]$GameMode
+        [ValidatePattern('^(AUTO|MXOS|MX|STD|MON(:.+)?|RF|MXRF|NATIVE)$')][string]$GameMode,
+        [ValidateSet('MX','STD')][string]$Hardware
     )
     try {
         $data=[IO.File]::ReadAllBytes($Path);$kind=[IO.Path]::GetExtension($Path).ToLowerInvariant()
@@ -79,6 +80,10 @@ function Convert-ExecutableFile {
             }
             if($offset -ge 32) {
                 if($data[27] -ne $offset -or ($offset -eq 40 -and $data[29])){throw 'Invalid image header size/reserve'}
+                if (($data[28] -band 0x30) -and ($offset -ne 32 -or $kind -notin @('.com','.exe') -or
+                    $data[28] -notin @(0x10,0x20) -or $data[26] -notin @(3,4) -or $flags -notin @(0,4))) {
+                    throw 'HW requires a fixed compatible COM/EXE with MODE=MON or RF'
+                }
                 foreach($pair in @(@('BSS',14),@('MEM_BEGIN',16),@('MEM_END',18),@('MIN_HEAP',20),@('STACK',24))){$fields[$pair[0]]='{0:X}' -f [BitConverter]::ToUInt16($data,$pair[1])}
                 $fields.POLICY='{0:X}' -f $data[22];$fields.API='{0:X}' -f $data[23];$fields.MODE='{0:X}' -f $data[26];$fields.CACHEABLE='{0:X}' -f $data[28]
             }
@@ -129,7 +134,7 @@ function Convert-ExecutableFile {
             elseif ($mode -eq 3 -and $cpuMonitor -ine 'mxos2.mon') { $monitor = $cpuMonitor }
         }
         if ($GameMode) {
-            if ($Format -ne 'exe') { throw 'GameMode requires EXE output' }
+            if ($Format -notin @('com','exe')) { throw 'GameMode requires COM/EXE output' }
             if ($GameMode -eq 'NATIVE') {
                 if ($flags -ne 4) { throw 'NATIVE requires a source with IMAGE_FLAG_MAIN' }
                 $mode = 0
@@ -151,6 +156,22 @@ function Convert-ExecutableFile {
             $mode=3
         }
         $options=(Read-ImageNumber 'CACHEABLE' 0) -bor (Read-ImageNumber 'FONT_OPTION' 0)
+        if ($fields.ContainsKey('REUSABLE')) {
+            $reusable=Read-ImageNumber 'REUSABLE' 0
+            if ($reusable -notin @(0,1) -or (-not $reusable -and ($options -band 2))) {
+                throw 'Conflicting or invalid CPU REUSABLE'
+            }
+            $options=$options -bor ($reusable -shl 1)
+        }
+        if ($Hardware -or $fields.ContainsKey('HW')) {
+            $hardwareValue=if($Hardware){$Hardware}else{$fields.HW}
+            if ($hardwareValue -notin @('MX','STD')) {throw 'HW must be MX or STD'}
+            $options=($options -band (-bnot 0x30)) -bor @{MX=0x10;STD=0x20}[$hardwareValue]
+        }
+        if (($options -band 0x30) -and ($Format -notin @('com','exe') -or $null -ne $relocKind -or
+            $options -notin @(0x10,0x20) -or $mode -notin @(3,4) -or $flags -notin @(0,4))) {
+            throw 'HW requires a fixed compatible COM/EXE with MODE=MON or RF'
+        }
         if ($null -ne $relocKind) {
             Test-RelocatableTarget $Format $flags
             if ($options -eq 3 -and $flags -notin @(0,4)) {throw 'REUSABLE requires MAIN-compatible placement'}
@@ -168,7 +189,7 @@ function Convert-ExecutableFile {
             if($bss -lt 0 -or $bss -gt 65535 -or $begin -lt 0 -or $begin -gt $load -or $end -lt $load+$size -or $end -gt 65535 -or ($bss -ne 65535 -and $load+$size+$bss -gt $end)){throw 'Invalid image memory interval'}
             if($policy -notin @(0,1,2,3) -or ($bss -eq 65535 -and $policy -ne 0)){throw 'Invalid image memory policy'}
             if($policy -eq 3 -and ($Format -notin @('com','exe') -or $flags -ne 4 -or $null -ne $relocKind -or $heap -or $options)){throw 'TRANSIENT requires a fixed MAIN executable without minimum heap or cache flags'}
-            if($heap -lt 0 -or $heap -gt 65535 -or $stack -lt 0 -or $stack -gt 65535 -or $api -notin @(0,2) -or $mode -notin @(0,1,2,3,4,5) -or $options -notin @(0,1,3,4,8)){throw 'Invalid image requirements'}
+            if($heap -lt 0 -or $heap -gt 65535 -or $stack -lt 0 -or $stack -gt 65535 -or $api -notin @(0,2) -or $mode -notin @(0,1,2,3,4,5) -or $options -notin @(0,1,3,4,8,0x10,0x20)){throw 'Invalid image requirements'}
         }
         if($Format -eq 'rks') {
             if($flags){throw 'RKS cannot represent executable flags'}

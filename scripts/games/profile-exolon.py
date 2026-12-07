@@ -21,6 +21,7 @@ FRAME, WAIT, READY = 0x79FE, 0x7557, 0x7560
 DETAIL = {48, 62, 70, 76, 77, 78, 80, 84}
 FAMILY = ROOT / "assets/games/families/exolon"
 CONTROL = "EXOLON/EXRF.BAT"
+FRAME_SHOTS = (47, 62, 70, 76, 77, 78, 80, 84, 99)
 
 
 def go(g, ms=2000):
@@ -37,20 +38,23 @@ def emit_reference_particles(g, queue, quota):
     for de, color in queue[:quota]:
         code += bytes((0x11,de & 255,de >> 8,0x0e,color,0xcd,0xf1,0x1d))
     del queue[:quota]
-    g.write(0x1dfc,code)
-    end = 0x1dfc+len(code)
+    scratch = 0x8510
+    before = g.read(scratch,len(code))
+    g.write(scratch,code)
+    end = scratch+len(code)
     g.points(end)
-    g.call("regs_set",pc=0x1dfc)
+    g.call("regs_set",pc=scratch)
     assert g.advance(2000) == end
+    g.write(scratch,before)
     g.call("regs_set",pc=0x7500,**{k:saved[k] for k in ("af","bc","de","hl","sp")})
     g.write(0x1a5,ink)
 
 
-def measure_frame(g, i, pit, syms, reference_queue=None):
+def measure_frame(g, i, pit, syms, reference_queue=None, *, detail=True):
     # Чистые подпрограммы вывода включают подготовку спрайтов и запись атрибутов.
     # Время вложенных вызовов уже входит в интервал до адреса возврата.
     spans = {}
-    if i in DETAIL and reference_queue is None:
+    if detail and i in DETAIL and reference_queue is None:
         spans = {pc: "draw" for pc in (0x0960, 0x01A9, 0x16C1, 0x3AD5, 0x3BA2, 0x211D, 0x20F4)}
         spans.update({0x1E2F: "sound", 0x7A38: "sound"})
         if pit:
@@ -70,8 +74,9 @@ def measure_frame(g, i, pit, syms, reference_queue=None):
             break
         if reference_queue is not None and pc == 0x1df9:
             regs = g.regs()
-            reference_queue.append((regs["de"],regs["bc"] & 255))
-            new_explosion = True
+            if len(reference_queue) < 50:
+                reference_queue.append((regs["de"],regs["bc"] & 255))
+                new_explosion = True
             g.call("regs_set",pc=0x067a)  # RET вместо конструктора
             continue
         if reference_queue is not None and pc == 0x7005:
@@ -140,7 +145,7 @@ def audio_end(g, name):
 
 def start_game(g, pit):
     native = g.profile=="NATIVE"
-    syms = symbols(ROOT/"bin","Exolon-mxos2" if native else "Exolon-mx")
+    syms = symbols(ROOT/"bin","Exolon-mxos2-optimized" if native else "Exolon-mx-optimized")
     assert g.seek(syms.get("music_loop",0x7AAB),20000)
     g.points()
     g.sample_audio("intro", 150)
@@ -292,7 +297,7 @@ def check_ear_effects(g):
         assert on,name
         g.result.setdefault("ear",{})[name]=dict(duration_ms=1000*(on[-1]-on[0]+1)/rate,
                 pulses=sum(a and not b for a,b in zip(signals[1:],signals)))
-    syms=symbols(ROOT/"bin","Exolon-mxos2")
+    syms=symbols(ROOT/"bin","Exolon-mxos2-optimized")
     for name,symbol in (("shot","ZX_SHOT_CODE"),("hit","ZX_HIT_CODE"),("turret","ZX_GUN_CODE"),("score","ZX_SCORE_CODE"),("menu","ear_b40"),("object",None)):
         pc=syms[symbol] if symbol else 0x8b00
         code=g.read(pc,2000)
@@ -467,55 +472,67 @@ def check_pit_effects(g, syms):
 
 
 
-def play(g, pit, *, transparent_reference=False):
+def play(g, pit, *, raster_reference=None, capture=True, frames=100):
     syms = start_game(g, pit)
-    if transparent_reference:
-        # Независимый эталон. MX вычисляет адреса и цвета, пропускает прозрачные
-        # байты. Очередь теста вызывает исходный конструктор с теми же квотами.
-        stub = syms["audio_free"]
-        assert syms["audio_free_end"]-stub >= 6
+    initial_xy = g.read(0x2090,2).hex()
+    queue_syms = syms if (pit or g.profile == "NATIVE") else {}
+    if raster_reference:
+        # Очередь ведёт сценарий. Координаты и цвета передаются авторскому
+        # конструктору, вывод берётся из исходной программы.
+        assert g.read(0x1df9,3) == bytes.fromhex("c31f06")
+        g.write(0x3c57,b"\xc9")
+        g.write(0x4ac7,bytes(3))
+        g.result["raster_reference"] = raster_reference
+    if raster_reference == "transparent":
+        # Цвет прозрачного байта сохраняется как в нативном выводе.
+        stub = 0x8500
         g.write(stub,bytes.fromhex("1ab7c8ae77c9"))
         for pc in range(0x74C9,0x74F1,5):
             assert g.read(pc,3) == bytes.fromhex("1aae77")
             g.write(pc,b"\xcd"+stub.to_bytes(2,"little"))
-        assert g.read(0x1dfc,48) == bytes(48)
-        g.write(0x3c57,b"\xc9")
-        g.write(0x4ac7,bytes(3))
-        g.result["transparent_reference"] = True
     # Штатный счётчик защиты героя после появления. Правка только для этой пробы.
     g.result["protection"] = dict(address=0x4161, before=g.read(0x4161, 1)[0], after=255)
     g.write(0x4161, b"\xff")
     rows = g.result["timings"] = []
-    queue = [] if transparent_reference else None
-    if "explosion_read" in syms:
+    queue = [] if raster_reference else None
+    if queue_syms:
         read = g.read(syms["explosion_read"],1)[0]
-    for i in range(100):
+    for i in range(frames):
         if i in (0, 48, 77):
             g.call("kbd_reset")
             if i != 77:
                 g.call("kbd_send", keys=["right"] if i == 0 else ["down","space"], action="press")
-        if i in (48, 62, 77):
+        if capture and not raster_reference and i in (48, 62, 77):
             g.speed(1)
             g.call("mx_audio", action="start")
-        row = measure_frame(g, i, pit, syms,queue)
-        if "explosion_read" in syms:
+        row = measure_frame(g, i, pit, queue_syms,queue,detail=capture)
+        if raster_reference:
+            for field in ("start","end","period","wait"):
+                del row[field]
+        if queue_syms:
             new_read = g.read(syms["explosion_read"],1)[0]
             row["emitted"] = (new_read-read) % syms["EXPLOSION_CAPACITY"]
             row["pending"] = g.read(syms["explosion_pending"],1)[0]
             assert row["emitted"] <= 6
             read = new_read
         rows.append(row)
-        if i in (50, 75, 83):
+        if capture and not raster_reference and i in (50, 75, 83):
             audio_end(g, {50:"shot", 75:"rocket", 83:"blast"}[i])
-        if i in (47, 62, 70, 76, 77, 78, 80, 84, 99):
+        if i in FRAME_SHOTS and capture:
             g.frame(f"frame-{i:02}")
+    g.result["xy"] = [initial_xy, rows[4]["xy"]]
+    assert g.result["xy"] == ["1070","1570"]
     assert rows[47]["xy"] == "4070" and rows[62]["rockets"] == 9
     assert rows[76]["turret"].startswith("13") and rows[77]["turret"].startswith("80")
     assert max(r["particles"] for r in rows) > 8
-    if "explosion_read" in syms:
-        burst = rows[77:81]
-        assert [r["emitted"] for r in burst] == [2,6,6,4]
-        assert [r["pending"] for r in burst] == [16,10,4,0]
+    burst = rows[77:81]
+    if queue_syms:
+        emitted = [r["emitted"] for r in burst]
+        pending = [r["pending"] for r in burst]
+        assert emitted == [2,6,6,4], emitted
+        assert pending == [16,10,4,0], pending
+        g.result["explosion_burst"] = dict(impact_frame=77, emitted=emitted, pending=pending)
+    if queue_syms or raster_reference:
         assert [r["particles"] for r in burst] == [2,8,14,18]
 
 
@@ -634,7 +651,7 @@ def trial(slot, out, system, packed, name, marker, pit, hashes, action):
         if native:
             g.call("kbd_send", keys=["1","2"], action="press")
             try:
-                assert g.seek(symbols(ROOT/"bin","Exolon-mxos2")["native_reboot"])
+                assert g.seek(symbols(ROOT/"bin","Exolon-mxos2-optimized")["native_reboot"])
             finally:
                 g.call("kbd_reset")
         g.recovery(marker, check_path="H:/"+CONTROL)
@@ -643,6 +660,21 @@ def trial(slot, out, system, packed, name, marker, pit, hashes, action):
     finally:
         (out/"result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
     return result
+
+
+def compare_raster(reference, game, *, before_burst=False):
+    rows = zip(reference["timings"], game["timings"], strict=True)
+    for a,b in rows:
+        if before_burst and a["frame"] >= 77:
+            break
+        for field in ("xy","rocket","turret","ammo","rockets","lives","particles","vram"):
+            if a[field] != b[field]:
+                raise AssertionError(f"Кадр {a['frame']}, {field}: {a[field]} / {b[field]}")
+    for frame in FRAME_SHOTS:
+        if before_burst and frame >= 77:
+            break
+        name = f"frame-{frame:02}"
+        assert reference["frames"][name]["rgb_sha256"] == game["frames"][name]["rgb_sha256"], name
 
 
 def main():
@@ -660,10 +692,10 @@ def main():
     out.mkdir(parents=True, exist_ok=False)
     disk = DISK.read_bytes()
     files = {k.upper():v for k,v in read_tree(disk)[0].items()}
-    mx, reference = "EXOLON/EXMX.EXE", "EXOLON/EXREF.EXE"
+    mx, reference = "EXOLON/EXMXPIT.EXE", "EXOLON/EXMXREF.EXE"
     packed, original = files[mx], files[reference]
     assert decode(original,"exe").data == (FAMILY/"originals/exolonmx.i80.bin").read_bytes()
-    assert decode(packed,"exe").data == (FAMILY/"builds/Exolon-mx.exe").read_bytes()[32:]
+    assert decode(packed,"exe").data == (FAMILY/"builds/Exolon-mx-optimized.exe").read_bytes()[32:]
     marker = files[CONTROL]
     floppy = ROOT/"images/A-Floppy-720k-Programs.img"
     hashes = dict(H=sha(disk), C=sha(SYSTEM.read_bytes()), A=sha(floppy.read_bytes()))
@@ -673,13 +705,13 @@ def main():
         with tempfile.TemporaryDirectory() as temp:
             seed = Path(temp)/"H.bin"
             seed.write_bytes(disk)
-            results = []
-            variants = [(True,mx,packed)]
+            results = {}
+            variants = [("pit",True,mx,packed)]
             if args.cached:
                 name = "EXOLON/EXMXOS2.EXE"
-                variants.append((False,name,files[name]))
+                variants.append(("cached",False,name,files[name]))
             elif not args.music_only:
-                variants.insert(0, (False,reference,original))
+                variants.insert(0, ("reference",False,reference,original))
             action = play_from_start if args.from_start else play
             if args.music_only:
                 action = check_music
@@ -687,36 +719,30 @@ def main():
                 action = check_overlap
             if args.clicks_only:
                 action = check_clicks
-            for pit, file, data in variants:
+            for label, pit, file, data in variants:
                 slot = worker.start(disk=seed, system=SYSTEM, floppy=floppy)
-                results.append(trial(slot, out/("cached" if file.endswith("/EXMXOS2.EXE") else "pit" if pit else "reference"), system, data,
-                                     file, marker, pit, hashes, action))
-            if args.cached and action is play:
-                slot = worker.start(disk=seed, system=SYSTEM, floppy=floppy)
-                result = trial(slot, out/"transparent-mx", system, packed, mx, marker, True, hashes,
-                               lambda g,pit: play(g,pit,transparent_reference=True))
-                results.append(result)
+                results[label] = trial(slot, out/label, system, data, file, marker, pit, hashes, action)
+            if action is play:
+                modes = [("queued-reference","original")]
+                if args.cached:
+                    modes.append(("transparent-mx","transparent"))
+                for label, mode in modes:
+                    slot = worker.start(disk=seed, system=SYSTEM, floppy=floppy)
+                    results[label] = trial(slot, out/label, system, original, reference, marker, False, hashes,
+                                           lambda g,pit: play(g,pit,raster_reference=mode))
     finally:
         worker.close()
     if args.music_only or args.clicks_only or args.overlap:
         return
-    original, modified = results[:2]
     if args.from_start:
-        assert original["start_shot"] == modified["start_shot"]
+        other = results["cached" if args.cached else "reference"]
+        assert other["start_shot"] == results["pit"]["start_shot"]
         return
-    if len(results) == 3:
-        # До попадания в пушку расписание совпадает с обычным MX. После
-        # попадания сравниваем с независимой очередью над авторским выводом.
-        for a,b in zip(original["timings"][:77],modified["timings"][:77],strict=True):
-            assert a["vram"] == b["vram"], a["frame"]
-        original = results[2]
-    for a,b in zip(original["timings"], modified["timings"], strict=True):
-        for field in ("xy","rocket","turret","ammo","rockets","lives","particles","vram"):
-            if a[field] != b[field]:
-                raise AssertionError(f"Кадр {a['frame']}, {field}: {a[field]} / {b[field]}")
-    for frame in (47, 62, 70, 76, 77, 78, 80, 84, 99):
-        name = f"frame-{frame:02}"
-        assert original["frames"][name]["rgb_sha256"] == modified["frames"][name]["rgb_sha256"], name
+    if "reference" in results:
+        compare_raster(results["reference"], results["pit"], before_burst=True)
+    compare_raster(results["queued-reference"], results["pit"])
+    if args.cached:
+        compare_raster(results["transparent-mx"], results["cached"])
 
 
 if __name__ == "__main__":

@@ -18,11 +18,11 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT / 'docs/bench/phase-cache-001/cpu')
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    s = symbols('FONTCOM')
+    s = symbols('FontBen')
     io = symbols('IO')
     font = (ROOT / 'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
     base = bytearray((i * 37 + (i >> 8) * 13) & 255 for i in range(65536))
-    for name, address in [('FONTCOM.i80', 0), ('BIOS.boot.bin', 0xc000), ('IO.main.bin', 0xf000)]:
+    for name, address in [('FontBen.i80', 0), ('BIOS.boot.bin', 0xc000), ('IO.main.bin', 0xf000)]:
         data = (ROOT / 'bin' / name).read_bytes()
         base[address:address + len(data)] = data
 
@@ -39,7 +39,7 @@ def main():
     base[s['GLYPH_CACHE_INVALID']] = 1
     word(base, s['renderFont8'], 0x2800 // 8)
     base[s['bios_upper.koi7']] = 0
-    base[s['mon2_vars.inverse']] = 0
+    base[s['mx_vars.inverse']] = 0
     base[s['bios_upper.escMode']] = 255
     checks = 0
     samples = []
@@ -70,7 +70,7 @@ def main():
                 continue
             _, point, x, y = event
             glyphs.append((point, x, y))
-            code += b'\x21' + bytes((y + 7, x // 2)) + b'\x22' + s['mon2_vars.cursorY'].to_bytes(2, 'little')
+            code += b'\x21' + bytes((y + 7, x // 2)) + b'\x22' + s['mx_cursorY'].to_bytes(2, 'little')
             code += b'\x21\x97\xa5\xe5\xf1\x01' + bytes((point, 0x12)) + b'\x11\x78\x56\x21\xbc\x9a' + call(s['cacheRender'])
             for row, value in enumerate(active_font[point * 8:point * 8 + 8]):
                 for bit in range(6):
@@ -90,7 +90,7 @@ def main():
         if glyphs:
             point, x, y = glyphs[-1]
             assert data[0x8400:0x8408] == bytes.fromhex('BC 9A') + bytes((point, 0x12)) + bytes.fromhex('78 56 97 A5'), ('registers', events[-1])
-            assert data[s['mon2_vars.cursorY']:s['mon2_vars.cursorY'] + 2] == bytes((y + 7, x // 2 + 3))
+            assert data[s['mx_cursorY']:s['mx_cursorY'] + 2] == bytes((y + 7, x // 2 + 3))
         # Нельзя писать за границу полученной арены, в шрифт или стек BIOS.
         assert data[current_start - 16:current_start] == before[current_start - 16:current_start]
         assert data[limit:arena_end + 16] == before[limit:arena_end + 16]

@@ -10,31 +10,30 @@ packedImage:
     DISP PACK_STAGE
 packedRestore:
     ld hl,packedData
-    ld de,packedEnd
-    ld bc,PACK_STREAM_SUM
+    push hl
+    ld de,packedEnd-packedData
+    ld bc,(-PACK_STREAM_SUM) & 0FFFFh
     call packedChecksum
-    ld hl,packedData
+    pop hl
     ld bc,PACK_RAW
     call packInflate
-    ld a,b
-    cp PACK_RAW_END >> 8
-    jp nz,packedReset
-    ld a,c
-    cp PACK_RAW_END & 0FFh
+    ld hl,(-PACK_RAW_END) & 0FFFFh
+    add hl,bc
+    ld a,h
+    or l
     jp nz,packedReset
     ld hl,PACK_RAW
-    ld de,PACK_RAW_END
-    ld bc,PACK_RAW_SUM
+    ld de,PACK_RAW_SIZE
+    ld bc,(-PACK_RAW_SUM) & 0FFFFh
     call packedChecksum
     pop de
     pop hl
     pop af
     jp PACK_RAW_END-3
 
-; HL–DE: непрерывный диапазон без конечного адреса, BC: сумма по модулю 65536.
+; HL — начало диапазона, DE — ненулевая длина, BC — отрицание ожидаемой
+; суммы по модулю 65536. Нулевая сумма после обхода означает совпадение.
 packedChecksum:
-    push bc
-    ld bc,0
 .checksum:
     ld a,(hl)
     add a,c
@@ -43,20 +42,13 @@ packedChecksum:
     adc a,0
     ld b,a
     inc hl
-    ld a,e
-    cp l
-    jp nz,.checksum
+    dec de
     ld a,d
-    cp h
+    or e
     jp nz,.checksum
-    pop hl
     ld a,b
-    cp h
-    jp nz,packedReset
-    ld a,c
-    cp l
-    jp nz,packedReset
-    ret
+    or c
+    ret z
 packedReset:
     xor a
     ld (IO_PAGE_ROM),a

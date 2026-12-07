@@ -4,6 +4,9 @@ images/*.bin
 /images/*.img
 bin/
 docs/
+!/docs/
+/docs/*
+!/docs/changelogs/
 tmp/
 .tmp_pdf
 .codex-tmp

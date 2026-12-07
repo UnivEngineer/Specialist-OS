@@ -40,8 +40,8 @@ def launch(g, command, stop, signature):
 def measure(job, main_text=False):
     index, (module, engine, inverse) = job
     font = symbols(BUILD, 'FONT')
-    grid = symbols(BUILD, 'FONTCOM')
-    signature = (BUILD/'FONTCOM.i80').read_bytes()[:12]
+    grid = symbols(BUILD, 'FontBen')
+    signature = (BUILD/'FontBen.i80').read_bytes()[:12]
     tall = module.endswith('10')
     folder = '6x10' if tall or module in RAMFOS[1:] else '6x8'
     name = module[:-2] if tall else module
@@ -81,7 +81,7 @@ def measure(job, main_text=False):
                 frame = b''.join(video[i:i+240] for i in range(0, len(video), 256))
                 results.append(dict(pre=pre, kind=kind, route=route, ticks=ticks, ms=round(ticks*.128, 3),
                                     screen=hashlib.sha256(frame).hexdigest(),
-                                    cursor=g.read(grid['mon2_vars.cursorY'], 2).hex()))
+                                    cursor=g.read(grid['mx_cursorY'], 2).hex()))
                 g.call('debug_step', mode='into')
             keys = {(r['pre'], r['kind'], r['route']) for r in results}
             if main_text:

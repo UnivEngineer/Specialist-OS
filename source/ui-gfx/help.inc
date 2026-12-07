@@ -65,9 +65,9 @@ ngHelpInactive:
 ngHelpSetActive:
     ld (ngHelpActive),a
     ld hl,(ngHelpCursor)
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ld hl,(ngHelpInverse)
-    ld (mon2_vars.inverse),hl
+    ld (mx_vars.inverse),hl
     pop af
     ret
 
@@ -77,7 +77,7 @@ ngHelpSetActive:
 ; Снять координаты курсора и атрибуты вывода перед работой со справкой.
 ;
 ; вход:
-;   В MAIN доступны слова mon2_vars.cursorY и mon2_vars.inverse.
+;   В MAIN доступны слова mx_cursorY и mx_vars.inverse.
 ;
 ; выход:
 ;   Слова скопированы в ngHelpCursor и ngHelpInverse соответственно. af, bc и de
@@ -85,16 +85,16 @@ ngHelpSetActive:
 ;----------------------------------------------------------------------------
 
 ngHelpSaveCursor:
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     ld (ngHelpCursor),hl
-    ld hl,(mon2_vars.inverse)
+    ld hl,(mx_vars.inverse)
     ld (ngHelpInverse),hl
     ret
 ngHelpFrame:
     call ngHelpColor
     xor a
-    ld (mon2_vars.inverse),a
-    ld (mon2_vars.inverse+1),a
+    ld (mx_vars.inverse),a
+    ld (mx_vars.inverse+1),a
     ld a,(FONT_ENGINE_HEADER+5)
     jp uiModalOpen
 

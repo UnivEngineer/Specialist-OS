@@ -25,7 +25,7 @@ for font in ['Rotate','Fast8','Cpm4']:
     m=run(m,'editorUndoLine');m=run(m,'editorPositionCursor')
     assert document(m)==original
     assert number(m,'v_currentLine')==T and number(m,'v_lineNumber')==1
-    assert number(m,'v_column')==1 and m[S['mon2_vars.cursorY']]==S['EDITOR_FIRST_Y']
+    assert number(m,'v_column')==1 and m[S['mx_cursorY']]==S['EDITOR_FIRST_Y']
     assert not m[S['v_lineDirty']]
 
     # A saved line still on screen retains the viewport and the correct Y.
@@ -33,7 +33,7 @@ for font in ['Rotate','Fast8','Cpm4']:
     m=run(m,'keyHandler_Up');m=run(m,'editorUndoLine')
     assert document(m)==original and number(m,'v_currentLine')==T+4
     assert number(m,'v_lineNumber')==2 and number(m,'v_column')==2
-    assert number(m,'v_topLine')==T and m[S['mon2_vars.cursorY']]==S['EDITOR_FIRST_Y']+10
+    assert number(m,'v_topLine')==T and m[S['mx_cursorY']]==S['EDITOR_FIRST_Y']+10
 
     # A genuine edit in another line replaces the snapshot. F8 must retain
     # the first line's changes and undo only the newly edited line.
@@ -87,7 +87,11 @@ assert number(m,'v_leftColumn')==left
 full=run(m,'redrawPreservingCursor')
 assert m[0x9000:0xc000]==full[0x9000:0xc000]
 
-m=edited();m=run(m,'prepareFilePrompt')
+m=edited()
+# Эмулировать Esc на границе с DOS и пройти обычный возврат из панели.
+m[S['filePick']:S['filePick']+2]=bytes([0xaf,0xc9])
+m=run(m,'editorPickDocument',a=S['FILEPICK_OPEN'])
+assert m[S['editorFileCancelled']]
 assert m[S['v_lineDirty']]
 m[S['v_searchText']:S['v_searchText']+6]=b'THIRD\0'
 m=run(m,'editorFindNext');assert m[S['v_lineDirty']]

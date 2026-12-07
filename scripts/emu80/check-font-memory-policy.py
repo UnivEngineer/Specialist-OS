@@ -28,7 +28,7 @@ entries={}
 files,_=read_tree(media,entries)
 # Копия образа сохраняет длину и цепочку кластеров каждого файла. Имя EDTEST позволяет набрать команду обычными клавишами NC.
 media=bytearray(media.replace(b'EDIT_MN COM',b'EDTEST  COM'))
-for name,new,end in [('DOS/EXE.COM','FITTEST',0x7000),('DOS/CHKDSK.COM','ALLTEST',0x8b00)]:
+for name,new,end in [('DOS/MKEXE.COM','FITTEST',0x7000),('DOS/CHKDSK.COM','ALLTEST',0x8b00)]:
     payload=bytes([0,0xc9])+files[name][34:]
     block=fmt['encode'](fmt['Image'](data=payload,load=0x2bad,entry=0x2bad,flags=4,bss=end-0x2bad-len(payload)),'com')
     at=media.index(entries[name])
@@ -41,6 +41,7 @@ with lease(port=args.port,system=system,disk=disk,artifact_root=artifacts) as sl
     g=Guest(slot,slot.artifacts,build,'MAIN',{}, {})
     with g.keep_alive():
         assert g.shell(reset=True)
+        runpy.run_path(str(Path(__file__).with_name("check-edram-files.py")))["keyboard_for_test"](g)
         def main_bytes(at, count):
             page = g.read(g.k['bankPage'], 1)[0]
             if page:
@@ -99,3 +100,21 @@ with lease(port=args.port,system=system,disk=disk,artifact_root=artifacts) as sl
         assert g.shell()
         print('return',engine(),flush=True)
         assert engine()==b'FAST'
+
+        # Банковый EDIT запрашивает Fastest после печати баннера. При выходе
+        # FILE_EXEC должен восстановить тот шрифт, с которым пришла оболочка.
+        g.line('FONT 8x8/Rotate','before-editor')
+        g.tap('enter')
+        assert g.shell() and engine() == b'ROTATE'
+        core=symbols(build,'EDITCORE')
+        g.line('EDIT','banked-editor')
+        g.points(core['editorStatusLoop'])
+        g.tap('enter')
+        if g.regs()['pc'] != core['editorStatusLoop']:
+            assert g.advance(18000) == core['editorStatusLoop']
+        assert engine() == b'FAST'
+        g.points()
+        g.advance(1200)
+        g.tap('f10')
+        assert g.shell() and engine() == b'ROTATE'
+        print('EDIT Fastest после баннера, Rotate после выхода',flush=True)

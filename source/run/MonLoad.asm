@@ -5,6 +5,7 @@
 
 MON_LOAD_STAGE = BOOT_MON_RESUME
 MON_LOAD_ARGS  = MON_LOAD_STAGE+020h
+MON_LOAD_JUMP  = BOOT_MON_GAME_MAP
 MON_LOAD_STACK = MON_LOAD_STAGE+0200h
 ; Один физический блок C:. Арена также вмещает ранее установленный ВГ93 после Reset.
 MON_LOAD_CHUNK = 256
@@ -109,6 +110,23 @@ monCommit:
     ld a,(monRequest+MON_LOAD.mode)
     ld (monStageMode),a
     ld hl,(monRequest+MON_LOAD.entry)
+    ld (monMapBody+1-monMap+monMapImage),hl
+    ld a,(monRequest+MON_LOAD.hardware)
+    or a
+    jp z,.entry
+    ld (monMapMode+1-monMap+monMapImage),a
+    ld a,(monRequest+MON_LOAD.profile)
+    cp 1
+    ld a,IMAGE_OPTION_HW_MX
+    jp nz,.defaultMap
+    ld a,IMAGE_OPTION_HW_STD
+.defaultMap:
+    ld hl,monRequest+MON_LOAD.hardware
+    cp (hl)
+    ld hl,(monRequest+MON_LOAD.entry)
+    jp z,.entry
+    ld hl,monMap
+.entry:
     ld (monStageEntry),hl
     ld hl,(monFooter)
     ld (monStageFooter),hl
@@ -127,6 +145,13 @@ monCommit:
     ld hl,monArgsTransfer
     call mx_memcpyFar
     jp c,monFailure
+    ld a,(monRequest+MON_LOAD.hardware)
+    or a
+    jp z,.window
+    ld hl,monMapTransfer
+    call mx_memcpyFar
+    jp c,monFailure
+.window:
     ld hl,monWindowImage
     ld bc,monWindowEnd-monWindowImage
     ld a,(monUseRom)
@@ -440,6 +465,41 @@ monStageEnd:
     ASSERT MON_LOAD_ARGS+128 <= MON_LOAD_STACK
     ASSERT 0C000h+MON_ADAPTER_MAX <= MON_LOAD_STAGE
 
+; Адаптер закончил инициализацию. Сохраняем DE и стек игры, меняем только
+; карту аппаратуры и режим ВВ55, после чего записываем настоящий вход в HL.
+monMapImage:
+    DISP MON_LOAD_JUMP
+monMap:
+monMapMode:
+    ld a,0
+    cp IMAGE_OPTION_HW_STD
+    jp z,monMapStd
+    xor a
+    ld (IO_PAGE_RAM-0800h),a
+    ld (IO_PAGE_RAM),a
+    ld a,082h
+    ld (IO_KEYB_MODE),a
+    ld a,0F0h
+    ld (IO_COLOR),a
+    jp monMapBody
+monMapStd:
+    ld a,00Ah
+    ld (IO_KEYB_MODE),a
+    ld a,3
+    ld (IO_PAGE_STD),a
+    ld (IO_MX2_STD-0800h),a
+    ld a,082h
+    ld (0F803h),a
+    xor a
+    ld (0F802h),a
+monMapBody:
+    ld hl,0
+    jp (hl)
+monMapEnd:
+    ASSERT MON_LOAD_ARGS+128 <= MON_LOAD_JUMP
+    ASSERT $ <= BOOT_MON_STACK-32
+    ENT
+
 monFetch:         DB 0
                   DW 0
                   DB 1
@@ -456,6 +516,10 @@ monArgsTransfer:  DB 1
                   DW monRequest+MON_LOAD.args
                   DB 0
                   DW MON_LOAD_ARGS,128
+monMapTransfer:   DB 1
+                  DW monMapImage
+                  DB 0
+                  DW MON_LOAD_JUMP,monMapEnd-monMap
 monKernelSize:    DW 0
 monFooter:        DW 0
 monLeft:          DW 0

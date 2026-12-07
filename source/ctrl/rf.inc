@@ -3,14 +3,22 @@ NO_PRINTER = 1
 COLOR_SUPPORT = 1
 INIT_SCREEN_COLOR = 0F1h
 NICE = 1
-v_cursorPos = mon2_vars.cursorY
-v_inverse   = mon2_vars.inverse
+v_cursorPos = mx_cursorY
+v_inverse   = mx_vars.inverse
 v_koi8      = bios_upper.koi7
 keySound    = biosBeep
+    INCLUDE "rf-abi.inc"
     jp printChar_pol
+    ASSERT $-ctrlBase == RF_CTRL_NAME
 v_header2_name: DS 12,020h
-    ASSERT $-ctrlBase == 15
+    ASSERT $-ctrlBase == RF_CTRL_GLYPH
     jp readRfPlanes             ; Чтение глифа из совместимого растра 6x8.
+    ASSERT $-ctrlBase == RF_CTRL_OPEN
+    jp ctrlFileOpen
+    jp ctrlFileSave
+    jp ctrlFileType
+    ASSERT $-ctrlBase == RF_CTRL_INPUT
+    jp input
 printChar_pol:
     jp printChar_int
     DEFINE RF_CLEAR_SCREEN rfClear
@@ -122,3 +130,18 @@ a_rus:          DB 0F2h,0F5h,0F3h,0
 
 fontData = FONT_ADDR
     INCLUDE "../font/rf-read-planes.inc"
+    INCLUDE "rf-files.inc"
+; В редактируемой строке BIOS выдаёт DEL и ESC. Ввод RAMFOS ожидает ВК и 1Fh.
+keyWait:
+    call 0F803h
+    cp 07Fh
+    jp nz,.escape
+    ld a,8
+    ret
+.escape:
+    cp 01Bh
+    ret nz
+    ld a,01Fh
+    ret
+    INCLUDE "../ramfos/input.inc"
+    ASSERT $-ctrlBase <= RF_CONTROL_CAPACITY

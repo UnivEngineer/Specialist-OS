@@ -16,6 +16,14 @@ $ErrorActionPreference = 'Stop'
 $launch = @{ PrepareOnly = $PrepareOnly }
 if ($EmulatorDirectory) { $launch.EmulatorDirectory = $EmulatorDirectory }
 if ($Build) {
+    . (Join-Path $PSScriptRoot 'runtime.ps1')
+    $flash = $Profile -eq 'MMX Flash + floppy' -or ($Profile -eq 'MX ROM + floppy' -and $ExternalFlash)
+    $runtime = Resolve-Emu80Runtime -Directory $EmulatorDirectory -Flash:$flash
+    if (Test-Emu80RuntimeInUse $runtime) {
+        Write-Host 'Please close Em80 and try again.' -ForegroundColor Red
+        exit 1
+    }
+    $launch.EmulatorDirectory = $runtime
     if ($Profile -eq 'MX ROM + floppy' -and $ExternalFlash) {
         & (Join-Path $PSScriptRoot '../build/build-project.ps1') MX
     } else {
@@ -25,7 +33,10 @@ if ($Build) {
 }
 
 switch ($Profile) {
-    'MMX Flash + floppy' { & (Join-Path $PSScriptRoot 'run.ps1') -Flash -SyncProfileImages -Mute:$Mute @launch }
+    'MMX Flash + floppy' {
+        & (Join-Path $PSScriptRoot 'run.ps1') -Flash -SyncProfileImages -Mute:$Mute @launch
+        if (-not $?) { exit $LASTEXITCODE }
+    }
     'MX ROM + floppy'  { & (Join-Path $PSScriptRoot 'run-mx.ps1') -RomKiB $RomKiB -Flash:$ExternalFlash -Mute:$Mute @launch }
     'RAMFOS'     { & (Join-Path $PSScriptRoot 'run-mx.ps1') -Ramfos -Mute:$Mute @launch }
 }

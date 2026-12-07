@@ -439,7 +439,7 @@ def main():
                 c.tap('enter')
                 c.wait(cli['cliPrompt'], 0)
                 # Имя CLI и сообщение об ошибке занимают две верхние строки.
-                assert m.read(c.b['mon2_vars.cursorY'],2) == bytes([28,0])
+                assert m.read(c.b['mx_cursorY'],2) == bytes([28,0])
                 video = m.read(0x9000,0x3000)
                 assert any(any(video[y::256]) for y in range(1,8))
                 assert not any(any(video[y::256]) for y in range(28,256))

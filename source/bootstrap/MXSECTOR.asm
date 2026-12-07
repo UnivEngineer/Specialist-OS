@@ -168,7 +168,10 @@ tryMedia:
     call equal
     ret nz
     ld a,(bootMedium)
-    rrca                    ; CF=1 для flash, CF=0 для дискеты
+    rrca                    ; CF=1 для flash, CF=0 для дискеты. Бит 0 A свободен.
+    IFDEF MX_BOOT_MINIMAL
+    inc a                   ; Экран уже пуст. Сохраняем CF для второй ступени.
+    ENDIF
     jp BOOT_STAGE_BASE
 equal:
     ld a,h

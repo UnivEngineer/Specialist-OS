@@ -10,9 +10,9 @@
 ; Обработка кода 9. Табуляция
 
 printChar_c9:
-            ld    a, (mon2_vars.cursorX)
+            ld    a, (mx_cursorX)
             add   a, 12 ; 24
-            ld    (mon2_vars.cursorX),a
+            ld    (mx_cursorX),a
             ret
 
 ; ---------------------------------------------------------------------------
@@ -62,7 +62,7 @@ printChar_de:
 printChar_position:
             ; Как в standalone PAGED: вычисление адреса в горячем пути.
             ; При X >= 190 оставляем штатный перенос перед рисованием.
-            ld hl,(mon2_vars.cursorY)
+            ld hl,(mx_cursorY)
             ld a,h
             cp 190
             jp nc,printChar_positionWrap
@@ -74,7 +74,7 @@ printChar_positionReady:
             inc h
             inc h
             inc h
-            ld (mon2_vars.cursorY),hl
+            ld (mx_cursorY),hl
             ld b,a
             ld a,l
             sub 7

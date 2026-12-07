@@ -84,7 +84,7 @@ mainLoop_cursorReady:
             jp c,ncRefreshDirty
             ; Положение курсора в ком строке
             ld      hl, (vars.cmdLinePos)
-            ld      (mon2_vars.cursorY), hl
+            ld      (mx_cursorY), hl
 
             ; Ждем нажатия клавиши
             COLOR   COLOR_CMDLINE
@@ -182,7 +182,7 @@ mainLoop_appendChar:
             jp      mainLoop_savePos
 
 mainLoop_savePos: ; ?
-            ld      hl, (mon2_vars.cursorY)
+            ld      hl, (mx_cursorY)
             ld      (vars.cmdLinePos), hl
 
             jp      mainLoop_editDone

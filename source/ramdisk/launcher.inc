@@ -24,8 +24,8 @@ RamdiskLauncher:
     MXOS_CALL_REGS MXOS_DOS_MEMORY
     pop hl
     jp c,BankArgumentError
-    call BankArguments
-    ret c
+    jp BankArguments
+BankInstallVolume:
     call BankInstall
     ret c
     ld a,(bankRequestedDrive)

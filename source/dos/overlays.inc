@@ -174,6 +174,6 @@ fileopsHostEnd:
 
 enumName: DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"ENUM.DLL",0
 enumHost:
-    INCLUDE "enumerate-host.inc"
+    INCLUDE "enum-host.inc"
 enumHostEnd:
     ASSERT enumHostEnd-enumHost < 256

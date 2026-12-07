@@ -23,7 +23,8 @@ def main():
         memory = bytearray((i*37+(i>>8)*13)&255 for i in range(65536))
         binary = image.read_bytes()
         memory[0xC000:0xC000+len(binary)] = binary
-        memory[0x8FFA:0x8FFC] = inverse.to_bytes(2,'little')
+        inverse_addr = sy.get("mx_vars.inverse", 0x8ffa)
+        memory[inverse_addr:inverse_addr+2] = inverse.to_bytes(2,'little')
         code = bytes.fromhex('31 00 8F 21')+src.to_bytes(2,'little')
         code += b'\x11'+((src+count)&65535).to_bytes(2,'little')+b'\x01'+dst.to_bytes(2,'little')
         address = sy[entry] if entry == 'mon2_memcpy_bc_hl' else sy['dos_piece_scroll_1_start' if entry == 'up' else 'dos_piece_scrollDown_1_start']

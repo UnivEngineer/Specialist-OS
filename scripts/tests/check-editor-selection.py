@@ -64,4 +64,50 @@ for font in ['Rotate','Fast8','Cpm4']:
     assert m[0x9000:0xc000]==want,(font,tab,left,start,end,a,b)
     word(m,'v_selectionBegin',0);m=run(m,'redrawPreservingCursor')
     assert m[0x9000:0xc000]==base[0x9000:0xc000],(font,'clear',tab,left,start,end)
+def check_moving_mark(font, wrapped):
+    line = b'AB\tCD' * 24 + b'\r'
+    m = fixture(line * 30, font)
+    m = run(m, 'redrawPreservingCursor')
+    if wrapped:
+        m = run(run(m, 'editorToggleWrap'), 'editorRefreshWrap')
+    word(m, 'v_column', 2)
+    m = run(m, 'editorToggleMark')
+    for move in ('Right', 'Down', 'Down', 'Right', 'Up', 'Up', 'Left', 'Left', 'Left', 'Left'):
+        m = run(m, 'keyHandler_' + move)
+        m = run(m, 'editorUpdateMark')
+        m = run(m, 'editorPositionCursor')
+        if wrapped:
+            m = run(m, 'editorRefreshWrap')
+            full = run(run(m, 'editorInvalidateWrap'), 'editorRefreshWrap')
+        else:
+            full = run(m, 'redrawPreservingCursor')
+        assert m[0x9000:0xc000] == full[0x9000:0xc000], (font, wrapped, move)
+
+
+for font in ('Rotate', 'Fast8', 'Cpm4'):
+    for wrapped in (False, True):
+        check_moving_mark(font, wrapped)
+
+# Начало выделения находится внутри окна, выше окна или ниже последнего ряда.
+for start, expected_top in [(15, 10), (6, 6), (38, 16)]:
+    m = fixture(b'x\r' * 55)
+    word(m, 'v_topLine', T + 20)
+    word(m, 'v_selectionBegin', T + 2 * start)
+    word(m, 'v_selectionEnd', T + 2 * (start + 3))
+    m = run(m, 'editorDeleteSelection')
+    assert number(m, 'v_topLine') == T + 2 * expected_top, (start, expected_top)
+    assert m[S['mx_cursorY']] == S['EDITOR_FIRST_Y'] + 10 * (start - expected_top)
+
+# Удаление строк при Wrap сохраняет верхний срез длинной строки.
+m = fixture(b'X' * 180 + b'\r' + b'abc\r' * 40)
+m = run(run(m, 'editorToggleWrap'), 'editorRefreshWrap')
+for _ in range(7):
+    m = run(run(m, 'keyHandler_Down'), 'editorRefreshWrap')
+top = m[S['editorWrapTop']:S['editorWrapTop']+7]
+start = number(m, 'v_currentLine')
+word(m, 'v_selectionBegin', start)
+word(m, 'v_selectionEnd', start+8)
+m = run(run(m, 'editorDeleteSelection'), 'editorRefreshWrap')
+assert m[S['editorWrapTop']:S['editorWrapTop']+7] == top and number(m, 'v_currentLine') == start
+
 print('EDITOR BYTE SELECTION PASS',g['run'].__globals__['count'])

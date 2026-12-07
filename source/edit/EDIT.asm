@@ -42,12 +42,6 @@ STANDARD_EDITOR = 0
 ; bios_fileNamePrepare  = 0C85Ah
 ; fileReadDescriptor        = 0C866h
 
-; Используемые переменные DOS.SYS:
-; mon2_vars.lastKey     = 08FF0h
-; bios_upper.cursorDelay = 08FF4h
-; mon2_vars.inverse     = 08FFAh
-; mon2_vars.cursorY     = 08FFCh
-
 ; Используемые порты устройств:
 ; IO_KEYB_A = 0FFE0h
 ; IO_KEYB_B = 0FFE1h
@@ -198,13 +192,13 @@ editor_vars EDITOR_VARIABLES
     INCLUDE "../../sdk/asm/lib/errors.inc"
     IF !EDIT_BANKED
     INCLUDE "hex-view.inc"
-    EDIT_STARTUP_CREDIT
+editorCopyright:
+    INCLUDE "startup-credit.inc"
     ENDIF
     IF EDIT_BANKED
     INCLUDE "hex-cache.inc"
     INCLUDE "hex-packet.inc"
     INCLUDE "hex-eof.inc"
-    EDIT_STARTUP_CREDIT
     ENDIF
 EDITOR_TEXT_BEGIN = ($+255) & 0FF00h
         ASSERT EDITOR_TEXT_BEGIN < EDITOR_MEMORY_END-2

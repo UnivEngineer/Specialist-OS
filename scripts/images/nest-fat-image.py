@@ -4,7 +4,7 @@ from pathlib import Path
 import struct
 
 
-def nest(image, paths, staging_entries=None, fat12=False):
+def nest(image, paths, staging_entries=None, fat12=False, directories=()):
     data=bytearray(image)
     u16=lambda offset:struct.unpack_from('<H',data,offset)[0]
     sector=u16(11);spc=data[13];reserved=u16(14);copies=data[16]
@@ -58,21 +58,29 @@ def nest(image, paths, staging_entries=None, fat12=False):
             entries.append(entry)
     if len(entries)!=len(paths):raise ValueError('Manifest/staging file count mismatch')
     nodes={():dict(parent=None,items=[],names=set(),clusters=[])}
-    for path,entry in zip(paths,entries):
+    def components(path):
         if len(path.encode('ascii'))+2>128:raise ValueError('Path exceeds MAX_PATH: '+path)
         parts=path.replace('\\','/').split('/')
         for part in parts:short(part)
-        if short(parts[-1])!=entry[:11]:raise ValueError('Manifest/staging name mismatch: '+path)
+        return parts
+    def ensure_directory(parts):
         parent=()
-        for part in parts[:-1]:
+        for part in parts:
             key=parent+(part.upper(),)
             if key not in nodes:
                 name=part.upper()
-                if name in nodes[parent]['names']:raise ValueError('File/directory conflict: '+path)
+                if name in nodes[parent]['names']:raise ValueError('File/directory conflict: '+'/'.join(key))
                 nodes[parent]['names'].add(name)
                 nodes[key]=dict(parent=parent,items=[],names=set(),clusters=[])
                 nodes[parent]['items'].append((short(part),key))
             parent=key
+        return parent
+    for path in directories:
+        ensure_directory(components(path))
+    for path,entry in zip(paths,entries):
+        parts=components(path)
+        if short(parts[-1])!=entry[:11]:raise ValueError('Manifest/staging name mismatch: '+path)
+        parent=ensure_directory(parts[:-1])
         name=parts[-1].upper()
         if name in nodes[parent]['names']:raise ValueError('Duplicate name: '+path)
         nodes[parent]['names'].add(name);nodes[parent]['items'].append((entry,None))
@@ -109,7 +117,8 @@ if __name__=='__main__':
     parser.add_argument('image',type=Path);parser.add_argument('paths',nargs='+')
     parser.add_argument('--entries',type=Path)
     parser.add_argument('--fat12', action='store_true')
+    parser.add_argument('--directory', action='append', default=[])
     args=parser.parse_args()
-    data,count=nest(args.image.read_bytes(),args.paths,args.entries.read_bytes() if args.entries else None,args.fat12)
+    data,count=nest(args.image.read_bytes(),args.paths,args.entries.read_bytes() if args.entries else None,args.fat12,args.directory)
     args.image.write_bytes(data)
     print('Nested FAT image:',count,'directories,',len(args.paths),'files')

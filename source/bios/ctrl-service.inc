@@ -6,6 +6,6 @@ printCharBody:
 ; Сохранить вертикальную координату при обычном переносе и прокрутке BIOS.
 saveVCursorLA:
     ld l,a
-    ld (mon2_vars.cursorY),hl
+    call profile_storeCursor
     ret
 ctrlScrollDown:

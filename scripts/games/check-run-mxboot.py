@@ -14,7 +14,7 @@ runner = runpy.run_path(str(Path(__file__).with_name("run-campaign.py")))
 from mcp_pool import WorkerMachine
 
 
-GAME = "MX/BARBAR.EXE"
+GAME = "Games2/M2_D400/BARBAR.EXE"
 
 
 def damage_last_byte(disk):

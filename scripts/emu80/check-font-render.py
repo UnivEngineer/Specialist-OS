@@ -42,10 +42,10 @@ try:
     m.call('emu_run_for', ms=500)
     m.tap('f7')
     m.screenshot(O/'dialog.png')
-    assert m.read(S['mon2_vars.inverse'], 1)[0] in (1, 255)
+    assert m.read(S['mx_vars.inverse'], 1)[0] in (1, 255)
     m.tap('esc')
     m.call('emu_run_for', ms=500)
-    assert m.read(S['mon2_vars.inverse'], 1) == b'\0'
+    assert m.read(S['mx_vars.inverse'], 1) == b'\0'
     # Это отдельная проверка ABI после нормальной загрузки, не ввод команды NC.
     # Дальнейший тест владеет main и завершается закрытием своего экземпляра.
     m.call('debug_break')

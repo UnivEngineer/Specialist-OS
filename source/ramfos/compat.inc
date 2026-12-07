@@ -14,29 +14,27 @@ compatStart:
     pop de
     pop hl
 compatLaunch:
+    call ramfosInstallGameExit
     ld bc, compatReturn
     push bc
     jp (hl)
 
-; После замены ядра адресов MXOS больше нет. Возврат выполняет загрузчик ПЗУ.
-; Только шесть байтов в общем окне остаются видимыми при переключении банка.
+;----------------------------------------------------------------------------
+; MXOS
+; Включить ПЗУ в нижней половине карты MX и запустить загрузчик банка 0.
+; Вход: карта MX или STD, регистры и стек произвольные.
+; Выход: начальный вход ROM, возврата нет.
+;----------------------------------------------------------------------------
 compatReturn:
     di
-    ld hl, compatRomStub
-    ld de, 0FFC0h
-    ld b, compatRomStubEnd-compatRomStub
-compatReturnCopy:
-    ld a, (hl)
-    ld (de), a
-    inc hl
-    inc de
-    dec b
-    jp nz, compatReturnCopy
-    jp 0FFC0h
-compatRomStub:
+    xor a
+    ld (IO_PAGE_RAM-0800h),a
     ld (IO_PAGE_ROM), a
     jp 0
-compatRomStubEnd:
+
+    INCLUDE "../run/adapter-exit.inc"
+ramfosGameInit:
+    MON_GAME_C800 biosInit, compatReturn
 
 ; Первая стадия: собственная файловая система RAMFOS не получает доступ к FAT.
 ; Диалоги: Z=1 означает отмену, CF=0. Файловые операции: NZ=1 и CF=1.

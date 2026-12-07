@@ -7,6 +7,8 @@ FONT_CONFIG_FINISH   = 2
 fontConfigService:
     ld hl,(kdRegs)
     ld a,(kdRegs+7)
+    cp FONT_CONFIG_PREFER_FAST
+    jp z,.fast
     cp FONT_CONFIG_MATCH
     jp z,fontConfigMatch
     cp FONT_CONFIG_SKIP_BOOT_DEFAULT
@@ -16,6 +18,10 @@ fontConfigService:
     cp FONT_CONFIG_KEEP_RF+1
     jp nc,kdBad
     call fontSelectProfile
+    jp kdError
+.fast:
+    ld a,IMAGE_OPTION_FONT_FAST
+    call keFontPreference
     jp kdError
 .ordinary:
     or a

@@ -149,7 +149,7 @@ engineHook:
     or a
     ret z
     ld hl,0007h
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ld hl,gridText
     ld bc,GRID_TEXT_BYTES
     call hookLim

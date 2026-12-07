@@ -19,7 +19,7 @@ def mx_floppy(folder):
     data = bytearray((ROOT / "images/A-Floppy-720k-MX-System.img").read_bytes())
     read_tree = runpy.run_path(str(ROOT / "scripts/tests/check-nested-image.py"))["read_tree"]
     files = read_tree(data, fat12=True)[0]
-    packed = original["get_file"](suite["DISK"].read_bytes(), "MX/BARBAR.EXE")[1]
+    packed = original["get_file"](suite["DISK"].read_bytes(), "Games2/M2_D400/BARBAR.EXE")[1]
     sector, spc, reserved, copies, entries = struct.unpack_from("<HBHBH", data, 11)
     size = spc * sector
     fat = reserved * sector

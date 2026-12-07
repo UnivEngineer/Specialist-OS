@@ -19,7 +19,7 @@ readRfPlanes:
     ld a,l
     sub 7
     ld l,a
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     add a,0FFh
     sbc a,a
     ld (.inverse+1),a

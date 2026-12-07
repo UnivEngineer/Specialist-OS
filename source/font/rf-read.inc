@@ -54,7 +54,7 @@ ramfosGetGlyph:
     ld a,e
     cp low (ramfosScreenRows+8)
     jp nz,.row
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     add a,0FFh                ; CF=1 для любого ненулевого значения.
     sbc a,a
     ld (.inverse+1),a

@@ -9,12 +9,13 @@ a=p.parse_args();O=R/'.local/edit-launch-check';O.mkdir(exist_ok=True)
 sy=lambda f:{k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(R/'bin'/f).read_text(),re.M)}
 s=sy('EDIT.sym');n=sy('NC.sym')
 body=(R/'bin/EDIT.i80').read_bytes();readme=(R/'assets/system-rom/README.TXT').read_bytes()
-credit=b'EDIT 6.0 (C) 2026 SPb SpaceEngineer\r\nBased on E 4.1 (C) 1992 Omsk KSOFT\r\n\0'
-for artifact in ('EDIT','EDITCORE'):
+# Одна версия баннера в консольных путях обоих профилей.
+credits=[]
+for artifact,label in [('EDIT','editorCopyright'),('EDIT_DOS','consoleCredit')]:
  symbols=sy(artifact+'.sym')
  binary=(R/'bin'/f'{artifact}.i80').read_bytes()
- offset=symbols['editorCopyright']-(0x100 if artifact=='EDITCORE' else 0)
- assert binary[offset:offset+len(credit)]==credit,artifact
+ credits.append(binary[symbols[label]:].split(b'\0',1)[0])
+assert credits[0]==credits[1] and credits[0].startswith(b'EDIT ') and b'KSOFT' in credits[0]
 h=runpy.run_path(str(R/'scripts/emu80/benchmark-disks.py'))
 g=h['Matrix'].__init__.__globals__;g.update(OUT=O,RUNTIME=a.runtime.resolve())
 g['mcp_owner']=lambda:h['shell'](f'$p=Get-NetTCPConnection -State Listen -LocalPort {a.port} -ErrorAction SilentlyContinue; if($p){{$p[0].OwningProcess}};exit 0')

@@ -85,7 +85,7 @@ nextRow:
     add a,7
     ld l,a
     ld h,0
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     pop de
     pop hl
     push de
@@ -291,9 +291,9 @@ rowsTable:
 choice:     DB 0
 allMode:    DB 0
 results:    DS 40,0
-mon2_vars.cursorY: DB 0
-mon2_vars.cursorX: DB 0
-mon2_vars.inverse: DW 0
+mx_cursorY: DB 0
+mx_cursorX: DB 0
+mx_vars.inverse: DW 0
 names: DW biosName,monName,rfName,zidaneName,row6Name,row6PreName,row8Name,raw4Name,pack4Name,dup4Name
 biosName:   DB 'RF BIOS  ',0
 monName:    DB 'MON2     ',0

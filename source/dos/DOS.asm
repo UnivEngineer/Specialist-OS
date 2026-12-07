@@ -45,11 +45,17 @@ dosExtensionStart:
     INCLUDE "modules.inc"
     INCLUDE "pressure.inc"
     INCLUDE "arena.inc"
-    INCLUDE "variables.inc"
+    ASSERT $ <= DOS_LAUNCH_FONT_ADDR
+    DS DOS_LAUNCH_FONT_ADDR-$,0
+    MODULE launchFontDos
+    INCLUDE "../bios/launch-font.inc"
+    ENDMODULE
+    ASSERT $ == DOS_LAUNCH_FONT_ADDR+DOS_LAUNCH_FONT_SIZE
 kernelEnd:
 dosImageEnd = kernelEnd
     ASSERT $ <= DOS_CODE_END_MAX
     ASSERT kernelEnd <= dosWorkStart
     ASSERT $ <= DOS_BANK_OBJECT_ADDR
     ASSERT FAT_CACHE_ADDR+FAT_CACHE_SIZE <= DOS_BANK_STACK_BOTTOM
+    INCLUDE "variables.inc"   ; Холодный шаблон сборщик отделяет от DOS.SYS.
     END

@@ -64,7 +64,7 @@ printIndicatorsInt:
     IFDEF RF_FIXED_DATE
         ld a,(v_rusLat)
         ld l,a
-        ld a,(mon2_vars.keyLocks)
+        ld a,(mx_vars.keyLocks)
         rlca
         and 1
         ld h,a

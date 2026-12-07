@@ -14,7 +14,8 @@ from math import gcd
 
 
 ROOT = Path(__file__).resolve().parents[2]
-decode = runpy.run_path(str(ROOT / 'scripts/images/executable.py'))['decode']
+executable = runpy.run_path(str(ROOT / 'scripts/images/executable.py'))
+decode = executable['decode']
 TABLES = (
     ("t_sound_stone", 0x09D4, 1), ("t_sound_smoke", 0x09F5, 3),
     ("t_sound_step", 0x0AF6, 0), ("t_sound_diamond", 0x0AF9, 2),
@@ -844,7 +845,7 @@ def main():
         "Almaz2-optimized": ("rks", 0, 0),
         "Almaz2-8color": ("rks", 0, 0),
         "Almaz2-8color-optimized": ("rks", 0, 0),
-        "Almaz2-mx": ("exe", 1, 0),
+        "Almaz2-mx": ("exe", 0, 4),
         "Almaz2-mx-optimized": ("exe", 0, 4),
         "Almaz2-ramfos": ("exe", 4, 0),
         "Almaz2-ramfos-optimized": ("exe", 4, 0),
@@ -855,6 +856,9 @@ def main():
         image = decode(packed, kind)
         require((image.load, image.entry, image.mode, image.flags) == (0, 0, mode, flags),
                 f"{stem}: container addresses or platform differ")
+        if flags:
+            require(image.policy == executable['POLICY_EXCLUSIVE'] and image.memory_end == 0x8200,
+                    f"{stem}: container does not reserve the working map")
         require(image.data == payload, f"{stem}: container payload differs")
         if args.published:
             published = ROOT / "assets/games/families/almaz-2/builds" / f"{stem}.{kind}"
@@ -976,7 +980,7 @@ def main():
         monitor = bool(symbols["app_monitor_target"])
         require(word(data, 0x0134) == (0x8FF1 if monitor else 0xC64E), f"{stem}: frequency ABI")
         require(word(data, 0x0137) == (0x8FF2 if monitor else 0xC64F), f"{stem}: duration ABI")
-        require(word(data, 0x0140) == (0xC63E if ramfos else 0x8FFC), f"{stem}: cursor ABI")
+        require(word(data, 0x0140) == (0x8FFC if monitor else 0xC63E), f"{stem}: cursor ABI")
         require(word(data, 0x0166) == (symbols["input_game_command"] if optimized else
                                      (0xC812 if monitor else 0xC81B)), f"{stem}: keyboard ABI")
         if optimized:

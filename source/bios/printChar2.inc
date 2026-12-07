@@ -15,7 +15,7 @@ printChar2:
 
 printCharBody:
             ; Помещаем в hl координаты курсора
-            ld  hl, (mon2_vars.cursorY)
+            ld  hl, (mx_cursorY)
 
             ; Продолжаем, если не включен режим обработки ESC последовательности (bios_upper.escMode==0FFh)
             ld  a, (bios_upper.escMode)
@@ -150,7 +150,7 @@ printChar_esc1:   ; Если код меньше 20h или больше 20h + 2
             add   a, c
             add   a, c
             add   a,8
-            ld    (mon2_vars.cursorY),a
+            ld    (mx_cursorY),a
 
 loc_C693:   ; Следующий символ будет обработан в printChar_esc2
             ld    a, 2
@@ -178,7 +178,7 @@ escColumnLoop:
             ret nc
             jp escColumnLoop
 escColumnReady:
-            ld (mon2_vars.cursorX),a
+            ld (mx_cursorX),a
             ret
 
 ; ---------------------------------------------------------------------------

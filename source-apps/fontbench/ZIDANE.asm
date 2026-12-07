@@ -39,13 +39,13 @@ scalar:
     add hl,hl
     add hl,de
     ex de,hl
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     ld a,l
     sub 7
     ld l,a
     ld a,h
     add a,3
-    ld (mon2_vars.cursorX),a
+    ld (mx_cursorX),a
     ld a,h
     rrca
     rrca

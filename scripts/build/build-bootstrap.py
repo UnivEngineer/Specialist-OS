@@ -37,7 +37,7 @@ if not a.run_build:
         options.extend(('--output', str(out / product)))
     for name in ('sdk/asm/formats/font.inc', 'source/bootstrap/splash.bin', 'source/bootstrap/MMXROM.asm', 'bin/bios-copy-imports.inc', 'scripts/build/build-boot-splash.py',
                  'scripts/images/executable.py', 'scripts/images/cpu.py', 'assets/C-Flash-512k-MMX-System.txt',
-                 'assets/system-rom/boot-system.bin', 'bin/BIOS.sys', 'bin/fonts/CtrlMXOS.cpu', 'bin/fonts/CtrlMXOS.i80', 'bin/BIOS.sym', 'bin/BIOS.main-profile.bin', 'bin/BIOS.defaults.bin', 'bin/BIOS.vectors.bin', 'bin/IO.sys', 'bin/MEM.sys', 'bin/DOS.sys',
+                 'assets/system-rom/boot-system.bin', 'bin/BIOS.sys', 'bin/fonts/CtrlMXOS.cpu', 'bin/fonts/CtrlMXOS.i80', 'bin/BIOS.sym', 'bin/BIOS.main-profile.bin', 'bin/BIOS.defaults.bin', 'bin/BIOS.vectors.bin', 'bin/IO.sys', 'bin/MEM.sys', 'bin/DOS.sys', 'bin/DOS.defaults.bin',
                  'bin/System.layout.json', 'bin/banked/TRANSPORT.sym', 'bin/banked/KERNEL.sym', 'bin/MEM.sym'):
         options.extend(('--input', str(ROOT / name)))
     for dependency in [*font_files, ROOT/'scripts/build/font-pairs.py', ROOT/'scripts/build/build-rom-driver.py', ROOT/'scripts/images/executable.py']:
@@ -89,7 +89,7 @@ if (not 0 <= data_delta <= data_size - len(signature)
         or mem_image[data_offset+data_delta:data_offset+data_delta+len(signature)] != signature):
  raise ValueError('Изменился образец DATA по FF0Eh, необходимый для сохранения B: при Reset')
 with (out/'config.inc').open('a',encoding='utf-8') as f:
- f.write(f'BOOT_STAGE_LIMIT = 0{int(symbols["STACK_BOTTOM"],16):04X}h\n')
+ f.write(f'BOOT_STAGE_LIMIT = 0{int(symbols["MON2_MEMORY_END"],16):04X}h\n')
  f.write(f'MEM_DATA_START = 0{int(symbols["MEM_DATA_START"],16):04X}h\n')
  f.write(f'BOOT_RAM_PROBE = 0{int(symbols["RAMD_PAGE_END"],16):04X}h\n')
  f.write(f'bankDataMoveReturn = 0{int(symbols["bankDataMoveReturn"],16):04X}h\n')
@@ -116,14 +116,14 @@ ts=dict(re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(ROOT/'bin/banked/TRANSPOR
 with (out/'config.inc').open('a',encoding='utf-8') as f:
  for alias,key in [('BIOS_BOOT_PAGES','biosBootPages'),('BIOS_BOOT_WARM','biosBootWarm'),('BIOS_BANKED','v_dosBanked'),('BIOS_DOS_READY','v_dosModuleReady')]:
   f.write(f'{alias} = 0{int(symbols[key],16):04X}h\n')
- for name in ('MAIN_PATCH_DOS','MAIN_CLIENT_PATCH_BYTES','MAIN_MOVE_PATCH_BYTES','bankLocalForward','bankMoveFullEntry',
+ for name in ('MAIN_PATCH_DOS','MAIN_CLIENT_PATCH_BYTES','MAIN_MOVE_PATCH_BYTES','DOS_MAIN_PROFILE_SIZE','bankLocalForward','bankMoveFullEntry',
               'biosBootFinish', 'biosBootWarm', 'biosBootPages',
               'biosBootRomBlocks', 'biosLoadHalt',
               'bios_reset_sound', 'biosApplyProfile', 'BIOS_PROFILE_DEFAULT',
-              'mon2_vars', 'mon2_vars.cursorY', 'bios_upper.charGen',
+              'mx_vars', 'mx_cursorY', 'STACK_ADDR', 'PROFILE_VECTOR_BYTES', 'bios_upper.charGen',
               'bios_upper.ramPageCount', 'MON2_VARIABLES', 'glyphCacheService', 'memcpy_bc_hl', 'FONT_ENGINE_BASE',
               'COLOR_BIOS', 'IO_PAGE_RAM', 'IO_COLOR',
-              'v_drive', 'SYSTEM_DRIVE', 'sysInstall', 'setMemTop', 'printString',
+              'v_drive', 'SYSTEM_DRIVE', 'sysInstall', 'setMemTop', 'clearScreen', 'printString',
               'printDecWord', 'BANK_DOS_GATE', 'bankCall', 'mx_callRegs',
               'MXOS_DOS_DRIVER_REFRESH', 'APP_MEMORY_END'):
   f.write(f'{name} = 0{int(symbols[name],16):04X}h\n')
@@ -132,6 +132,8 @@ with (out/'config.inc').open('a',encoding='utf-8') as f:
 ks=dict(re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(ROOT/'bin/banked/KERNEL.sym').read_text(),re.M))
 with (out/'config.inc').open('a',encoding='utf-8') as f:
  f.write(f'BOOT_KERNEL_BYTES = {len(module)}\n')
+ f.write(f'BOOT_DOS_DEFAULTS_ADDR = 0{int(ks["dosWorkStart"],16):04X}h\n')
+ f.write(f'BOOT_DOS_DEFAULTS_SIZE = {(ROOT/"bin/DOS.defaults.bin").stat().st_size}\n')
  f.write(f'BOOT_KERNEL_END_LIMIT = 0{int(ks["DOS_CODE_END_MAX"],16):04X}h\n')
  for alias,key in [('BOOT_WINDOW','BANK_WINDOW'),('BOOT_MAX_PAGES','RAMD_MAX_PAGE')]:
   f.write(f'{alias} = 0{int(symbols[key],16):04X}h\n')

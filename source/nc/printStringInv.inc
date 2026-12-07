@@ -6,11 +6,11 @@
 ;----------------------------------------------------------------------------
 
 printStringInv:   ld    a, 0FFh
-            ld    (mon2_vars.inverse),a
-            ld    (mon2_vars.inverse+1),a
+            ld    (mx_vars.inverse),a
+            ld    (mx_vars.inverse+1),a
             call  FONT_ENGINE_RAWZ
             xor   a
-            ld    (mon2_vars.inverse),a
-            ld    (mon2_vars.inverse+1),a
+            ld    (mx_vars.inverse),a
+            ld    (mx_vars.inverse+1),a
             ret
 

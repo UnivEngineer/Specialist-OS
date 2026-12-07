@@ -9,6 +9,7 @@ checksum     DW 0
 rks          DB 0
 mode         DB 0
 profile      DB 0
+hardware     DB 0
 args         DS 128
     ENDS
 

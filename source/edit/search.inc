@@ -202,6 +202,21 @@ editorFillBlockBytes:
         RET
 editorBlockReposition:
         LD HL,(editorBlockResult)
+        CALL editorLocateByteCaret
+        LD HL,(v_currentLine)
+        LD (v_topLine),HL
+        LD A,EDITOR_FIRST_Y
+        LD (mx_cursorY),A
+        CALL editorPositionCursor
+        JP redrawPreservingCursor
+
+;----------------------------------------------------------------------------
+; MXOS. Найти строку и столбец для логической позиции в тексте.
+; вход: HL = адрес границы байтов в документе.
+; выход: v_currentLine, v_lineNumber и v_column задают каретку; граница
+; внутри CRLF переносится за LF. Целевая колонка сброшена. Регистры рабочие.
+;----------------------------------------------------------------------------
+editorLocateByteCaret:
         CALL editorInsideCRLF
         JP NZ,editorBlockBoundary
         INC HL
@@ -227,15 +242,10 @@ editorBlockNextLine:
         JP editorBlockFindLine
 editorBlockCaret:
         LD HL,(v_currentLine)
-        LD (v_topLine),HL
         EX DE,HL
         CALL nativeMath.sub_hl_de
         LD (v_column),HL
-        LD A,EDITOR_FIRST_Y
-        LD (mon2_vars.cursorY),A
-        CALL editorResetGoal
-        CALL editorPositionCursor
-        JP redrawPreservingCursor
+        JP editorResetGoal
 editorBlockTarget:  DW 0
 editorBlockLength:  DW 0
 editorBlockResult:  DW 0

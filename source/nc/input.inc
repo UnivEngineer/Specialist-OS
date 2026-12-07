@@ -6,9 +6,9 @@ input:
             call ncInputHookBegin
     ENDIF
             ld a,1
-            ld (mon2_vars.inverse),a
+            ld (mx_vars.inverse),a
             call ncModalInputCursor
-            ld (mon2_vars.cursorY),hl
+            ld (mx_cursorY),hl
             ld hl,vars.input
             ld a,(ncInputChars)
             ld c,a
@@ -19,7 +19,7 @@ input:
     ENDIF
             push af
             ld hl,0
-            ld (mon2_vars.inverse),hl
+            ld (mx_vars.inverse),hl
             pop af
             ret
 
@@ -66,7 +66,7 @@ ncReadMainKey:
             ex de,hl
             push de
             ld hl,(vars.cmdTextPos)
-            ld (mon2_vars.cursorY),hl
+            ld (mx_cursorY),hl
             pop de
             ld hl,vars.cmdLine
             ld a,(vars.cmdCapacity)
@@ -106,7 +106,7 @@ ncCommandEditSaved:
             ld hl,vars.cmdLine
             add hl,de
             ld (vars.cmdLineEnd),hl
-            ld hl,(mon2_vars.cursorY)
+            ld hl,(mx_cursorY)
             ld (vars.cmdLinePos),hl
             ld a,(lineEditOffset)
             ld (vars.cmdOffset),a

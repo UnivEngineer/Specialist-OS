@@ -26,7 +26,7 @@ lineEdit:
     or a
     rra
     ld d,a ; Шаг символа в единицах cursorX.
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     ld a,c
     or a
     jp nz,lineEditWidthReady
@@ -44,7 +44,7 @@ lineEdit:
 lineEditOriginNewline:
     ld c,0Ah
     call mon2_printCharOld
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
 lineEditOriginReady:
     ; Оставить последнюю ячейку пустой: печать не должна прокрутить экран.
     ld a,192
@@ -286,7 +286,7 @@ lineEditPaint:
     jp lineEditLoop
 lineEditPaintOnly:
     ld hl,(lineEditOrigin)
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ld a,(lineEditOffset)
     ld e,a
     ld d,0
@@ -363,7 +363,7 @@ lineEditCursorReady:
     ld hl,(lineEditOrigin)
     add a,h
     ld h,a
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ret
 lineEditOrigin:   DW 0
 lineEditWidth:    DB 0

@@ -50,6 +50,7 @@ $launchConfig = $defines + "include specialist-ramfos/specialist-mx2.conf`n"
 if ($Mute) { $launchConfig += "pitSoundSource.muted = yes`ntapeMonitor.muted = yes`n" }
 [IO.File]::WriteAllText((Join-Path $deployment 'launch.conf'), $launchConfig, (New-Object Text.UTF8Encoding($false)))
 Write-Host "Prepared RAMFOS with preloaded games: $deployment"
+Set-SpecialistKeyboardLayout -Runtime $runtime
 if (-not $PrepareOnly) {
     Start-Process -FilePath $executable -ArgumentList '--conf-file', 'specialist-ramfos/launch.conf', '--platform', 'specialist-ramfos' -WorkingDirectory $runtime -WindowStyle Normal
 }

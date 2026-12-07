@@ -5,7 +5,7 @@
 ; для пикселей. Сохраняются два столбца даже для однобайтной фазы.
 ;----------------------------------------------------------------------------
 tallClippedScalar:
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 190
     jp c,.position

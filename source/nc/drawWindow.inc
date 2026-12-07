@@ -39,13 +39,13 @@ drawWindow1:
         call ncModalInputCursor
         call mx_setCursorPos
         ld a,1
-        ld (mon2_vars.inverse),a
+        ld (mx_vars.inverse),a
         ld hl,ncInputEmpty
         ld a,(ncInputChars)
         ld b,a
         call ncPrintField
         xor a
-        ld (mon2_vars.inverse),a
+        ld (mx_vars.inverse),a
         ret
 
 ; ---------------------------------------------------------------------------

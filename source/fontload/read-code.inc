@@ -53,7 +53,7 @@ readCode:
     ld a,(activeGeometry)
     cp 6
     jp nz,.relocate
-    ld hl,((CTRL_BASE+1024+127) & 0FF00h)+128
+    ld hl,((CTRL_BASE+RF_CONTROL_CAPACITY+127) & 0FF00h)+128
     push hl
     add hl,bc
     ex de,hl

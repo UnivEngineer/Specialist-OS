@@ -53,7 +53,11 @@ tryAdapterGame:
     jp nz,.save
     ld a,(appLoad+1)
     cp 0D3h
-    jp nc,legacyRange
+    jp c,.save
+    ld a,(gameHardware)
+    cp IMAGE_OPTION_HW_STD
+    jp z,badImage
+    jp legacyRange
 .save:
     ld hl,runHandle
     ld de,adapterRequest+MON_LOAD.game
@@ -82,6 +86,8 @@ tryAdapterGame:
     cp 4
     jp nc,badImage
     ld (adapterRequest+MON_LOAD.profile),a
+    ld a,(gameHardware)
+    ld (adapterRequest+MON_LOAD.hardware),a
     ld hl,(appMemoryEnd)
     ld de,0C000h
     call mon2_cmp_hl_de
@@ -105,7 +111,7 @@ tryAdapterGame:
 .format:
     ld (adapterRequest+MON_LOAD.rks),a
     ld hl,(appMemoryEnd)
-    ld de,STACK_BOTTOM
+    ld de,RAMFOS_CONTEXT_END
     call mon2_cmp_hl_de
     jp c,.ordinary
     jp nz,.preserve

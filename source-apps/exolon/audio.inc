@@ -1,9 +1,4 @@
 ; Установка только после успешной авторской пробы ВИ53.
-after_unpack:
-    ld hl,install_audio
-    ld (00041h),hl
-    jp 0
-
     MACRO COPY_AUDIO src_addr, begin_addr, end_addr
         ld hl,src_addr
         ld de,begin_addr

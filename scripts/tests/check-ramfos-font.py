@@ -133,7 +133,7 @@ def main():
                 assert all(restored[p:p+256] == installed[p:p+256] for p in pages)
                 assert restored[bs['bios_upper.koi7']] == 0
             text = bytes.fromhex('60 61 7e 7f e0 e1 fe ff 80 81 82 83 84 85 86 41')
-            pos = store(bs['mon2_vars.cursorY'], 0x0c30)
+            pos = store(bs['mx_cursorY'], 0x0c30)
             for raw, entry, limited in [(False,'printStringLim',True), (False,'printStringZ',False),
                                         (True,'printStringRawLim',True), (True,'printStringRawZ',False)]:
                 screen = bytearray(koi7)
@@ -143,12 +143,12 @@ def main():
                 setup = b'\x21\x00\x55' + (b'\x01'+word(len(text)) if limited else b'')
                 result, _ = run(screen, pos+setup+call(s[entry]))
                 assert result[VIDEO] == reference[VIDEO], (name, 'KOI7', entry)
-                cursor = bs['mon2_vars.cursorY']
+                cursor = bs['mx_cursorY']
                 assert result[cursor:cursor+2] == reference[cursor:cursor+2]
             rendered = bytearray(installed)
             for inverse in (0, 255):
                 native[rs['v_inverse']] = inverse
-                rendered[bs['mon2_vars.inverse']] = inverse
+                rendered[bs['mx_vars.inverse']] = inverse
                 for x in range(4):
                     for code in range(0x80, 0x87):
                         pos = ((12+x) << 8) + 43
@@ -171,11 +171,11 @@ def main():
                     for y in (48, 58):
                         pos = ((12+x) << 8)+y
                         old += store(rs['v_cursorPos'], pos)
-                        new += store(bs['mon2_vars.cursorY'], pos)
+                        new += store(bs['mx_cursorY'], pos)
                         for c in text:
                             old += char(c-0x7f, rs['printCharAll'])
                             new += char(c, s['FONT_ENGINE_RAW'], True)
-                        pointer = store(bs['mon2_vars.cursorY'], pos)+b'\x21\x00\x55'
+                        pointer = store(bs['mx_cursorY'], pos)+b'\x21\x00\x55'
                         z += pointer+call(s['FONT_ENGINE_RAWZ'])
                         lim += pointer+b'\x01'+word(len(text))+call(s['FONT_ENGINE_LIM'])
                     reference, _ = run(native, old)
@@ -184,9 +184,9 @@ def main():
                     for c in (32, 65):
                         pos = ((12+x) << 8)+48
                         a = old+store(rs['v_cursorPos'], pos)+char(c, rs['printCharAll'])
-                        b = new+store(bs['mon2_vars.cursorY'], pos)+char(c, s['FONT_ENGINE_RAW'], True)
+                        b = new+store(bs['mx_cursorY'], pos)+char(c, s['FONT_ENGINE_RAW'], True)
                         assert run(native, a)[0][VIDEO] == run(rendered, b)[0][VIDEO], (name, 'overwrite', c)
-            native[rs['v_inverse']] = rendered[bs['mon2_vars.inverse']] = 0
+            native[rs['v_inverse']] = rendered[bs['mx_vars.inverse']] = 0
             # Все 256 входных кодов, в том числе нуль внутри пакета и
             # псевдографика на каждой позиции. Сравниваем все 12 КиБ экрана.
             for block in range(8):
@@ -197,7 +197,7 @@ def main():
                 for code in text:
                     glyph = code-0x7f if 0x80 <= code <= 0x86 else code-64 if code >= 0xc0 else code
                     expected += char(glyph, rs['printCharAll'])
-                actual = store(bs['mon2_vars.cursorY'], pos) + bytes.fromhex('21 00 55 01 20 00')
+                actual = store(bs['mx_cursorY'], pos) + bytes.fromhex('21 00 55 01 20 00')
                 assert run(native, expected)[0][VIDEO] == run(
                     rendered, actual + call(s['FONT_ENGINE_LIM']))[0][VIDEO], (name, 'all codes', block)
             for y in ((8, 254) if paged else (7, 8, 254, 255)):
@@ -210,12 +210,12 @@ def main():
             for text in (bytes([0x1b, 0x87, 0x97, 0x9a, 0xa0, 0xbf]), bytes([0])):
                 pos = 0x0c30
                 reference = store(rs['v_cursorPos'], pos)
-                direct = store(bs['mon2_vars.cursorY'], pos)
+                direct = store(bs['mx_cursorY'], pos)
                 for code in text:
                     reference += char(code, rs['printCharAll'])
                     direct += char(code, s['FONT_ENGINE_RAW'], True)
                 rendered[0x5500:0x5501+len(text)] = text + bytes(1)
-                pointer = store(bs['mon2_vars.cursorY'], pos) + bytes.fromhex('21 00 55')
+                pointer = store(bs['mx_cursorY'], pos) + bytes.fromhex('21 00 55')
                 cases = [direct, pointer + b'\x01' + word(len(text)) + call(s['FONT_ENGINE_LIM'])]
                 if 0 not in text:
                     cases.append(pointer + call(s['FONT_ENGINE_RAWZ']))
@@ -239,7 +239,7 @@ def main():
                 if size:
                     b = prepare(b, lower)
                 assert run(a, store(rs['v_cursorPos'], 43)+char(65, rs['printCharAll']))[0][VIDEO] == run(
-                    b, store(bs['mon2_vars.cursorY'], 43)+char(65, s['scalar']))[0][VIDEO]
+                    b, store(bs['mx_cursorY'], 43)+char(65, s['scalar']))[0][VIDEO]
             if paged:
                 # Края MXOS2 ограничивают физическим экраном. RAMFOS переносил
                 # переполнение младшего адреса в соседний столбец.
@@ -248,7 +248,7 @@ def main():
                     for x in range(12, 16):
                         for inverse in (0, 255):
                             screen = bytearray(installed)
-                            screen[bs['mon2_vars.inverse']] = inverse
+                            screen[bs['mx_vars.inverse']] = inverse
                             text = bytes([0x80, 0xff, 0x86, 0, 0x41, 0x83, 0x7f, 0x86])
                             screen[0x5500:0x5508] = text
                             expected = bytearray(screen[VIDEO])
@@ -263,7 +263,7 @@ def main():
                                             expected[at] &= 255-mask
                                             if bits & (32 >> bit):
                                                 expected[at] |= mask
-                            pos = store(bs['mon2_vars.cursorY'], x*256+y)
+                            pos = store(bs['mx_cursorY'], x*256+y)
                             for code in (b''.join(char(c, s['FONT_ENGINE_RAW'], True) for c in text),
                                          bytes.fromhex('21 00 55 01 08 00')+call(s['FONT_ENGINE_LIM'])):
                                 actual = run(screen, pos+code)[0]
@@ -276,14 +276,14 @@ def main():
             target = 0x6203 if s['RF_LOWER'] else 0x4003
             for (offset,) in struct.iter_unpack('<H', stem.with_suffix('.rel').read_bytes()):
                 struct.pack_into('<H', core, offset, struct.unpack_from('<H', core, offset)[0]+target-start)
-            pos = store(bs['mon2_vars.cursorY'], 0x0e30)
+            pos = store(bs['mx_cursorY'], 0x0e30)
             original, _ = run(rendered, pos + char(0x86, start))
             relocated = bytearray(rendered)
             relocated[target:target+len(core)] = core
             relocated[start:start+len(core)] = bytes([0x76]) * len(core)
             assert run(relocated, pos + char(0x86, target))[0][VIDEO] == original[VIDEO]
             if 'rfQuad' in s:
-                quad = store(bs['mon2_vars.cursorY'], 0x0c30) + bytes.fromhex('21 00 55')
+                quad = store(bs['mx_cursorY'], 0x0c30) + bytes.fromhex('21 00 55')
                 offset = s['rfQuad']-start
                 assert run(rendered, quad+call(s['rfQuad']))[0][VIDEO] == run(
                     relocated, quad+call(target+offset))[0][VIDEO], (name, 'relocated quad')

@@ -21,13 +21,13 @@ def build():
     (BIN / "FontBen-tape.4bit").write_bytes(packed)
     subprocess.run([ROOT / "tasm/sjasmplus.exe", '--i8080', f'--inc={ROOT / "bin"}', "-Wno-rdlow", "-DFONT_TAPE",
                     "--raw=../../bin/FontBenRF.i80", "--sym=../../bin/FontBen-tape.sym",
-                    "--lst=../../bin/FontBen-tape.lst", "STANDALONE.asm"], cwd=HERE, check=True)
+                    "--lst=../../bin/FontBen-tape.lst", "FontBen.asm"], cwd=HERE, check=True)
     descriptor = format_cpu(0, monitor="ramfos.mon", fields={"MODE": "RF"})
     (BIN / "FontBenRF.cpu").write_text(descriptor, encoding="ascii")
 
 
 if __name__ == "__main__":
-    inputs = [HERE / name for name in ("STANDALONE.asm", "tape.inc", "ZIDANE.asm",
+    inputs = [HERE / name for name in ("FontBen.asm", "tape.inc", "ZIDANE.asm",
               "engines/historical-scalar.inc", "engines/paged.inc", "engines/font4.inc",
               "corpus.inc", "corpus.koi8")]
     sys.exit(python_build(__file__, "FontBenTape", build, inputs=inputs + [

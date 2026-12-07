@@ -17,7 +17,7 @@ Shift+F1	Sort left panel
 Shift+F2	Sort right panel
 Shift+F3	Open help
 Shift+F4	New document in editor
-Shift+F5	Copy item to another panel
+Shift+F5	Calculate directory size
 Shift+F6	Rename item
 Shift+F7	Make directory
 Ctrl+Enter	Insert path to command line

@@ -1,5 +1,6 @@
 """Проверяемые игровые действия. Адресные пробы привязаны к конкретным нагрузкам."""
 from campaign_guest import Observation
+from campaign_evidence import milestone
 
 BUDI = "d918c31aa8c7a23b223a64f53251983a9491b39d93916566d8a5a913f26f1832"
 ALMAZ_RF = {
@@ -38,6 +39,7 @@ def action_to(g, key, pc, limit=2400):
 def budi(g):
     gate(g, 0x2a0, 30000)
     g.frame("title")
+    milestone(g.result, "menu", frame="title", pc=0x2a0)
     g.points(0x3a1)
     g.key("space", 500, 0)
     gate(g, 0x3a1)
@@ -45,6 +47,7 @@ def budi(g):
     g.frame("before")
     if start != 0x8852:
         raise Observation(f"BUDI2: начальная клетка {start:04X}h")
+    milestone(g.result, "level", frame="before", pc=0x3a1, start_cell=start)
     action_to(g, "right", 0x485)
     g.points()
     gate(g, 0x3a1)
@@ -64,6 +67,7 @@ def budi(g):
                     action_proof=dict(start_cell=start, moved_cell=moved, brick_address=brick,
                                       before=9, after=hole, hole_timer=g.read(0x8d00,5).hex()))
     g.frame("after")
+    milestone(g.result, "action", frame="after", **g.result["action_proof"])
 
 
 def almaz(g):
@@ -74,6 +78,7 @@ def almaz(g):
     start = player()
     if start != [0x81c1]:
         raise Observation(f"Алмаз-2: игрок не найден в начальной клетке, найдено {start}")
+    milestone(g.result, "level", frame="before", pc=0x38, start_cell=start[0])
     g.points(0x38)
     g.call("kbd_send", keys=["right"], action="press")
     try:
@@ -90,6 +95,7 @@ def almaz(g):
     g.result.update(input="verified", playable="verified",
                     action_proof=dict(start_cell=start[0], moved_cell=after[0], tile=9))
     g.frame("after")
+    milestone(g.result, "action", frame="after", **g.result["action_proof"])
 
 
 def ochko(g):
@@ -111,6 +117,8 @@ def ochko(g):
         if g.read(0x1cf,len(value)) != value.encode("ascii"):
             raise Observation("В буфере BASIC другой ответ")
     first = prompt("title")
+    if first == 0x23e5:
+        milestone(g.result, "menu", frame="title", input_statement=first)
     answer("1")
     second = prompt("bank")
     if (first,second) != (0x23e5,0x2434):
@@ -119,6 +127,7 @@ def ochko(g):
     third = prompt("before")
     if third != 0x2547:
         raise Observation("BASIC не дошёл до отдельного запроса ставки")
+    milestone(g.result, "level", frame="before", input_statement=third)
     answer("10")
     g.points()
     g.advance(500)
@@ -128,6 +137,7 @@ def ochko(g):
         raise Observation("Приём ставки требует проверки по кадру раздачи")
     g.result.update(input="verified", playable="verified",
                     action_proof=dict(players=1, bank=100, bet=10, input_statements=[first,second,third,fourth]))
+    milestone(g.result, "action", frame="dealt", **g.result["action_proof"])
 
 
 def buran_ramfos(g):
@@ -142,6 +152,8 @@ def buran_ramfos(g):
     g.frame("idle")
     before = g.read(0x8808, 1)[0]
     action_to(g, "up", 0x0431, 600)
+    if before == 0:
+        milestone(g.result, "level", frame="before", pc=0x0431, rocket_counter=before)
     g.call("debug_step", mode="into")
     after = g.read(0x8808, 1)[0]
     g.points()
@@ -151,6 +163,7 @@ def buran_ramfos(g):
         raise Observation("На первом поле не подтверждён счётчик пуска ракеты по 8808h")
     g.result.update(playable="verified", input="verified", action_proof={
         "game_object": "Ракета Бурана", "address": 0x8808, "pc": 0x0431, "before": before, "after": after})
+    milestone(g.result, "action", frame="after", **g.result["action_proof"])
 
 
 def play(g, record, card):
@@ -216,4 +229,6 @@ def play(g, record, card):
             break
     if not g.exit_seen:
         g.watch_exit(g.advance(700))
+    if not g.exit_seen:
+        milestone(g.result, "exit", observed=False, frame="exit-observation")
     g.frame("exit-observation")

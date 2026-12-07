@@ -96,6 +96,11 @@ mxos_u16 mxos_enumerate(mxos_u8 operation,MXOS_ENUM_REQUEST *request);
 #define MXOS_BIOS_PROFILE_RAMFOS 1
 #define MXOS_BIOS_PROFILE_MON2   2
 #define MXOS_BIOS_PROFILE_QUERY  0xFF
+
+/* Выбор латинской раскладки резидентной клавиатуры (MXOS_BIOS_KEYMAP). */
+#define MXOS_KEYMAP_JCUKEN 0
+#define MXOS_KEYMAP_QWERTY 1
+#define MXOS_KEYMAP_QUERY  0xFF
 #define MXOS_FONT_PRERENDER_BYTES 10240
 #define MXOS_FONT_RENDER_QUERY 0
 #define MXOS_FONT_RENDER_BUILD 1
@@ -150,6 +155,7 @@ typedef struct {
 #define MXOS_FONT_CONFIG_FINISH 2
 #define MXOS_FONT_CONFIG_MATCH 8
 #define MXOS_FONT_CONFIG_SKIP_BOOT_DEFAULT 9
+#define MXOS_FONT_CONFIG_PREFER_FAST 10
 #define MXOS_IMAGE_FLAG_DRIVER 0x01
 #define MXOS_IMAGE_FLAG_BANK 0x02
 #define MXOS_IMAGE_FLAG_MAIN 0x04

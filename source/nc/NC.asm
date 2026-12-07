@@ -113,6 +113,8 @@ NC_FILE_COLORS = ENABLE_COLOR
 
     INCLUDE "fileops.inc"
 
+    INCLUDE "directorySize.inc"
+
     INCLUDE "overwrite.inc"
 
 
@@ -753,6 +755,11 @@ state.panelB_filesCnt = vars.panelB_filesCnt
 
 vars.tempFileDescr = vars.copyRequest.destination
 
+; Подсчёт и FILEOPS используют общую рабочую память по очереди.
+ncDirSizeRequest = vars.copyRequest
+ncDirSizeEntry   = ncDirSizeRequest + ENUM_REQUEST
+ncDirSizeTotal   = ncDirSizeEntry + ENUM_ENTRY
+    ASSERT ncDirSizeTotal+4 <= vars.fileJob+FILEOPS_JOB
 
 
 ; Все рабочие буферы принадлежат NC и находятся после его кода.
@@ -795,6 +802,12 @@ NC_SORT_COUNTS = NC_SORT_KEYS + 12 * 256
 NC_SORT_SCRATCH = NC_SORT_COUNTS + 256
 
 FILE_CACHE_A = NC_SORT_SCRATCH + 768
+
+    IF NC_BANKED
+ncPickIndex = NC_SORT_SCRATCH+256
+ncPickRows  = ncBankQueue-1024
+    ASSERT ncPickRows+FILEPICK_ROWS*FILE_INFO <= ncPickRecords
+    ENDIF
 
 NC_DIALOG_PIXELS = NC_SORT_KEYS
 
@@ -845,8 +858,9 @@ NC_END_MAX = APP_MEMORY_END
 
     IF NC_BANKED
     ASSERT NC_END < ncBankQueue
+    ASSERT NC_END <= ncPickRows
     ELSE
-    ASSERT NC_END_MAX <= mon2_vars
+    ASSERT NC_END_MAX <= 09000h
     ENDIF
 
 

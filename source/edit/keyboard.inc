@@ -44,7 +44,7 @@ editorMainKeys:
         DW editorCopyMarked,editorMoveMarked,editorFindNext,editorDeleteMarked
 editorFileKeys:
         DW editorCycleTab,editorToggleEncoding,editorRequestNew,editorRequestLoad
-        DW editorWriteDocument,editorAppendDocument,editorUnusedFunction,editorToggleWrap
+        DW editorWriteDocument,editorInsertDocument,editorUnusedFunction,editorToggleWrap
 editorUnusedFunction:
         RET
 editorKeyTable:

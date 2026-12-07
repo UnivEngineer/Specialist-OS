@@ -9,7 +9,7 @@ printInvSelFile:
             call  getSelectedFile
             ex    de, hl
 printInvFile:     ld    hl, 3C6Eh
-            ld    (mon2_vars.cursorY), hl
+            ld    (mx_cursorY), hl
             ex    de, hl
             ld    de, vars.input
             call  compactName

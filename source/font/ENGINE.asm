@@ -69,7 +69,7 @@ printChar_real2:
 printCharRawHelper:
     ld hl,(bios_upper.charGen)
     call scalar
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 192
     ret c
@@ -94,7 +94,7 @@ scalarCursorWrap:
     call biosEngineControl
     pop bc
 baseScalar:
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 190
     jp nc,scalarCursorWrap
@@ -112,7 +112,7 @@ baseScalar:
     inc h
     inc h
     inc h
-    ld (mon2_vars.cursorY),hl
+    call profile_storeCursor
     ; DE — экран, C — код, A — фаза X. Инициализация указателей сохраняет Z.
     ld a,b
     or a
@@ -131,7 +131,7 @@ baseScalar:
 fontLineEnd: jp biosEngineNewLine
     INCLUDE "tall-group.inc"
 scalar:
-    ld a,(mon2_vars.cursorY)
+    call profile_cursorRow
     cp FONT_TOP_OFFSET
     jp c,tallClippedScalar
     inc a

@@ -1,6 +1,7 @@
 """Повторить точный сценарий сохранённой пробы на закреплённых образах."""
 import argparse
 import json
+import os
 from pathlib import Path
 import runpy
 import shutil
@@ -11,7 +12,7 @@ from campaign_media import ROOT, sha, trial_disk
 
 runner = runpy.run_path(str(Path(__file__).with_name("run-campaign.py")))
 from game_inventory import build_route
-from mcp_pool import WorkerMachine
+from mcp_pool import EXE, INSTALL, WorkerMachine
 
 
 def recovery_checks(args, worker, files, profile, marker, evidence, retry_command):
@@ -72,15 +73,25 @@ def replay(args,source,worker,records):
     # Карточку берём из самой попытки. Последующие поправки справочника
     # не должны менять нажатия, используемые при проверке регрессии.
     installed = old.get("installed")
-    if installed:
-        jobs = runner["installed_jobs"]([rec], [], args.games.read_bytes(), compare=True,
-                                       manifest=old.get("installed_manifest") or "H-Flash-2M-Games.txt")
+    if installed or old.get("cohort"):
+        # Матрица могла принудительно выбрать любой профиль. Повторяем
+        # сохранённые путь и ключи независимо от сегодняшнего режима в реестре.
+        route = next((r for r in rec["routes"] if r["sha256"] == old["container_sha256"]), None)
+        if route is None:
+            raise ValueError("Для этого контейнера нужен снимок инвентаризации исходной пробы")
+        if installed and sha(runner["read_tree"](args.games.read_bytes())[0][installed]) != route["sha256"]:
+            raise ValueError("Содержимое файла на закреплённом H: отличается от пробы")
+        jobs = [dict(id=old["id"], record=rec, route=route, profile=old["profile"],
+                     installed=installed, installed_manifest=old.get("installed_manifest"),
+                     command=old["command"])]
     else:
         jobs = runner["jobs"]([rec], [])
     job = next((j for j in jobs if j["id"]==old["id"]),None)
     if not job or job["route"]["sha256"]!=old["container_sha256"]:
         raise ValueError("Не найден исходный маршрут RUN")
     job.update(card=old.get("scenario"),aliases=old["aliases"])
+    if old.get("cohort"):
+        job.update(cohort=old["cohort"], baseline=old["baseline"], decision=old["platform_hypothesis"])
     packed = build_route(rec,job["route"])
     disk,marker = trial_disk(packed,job["route"]["kind"],args.games,installed=installed)
     if sha(disk)!=old["game_disk_sha256"]:
@@ -137,6 +148,7 @@ def main():
     parser.add_argument("--anomalies",type=Path,help="Повторить отказы TYPE и различия дисков или ядра после восстановления")
     parser.add_argument("--inventory",type=Path,default=ROOT/"docs/compat/game-inventory.json")
     parser.add_argument("--out",type=Path)
+    parser.add_argument("--hidden",action="store_true",help="Скрыть собственные окна повтора")
     parser.add_argument("--port",type=int,choices=range(19781,19797))
     parser.add_argument("--repeat",type=int,choices=range(1,17),default=1)
     parser.add_argument("--diagnose-recovery",action="store_true",help="При отказе TYPE проверить ещё один Reset и холодную загрузку с теми же байтами носителей")
@@ -151,15 +163,29 @@ def main():
     args.force = True
     args.pool_size = 16
     records = json.loads(args.inventory.read_bytes())["files"]
-    worker = WorkerMachine(16,args.port,args.out/"slots")
+    worker = WorkerMachine(16,args.port,args.out/"slots",hidden=args.hidden)
     results = {}
+    variable = "SPECIALIST_EMU80_POOL_TEMPLATE"
+    override = os.environ.get(variable)
     try:
         for source in dict.fromkeys(paths):
+            if not override:
+                digest = json.loads(source.read_bytes())["context"]["emulator_sha256"]
+                current = INSTALL / "pool-template"
+                if sha((current/EXE).read_bytes()) != digest:
+                    current = INSTALL / ("pool-template-" + digest)
+                if not (current/EXE).is_file() or sha((current/EXE).read_bytes()) != digest:
+                    raise ValueError(f"Не найден шаблон Emu80 с SHA-256 {digest}")
+                if os.environ.get(variable) != str(current):
+                    worker.close()
+                    os.environ[variable] = str(current)
             key,rows = replay(args,source,worker,records)
             results[key] = rows
             runner["write"](args.out/"summary.json",results)
     finally:
         worker.close()
+        if not override:
+            os.environ.pop(variable, None)
     return int(any(row["outcome"]!="completed" for rows in results.values() for row in rows))
 
 

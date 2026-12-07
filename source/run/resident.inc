@@ -9,8 +9,8 @@
 ;   стоит перед телом. mode = MX или STD.
 ;
 ; выход:
-;   Переход к подготовке чтения, при отказе — badImage. Для нижней программы
-;   выше STACK_BOTTOM возврат в вызывающий стек заменяется автономным входом.
+;   Переход к подготовке чтения, при отказе — диагностика RUN. Для нижней программы
+;   за границей профиля возврат в вызывающий стек заменяется автономным входом.
 ;----------------------------------------------------------------------------
 residentRange:
     xor a
@@ -25,7 +25,12 @@ residentRange:
     jp c,.lower
     jp nz,badImage
 .lower:
-    ld de,STACK_BOTTOM
+    ld a,(mode)
+    or a
+    ld de,APP_MEMORY_END
+    jp z,.limit
+    ld de,MON2_MEMORY_END
+.limit:
     call mon2_cmp_hl_de
     jp c,.explicit
     jp nz,.exclusive
@@ -33,14 +38,7 @@ residentRange:
     ld a,(explicitExclusive)
     or a
     jp nz,.exclusive
-    call mx_getMemTop
-    inc hl
-    ex de,hl
-    ld hl,(appMemoryEnd)
-    call mon2_cmp_hl_de
-    jp c,.profile
-    jp z,.profile
-    jp badImage
+    jp .profile
 .exclusive:
     ld a,MEM_OP_BOOT_TAKEOVER
     MXOS_CALL_REGS MXOS_DOS_MEMORY
@@ -86,7 +84,19 @@ residentRange:
     MXOS_CALL_REGS MXOS_BIOS_PRINT_LAUNCH_FONT
     ld a,(residentUpper)
     or a
+    jp nz,.checkUpper
+    ld a,(residentExclusive)
+    or a
+    jp nz,cacheRangeReady
+    call mx_getMemTop
+    inc hl
+    ex de,hl
+    ld hl,(appMemoryEnd)
+    call mon2_cmp_hl_de
+    jp c,cacheRangeReady
     jp z,cacheRangeReady
+    jp mainMemoryError
+.checkUpper:
     xor a
     MXOS_CALL_REGS MXOS_BIOS_GLYPH_CACHE
     ld hl,(appMemoryEnd)
@@ -118,14 +128,15 @@ installResident:
     ld (residentMode+1-residentFinish+residentImage),a
     ld a,(residentExclusive)
     ld (residentReturn+1-residentFinish+residentImage),a
-    ld hl,(callerSP)
+    ld a,(mode)
+    or a
+    ld hl,STACK_ADDR
+    jp z,.stack
+    ld hl,MON2_STACK
+    ld a,(residentExclusive)
     or a
     jp z,.stack
     ld hl,RUN_STAGE_SP
-    ld a,(mode)
-    or a
-    jp nz,.stack
-    ld hl,RUN_FILE_SP
 .stack:
     ld (residentStack+1-residentFinish+residentImage),hl
     ld hl,(appEntry)
@@ -154,7 +165,7 @@ residentArgsSave:  DB 0
                    DW appArgs
                    DB DOS_BANK_PAGE
                    DW DOS_RUN_ARGS,128
-RUN_RESIDENT_FINISH = RUN_BODY_HANDLE+FILE_HANDLE
+RUN_RESIDENT_FINISH = biosRunWorkspace
 
 ; Здесь файл уже закрыт и сумма проверена. Стек и код видны в STD.
 residentImage:
@@ -190,7 +201,7 @@ residentArgsRestore:
     DB 0
     DW MAIN_COMMAND_ADDR,128
 residentFinishEnd:
-    ASSERT $ <= RUN_BODY_HANDLE+RUN_WORKSPACE_SIZE
+    ASSERT $ <= RUN_RESIDENT_FINISH+RUN_WORKSPACE_SIZE
     ENT
 
 ; После переключения портов стек MAIN/F800h скрыт. Продолжение меняет SP

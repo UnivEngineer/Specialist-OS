@@ -12,13 +12,13 @@ if scalarOnly: O=R/('docs/bench/scalar-grid/'+engine.lower())
 if '--out' in sys.argv: O=Path(sys.argv[sys.argv.index('--out')+1]).resolve()
 O.mkdir(parents=True,exist_ok=True)
 sy=lambda f:{k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',f.read_text(),re.M)}
-s=sy(R/'bin/FONTCOM.sym'); n=sy(R/'bin/NC.sym'); t=sy(R/'bin/banked/TRANSPORT.sym')
+s=sy(R/'bin/FontBen.sym'); n=sy(R/'bin/NC.sym'); t=sy(R/'bin/banked/TRANSPORT.sym')
 h=runpy.run_path(str(R/'scripts/emu80/benchmark-disks.py'))
 h['Matrix'].__init__.__globals__.update(OUT=O,RUNTIME=R/'.local/bios-font-20261109')
 x=h['Matrix'](); m=x.m
 original_call=m.call
 k=sy(R/'bin/banked/KERNEL.sym')
-controller=(R/'bin/FONTCOM.i80').read_bytes()
+controller=(R/'bin/FontBen.i80').read_bytes()
 hook_table=s['hookSlots']
 slotaddrs=[int.from_bytes(controller[pos:pos+2],'little') for pos in range(hook_table,hook_table+2*s['HOOK_SLOTS'],2)]
 
@@ -136,7 +136,7 @@ try:
         actual=m.read(0x9000,12288)
         diffs=[i for i in range(12288) if i%256<240 and actual[i]!=expected[i]]
         assert not diffs,(stage,pre,kind,route,'bitmap',diffs[:12],[(actual[i],expected[i]) for i in diffs[:12]])
-        assert m.read(s['mon2_vars.cursorY'],2)==cursor,(stage,'cursor',m.read(s['mon2_vars.cursorY'],2).hex(),cursor.hex())
+        assert m.read(s['mx_cursorY'],2)==cursor,(stage,'cursor',m.read(s['mx_cursorY'],2).hex(),cursor.hex())
         targets=s['directTargets'] if m.read(s['engineHistoricalMode'],1)[0]&128 else s['hookTargets']
         expectedslots=originalslots if engine=='BIOS' else [m.read(targets+i*2,2) for i in range(s['HOOK_SLOTS'])]
         assert [m.read(a,2) for a in slotaddrs]==expectedslots,('hook slots',stage)
@@ -170,6 +170,6 @@ try:
     m.call('bp_clear');m.call('emu_run_for',ms=250);m.stop_at(n['mainLoop']);m.tap('enter');m.until(n['mainLoop'],120,page=0)
     m.screenshot(O/'returned.png')
     assert read_report(size)==report,'RAM report readback'
-    (O/'results.json').write_text(json.dumps(dict(bitmap='PASS',stages=stages,results=results,reportBytes=size,fileReadback='PASS',allocations='no leaks',modules='unloaded',prerenderBase=int.from_bytes(initial_pre,'little'),returnedToNC=True,cpuHz=2000000,pitHz=2000000,binarySha256={f:hashlib.sha256((R/f).read_bytes()).hexdigest() for f in ('bin/BIOS.boot.bin','bin/IO.sys','bin/MEM.sys','bin/FONTCOM.i80','bin/FONTGRID.i80','images/C-Flash-512k-MMX-System-Emu80.bin')}),indent=2)+'\n')
+    (O/'results.json').write_text(json.dumps(dict(bitmap='PASS',stages=stages,results=results,reportBytes=size,fileReadback='PASS',allocations='no leaks',modules='unloaded',prerenderBase=int.from_bytes(initial_pre,'little'),returnedToNC=True,cpuHz=2000000,pitHz=2000000,binarySha256={f:hashlib.sha256((R/f).read_bytes()).hexdigest() for f in ('bin/BIOS.boot.bin','bin/IO.sys','bin/MEM.sys','bin/FontBen.i80','bin/FontBank.i80','images/C-Flash-512k-MMX-System-Emu80.bin')}),indent=2)+'\n')
     print(engine,'GRID PASS',flush=True)
 finally:x.stop()

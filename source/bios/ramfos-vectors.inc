@@ -2,16 +2,16 @@
     IFDEF BIOS_RAMFOS_HIGH_PREFIX
     jp biosCompatExit
     ELSE
-    jp ramfosInit                ; C800h
+    jp ramfosCompatEntry         ; C800h
     ENDIF
     jp ramfosKeyWait             ; C803h
     jp ramfosTapeReadUnavailable ; C806h
-    jp ramfosPrint               ; C809h
+    jp printChar               ; C809h
     jp ramfosDeviceNoop          ; C80Ch
     jp ramfosPrintA              ; C80Fh
     jp ramfosKeyCheck            ; C812h
-    jp ramfosPrintHex            ; C815h
-    jp ramfosString              ; C818h
+    jp printHexByte            ; C815h
+    jp printStringZ              ; C818h
     jp ramfosKeyScan             ; C81Bh
     jp ramfosGetCursor           ; C81Eh
     jp ramfosGetGlyph            ; C821h

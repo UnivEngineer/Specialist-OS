@@ -169,6 +169,7 @@ def main():
     parser.add_argument("--floppy", type=Path, default=ROOT / "images/A-Floppy-720k-MX-System.img")
     parser.add_argument("--report", type=Path, default=ROOT / "docs/compat/run-mx-rom")
     parser.add_argument("--port", type=int)
+    parser.add_argument("--hidden", action="store_true")
     args = parser.parse_args()
     results = []
     for size in args.rom_kib:
@@ -177,8 +178,8 @@ def main():
             case = args.report / "2/DIGGER"
             case.mkdir(parents=True, exist_ok=True)
             with lease(mx_rom=rom_path, floppy=args.floppy, port=args.port,
-                       artifact_root=case / "slots") as slot:
-                assert slot.hwnd and slot.verify_owner()
+                       artifact_root=case / "slots", hidden=args.hidden) as slot:
+                assert (args.hidden or slot.hwnd) and slot.verify_owner()
                 machine = Bench(slot.url)
                 try:
                     result = check_compact_launch(machine, case)
@@ -203,8 +204,8 @@ def main():
             case = folder / Path(path).stem
             case.mkdir(parents=True, exist_ok=True)
             with lease(mx_rom=rom_path, floppy=args.floppy, port=args.port,
-                       artifact_root=case / "slots") as slot:
-                assert slot.hwnd and slot.verify_owner()
+                       artifact_root=case / "slots", hidden=args.hidden) as slot:
+                assert (args.hidden or slot.hwnd) and slot.verify_owner()
                 machine = Bench(slot.url)
                 try:
                     result = check_launch(machine, case, rom, path, offset, data, raw)

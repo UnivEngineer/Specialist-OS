@@ -25,7 +25,7 @@ rfQuad:
     RF_GLYPH rfGlyph2,rfExpand6
     RF_GLYPH rfGlyph3,rfExpand0
     push hl
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,l
     sub 8
     ld l,a
@@ -92,7 +92,7 @@ rfQuad:
     ld b,h
     ld c,l
     pop hl
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     or a
     jp nz,inverted
     RF_ROWS col,0
@@ -110,11 +110,11 @@ done:
     RF_COLUMN 1,rfGlyph1,rfGlyph2,1,2,rfInverse1,rfDone1
     RF_COLUMN 2,rfGlyph2,rfGlyph3,2,0,rfInverse2,rfDone2
     ENDIF
-    ld a,(mon2_vars.cursorX)
+    call profile_cursorColumn
     add a,12
-    ld (mon2_vars.cursorX),a
+    call profile_storeColumn
     cp 192
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     call nc,biosEngineNewLine
     pop hl
     ret

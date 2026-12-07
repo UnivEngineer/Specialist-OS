@@ -4,7 +4,7 @@
 ; Расшифровать код матрицы с учётом раскладки и модификаторов.
 ;
 ; вход:
-;   b = сырой код матрицы, d = режим КОИ-7, e = состояние переключателей.
+;   b = сырой код последнего сканирования, d = режим КОИ-7, e = состояние переключателей.
 ;   keyDecodeCurrent читает D/E из текущих переменных BIOS. Вход Shift
 ;   читается с платы клавиатуры.
 ;
@@ -16,7 +16,7 @@
 keyDecodeCurrent:
     ld a,(bios_upper.koi7)
     ld d,a
-    ld a,(mon2_vars.keyLocks)
+    call profile_keyLocks
     ld e,a
 keyDecode:
     ld a,b
@@ -24,10 +24,16 @@ keyDecode:
     jp z,keyToggle
     cp 021h
     jp c,keyModifiers
-    cp 040h
-    jp c,keyPunctuation
     cp 07Fh
     jp nc,keyModifiers
+    ld a,KEYMAP_JCUKEN
+keyMapMode = $-1
+    or a
+    ld a,b
+    jp nz,keyMapDecode
+keyHistorical:
+    cp 040h
+    jp c,keyPunctuation
     call biosKeyRows
     and 2
     rrca

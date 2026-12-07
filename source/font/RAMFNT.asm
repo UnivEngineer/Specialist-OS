@@ -63,7 +63,7 @@ printChar2 = biosEngineControl
 ; Вход C — явный код. Обновить экран и курсор; регистры рабочие.
 printCharRawHelper:
     call scalar
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 192
     ret c
@@ -95,7 +95,7 @@ name:
     jp c,.single
 .room:
     ENDIF
-    ld a,(mon2_vars.cursorX)
+    call profile_cursorColumn
     cp 181
     jp nc,.single
     and 3
@@ -322,14 +322,14 @@ rfScalarData:
     add hl,de
     ENDIF
     push hl
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 190
     call nc,biosEngineNewLine
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     add a,3
-    ld (mon2_vars.cursorX),a
+    call profile_storeColumn
     ld a,l
     sub 8
     ld e,a
@@ -360,7 +360,7 @@ rfScalarData:
     ld l,c
     ld (rotate+1),hl
     pop hl
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     ld (ink+1),a
     IFDEF RF_TEN_MASKS
     ld a,h

@@ -90,7 +90,7 @@ tapeRead_edge:
 
             ; Начинаем загрузку без инверсии
             xor   a
-            ld    (mon2_vars.tapeInverse),a
+            ld    (mx_vars.tapeInverse),a
             jp    tapeRead_3
 
 tapeRead_2: ; Если не найден 19h, переходим на tapeRead_0
@@ -99,7 +99,7 @@ tapeRead_2: ; Если не найден 19h, переходим на tapeRead_0
 
             ; Начинаем загрузку с инверсией
             ld    a, 0FFh
-            ld    (mon2_vars.tapeInverse),a
+            ld    (mx_vars.tapeInverse),a
 
             ; Загружаем 8 бит
 tapeRead_3: ld    d, 9
@@ -109,7 +109,7 @@ tapeRead_4: dec   d
             jp nz,  tapeRead_0
 
             ; Инверсия байта
-            ld    a, (mon2_vars.tapeInverse)
+            ld    a, (mx_vars.tapeInverse)
             xor   c
 
             ; Восстаналиваем регистры

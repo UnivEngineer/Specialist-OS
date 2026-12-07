@@ -16,6 +16,8 @@
 ;----------------------------------------------------------------------------
 
 editorBankEntry:
+    cp 2                        ; Закрытие неактивного резидента.
+    jp z,ebClosed
     ld (ebQuiet),a
     ld a,c
     ld (ebArgBank),a
@@ -63,11 +65,28 @@ ebFreeWorkspace:
     ld b,0
     ld a,MEM_OP_FREE
     MXOS_CALL_REGS MXOS_DOS_MEMORY
+    xor a                       ; После освобождения MAIN открытого документа нет.
+    ld (v_documentDirty),a
     pop af
     ret c
     ld a,(ebStatus)
     or a
-    ret z
+    jp nz,.failed
+    ld a,(ebRetained)
+    or a
+    jp nz,ebClosed
+    ld a,(ebGfxPath)
+    ld e,a
+    ld d,'E'
+    ld a,RESIDENT_RETAIN
+    MXOS_CALL_REGS MXOS_DOS_RESIDENT
+    jp c,ebClosed               ; Обычное завершение допускает выгрузку.
+    ld a,1
+    ld (ebRetained),a
+ebClosed:
+    xor a
+    ret
+ebFreeWorkspace.failed:
     scf
     ret
 ebController:
@@ -103,8 +122,31 @@ ebController:
     ld (ebKeyLocks),a
     ld a,COLOR_TEXT
     ld (ebColor),a
+    xor a
+    ld (v_documentDirty),a
+    ld (FILE_NAME_HISTORY),a
+    ld (editorInterfaceReady),a
+    ld (editorPendingHex),a
+    ld (hexActive),a
+    ld (hexRestoreLF),a
+    ld (v_searchText),a
+    ld (editorShiftState),a
+    ld (editorProgressVisible),a
+    ld (ebSnapshotActive),a
+    ld (ebCaretVisible),a
+    ld (editorWrap),a
+    ld (editorWrapForward),a
+    ld (editorHShown),a
+    ld hl,0
+    ld (ebHook),hl
+    dec a
+    ld (v_insertMode),a
+    ld a,4
+    ld (v_tabWidth),a
+    ld a,(ebTextReady)
+    or a
     ld hl,textOverlayFile
-    call editorLoadOverlay
+    call z,editorLoadOverlay
     jp c,ebFailed
     ld de,inputBuf
     jp openCommandLineFile
@@ -795,6 +837,8 @@ ebMemTop:
     INCLUDE "../../sdk/asm/lib/command-queue.inc"
 ebNumber:           DB 0
 ebQuiet:            DB 0
+ebRetained:         DB 0
+ebTextReady:        DB 0
 ebDirtyReason:      DB 'EDIT.COM',0,'Document has unsaved changes',0
 ebArgBank:          DB 0
 ebArguments:        DW 0

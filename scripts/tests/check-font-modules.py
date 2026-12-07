@@ -12,7 +12,7 @@ font=(R/'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes();checks=0;reference={
 for name in ('Rotate','Default','Packed6K','Fast12K'):
  m=bytearray(65536);data=(R/'bin/BIOS.boot.bin').read_bytes();m[0xc000:0xc000+len(data)]=data
  data=(R/f'bin/fonts/{name}.i80').read_bytes();m[0xd800:0xd800+len(data)]=data
- m[S['mon2_vars']:S['mon2_vars']+S['MON2_VARIABLES']]=(R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
+ m[S['mx_vars']:S['mx_vars']+S['MON2_VARIABLES']]=(R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
  m[S['bios_upper.escMode']]=255
  p=bytes(font[c*8+y]&63 for y in range(8) for c in range(256))
  m[0x3000:0x3800]=bytes(((b<<2)|(b>>4))&255 for b in p)
@@ -42,12 +42,12 @@ for name in ('Rotate','Default','Packed6K','Fast12K'):
   for x in range(4):
    for n in (1,3,4,5,64):
     b=bytearray(m);text=bytes(range(256))[:n];b[0x1000:0x1000+n]=text
-    b[S['mon2_vars.cursorY']:S['mon2_vars.cursorY']+2]=bytes([8,x]);b[S['mon2_vars.inverse']]=inv
+    b[S['mx_cursorY']:S['mx_cursorY']+2]=bytes([8,x]);b[S['mx_vars.inverse']]=inv
     got=call(b,S['FONT_ENGINE_LIM'],hl=0x1000,bc=n)
     ref=bytearray(b)
     for c in text:ref=call(ref,S['FONT_ENGINE_RAW'],a=c)
     assert got[0x9000:0xc000]==ref[0x9000:0xc000],(name,inv,x,n,'batch vs scalar')
-    assert got[S['mon2_vars.cursorY']:S['mon2_vars.cursorY']+2]==ref[S['mon2_vars.cursorY']:S['mon2_vars.cursorY']+2],(name,inv,x,n,'cursor')
+    assert got[S['mx_cursorY']:S['mx_cursorY']+2]==ref[S['mx_cursorY']:S['mx_cursorY']+2],(name,inv,x,n,'cursor')
     key=inv,x,n
     if name=='Rotate':reference[key]=got[0x9000:0xc000]
     else:assert got[0x9000:0xc000]==reference[key],(name,key,'rotate reference')
@@ -59,13 +59,13 @@ for name in ('Rotate','Default','Packed6K','Fast12K'):
    text=b'ABCDEFG'[:n]+separator+b'wxyz'
    b=bytearray(m)
    b[0x1000:0x1000+len(text)+1]=text+b'\0'
-   b[S['mon2_vars.cursorY']:S['mon2_vars.cursorY']+2]=b'\x08\0'
+   b[S['mx_cursorY']:S['mx_cursorY']+2]=b'\x08\0'
    actual=call(b,S[entry],hl=0x1000)
    expected=b
    for glyph in text:
     expected=call(expected,S[char_entry],a=glyph,bc=glyph)
    assert actual[0x9000:0xc000]==expected[0x9000:0xc000],(name,entry,n)
-   cursor=S['mon2_vars.cursorY']
+   cursor=S['mx_cursorY']
    assert actual[cursor:cursor+2]==expected[cursor:cursor+2],(name,entry,n)
    checks+=1
  print(name,'PASS',flush=True)
@@ -78,14 +78,14 @@ for name,width in [('Cpm4',4),('Rotate',6),('Fast8',8)]:
  for binary,address in [(R/'bin/BIOS.boot.bin',0xc000),(R/f'bin/fonts/{name}.i80',0xd800)]:
   data=binary.read_bytes()
   m[address:address+len(data)]=data
- m[S['mon2_vars']:S['mon2_vars']+S['MON2_VARIABLES']]=(R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
+ m[S['mx_vars']:S['mx_vars']+S['MON2_VARIABLES']]=(R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
  m[S['bios_upper.escMode']]=255
  m=call(m,S['FONT_ENGINE_INIT'])
  m[0x1000:0x1002]=b'\t\0'
  screen=bytes(m[0x9000:0xc000])
  stop=2*width
  for x in (0,1,width//2,stop-1,stop,stop+1,192-stop-1,192-stop,191,192,255):
-  at=S['mon2_vars.cursorY']
+  at=S['mx_cursorY']
   m[at:at+2]=bytes([8,x])
   target=(x//stop+1)*stop
   expected=bytes([8,target]) if target<192 else b'\x12\0'

@@ -17,20 +17,20 @@ def call(entry,a=0,bc=0,hl=0,de=0):
  b=(O/'out.bin').read_bytes();assert b[65542:65544]==W(0xe400);m=bytearray(b[:65536]);return b[65536]&1,int.from_bytes(b[65540:65542],'little')
 def end():return int.from_bytes(m[S['memorySystemEnd']:S['memorySystemEnd']+2],'little')
 call('memoryInit');call('moduleInit')
-assert call('dosMemoryService',15,0x100,0x1000,0x3000)==(0,0x7c00);assert end()==0x7c00
-assert call('dosMemoryService',15,0x100,0x800,0x3000)==(0,0x8400)
-assert call('dosMemoryService',15,0x100,0x1000,0x3000)==(0,0x7c00)
-call('moduleWarm');assert end()==0x7c00
-assert call('dosMemoryService',15,0x101,0x200,0x3000)==(0,0x7a00)
-assert call('dosMemoryService',15,0x100,0,0)==(0,0);assert end()==0x7a00
+assert call('dosMemoryService',15,0x100,0x1000,0x3000)==(0,0x7f00);assert end()==0x7f00
+assert call('dosMemoryService',15,0x100,0x800,0x3000)==(0,0x8700)
+assert call('dosMemoryService',15,0x100,0x1000,0x3000)==(0,0x7f00)
+call('moduleWarm');assert end()==0x7f00
+assert call('dosMemoryService',15,0x101,0x200,0x3000)==(0,0x7d00)
+assert call('dosMemoryService',15,0x100,0,0)==(0,0);assert end()==0x7d00
 assert call('dosMemoryService',15,0x101,0,0)==(0,0);assert end()==S['APP_MEMORY_END']
 before=bytes(m[S['mrSlots']:S['mrSlots']+16]);assert call('dosMemoryService',15,0x100,0x1000,0x8000)[0]==1;assert end()==S['APP_MEMORY_END'];assert bytes(m[S['mrSlots']:S['mrSlots']+16])==before
 assert call('dosMemoryService',15,0x100,1,0)[0]==1
-m[S['MEM_ALLOC_TABLE']:S['MEM_ALLOC_TABLE']+6]=b'\0'+W(0x7b00)+W(0x200)+b'\x20'
+m[S['MEM_ALLOC_TABLE']:S['MEM_ALLOC_TABLE']+6]=b'\0'+W(0x7e00)+W(0x200)+b'\x20'
 assert call('dosMemoryService',15,0x100,0x1000,0)[0]==1;assert end()==S['APP_MEMORY_END']
 m[S['MEM_ALLOC_TABLE']]=255
-assert call('dosMemoryService',15,0x100,0x1000,0x3000)==(0,0x7c00)
-assert call('dosMemoryService',9,0,0x7000,0xd00)[0]==1
+assert call('dosMemoryService',15,0x100,0x1000,0x3000)==(0,0x7f00)
+assert call('dosMemoryService',9,0,0x7000,0x1000)[0]==1
 m[S['memoryMainStart']:S['memoryMainStart']+2]=W(0x8000)
 m[S['memoryMainEnd']:S['memoryMainEnd']+2]=W(0x8c00)
 assert call('dosMemoryService',12,0)==(0,0),'restored arena above resident boundary is empty'

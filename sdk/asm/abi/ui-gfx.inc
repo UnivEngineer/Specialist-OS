@@ -45,4 +45,8 @@ GFX_TEXT_PSEUDO           = 24  ; BC = число глифов в записи �
 GFX_COPY_RECT             = 25  ; HL и BC = адреса источника и приёмника в VRAM, D = ширина в байтах, E = высота в пикселях.
 GFX_TEXT_ROWS             = 26  ; Формат GFX_PSEUDO_ROWS, вывод через printStringRawLim.
 
+GFX_PICK_FRAME            = 27  ; B = позиция движка, C = признаки прокрутки. Геометрия FILEPICK в MAIN.
+                                ; Бит 7 C включает частичное обновление: бит 6 — верх рамки, бит 5 — дорожка.
+GFX_TOOLBAR_AT            = 28  ; DE = координаты uiToolbarAt, B/C = палитры, поля в записи.
+
     ENDIF

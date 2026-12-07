@@ -15,10 +15,10 @@ tapeMenu:
             ; После магнитофонной операции экран и состояние курсора могут
             ; остаться произвольными. Меню всегда начинает с чистого экрана.
             ld      hl, 0
-            ld      (mon2_vars.inverse), hl
+            ld      (mx_vars.inverse), hl
             call    mon2_clearScreenOld
             ld      hl, 0008h
-            ld      (mon2_vars.cursorY), hl
+            ld      (mx_cursorY), hl
             ld      a, 0FFh
             ld      (bios_upper.escMode), a
 
@@ -28,7 +28,7 @@ tapeMenu:
             ld      (v_savedSP), hl
 
             ld      hl, tapeOperationAbort
-            ld      (mon2_vars.tapeError), hl
+            ld      (mx_vars.tapeError), hl
 
             ld      hl, txtMenu
             call    mon2_printStringOld

@@ -13,6 +13,17 @@ ramfosNoFile:
 ramfosFileType:
 ramfosDeviceNoop:
     ret
+; У RAMFOS вход C836h принимает длину в D и возвращает CF при Enter.
+ramfosInput:
+    push af
+    ld a,(biosProfile)
+    dec a
+    jp z,.rf
+    pop af
+    jp input
+.rf:
+    pop af
+    jp ctrlArenaBase+RF_CTRL_INPUT
 biosCompatExit:
     ld hl,APP_MEMORY_END-1
     ld (ramfos_memTop),hl

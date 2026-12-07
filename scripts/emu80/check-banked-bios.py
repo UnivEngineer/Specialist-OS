@@ -67,14 +67,14 @@ def main():
         select(0)
         assert m.read(bs['BANK_BIOS_GATE'], len(bridge)) == bridge, 'Gateway must be loaded by bootstrap'
         m.write(0xFFC0, window)
-        bios_state = m.read(live['mon2_vars'], 33)
+        bios_state = m.read(live['mx_vars'], 33)
         font_state = m.read(live['FONT_ADDR'], live['FONT_BYTES'])
 
         def reset_screen():
-            select(0); m.write(0x9000, bytes(0x3000)); m.write(live['mon2_vars'], bios_state)
-            m.write(live['mon2_vars.cursorY'], b'\0\0')
+            select(0); m.write(0x9000, bytes(0x3000)); m.write(live['mx_vars'], bios_state)
+            m.write(live['mx_cursorY'], b'\0\0')
             m.write(live['bios_upper.escMode'], b'\0')
-            m.write(live['mon2_vars.inverse'], b'\0\0')
+            m.write(live['mx_vars.inverse'], b'\0\0')
             m.write(live['bios_upper.koi7'], b'\0')
 
         def run(page, operation, packet, data=b'', address=0x3200, inline=False, packet_at=0x3000, key=None, busy=0):
@@ -107,7 +107,7 @@ def main():
             select(0)
             assert m.read(live['FONT_ADDR'], live['FONT_BYTES']) == font_state, 'BIOS call damaged font'
             screen = m.read(0x9000, 0x3000)
-            cursor = m.read(live['mon2_vars.cursorY'], 2)
+            cursor = m.read(live['mx_cursorY'], 2)
             if 'bbBusy' in bs:
                 assert m.read(bs['bbBusy'], 1) == bytes([busy])
             for p in (0, 1, 3):

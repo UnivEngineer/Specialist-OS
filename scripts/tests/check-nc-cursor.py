@@ -64,7 +64,7 @@ def main():
         for code,first,selected,new_first,new_selected in [(0x1A,0,count-1,1,count),(0x19,1,1,0,0)]:
             m=memory(panel,first,selected);b=key(m,code)
             assert b[ns['state']+8+panel]==new_first and b[ns['state']+10+panel]==new_selected,(panel,code,list(b[ns['state']:ns['state']+12]),new_first,new_selected)
-            assert b[0x6510]==inversions and b[ns['mon2_vars.inverse']]==0,(panel,code,b[0x6510])
+            assert b[0x6510]==inversions and b[ns['mx_vars.inverse']]==0,(panel,code,b[0x6510])
             actual=file_pixels(b,panel)
             # Полная перерисовка + битовая инверсия служит независимым эталоном.
             for x in list(range(0x91,0x9B))+list(range(0x9D,0xA7)):

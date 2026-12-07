@@ -1,4 +1,4 @@
-"""Проверка точек входа Monitor2X, RAMFOS X и SP-580 в своём видимом Emu80."""
+"""Проверка точек входа Monitor2X, RAMFOS X и SP-580 в своём Emu80."""
 
 import argparse
 import hashlib
@@ -24,6 +24,8 @@ PROFILES = (
     ("RamfosX", "ramfosMxAdapter", "dlg_main"),
     ("SP580", "sp580Enter", "sp580CommandLoop"),
 )
+RETURNS = ("monitor2_mxosReturn", "compatReturn", "sp580GameReturn")
+SERVICES_C800 = (None, "biosInit", "LC84B")
 LOW_PATTERN = bytes((i * 11 + (i >> 8) * 17 + 0x55) & 255 for i in range(VIDEO))
 VIDEO_PATTERN = bytes((i * 13 + (i >> 8) * 29 + 0x31) & 255 for i in range(LOAD - VIDEO))
 
@@ -50,12 +52,21 @@ def check_case(machine, report, name, profile, image, layout, shell, mode):
     machine.call("debug_break")
     machine.call("bp_clear")
     machine.call("emu_reset")
+    machine.call("debug_break")
     machine.call("kbd_reset")
-    machine.write(0xFFFC, b"\0")
+    # После сброса режим оборудования может остаться STD от предыдущей пробы.
+    # F7FCh выбирает MAIN в STD, FFFCh делает то же в MX.
+    machine.write(0xE300, b"\xaf\x32\xfc\xf7\x32\xfc\xff")
+    machine.stop_at(0xE307)
+    machine.call("regs_set", pc=0xE300)
+    machine.until(0xE307, 10)
     machine.write(0, LOW_PATTERN)
     machine.write(ARGS, args)
     machine.write(GAME, b"\xc9")
     machine.write(IDLE, b"\xc3" + IDLE.to_bytes(2, "little"))
+    if mode and profile != 2:
+        continuation = 0xC800 if profile == 1 else 0xC000
+        machine.write(STACK, continuation.to_bytes(2, "little"))
     machine.write(0xFFF8, b"\xf0")
     machine.write(VIDEO, VIDEO_PATTERN)
     machine.write(LOAD, image)
@@ -97,12 +108,19 @@ def check_case(machine, report, name, profile, image, layout, shell, mode):
     # В STD ВВ55 видна и через зеркало FFE0h, а в MX FF00h занимает ОЗУ.
     assert active_key == 4 and alias_key == (4 if profile == 1 else 0), (name, mode, active_key, alias_key)
 
-    # Дождаться кадра. Игровый вход уже проверен, тестовое RET не исполняем.
+    # Снять кадр до исполнения выхода, пока установлен видеорежим монитора.
     machine.call("bp_clear")
     if mode:
         machine.call("regs_set", pc=IDLE)
     machine.call("emu_run_for", ms=300)
     machine.screenshot(report / f"{name}-{mode}.png")
+    if mode:
+        check_game_exit(machine, profile, layout, registers)
+        if profile == 2:
+            check_ramfos_blank(machine, layout, registers)
+    else:
+        assert machine.read(LOAD, 3) == image[:3]
+        assert machine.read(0xC800, 3) == image[0x800:0x803]
     return {
         "image": name,
         "imageSha256": hashlib.sha256(image).hexdigest(),
@@ -117,15 +135,60 @@ def check_case(machine, report, name, profile, image, layout, shell, mode):
     }
 
 
+def check_game_exit(machine, profile, layout, registers):
+    machine.call("debug_break")
+    stack = registers["sp"]["dec"]
+    target = layout[RETURNS[profile - 1]]
+    for instruction in (b"\xc9", b"\xc3\x00\xc0", b"\xc3\x00\xc8"):
+        machine.write(GAME, instruction)
+        machine.stop_at(target)
+        machine.call("regs_set", pc=GAME, sp=stack)
+        machine.until(target, 10)
+
+    service = SERVICES_C800[profile - 1]
+    if service:
+        target = layout[service]
+        for opcode in (0xCD, 0xCC):  # CALL и CZ, при Z=1 обе команды выполняют вызов.
+            machine.write(GAME, bytes((opcode, 0, 0xC8)))
+            machine.stop_at(target)
+            machine.call("regs_set", pc=GAME, sp=stack, hl=0x1234, af=0x5C42)
+            result = machine.until(target, 10)["registers"]
+            assert result["sp"]["dec"] == stack - 2
+            assert result["hl"]["dec"] == 0x1234 and result["af"]["dec"] == 0x5C42
+            assert machine.read(stack - 2, 2) == (GAME + 3).to_bytes(2, "little")
+
+
+def check_ramfos_blank(machine, layout, registers):
+    stack = registers["sp"]["dec"]
+    cursor = layout["v_cursorPos"]
+    saved_cursor = machine.read(cursor, 2)
+    pattern = b"\xa5" * len(VIDEO_PATTERN)
+    rendered = []
+    for glyph in (0, 0x20):
+        machine.write(VIDEO, pattern)
+        machine.write(cursor, saved_cursor)
+        machine.write(GAME, bytes((0x0E, glyph, 0xCD, 0x09, 0xC8, 0xC3, 0x10, 0x30)))
+        machine.stop_at(IDLE)
+        machine.call("regs_set", pc=GAME, sp=stack)
+        machine.until(IDLE, 10)
+        rendered.append(machine.read(VIDEO, len(pattern)))
+    assert rendered[0] == rendered[1] and rendered[0] != pattern, (
+        saved_cursor.hex(), [sum(a != b for a, b in zip(raster, pattern)) for raster in rendered])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int)
+    parser.add_argument("--hidden", action="store_true")
+    parser.add_argument("--profile", choices=[profile[0] for profile in PROFILES])
     parser.add_argument("--report", type=Path, default=ROOT / "docs/compat/monitor-adapters")
     args = parser.parse_args()
     report = args.report.resolve()
     report.mkdir(parents=True, exist_ok=True)
     inputs = []
     for profile, (name, adapter, shell) in enumerate(PROFILES, 1):
+        if args.profile and args.profile != name:
+            continue
         image = (ROOT / "bin" / f"{name}.mon").read_bytes()
         layout = symbols(ROOT / "bin" / f"{name}.sym")
         assert image[-8:-3] == b"MXM" + bytes((1, profile)) and image[-3] == 0xC3, name
@@ -133,9 +196,9 @@ def main():
         inputs.append((name, profile, image, layout, layout[shell]))
 
     results = []
-    with lease(port=args.port, artifact_root=report / "slots") as slot:
+    with lease(port=args.port, artifact_root=report / "slots", hidden=args.hidden) as slot:
         machine = Bench(slot.url)
-        assert slot.hwnd and slot.verify_owner()
+        assert (args.hidden or slot.hwnd) and slot.verify_owner()
         for fixture in inputs:
             for mode in range(3):
                 result = check_case(machine, report, *fixture, mode)

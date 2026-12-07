@@ -13,7 +13,7 @@ def key(m,code,ctrl=False,end=0x8c40):
 
 expected=[
     ['editorToggleInsert','editorHelp','editorFind','editorToggleMark','editorCopyMarked','editorMoveMarked','editorFindNext','editorDeleteMarked'],
-    ['editorCycleTab','editorToggleEncoding','editorRequestNew','editorRequestLoad','editorWriteDocument','editorAppendDocument','editorUnusedFunction','editorToggleWrap'],
+    ['editorCycleTab','editorToggleEncoding','editorRequestNew','editorRequestLoad','editorWriteDocument','editorInsertDocument','editorUnusedFunction','editorToggleWrap'],
 ]
 for bank,actions in enumerate(expected):
     for code,handler in enumerate(actions):
@@ -82,11 +82,11 @@ for font in ['Rotate','Fast8','Cpm4']:
                    for y in range(1,9) for pos in range(x+margin,x+width-margin))
     # KOI8 alphabet is the language lock; Shift changes case only.
     for lock,shift in [(0,False),(0,True),(1,False),(1,True),(0,False)]:
-        m[S['mon2_vars.keyLocks']]=0xba|lock;m[0xffe1]=0 if shift else 2
-        word(m,'mon2_vars.cursorY',0x3015);word(m,'mon2_vars.inverse',65535)
+        m[S['mx_vars.keyLocks']]=0xba|lock;m[0xffe1]=0 if shift else 2
+        word(m,'mx_cursorY',0x3015);word(m,'mx_vars.inverse',65535)
         m=run(m,'editorKeyboardIdle')
         assert m[S['editorLastLanguage']]==lock
-        assert number(m,'mon2_vars.cursorY')==0x3015 and number(m,'mon2_vars.inverse')==65535
+        assert number(m,'mx_cursorY')==0x3015 and number(m,'mx_vars.inverse')==65535
     # The buffered viewer expands tabs and pads the row used by RawLim.
     m=fixture(b'AB\tCD\r',font)
     data=b'F2\tOpen help\r\n'

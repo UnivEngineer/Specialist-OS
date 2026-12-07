@@ -52,6 +52,7 @@ $launch = $defines + "include specialist-cpm/specialist-mx2.conf`n"
 if ($Mcp -or $Mute) { $launch += "pitSoundSource.muted = yes`ntapeMonitor.muted = yes`n" }
 [IO.File]::WriteAllText((Join-Path $deployment 'launch.conf'), $launch, (New-Object Text.UTF8Encoding($false)))
 Write-Host "Prepared CP/M: $deployment"
+Set-SpecialistKeyboardLayout -Runtime $runtime
 if (-not $PrepareOnly) {
     Start-Process -FilePath $executable -ArgumentList '--conf-file', 'specialist-cpm/launch.conf', '--platform', 'specialist-cpm' -WorkingDirectory $runtime -WindowStyle Normal
 }

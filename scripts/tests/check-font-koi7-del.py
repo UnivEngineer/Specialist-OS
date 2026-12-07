@@ -9,8 +9,8 @@ model = {'__file__': str(runner)}
 exec(compile(runner.read_text(encoding='utf8').split('cases=')[0], str(runner), 'exec'), model)
 bs, base, run, symbols = [model[key] for key in ('bs','base','run','symbols')]
 font_bin = ROOT / 'bin/fonts'
-cursor = bs['mon2_vars.cursorY']
-inverse_flag = bs['mon2_vars.inverse']
+cursor = bs['mx_cursorY']
+inverse_flag = bs['mx_vars.inverse']
 encoding = bs['FONT_ENGINE_ENCODING']
 fixtures = {
     4: ('Cpm4','Cpm4Fast','Cpm4Compact'),

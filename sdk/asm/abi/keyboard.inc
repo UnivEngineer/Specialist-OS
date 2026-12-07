@@ -6,8 +6,12 @@
 
     INCLUDE "timer.inc"
 
-KEY_REPEAT_FIRST = 12  ; clock units of 32.768 ms at 2 MHz
-KEY_REPEAT_NEXT  = 2
+KEYMAP_JCUKEN = 0
+KEYMAP_QWERTY = 1
+KEYMAP_QUERY  = 0FFh
+
+KEY_REPEAT_FIRST = 12  ; Пауза до первого повтора, тик 32,768 мс при 2 МГц.
+KEY_REPEAT_NEXT  = 1   ; Интервал между последующими повторами.
 KEY_CURSOR_HALF  = 15
 
 IO_KEY_MOD_SHIFT = 1

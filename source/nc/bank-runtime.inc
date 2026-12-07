@@ -14,6 +14,10 @@
 ;----------------------------------------------------------------------------
 
 ncBankEntry:
+    cp NC_PICK_DEFAULT
+    jp z,ncPickDefault
+    cp NC_PICK_PAGE
+    jp z,ncPickPage
     cp 2 ; Shared resident convention: RESTORE=1, CLOSE=2.
     jp z,ncBankClose
     cp RESIDENT_RELOAD
@@ -147,7 +151,7 @@ ncBankExec:
 ;   vars.pathArg = путь ASCIIZ; ncBankNumber = страница NC.
 ;
 ; выход:
-;   После синхронного вызова и попытки выгрузки EDITCORE устанавливаются ncEditorReturn
+;   После синхронного вызова и освобождения ссылки на EDITCORE устанавливаются ncEditorReturn
 ;   = 1 и ncEditorError = код ошибки или 0. Управление передаётся ncBankEnterUI.
 ;----------------------------------------------------------------------------
 
@@ -155,8 +159,7 @@ ncBankEdit:
     call ncBankReleaseGraphics
     ld hl,ncEditorPath
     ld (ncEditorErrorContext),hl
-    ld a,MODULE_TARGET_BANK
-    MXOS_CALL_REGS MXOS_DOS_MODULE_LOAD
+    call loadEditorCore
     jp c,ncBankEditResult
     ld (ncEditorHandle),hl
     ld hl,ncEditorCallLabel
@@ -179,7 +182,7 @@ ncBankEdit:
 ncBankEditUnload:
     push af
     ld hl,(ncEditorHandle)
-    xor a
+    ld a,1                     ; Оставить зарегистрированный EDITCORE в EXEC.
     MXOS_CALL_REGS MXOS_DOS_MODULE_UNLOAD
     pop af
 ncBankEditResult:
@@ -190,6 +193,7 @@ ncBankEditStatus:
     ld a,1
     ld (ncEditorReturn),a
     jp ncBankEnterUI
+    INCLUDE "../common/edit-core.inc"
 ncBankFinishExit:
     call ncBankClose
     ld a,RESIDENT_RELEASE
@@ -874,11 +878,22 @@ ncBankInputKey:
     pop de
     pop bc
     ret
-; CF=Ctrl, A=код клавиши. Длительность тика ВИ53 — 32,768 мс.
 ; Стрелки в файловой панели используют штатный порог первого повтора.
-; Последующие повторы ограничены примерно десятью шагами в секунду.
 NC_PANEL_REPEAT_FIRST = KEY_REPEAT_FIRST
-NC_PANEL_REPEAT_NEXT  = 3
+NC_PANEL_REPEAT_NEXT  = 2
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Ограничить темп стрелок в файловой панели двумя тиками (около 66 мс).
+;
+; вход:
+;   A = код доставленной клавиши, CF = Ctrl/ПС. Счётчик ncInputState.repeatCount
+;   уже установлен банковым опросом. Текущая страница — EXEC NC.
+;
+; выход:
+;   Для стрелки без Ctrl/ПС вне диалога и перекрытий записан порог панели.
+;   Для других событий счётчик сохранён. BC и DE сохранены, AF и HL разрушены.
+;----------------------------------------------------------------------------
 ncBankPanelRepeat:
     ret c
     cp 008h               ; Left
@@ -1028,3 +1043,4 @@ ncQTransfer:            DS MEM_COPY_REQUEST,0
 ncInputState:           IO_KEY_STATE
 
     INCLUDE "../../sdk/asm/lib/command-queue.inc"
+    INCLUDE "pick-page.inc"

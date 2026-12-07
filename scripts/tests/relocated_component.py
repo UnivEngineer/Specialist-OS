@@ -45,5 +45,5 @@ def load_graphics():
 if __name__ == '__main__':
     load_graphics()
     for origin in (0x3200, 0xA500):
-        load_at(ROOT / 'source-apps/fontbench/FONTGRID.asm', 'FONTGRID', 'FONTGRID_ORIGIN', origin)
-    print('UI_GFX matches its fixed v2 layout; FONTGRID HIGH8 matches direct assembly at two bases')
+        load_at(ROOT / 'source-apps/fontbench/FontBank_dll.asm', 'FontBank', 'FONTGRID_ORIGIN', origin)
+    print('UI_GFX matches its fixed v2 layout; FontBank HIGH8 matches direct assembly at two bases')

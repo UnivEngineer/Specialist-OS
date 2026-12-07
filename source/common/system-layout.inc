@@ -7,28 +7,27 @@
 ; Термины: банк ДОЗУ — физические 64 КиБ; FAR-код 0 — main, 1..16 — банки 0..15.
 ; Общая область — аппаратные 32 байта; хвосты банков содержат отдельные копии кода.
 ; Карта 1: основная память / BIOS, FAR-код 0, режим MX.
-;   0000-8DFF - [36352 B] Нативные программы и буферы; максимальный memTop=8DFFh
-;   8C00-8DFF - [  512 B] Верх нативной памяти MAIN; старый MON/RF и явный -MXBOOT используют часть этого диапазона
-;   8E00-8FDE - [  479 B] Системный стек, SP=8FDFh
-;   8FDF-8FFF - [   33 B] Переменные BIOS
+;   0000-8FFF - [36864 B] Программы MXOS2/RAMFOS; максимум memTop=8FFFh
+;   8F00-8FDE - [  223 B] Стек только Monitor-2, SP=8FDFh
+;   8FDF-8FFF - [   33 B] Переменные только Monitor-2; максимум memTop=8EFFh
 ;   9000-BFFF - [12288 B] Экран; временный образ сменного ядра и переходник
-;   C000-D476 - [ 5239 B] BIOS.SYS; адреса следующих блоков назначает компоновщик, см. bin/System.layout.json
-;   D477-D5A3 - [  301 B] Физический драйвер системного диска
-;   D5A4-D61B - [  120 B] Курсор FILE_HANDLE и продолжение RUN
-;   D61C-D77C - [  353 B] Загрузочный Ctrl
-;   D77D-D7FF - [  131 B] Остаток до штатной базы шрифта
+;   C000h             — BIOS.SYS; адреса следующих блоков см. в bin/System.layout.json
+;   systemDriverBase  — физический драйвер системного диска, 301 байт
+;   runWorkspace      — продолжение RUN после закрытия FILE_HANDLE, 53 байта
+;   ctrlArenaBase     — загрузочный Ctrl
+;   ctrlBootEnd–D7FFh — остаток до штатной базы шрифта
 ;   D800-E3FF - [ 3072 B] Сменный шрифтовый движок и его внутренний резерв
 ;   E400-EBFF - [ 2048 B] Полный FONT.PF по строкам глифов, без заголовка
-;   EC00-ECAF - [  176 B] Непрерывный резерв верхней арены / кэш глифов
+;   EC00-EC7F - [  128 B] Непрерывный резерв верхней арены / кэш глифов
+;   EC80-ECAF - Рабочий блок MXOS2/RAMFOS и выравнивание до стека
 ;   ECB0-EDAF - [  256 B] Служебный стек BIOS; начальный SP=EDB0h
-;   EDB0-EEBF - [  272 B] Общий временный буфер A: / текста и UI
+;   EDB0-EEBF - [  272 B] Общий временный буфер A: / текста и UI; курсор RUN либо стек автономного STD
 ;   EEC0-EF9F - [  224 B] BIOS_UPPER_VARIABLES; RUN временно исполняется в буфере командной строки EEC0-EF41
 ;   EFA0-EFD3 - [   52 B] IO_VARIABLES — рабочие переменные IO.SYS и имя шрифта
 ;   EFD4-EFD5 - [    2 B] Обычная цель RAW_Z установленного FNT
 ;   EFD6      - [    1 B] Кэш привязки ДОЗУ приложения RAMFOS
-;   EFD7-EFFF - [   41 B] Короткое переключение аппаратуры STD перед входом RUN
-;   F000-F19F - [  416 B] IO.SYS (точный конец — bin/System.layout.json)
-;   F1A0-F1BF - [   32 B] Свободно в MAIN перед MEM.SYS
+;   EFD7-EFFF - [   41 B] Переход RUN в STD или обработчик C800h в MXOS/RAMFOS
+;   F000-F1BF - [  448 B] IO.SYS до базы MEM.SYS
 ;   F1C0-F33F - [  384 B] MEM.SYS: подготовка CPM32, серия I/O, мост A:, копировщик
 ;   F340-F376 - [   55 B] MEM.SYS: локальные процедуры и копировщик четвёрок
 ;   F377-F379 - [    3 B] Состояние CPM32
@@ -36,7 +35,7 @@
 ;   F3F8-F5BF - [  456 B] MEM.SYS: операции памяти и резерв
 ;   F5C0-F67B - [  188 B] MEM.SYS: локальный блоковый ввод-вывод, контекст, входы BIOS
 ;   F67C-F6BF - [   68 B] Быстрый регистровый вход MEM и резерв
-;   F6C0-F7FF - [  320 B] MAIN: стек файловой фазы RUN в MX; DOS/EXEC: службы C:, проверки и суммы
+;   F6C0-F7FF - [  320 B] MAIN: стек MXOS2/RAMFOS и файловой фазы RUN в MX; DOS/EXEC: службы C:, проверки и суммы
 ;   F800-F85F - [   96 B] Резерв таблицы RAMFOS в MAIN
 ;   F860-F8BD - [   94 B] MEM.SYS: публичные входы и общий клиент
 ;   F8BE-F9BF - [  258 B] MEM.SYS: передача TEXT, прямой MOVE и вызов DLL
@@ -49,7 +48,7 @@
 ; Раскладка D800-EC7F показана для штатного Rotate: движок вместе со шрифтом
 ; занимает D800-EBFF (5120 Б); свободны EC00-EC7F (128 Б). Другие движки
 ; могут иначе использовать свой слот D800-EC7F и резервировать память MAIN.
-; Например, Packed6K занимает ещё 7C00-8BFF (4096 Б), снижая memtop до 7BFFh.
+; Например, Packed6K занимает ещё 7F00-8EFF (4096 Б), снижая memtop до 7EFFh.
 ; Текущую границу с учётом резидентных таблиц публикует DOS.
 ;
 ; Для верхней программы RF мост RUN временно находится в AB00h экрана,
@@ -60,8 +59,8 @@
 ; Карта 2: физический банк ДОЗУ 0 / DOS, FAR-код 1.
 ; Bootstrap загружает DOS.SYS в этот банк до запуска BIOS.
 ;   0000-00FF - [  256 B] Эталон таблиц BIOS MAIN и резерв
-;   0100-8497 - Образ DOS и резерв до переменных
-;   84C8-86FF - Переменные DOS и резерв до буфера обмена
+;   0100-863C - Код DOS и резерв перед форматированием запуска
+;   863D-86FF - [  195 B] Форматирование сведений о запуске
 ;   8700-8AFF - [ 1024 B] Буфер файлового обмена и списка каталога, первые 512 байт также использует CLI
 ;   8B00-8B81 - [  130 B] Локальная командная строка DOS, в том числе аргументы игры во время чтения через RUN
 ;   8B82-8BD4 - [   83 B] Сохранённый контекст загрузчика образов
@@ -89,8 +88,9 @@
 ;   9AC0-9AE9 - [   42 B] Контекст запроса DOS и регистры наблюдателя
 ;   9AEA-9AFF - [   22 B] Резерв перед ареной
 ;   9B00-9CFF - [  512 B] Переменные менеджеров резидентов и памяти
-;   9D00-9DC1 - [  194 B] Эталон двух участков BIOS в верхней MAIN
-;   9DC2-C767 - [10662 B] Арена DLL и установщиков; BAT занимает свободный интервал
+;   9D00-9DE6 - [  231 B] Эталон трёх участков BIOS в верхней MAIN
+;   9DE7-9F36 - [  336 B] Основные переменные DOS и окружение PATH
+;   9F37-C759 - Арена DLL и установщиков; BAT занимает свободный интервал
 ;   C768-C9D7 - [  624 B] Переменные загрузки, CLI и файлового ядра
 ;   C9D8-CB7F - [  424 B] Восемь курсоров BAT, общий FILE_HANDLE и 128 байт чтения
 ;   CB80-CBFF - [  128 B] Второй рабочий путь CLI
@@ -106,7 +106,7 @@
 ;   F3F8-F5BF - [  456 B] MEM.SYS: операции памяти и резерв
 ;   F5C0-F67B - [  188 B] MEM.SYS: локальный блоковый ввод-вывод, контекст, входы BIOS
 ;   F67C-F6BF - [   68 B] Быстрый регистровый вход MEM и резерв
-;   F6C0-F7FF - [  320 B] MAIN: свободно; DOS/EXEC: службы C:, проверки и суммы
+;   F6C0-F7FF - [  320 B] MAIN: стек MXOS2/RAMFOS; DOS/EXEC: службы C:, проверки и суммы
 ;   F800-F85F - [   96 B] MEM.SYS: частный клиент DOS/EXEC
 ;   F860-F8BD - [   94 B] MEM.SYS: публичные входы и общий клиент
 ;   F8BE-F9BF - [  258 B] MEM.SYS: передача TEXT, прямой MOVE и вызов DLL
@@ -116,8 +116,8 @@
 ;   FFC0-FFDF - [   32 B] То же физическое 32-байтное окно, что в основной памяти
 ;   FFE0-FFFF - [   32 B] Регистры оборудования, доступны из банка DOS
 ;
-; Единая арена DOS-DLL: 9DC2-C767 (10662 Б), точные интервалы без слотов.
-; Дисковод — 9DC2h, ENUM — 9F00h, FILEOPS — A700h, установщики заканчиваются перед C768h.
+; Единая арена DOS-DLL: [DOS_ARENA_START, DOS_BANK_MODULE_END).
+; Точные адреса драйверов и модулей вычисляются при загрузке.
 ; Неактивные модули можно вытеснять при пересечении, активные закреплены.
 ; Верхняя граница DOS-DLL — начало постоянных курсоров BAT.
 ; FILEOPS_JOB занимает 112 Б: заголовок состояния 26 Б и FILE_COPY_REQUEST 86 Б.
@@ -161,7 +161,7 @@ MEM_BANK_EXEC        = 1
 MEM_BANK_DOS         = 2
 MEM_EXEC_READY_VALUE = 0A7h
 
-MEM_RUNTIME_REVISION = 92  ; Тёплый старт проверяет версию транспорта и контракт BIOS
+MEM_RUNTIME_REVISION = 95  ; Тёплый старт проверяет версию транспорта и контракт BIOS
 MEM_WINDOW_VERSION   = 2   ; Внутренний протокол физического окна
     IFNDEF DOS_IO_BATCH_SECTORS
 DOS_IO_BATCH_SECTORS = 32  ; 16/32/64 полных физических секторов за серию
@@ -289,6 +289,7 @@ DOS_BANK_PAGE        = 1                          ; Логический FAR ID 
 FONT_CONFIG_CTRL_MXOS = 5
 FONT_CONFIG_CTRL_MON2 = 4
 FONT_CONFIG_KEEP_RF   = 7                          ; CtrlRF с сохранением действующего шрифта.
+    INCLUDE "../ctrl/rf-abi.inc"
 FONT_CONFIG_CTRL_RF   = 6
 FONT_CONFIG_RAMFOS   = 3                          ; Временный системный FNT для профиля RAMFOS.
 DOS_BANK_DATA_ADDR   = 08700h
@@ -302,16 +303,26 @@ DOS_BIOS_VECTORS_ADDR  = 00000h                    ; Эталон таблиц B
 DOS_BIOS_VECTORS_SIZE  = DOS_BANK_CODE_ADDR-DOS_BIOS_VECTORS_ADDR
 DOS_RAMFOS_HIGH = DOS_BIOS_VECTORS_ADDR
 DOS_RAMFOS_LOW  = DOS_RAMFOS_HIGH+060h
-DOS_MON2_LOW    = DOS_RAMFOS_LOW+05Dh
-    ASSERT DOS_MON2_LOW+036h <= DOS_BANK_CODE_ADDR
+profile_keyLocks     = 0C879h
+profile_storeLocks   = 0C87Dh
+profile_storeKey     = 0C881h
+profile_keyPair      = 0C885h
+profile_storeKeyPair = 0C889h
+profile_beepFreq     = 0C88Dh
+profile_storeFreq    = 0C891h
+profile_storeOldSP   = 0C895h
+PROFILE_VECTOR_BYTES = profile_storeOldSP+4-0C800h
+    ASSERT DOS_RAMFOS_LOW+PROFILE_VECTOR_BYTES <= DOS_BANK_CODE_ADDR
 
 DOS_FONT_TABLE_PATH   = 093C0h
 DOS_BANK_COMPAT_ADDR  = 093DFh
 DOS_DRIVER_REGISTRY   = 08F00h                                       ; 8 записей по DRIVER_RECORD_SIZE
 DOS_DRIVER_IMAGE      = 09180h                                       ; сохранённая служба H:, без инициализатора
 DOS_RESIDENT_WORK     = 09B00h                                       ; Переменные резидентов и менеджеров памяти DOS.
-DOS_MAIN_PROFILE_ADDR = 09D00h                                       ; Защищённый эталон двух участков верхней MAIN.
-DOS_MAIN_PROFILE_SIZE = 194
+DOS_MAIN_PROFILE_ADDR = 09D00h                                       ; Защищённый эталон участков верхней MAIN.
+DOS_MAIN_PROFILE_SIZE = 231
+DOS_LAUNCH_FONT_SIZE  = 195
+DOS_LAUNCH_FONT_ADDR  = DOS_BANK_DATA_ADDR-DOS_LAUNCH_FONT_SIZE
 ; Внутренние операции загрузчика перед передачей управления программе.
 MEM_OP_RUN_CLAIM    = 21  ; Внутренняя заявка RUN до загрузки образа.
 FONT_CONFIG_FAST    = 9   ; Запросить быстрый движок текущего семейства.
@@ -451,9 +462,11 @@ BIOS_DISK_BUFFER       = BIOS_TEMP_BUFFER                       ; Первые 2
 BIOS_DISK_BUFFER_END   = BIOS_DISK_BUFFER+256
 BIOS_IO_ADDR           = 0F000h
 ; Нижнюю границу общей области Ctrl и FNT задаёт biosLowEnd при линковке.
-FONT_ARENA_END         = BIOS_TEMP_BUFFER-256
-RUN_WORKSPACE_SIZE     = 120                         ; Курсор и продолжение между драйвером C: и Ctrl.
+FONT_ARENA_END         = mx_vars
+RUN_WORKSPACE_SIZE     = 53                          ; Продолжение между драйвером C: и Ctrl.
+    ASSERT RUN_WORKSPACE_SIZE >= MX_REGS+32+1         ; Пакет, окно и цвет при файловом вызове CtrlRF.
 RUN_STD_HANDOFF        = RAMFOS_PAGE_STATE+1
+ramfosCompatEntry      = RUN_STD_HANDOFF
 FONT_SWITCH_CAPACITY        = 01500h                    ; 13 страниц кода, 8 страниц PF.
 FONT_PROFILE_RF_LIMIT  = 0A00h                     ; Буфер для кода и верхних таблиц SmallRF.
 CTRL_RF_MAP            = (FONT_ARENA_END-7*256) & 0FF00h
@@ -471,7 +484,8 @@ BIOS_BANK_PRINT_HEX_WORD = BIOS_BANK_GATE_ADDR+1Ah
 BIOS_BANK_GATE_END     = MEM_IMAGE_LOCAL_START
 BIOS_BANK_IO_ADDR      = 0F240h
 BIOS_BANK_IO_BUFFER    = BIOS_TEMP_BUFFER                       ; Пачки текста/UI: 256 байт + 5 защиты
-BIOS_BANK_STACK_BOTTOM = FONT_ARENA_END
+BIOS_BANK_STACK_BOTTOM = BIOS_TEMP_BUFFER-256
+    ASSERT mx_vars+MON2_VARIABLES <= BIOS_BANK_STACK_BOTTOM
 BIOS_BANK_STACK_TOP    = BIOS_TEMP_BUFFER
 
     IFDEF BANKED_DOS_BUILD
@@ -483,8 +497,9 @@ DOS_CODE_START   = DOS_ENTRY_BASE  ; Линковочный образ, не и�
 DOS_CODE_END_MAX = 09000h
     ENDIF
 
-STACK_BOTTOM  = 08E00h
-STACK_ADDR    = 08FDFh
+STACK_BOTTOM  = MEM_IO_SYSTEM
+STACK_ADDR    = 0F800h
+MON2_STACK    = mon2_vars
 NC_STATE_ADDR = 0FFB0h  ; 12 байт; FFBEh — детектор, FFBFh — метка FORMAT
 
 ;-----------------------------------------------------------------------
@@ -524,6 +539,9 @@ NC_STATE_ADDR = 0FFB0h  ; 12 байт; FFBEh — детектор, FFBFh — м�
     ASSERT BIOS_TEMP_BUFFER_SIZE == 272
     ASSERT BIOS_BANK_STACK_TOP == BIOS_TEMP_BUFFER
     ASSERT BIOS_BANK_IO_BUFFER+261 <= BIOS_TEMP_BUFFER_END
+    IFNDEF FONT_BENCH_MAIN
+    ASSERT FONT_ARENA_END == FONT_ENGINE_END
+    ENDIF
     ASSERT FONT_ARENA_END <= BIOS_BANK_STACK_BOTTOM
     ASSERT SYSTEM_PROGRAM_END <= MEM_IO_SYSTEM
     ASSERT CMD_LINE + CMD_LINE_SIZE <= MAIN_RAW_INFO
@@ -541,7 +559,8 @@ NC_STATE_ADDR = 0FFB0h  ; 12 байт; FFBEh — детектор, FFBFh — м�
     ASSERT FAT_CACHE_ADDR + FAT_CACHE_SIZE <= 0FF00h
     ASSERT CMD_LINE_SIZE == 130
     ASSERT LEGACY_APP_MEMORY_END <= APP_MEMORY_END && APP_MEMORY_END <= STACK_BOTTOM
-    ASSERT STACK_BOTTOM < STACK_ADDR && STACK_ADDR <= STD_IO_ADDR
+    ASSERT STACK_BOTTOM < STACK_ADDR && STACK_ADDR == 0F800h
+    ASSERT MON2_MEMORY_END < MON2_STACK && MON2_STACK+MON2_VARIABLES == APP_MEMORY_END
     ASSERT DOS_END_MAX <= STD_IO_ADDR
     IFNDEF FONT_SPLIT
     ASSERT FONT_ADDR + FONT_BYTES <= BIOS_BANK_STACK_BOTTOM

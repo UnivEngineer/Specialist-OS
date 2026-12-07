@@ -52,17 +52,17 @@ ncShiftPoll:
     push bc
     push de
     push hl
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     push hl
-    ld hl,(mon2_vars.inverse)
+    ld hl,(mx_vars.inverse)
     push hl
     xor a
-    ld (mon2_vars.inverse),a
+    ld (mx_vars.inverse),a
     call drawToolbar
     pop hl
-    ld (mon2_vars.inverse),hl
+    ld (mx_vars.inverse),hl
     pop hl
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ld a,(ncInputColor)
     ld (IO_COLOR),a
     pop hl

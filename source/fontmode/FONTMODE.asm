@@ -164,7 +164,7 @@ loadNamed:
     ld a,(ctrlSelected)
     cp FONT_CONFIG_CTRL_RF
     jp c,.assemble
-    ld hl,CTRL_BASE+1024
+    ld hl,CTRL_BASE+RF_CONTROL_CAPACITY
     ld (parserEnd),hl
 .assemble:
     call assembleNamed

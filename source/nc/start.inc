@@ -12,7 +12,7 @@ Start:
             ld (ncStartupPrepared),a
             call FONT_ENGINE_ENCODING ; Always restore KOI-8 before any NC output.
             ld hl,0
-            ld (mon2_vars.inverse),hl
+            ld (mx_vars.inverse),hl
     IF !NC_BANKED
             call ncStartupCopyright
     ENDIF

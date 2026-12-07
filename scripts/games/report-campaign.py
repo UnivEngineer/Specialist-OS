@@ -13,6 +13,7 @@ import wave
 
 from campaign_media import ROOT
 from campaign_history import anchor, history_table, load_history
+from campaign_abi_report import abi_report_anchor, write_abi_report
 
 
 def read(path):
@@ -323,8 +324,12 @@ def observe(out, result, reviews, paired_reviews):
                             key=matched_audio["key"], comparison=matched_audio["comparison"])
     else:
         sound_action = None
+    abi_trace = dict(result.get("abi_trace", {"status": "missing"}))
+    if "file" in abi_trace:
+        abi_trace["file"] = (folder/abi_trace["file"]).as_posix()
     return dict(
         id=result["id"], container_sha256=result["container_sha256"], payload_sha256=result["payload_sha256"],
+        abi_trace=abi_trace,
         profile=result["profile"], system_sha256=result["context"]["system_sha256"],
         kernel_sha256=result["context"]["kernels"][kernel_name(result["profile"])],
         json=(folder/"observation.json").as_posix(), current=(folder.parent/"result.json").as_posix(),
@@ -423,6 +428,8 @@ def single(out, result, t, record, inventory):
              f"- Контейнер `{t['container_sha256']}`, нагрузка `{t['payload_sha256']}`.",
              f"- Системная flash `{t['system_sha256']}`, активное ядро `{t['kernel_sha256']}`.",
              f"- Профиль MX2, CPU 2 МГц, раскладка smart, индивидуальные A:/C:/H:. Скорость и PID записаны в протоколе.",""]
+    if (out/"abi-trace.md").is_file():
+        lines += [f"[Трассировка исполненных переходов](../abi-trace.md#{abi_report_anchor(key)}).",""]
     key_log = " → ".join(e.get("command") or e.get("key","?") for e in result.get("events",[]))
     lines += ["Команды и нажатия в протоколе — "+key_log,"","## Наблюдения","",
               f"Запуск — **{stage(t)}**. Управляемый экран — **{screen(t)}**. Реакция на ввод — **{action(t)}**.",""]
@@ -576,6 +583,7 @@ def installed_report(out):
              "Число цветов относится к снятым кадрам. Сигнал PCM подтверждает наличие звука. "
              "Δ показывает расхождения с ожидаемыми байтами в видимой карте памяти. "
              "Протокол содержит отдельно состояние до игры, во время игры и после восстановления.", "",
+             *(["[Сводка исполненных переходов](abi-trace.md).", ""] if (out/"abi-trace.md").is_file() else []),
              *table(("Профиль", "Проб", "Вход", "Действие", "Выход", "Reset", "TYPE", "Сбои стенда"), overview), "",
              *table(("Файл на H:", "Режим", "Запуск", "Экран", "Ввод", "Цветов", "Звук", "Ядро", "Возврат", "TYPE"), rows), ""]
     (out/"RESULTS.md").write_text("\n".join(lines), encoding="utf-8")
@@ -591,6 +599,7 @@ def main():
     parser.add_argument("--installed", action="store_true", help="Таблица проб по именам файлов Games2M")
     args = parser.parse_args()
     out = args.out.resolve()
+    abi_index = write_abi_report(out)
     if args.installed:
         installed_report(out)
         return
@@ -863,6 +872,7 @@ def main():
         f"[Все {len(files)} строк одной таблицей](catalog.md) · [машиночитаемые результаты](results.json) · [пропуски прежнего аудита ({len(audit['previously_uncovered'])})](previously-uncovered.md) · "
         f"[пробы с неполным подтверждением управления](unknown-controls.md) · [один контейнер в нескольких средах](profiles.md) · "
         f"[справочник клавиш]({relative(ROOT/'assets/games/playbook.md',out)}) · [команды стенда]({relative(ROOT/'scripts/games/README.md',out)}).","",
+        *(["[Сводка исполненных переходов](abi-trace.md).",""] if abi_index else []),
         *(["Названия на диске и свежие пробы трёх «Буранов» и StarTrek с KOI-7 сохранены отдельно. "
            "[Команды, пуски, заставки и проверка STD в Emu80](buran-startrek/README.md).",""]
           if (out/"buran-startrek/README.md").is_file() else []),

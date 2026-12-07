@@ -79,7 +79,7 @@ fontLineEnd    = biosEngineNewLine
 printChar_real2:
 printCharRawHelper:
     call scalar
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 192
     ret c

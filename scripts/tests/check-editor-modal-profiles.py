@@ -7,15 +7,12 @@ def symbols(name):return {k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x(
 gfx,S=load_graphics();C=symbols('EDITCORE.sym');M=symbols('EDIT.sym');W=lambda n:n.to_bytes(2,'little')
 assert 'hexSaveUnderlay' in M and 'uiBitmapSave' in M and 'ebSnapshotModal' not in M
 assert M['EDITOR_TEXT_BEGIN']&255==0
-# Resident block operations share editing code without using the overlay space.
-assert C['EDITOR_MEMORY_END']-C['EDITOR_TEXT_BEGIN']-1>=38_900
-assert M['EDITOR_MEMORY_END']-M['EDITOR_TEXT_BEGIN']-1>=14_500
 assert 'uiHelpLine' not in C and 'uiHelpLine' in S
 assert C['EDIT_MAIN_PIXELS']==C['EDIT_MAIN_PACKET']+C['EDIT_QUEUE_BYTES']
 assert C['EDIT_MAIN_CACHE']==C['EDIT_MAIN_END']
 assert S['ngFileEnd']==S['IMAGE_MEM_END']<=C['EDIT_MAIN_PACKET']
 assert 'EDIT_MAIN_CACHE' not in S and 'ngPanelColors' not in S
-assert C['EDIT_MAIN_END']<=0x6400 and C['EDIT_MAIN_END']-C['EDIT_MAIN_PIXELS']==32*148
+assert C['EDIT_MAIN_END']<=0x6400 and C['EDIT_MAIN_END']-C['EDIT_MAIN_PIXELS']==C['FILEPICK_PIXELS']
 core=(R/'bin/EDITCORE.i80').read_bytes();base=bytearray(65536)
 base[S['entry']:S['ngFileEnd']]=gfx
 for name,at in [('BIOS.sys',0xc000),('IO.main.bin',0xf000)]:
@@ -29,7 +26,7 @@ def run(m,entry,hl=0,bc=0,de=0,a=0xb1,entries=S):
  m[0x8c00:0x8c00+len(code)]=code;(O/'in.bin').write_bytes(m)
  subprocess.run(['D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe','-m8080','-pc','8c00','-end','8c40','-counter','10000000','-output',str(O/'out.bin'),str(O/'in.bin')],capture_output=True,check=True)
  out=(O/'out.bin').read_bytes();assert out[65542:65544]==W(0x8c40),out[65536:].hex()
- assert out[C['EDIT_MAIN_END']:0x6400]==base[C['EDIT_MAIN_END']:0x6400]
+ assert out[C['EDIT_MAIN_END']:0x6400]==m[C['EDIT_MAIN_END']:0x6400]
  count+=1;return bytearray(out[:65536])
 for index,descriptor in enumerate(['uiHelpDescriptor','editorErrorDescriptor','editorFileDescriptor','editorFindDescriptor','editorSaveDescriptor','editorProgressDescriptor']):
  if descriptor=='uiHelpDescriptor':
@@ -93,3 +90,7 @@ for mode in range(4):
   actual=run(m,'uiDrawScrollbar',hl=0x800)
   assert actual[0x9000:0xc000]==wanted,(mode,length,total,visible,position)
 print('SDK SCROLLBAR PASS',4*len(cases))
+
+# Бюджет документа проверяем отдельно после растровых сравнений.
+capacity = [sy['EDITOR_MEMORY_END']-sy['EDITOR_TEXT_BEGIN']-1 for sy in (C,M)]
+assert capacity[0]>=38_900 and capacity[1]>=14_500, f'EDITCORE / EDIT_MN: {capacity}, minimum [38900, 14500]'

@@ -29,6 +29,10 @@ if ($SyncProfileImages -and -not $Flash) { throw '-SyncProfileImages requires -F
 if ($ProtectSystemFlash -and -not $Flash) { throw '-ProtectSystemFlash requires -Flash.' }
 . (Join-Path $PSScriptRoot 'runtime.ps1')
 $runtime = Resolve-Emu80Runtime -Directory $EmulatorDirectory -Flash:$Flash
+if (Test-Emu80RuntimeInUse $runtime) {
+    Write-Host 'Please close Em80 and try again.' -ForegroundColor Red
+    exit 1
+}
 $exeName = if ($Mcp) { 'Emu80qt-mcp.exe' } else { 'Emu80qt.exe' }
 $executable = Join-Path $runtime $exeName
 if ($Hidden -and -not $PrepareOnly) {
@@ -113,12 +117,6 @@ if (Test-Path -LiteralPath $marker) {
     $customBuild = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
     $mx2Models = @($customBuild.sources | Where-Object { $_.path -eq 'SpecialistMx2VideoRam.cpp' }).Count -ne 0
 }
-# Не заменяем образы и профиль работающего экземпляра этой установки.
-$running = @(Get-Process -Name Emu80qt,Emu80qt-mcp -ErrorAction SilentlyContinue | Where-Object {
-    $processPath = $_.Path
-    $processPath -and (Split-Path -Parent $processPath) -eq $runtime
-})
-if ($running.Count -ne 0) { throw 'Close this Emu80 instance before preparing or launching the profile.' }
 if ($hasFloppy) {
     try {
         $probe = [IO.File]::Open($mountedFloppy, 'Open', 'Read', 'None')
@@ -171,7 +169,7 @@ if ($TestFlashSeed) {
     Copy-Item -LiteralPath $diskSource -Destination (Join-Path $deployment 'test-flash.bin') -Force
     $launchConfig += "flashDisk.image = `"specialist-os/test-flash.bin`"`n"
 }
-$launchConfig += "kbdLayout.layout = smart`n"
+$launchConfig += "kbdLayout.layout = jcuken`n"
 if ($Mcp -or $Mute) {
     $launchConfig += "pitSoundSource.muted = yes`ntapeMonitor.muted = yes`n"
 }
@@ -193,6 +191,7 @@ $record = [ordered]@{
 ) }
 [IO.File]::WriteAllText($deploymentFile, ($record | ConvertTo-Json -Depth 4) + "`n", (New-Object Text.UTF8Encoding($false)))
 Write-Host "Prepared MXOS profile: $deployment"
+Set-SpecialistKeyboardLayout -Runtime $runtime
 if (-not $PrepareOnly) {
     $windowStyle = if ($Hidden) { 'Hidden' } else { 'Normal' }
     $configName = 'specialist-os/launch.conf'

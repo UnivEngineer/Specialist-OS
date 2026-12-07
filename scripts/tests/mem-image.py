@@ -5,17 +5,21 @@ import struct
 def read_fixed_bios_vectors(bin_dir):
     """Вернуть таблицу, которую BOOT устанавливает в MAIN независимо от профиля."""
     data = (bin_dir / 'BIOS.vectors.bin').read_bytes()
-    assert len(data) == 0x60 + 0x5d + 0x36
+    assert len(data) == 0x60 + 2 * (0x5d + 15 * 4)
     yield 0xf800, data[:0x60]
 
 
 def read_main_copy_profile(bin_dir, symbols):
-    """Верхние экранные входы MAIN, установленные поверх банкового MOVE."""
+    """Верхние экранные входы MAIN и обработчик RAMFOS по C800h."""
     image = (bin_dir/'BIOS.main-profile.bin').read_bytes()
-    split = symbols['MAIN_CLIENT_PATCH_BYTES']
-    assert len(image) == split + symbols['MAIN_MOVE_PATCH_BYTES']
-    yield symbols['bankLocalForward'], image[:split]
-    yield symbols['bankMoveFullEntry'], image[split:]
+    client_end = symbols['MAIN_CLIENT_PATCH_BYTES']
+    move_end = client_end + symbols['MAIN_MOVE_PATCH_BYTES']
+    entry_size = symbols.get('MAIN_RAMFOS_ENTRY_BYTES', 0)
+    assert len(image) == move_end + entry_size
+    yield symbols['bankLocalForward'], image[:client_end]
+    yield symbols['bankMoveFullEntry'], image[client_end:move_end]
+    if entry_size:
+        yield symbols['ramfosCompatEntry'], image[move_end:]
 
 
 def install(memory, symbols, bin_dir=None, *, main=False):

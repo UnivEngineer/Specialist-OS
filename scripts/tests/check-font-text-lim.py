@@ -80,8 +80,8 @@ def main():
     parser.add_argument('engines', nargs='*', default=ENGINES)
     args = parser.parse_args()
     bios = symbols(args.bin / 'BIOS.sym')
-    cursor = bios['mon2_vars.cursorY']
-    inverse = bios['mon2_vars.inverse']
+    cursor = bios['mx_cursorY']
+    inverse = bios['mx_vars.inverse']
     esc, koi = bios['bios_upper.escMode'], bios['bios_upper.koi7']
     font_bin = args.bin / 'fonts'
     template = bytearray(65536)
@@ -89,7 +89,7 @@ def main():
         put(template, address, (args.bin / ('BIOS.boot.bin' if name == 'BIOS' else 'IO.sys')).read_bytes())
     defaults = (args.bin / 'BIOS.defaults.bin').read_bytes()
     split = bios['MON2_VARIABLES']
-    put(template, bios['mon2_vars'], defaults[:split])
+    put(template, bios['mx_vars'], defaults[:split])
     put(template, bios['bios_upper.charGen'], defaults[split:])
 
     video = bytes((index * 37 + (index >> 8) * 13) & 255 for index in range(0x3000))

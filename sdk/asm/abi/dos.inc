@@ -19,8 +19,9 @@ DIR_OP_RESOLVED = 6  ; DE=контекст последнего успешног
 DIR_OP_MKDIR    = 7  ; HL=путь, создать пустой каталог.
 DIR_OP_RMDIR    = 8  ; HL=путь, удалить пустой каталог.
 
-FONT_CONFIG_MATCH            = 8 ; HL=команда, B=1 для полного пути, A=1 при совпадении.
+FONT_CONFIG_MATCH             = 8 ; HL=команда, B=1 для полного пути, A=1 при совпадении.
 FONT_CONFIG_SKIP_BOOT_DEFAULT = 9 ; A=1, если AUTOEXEC должен сохранить ранее выбранный шрифт.
+FONT_CONFIG_PREFER_FAST       = 10 ; Временный Fastest до возврата из текущего FILE_EXEC.
 
 
 CLI_OP_COMMAND     = 0   ; DE=обработчик совпадений (0=отказ), HL=команда; FFh/CF=0 — внешняя команда; B: вывод/выход/контекст.

@@ -44,7 +44,7 @@ inputSwitchPanel:
 
 inputForFile:
             call ncModalInputCursor
-            ld      (mon2_vars.cursorY), hl
+            ld      (mx_cursorY), hl
             ld      de, vars.input
             ; Записать выбранный файл
             call    getSelectedFile

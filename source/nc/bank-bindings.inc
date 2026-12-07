@@ -1,7 +1,7 @@
 ; The EXEC profile has a local cursor mirror; MAIN remains the only renderer.
-    DEFINE mon2_vars.cursorY ncBankCursor
-    DEFINE mon2_vars.cursorX ncBankCursor+1
-    DEFINE mon2_vars.inverse ncBankInverse
+    DEFINE mx_cursorY ncBankCursor
+    DEFINE mx_cursorX ncBankCursor+1
+    DEFINE mx_vars.inverse ncBankInverse
     DEFINE bios_upper.cursorCfg ncBankCursorCfg
     DEFINE bios_upper.ramPageCount ncBankRamPages
     DEFINE FONT_ENGINE_HEADER ncBankFontHeader

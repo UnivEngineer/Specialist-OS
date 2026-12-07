@@ -157,15 +157,15 @@ try:
   assert h_driver_record()==original_h
   print('PASS NC low-memory refusal preserves H:, Fast12K planes and CLI fallback',flush=True)
  else:
-  command('exe h:/rain.rks b:/rain.exe -f:main -b:0 -mode:mx')
+  command('mkexe h:/rain.rks b:/rain.exe -f:main -b:0 -mode:mx')
   data=read('B:/RAIN.EXE');image=decode(data,'exe');assert image.flags==4 and image.bss==0 and image.mode==1
   get=runpy.run_path(str(R/'scripts/emu80/check-copy.py'))['get_file']
   original=decode(get((a.runtime/'specialist-os/flash-disk.bin').read_bytes(),'RAIN.RKS')[1],'rks')
   assert image.data==original.data and image.load==original.load
-  print('PASS NC keyboard -> EXE utility -> v2 body, flags, mode, checksum',flush=True)
+  print('PASS NC keyboard -> MKEXE utility -> v2 body, flags, mode, checksum',flush=True)
   # The isolated read fixture replaced MAIN test code; return through BIOS.
   m.stop_at(n['mainLoop']);m.call('regs_set',pc=b['mon2_init'],sp=0x8fdf);m.until(n['mainLoop'],120,page=0)
-  command('exe b:/rain.exe b:/rain1.exe -b:80 -begin:0 -end:6000 -p:preserve -mode:mx')
+  command('mkexe b:/rain.exe b:/rain1.exe -b:80 -begin:0 -end:6000 -p:preserve -mode:mx')
   data=read('B:/RAIN1.EXE');changed=decode(data,'exe');assert changed.bss==0x80 and changed.memory_end==0x6000 and changed.policy==1 and changed.data==image.data
   print('PASS native header editing preserves body and writes memory metadata',flush=True)
 finally:x.stop()

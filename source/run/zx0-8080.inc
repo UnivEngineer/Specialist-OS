@@ -69,10 +69,7 @@ packInflate:
 
 packInflateCopy:
     push af
-    call packCopy
-    pop af
-    ret
-packCopy:
+.copy:
     ld a,(hl)
     ld (bc),a
     inc hl
@@ -80,5 +77,6 @@ packCopy:
     dec de
     ld a,d
     or e
-    jp nz,packCopy
+    jp nz,.copy
+    pop af
     ret

@@ -187,7 +187,7 @@ editorBarWidthReady:
     ret
 
 editorDrawVerticalBar:
-    ld a,(mon2_vars.cursorY)
+    ld a,(mx_cursorY)
     sub EDITOR_FIRST_Y
     ld de,1
 editorBarRow:

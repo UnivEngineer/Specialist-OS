@@ -150,14 +150,15 @@ app_bios_return       = bios_reboot
 app_bios_keycheck     = bios_keyScan
 app_cursor_position   = 0C63Eh
     ELSE
-app_cursor_position   = mon2_vars.cursorY
     IF ALMAZ_MONITOR_TARGET
+app_cursor_position   = mon2_vars.cursorY
 app_bios_getch        = mon2_getch
 app_bios_print_char   = mon2_printChar
 app_bios_print_string = mon2_printStringZ
 app_bios_return       = mon2_reboot
 app_bios_keycheck     = mon2_keyCheck
     ELSE
+app_cursor_position   = mx_cursorY
 app_bios_getch        = mon2_getchOld
 app_bios_print_char   = mon2_printCharOld
 app_bios_print_string = mon2_printStringOld

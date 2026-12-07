@@ -25,7 +25,7 @@ editorExitNow:
 keyHandler_DocumentHome:
         CALL editorResetGoal
         LD A,EDITOR_FIRST_Y
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         LD HL,0
         LD (v_leftColumn),HL
         XOR A
@@ -77,18 +77,18 @@ editorPageRowsReady:
         CALL editorPaintRows
         JP finishPageAndHome
 editorPaintRows:
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
 drawPageLine:
         CALL drawTextLine
-        LD A,(mon2_vars.cursorY)
+        LD A,(mx_cursorY)
         ADD A,10
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         DEC B
         JP NZ,drawPageLine
         RET
 finishPageAndHome:
         LD A,EDITOR_FIRST_Y
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         RET
 redrawPreservingCursor:
         CALL saveCursor
@@ -105,11 +105,11 @@ keyHandler_Down:
         PUSH HL
         CALL nextCurrentLine
         RET Z
-        LD A,(mon2_vars.cursorY)
+        LD A,(mx_cursorY)
         CP EDITOR_LAST_Y
         JP Z,editorScrollDown
         ADD A,10
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         RET
 editorScrollDown:
         LD HL,editorPageWidths+3
@@ -143,11 +143,11 @@ keyHandler_Up:
         PUSH HL
         CALL previousCurrentLine
         RET Z
-        LD A,(mon2_vars.cursorY)
+        LD A,(mx_cursorY)
         CP EDITOR_FIRST_Y
         JP Z,editorScrollUp
         SUB 10
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         RET
 editorScrollUp:
         LD HL,editorPageWidths
@@ -206,7 +206,7 @@ drawSliceX:
         ADD A,B
         JP drawSliceX
 drawSliceXReady:
-        LD (mon2_vars.cursorY+1),A
+        LD (mx_cursorY+1),A
         LD A,(editorSliceWidth)
         LD C,A
         LD A,(editorSliceStart)
@@ -283,7 +283,7 @@ drawBufferReady:
 drawRowPrepared:
         PUSH HL
         PUSH AF
-        LD HL,(mon2_vars.cursorY)
+        LD HL,(mx_cursorY)
         PUSH HL
         LD HL,editorRowBuffer
         LD A,(editorPartialRow)
@@ -324,7 +324,7 @@ editorPartialX:
         ADD A,B
         JP editorPartialX
 editorPartialXReady:
-        LD (mon2_vars.cursorY+1),A
+        LD (mx_cursorY+1),A
         POP HL
         POP AF
         LD C,A
@@ -332,7 +332,7 @@ editorPartialXReady:
         CALL FONT_ENGINE_LIM
 editorRowPrinted:
         POP HL
-        LD (mon2_vars.cursorY),HL
+        LD (mx_cursorY),HL
         CALL editorPaintSelection
         POP AF
         POP HL
@@ -356,7 +356,7 @@ editorEditStart:    DB 0
 ; Return HL = cache entry for the current screen baseline; preserve BC/DE.
 editorRowLengthAddress:
         PUSH BC
-        LD A,(mon2_vars.cursorY)
+        LD A,(mx_cursorY)
         SUB EDITOR_FIRST_Y
         LD C,0
 editorRowIndex:
@@ -797,7 +797,7 @@ editorUndoLine:
         LD (v_currentLine),HL
         LD (v_topLine),HL
         LD A,EDITOR_FIRST_Y
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         LD A,1
         LD (editorUndoRelocated),A
         EX DE,HL
@@ -881,6 +881,11 @@ editorReturnToUndoLine:
         LD A,1
         LD (editorUndoRelocated),A
 editorRevealCurrentLine:
+        CALL editorFindVisibleLine
+        RET NC
+        JP editorUndoOutsideView
+; При CF=1 строка DE лежит ниже окна. Вызывающая команда выбирает прокрутку.
+editorFindVisibleLine:
         LD A,(editorWrap)
         OR A
         RET NZ
@@ -901,13 +906,16 @@ editorUndoFindRow:
         LD C,A
         DEC B
         JP NZ,editorUndoFindRow
+        SCF
+        RET
 editorUndoOutsideView:
         EX DE,HL
         LD (v_topLine),HL
         LD C,EDITOR_FIRST_Y
 editorUndoRowReady:
         LD A,C
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
+        OR A
         RET
 
 ; Обычная правка обновляет только строку; горизонтальное окно меняется отдельно.
@@ -975,6 +983,21 @@ editorRedrawLine:
         LD HL,(v_currentLine)
         CALL drawTextLine
         JP restoreCursor
+;----------------------------------------------------------------------------
+; MXOS. Опубликовать байты, уже прочитанные в начало зазора.
+; Вход: HL — подтверждённая длина в пределах свободного зазора. Снимок F8
+; снят, зазор находится в точке вставки. Выход: обновлены границы документа,
+; выделение и признак изменения. AF/BC/DE/HL рабочие.
+;----------------------------------------------------------------------------
+gapAcceptInsert:
+        LD (gapDelta),HL
+        EX DE,HL
+        LD HL,(v_gapLo)
+        LD (gapOld),HL
+        ADD HL,DE
+        LD (gapNew),HL
+        JP gapStoreInsertEnd
+
 ; Вход: HL = прежняя граница, DE = новая граница хвоста документа.
 ; Выход: зазор поглощает/выдаёт байты, логические указатели обновлены.
 ; Разрушает AF, BC, HL, флаги; DE сохраняется на обычном пути.
@@ -1022,12 +1045,8 @@ gapResizeValidated:
         CALL compareHLDE
         JP NC,gapResizeDelete
         CALL gapMove
-        LD HL,(v_gapLo)
-        PUSH HL
-        LD HL,(gapDelta)
-        EX DE,HL
-        POP HL
-        ADD HL,DE
+        LD HL,(gapNew)
+gapStoreInsertEnd:
         LD (v_gapLo),HL
         JP gapResizeMoved
 gapResizeDelete:

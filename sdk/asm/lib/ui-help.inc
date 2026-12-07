@@ -198,9 +198,9 @@ uiHelpCloseError:
     jp flClose
 
 uiHelpPrintRow:
-    ld (mon2_vars.cursorY),a
+    ld (mx_cursorY),a
     ld a,36
-    ld (mon2_vars.cursorX),a
+    ld (mx_cursorX),a
     call UI_HELP_COLOR
     ld hl,uiHelpRow
     ld bc,UI_HELP_COLUMNS

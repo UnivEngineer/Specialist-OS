@@ -40,7 +40,8 @@ editorDeleteMarked:
         JP editorToolbar
 
 editorLoadDocument:
-        CALL inputFileName
+        XOR A
+        CALL editorPickDocument
         LD A,(editorFileCancelled)
         OR A
         RET NZ
@@ -48,11 +49,10 @@ editorLoadDocument:
         CALL openFile
         JP scanDocument
 
-editorAppendDocument:
-        CALL inputAppendName
+editorInsertDocument:
+        LD A,FILEPICK_INSERT
+        CALL editorPickDocument
         LD A,(editorFileCancelled)
         OR A
         RET NZ
-        CALL gapFlatten
-        CALL insertFile
-        JP scanDocument
+        JP insertFile

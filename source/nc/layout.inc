@@ -54,7 +54,7 @@ ncLayoutByte:
 ; prompt usable chars, input chars, error chars, divider list.
 ncLayout4: DB 4,3,32,6,P_FILE_LIST_H*3,44,43,94,36,40
     DW ncDividers4
-ncLayout8: DB 8,1,88,22,P_FILE_LIST_H,22,21,46,18,20
+ncLayout8: DB 8,1,88,22,P_FILE_LIST_H,22,22,46,18,20
     DW ncDividers8
 ncLayout6: DB 6,2,48,10,FILE_LIST_SIZE,28,29,62,24,26
     DW g_fileDividers
@@ -152,7 +152,7 @@ ncCenterLine:
     add a,2
     and 0FCh
     ld h,a
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ret
 ncSubVisible:
     push hl
@@ -173,29 +173,12 @@ ncDividers8:
     DB 0
 
 ; A=visible slot -> DE=relative BIOS coordinates, BC/HL preserved.
-ncSlotPosition:
-    ld de,(P_FILE_LIST_X1<<8)+P_FILE_LIST_Y
-ncSlotColumn:
-    cp P_FILE_LIST_H
-    jp c,ncSlotRow
-    sub P_FILE_LIST_H
-    push af
-    ld a,(ncColumnStep)
-    add a,d
-    ld d,a
-    pop af
-    jp ncSlotColumn
-ncSlotRow:
-    push bc
-    add a,a
-    ld c,a
-    add a,a
-    add a,a
-    add a,c
-    add a,e
-    ld e,a
-    pop bc
-    ret
+    DEFINE PANEL_SLOT_NAME ncSlotPosition
+    DEFINE PANEL_SLOT_XY (P_FILE_LIST_X1<<8)+P_FILE_LIST_Y
+    DEFINE PANEL_SLOT_LINES P_FILE_LIST_H
+    DEFINE PANEL_SLOT_HEIGHT 10
+    DEFINE PANEL_SLOT_STEP ncColumnStep
+    INCLUDE "../common/panel-slot.inc"
 
 ; Non-6px layouts use complete indexed rows; 6px retains bitmap scrolling.
 ; Empty slots are erased too, so a shrinking directory cannot leave old names.
@@ -228,7 +211,7 @@ ncAdaptiveEmpty:
     ret
 ; Erase one aligned cell at current BIOS position, including line spacing.
 ncClearCell:
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     ld a,h
     rrca
     rrca

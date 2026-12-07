@@ -1,5 +1,6 @@
     INCLUDE "../../sdk/asm/mxos.inc"
     INCLUDE "../../sdk/asm/abi/ui-gfx.inc"
+    INCLUDE "../../sdk/asm/abi/filepick.inc"
     INCLUDE "../../sdk/asm/lib/ui.inc"
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
     ORG 01B00h
@@ -148,16 +149,16 @@ ngStorePadding:
     xor a
     ret
 ngSaveCursor:
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     ld (ngResult),hl
-    ld hl,(mon2_vars.inverse)
+    ld hl,(mx_vars.inverse)
     ld (ngResult+2),hl
     xor a
     ret
 ; CURSOR: HL = позиция BIOS, B = конфигурация курсора на один вывод,
 ; C = цвет. Восстанавливает прежнюю конфигурацию и возвращает A=0, CF=0.
 ngCursor:
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ld a,c
     ld (IO_COLOR),a
     ld a,(bios_upper.cursorCfg)
@@ -213,7 +214,7 @@ ngRecord:
     ld a,(hl)
     or a
     jp z,ngBad
-    cp GFX_TEXT_ROWS+1
+    cp GFX_TOOLBAR_AT+1
     jp nc,ngBad
     ld (ngOperation),a
     inc hl
@@ -225,14 +226,14 @@ ngRecord:
     ld d,(hl)
     inc hl
     ex de,hl
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ex de,hl
     ld e,(hl)
     inc hl
     ld d,(hl)
     inc hl
     ex de,hl
-    ld (mon2_vars.inverse),hl
+    ld (mx_vars.inverse),hl
     ex de,hl
     ld (ngRegisters),hl
     ld de,8
@@ -308,7 +309,26 @@ ngVector:
     DW ngToolbar,uiBitmapSave,ngRestoreColors,ngTileColumn
     DW ngStore,uiBitmapRestore,ngStoreText,FONT_ENGINE_LIM
     DW ngScrollbar,uiRecolorRectBytes,ngPseudoRows,ngTextPseudo,uiCopyRect,ngTextRows
+    DW ngPickFrame,ngToolbarAt
     INCLUDE "text-rows.inc"
+; BC = палитры клавиш и подписей; DE = адрес первого столбца полосы в VRAM.
+ngToolbarAt:
+    ld hl,(ngPayload)
+    jp uiToolbarAt
+
+; B = верх движка прокрутки относительно формы, C = признаки прокрутки.
+ngPickFrame:
+    ld h,b
+    ld l,c
+    ld (frameScroll),hl
+    jp pickPanelFrame
+frameScroll:      DB 0
+frameThumb:       DB 0
+frameTop:         DB low FILEPICK_VIDEO
+frameHeight:      DB FILEPICK_HEIGHT
+frameDestination: DW 0
+    DEFINE PICK_FRAME_MAIN
+    INCLUDE "../common/pick-panel-frame.inc"
 ngScrollbar:
     ld hl,(ngPayload)
     jp uiDrawScrollbar

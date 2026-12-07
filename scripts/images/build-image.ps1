@@ -118,6 +118,7 @@ function Get-Manifest {
     $lineNumber = 0
     $volumeLabel = $null
     $bootFontName = $null
+    $directories = @()
     $entries = foreach ($line in [IO.File]::ReadAllLines($Path)) {
         $lineNumber++
         $entry = $line.Trim()
@@ -125,6 +126,10 @@ function Get-Manifest {
             continue
         }
         if ($entry.StartsWith("@")) {
+            if ($entry -match '^@dir\s+(\S+)$' -and $Target -eq 'Games2M') {
+                $directories += $Matches[1].Replace('\', '/')
+                continue
+            }
             if ($entry -match '^@bootfont\s+(\S+)$') {
                 if ($null -ne $bootFontName) { throw "Duplicate @bootfont at ${Path}:${lineNumber}" }
                 $bootFontName = $Matches[1].Replace('\', '/')
@@ -146,17 +151,25 @@ function Get-Manifest {
         }
         $fields = @($entry -split '\s+')
         $explicitMode = $null
+        $hardware = $null
+        if ($fields.Count -ge 3 -and $fields[-1] -match '^HW=(.*)$') {
+            $hardware = $Matches[1].ToUpperInvariant()
+            if ($fields[0] -notmatch '\.(exe|com)$' -or $hardware -notin @('MX','STD')) {
+                throw "HW requires a COM/EXE and MX or STD at ${Path}:${lineNumber}"
+            }
+            $fields = @($fields[0..($fields.Count - 2)])
+        }
         if ($fields.Count -ge 3 -and $fields[-1] -match '^MODE=(.*)$') {
             $explicitMode = $Matches[1].ToUpperInvariant()
             if ($fields[0] -like '*.rks') {
                 if ($explicitMode -ne 'STD') { throw "RKS requires MODE=STD at ${Path}:${lineNumber}; use EXE for another mode" }
-            } elseif ($fields[0] -notlike '*.exe' -or $explicitMode -notmatch '^(AUTO|MXOS|MX|MXRF|STD|MON(:.+)?|RF|NATIVE)$') {
-                throw "Invalid EXE mode at ${Path}:${lineNumber}: $($fields[-1])"
+            } elseif ($fields[0] -notmatch '\.(exe|com)$' -or $explicitMode -notmatch '^(AUTO|MXOS|MX|MXRF|STD|MON(:.+)?|RF|NATIVE)$') {
+                throw "Invalid COM/EXE mode at ${Path}:${lineNumber}: $($fields[-1])"
             }
             $fields = @($fields[0..($fields.Count - 2)])
         }
         if ($fields.Count -lt 2 -or $fields.Count -gt 4) {
-            throw "Invalid manifest entry at ${Path}:${lineNumber}: expected ImageName Source [LoadAddress [Attributes]] [MODE=value]"
+            throw "Invalid manifest entry at ${Path}:${lineNumber}: expected ImageName Source [LoadAddress [Attributes]] [MODE=value] [HW=value]"
         }
         $source = $fields[1]
         if ($source -eq "{AUTOEXEC}") {
@@ -177,12 +190,12 @@ function Get-Manifest {
                 default { throw "Invalid attributes at ${Path}:${lineNumber}: use R, S or RS" }
             }
         }
-        [pscustomobject]@{ ImageName = $fields[0]; Source = $source; LoadAddress = $address; Format = $format; Attributes = $attributes; Mode = $explicitMode; Location = "${Path}:${lineNumber}" }
+        [pscustomobject]@{ ImageName = $fields[0]; Source = $source; LoadAddress = $address; Format = $format; Attributes = $attributes; Mode = $explicitMode; Hardware = $hardware; Location = "${Path}:${lineNumber}" }
     }
     if ($null -eq $volumeLabel) {
         throw "Missing @label in manifest: $Path"
     }
-    return [pscustomobject]@{ Entries = @($entries); VolumeLabel = $volumeLabel; BootFont = $bootFontName }
+    return [pscustomobject]@{ Entries = @($entries); VolumeLabel = $volumeLabel; BootFont = $bootFontName; Directories = $directories }
 }
 
 $ramfosManifestPath = $null
@@ -282,7 +295,8 @@ switch ($Target) {
         $chipSize = 512KB
         # Size the fixed FAT root in whole sectors. Only top-level names and
         # the volume label need slots here; subdirectories use data clusters.
-        $rootNames = @($manifest | ForEach-Object { ($_.ImageName -split '[/\\]', 2)[0] } | Sort-Object -Unique)
+        $paths = @($manifest | ForEach-Object { $_.ImageName }) + $manifestData.Directories
+        $rootNames = @($paths | ForEach-Object { ($_ -split '[/\\]', 2)[0] } | Sort-Object -Unique)
         $entriesPerSector = [int]($sectorSize / 32)
         $maxFiles = [int]([Math]::Ceiling(($rootNames.Count + 1) / $entriesPerSector) * $entriesPerSector)
         if ($maxFiles -gt 256) { throw "Games2M root exceeds the MXOS limit of 256 entries" }
@@ -371,6 +385,7 @@ if ($stagedBoot) {
 }
 
 $hasNestedFiles = @($manifest | Where-Object { $_.ImageName -match '[/\\]' }).Count -gt 0
+if ($Target -eq 'Games2M' -and $manifestData.Directories.Count) { $hasNestedFiles = $true }
 $errorBuilder = Join-Path $repositoryRoot 'scripts/build/build-error-strings.py'
 $errorTable = Join-Path $repositoryRoot 'bin/ERRORS.DAT'
 if (-not $RunBuild) {
@@ -521,8 +536,10 @@ try {
 
         $baseName = [IO.Path]::GetFileNameWithoutExtension($sourceName)
         $loadAddress = Get-LoadAddress $manifestEntry.LoadAddress
-        if ($extension -eq 'exe' -and $manifestEntry.Mode) {
-            $storedBytes = Convert-ExecutableFile $sourcePath $extension $loadAddress -GameMode $manifestEntry.Mode
+        $hardwareArgs = @{}
+        if ($manifestEntry.Hardware) { $hardwareArgs.Hardware = $manifestEntry.Hardware }
+        if ($extension -in @('exe','com') -and $manifestEntry.Mode) {
+            $storedBytes = Convert-ExecutableFile $sourcePath $extension $loadAddress -GameMode $manifestEntry.Mode @hardwareArgs
         } elseif ($extension -eq 'exe' -and $manifestEntry.Source -match '^games[/\\]') {
             $game = $games[$manifestEntry.Source.Replace('\', '/')]
             $gameMode = $game.RunMode
@@ -533,9 +550,9 @@ try {
                 if ($gameMode -eq 'RF') { $gameMode = 'MXRF' }
                 elseif ($gameMode -eq 'MON') { $gameMode = 'STD' }
             }
-            $storedBytes = Convert-ExecutableFile $sourcePath $extension $loadAddress -GameMode $gameMode
+            $storedBytes = Convert-ExecutableFile $sourcePath $extension $loadAddress -GameMode $gameMode @hardwareArgs
         } elseif ($extension -in @('com', 'exe', 'dll', 'fnt', 'rks')) {
-            $storedBytes = Convert-ExecutableFile $sourcePath $extension $loadAddress
+            $storedBytes = Convert-ExecutableFile $sourcePath $extension $loadAddress @hardwareArgs
         } else {
             $storedBytes = [IO.File]::ReadAllBytes($sourcePath)
         }
@@ -721,6 +738,9 @@ try {
         $stagingPath = Join-Path $repositoryRoot "bin/nested-$nestedTarget.bin"
         [IO.File]::WriteAllBytes($stagingPath, (Expand-Bytes (Join-Bytes $start $data) $volumeSize))
         $nestOptions = @('--entries', $entryListPath)
+        if ($Target -eq 'Games2M') {
+            foreach ($folder in $manifestData.Directories) { $nestOptions += @('--directory', $folder) }
+        }
         if ($floppy) {
             $nestOptions += '--fat12'
             $nestedPaths = @($nestedPaths | ForEach-Object { $_.ToUpperInvariant() })

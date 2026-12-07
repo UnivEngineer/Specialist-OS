@@ -181,7 +181,7 @@ def main():
                     delta=delta,error=error,ticks=ticks)
 
     def bios_cases():
-        cursor=b['mon2_vars.cursorY']
+        cursor=b['mx_cursorY']
         mem_top=b['v_memTop']
         hook, counter, nested=0x8300,0x8400,0x8402
         routines=[('mx_printChar','mon2_printCharOld',True),
@@ -283,7 +283,7 @@ def main():
 
     def text_cases():
         kernel=symbols(bundle/'bin/banked/KERNEL.sym')
-        source,cursor=0x8400,b['mon2_vars.cursorY']
+        source,cursor=0x8400,b['mx_cursorY']
         clean_video=bytes(0x3000)
         modes=[('z','mon2_printStringOld','Z'),
                ('raw-z','FONT_ENGINE_RAWZ','RAW_Z'),
@@ -305,7 +305,7 @@ def main():
                     routes.append((1,'dos-native',kernel['bankDosPrintString'],None))
                 expected=None
                 page(0)
-                inverse,esc=b['mon2_vars.inverse'],b['bios_upper.escMode']
+                inverse,esc=b['mx_vars.inverse'],b['bios_upper.escMode']
                 initial_inverse,initial_esc=m.read(inverse,2),m.read(esc,1)
                 if mode=='lim-controls':
                     scalar=b''.join(b'\x0e'+bytes([ch])+b'\xcd'+WORD(b['mon2_printCharOld']) for ch in payload)
@@ -346,7 +346,7 @@ def main():
     def text_main_cases():
         """Сверить MAIN-адрес, регистры и экран при вызове из MAIN, DOS и EXEC."""
         page(0)
-        cursor, inverse, esc = b['mon2_vars.cursorY'], b['mon2_vars.inverse'], b['bios_upper.escMode']
+        cursor, inverse, esc = b['mx_cursorY'], b['mx_vars.inverse'], b['bios_upper.escMode']
         inverse0, esc0 = m.read(inverse, 2), m.read(esc, 1)
 
         def reset_screen():
@@ -398,13 +398,13 @@ def main():
                         yield dict(mode=mode, length=length, caller=caller, route=abi, ticks=ticks)
 
         # Тот же корпус и то же тело gridBankFar, что у выпускаемого FontBen.
-        grid = symbols(bundle/'bin/FONTGRID.sym')
-        app = symbols(bundle/'bin/FONTCOM.sym')
+        grid = symbols(bundle/'bin/FontBank.sym')
+        app = symbols(bundle/'bin/FontBen.sym')
         length = grid['GRID_TEXT_BYTES']
         start = app['gridText']
-        corpus = (bundle/'bin/FONTCOM.i80').read_bytes()[start:start+length] + b'\0'
+        corpus = (bundle/'bin/FontBen.i80').read_bytes()[start:start+length] + b'\0'
         page(6)
-        module = (bundle/'bin/FONTGRID.i80').read_bytes()
+        module = (bundle/'bin/FontBank.i80').read_bytes()
         m.write(grid['entry'], module[:grid['IMAGE_BODY_SIZE']])
         source = grid['gridCorpus']
         m.write(source, corpus)
@@ -438,7 +438,7 @@ def main():
     def window_cost_cases():
         """Сравнить непрерывную печать и те же порции на одном движке в MAIN."""
         page(0)
-        source,cursor=0x8400,b['mon2_vars.cursorY']
+        source,cursor=0x8400,b['mx_cursorY']
         font=b['FONT_ENGINE_TEXT_LIM']
         # Обе контрольные точки вызывают тот же счётный вход, что и банковый Z.
         assert m.read(b['FONT_ENGINE_TEXT_EXT'],2)==WORD(font)
@@ -513,7 +513,7 @@ def main():
                         ('SET_CURSOR_POS',0x010a),('PRINT_CHAR_RAW',0x0114),
                         ('PRINT_HEX_BYTE',0x0106),('PRINT_HEX_WORD',0x010e),
                         ('GET_MEM_TOP',0x0110),('SET_MEM_TOP',0x010f))
-        cursor,mem_top=b['mon2_vars.cursorY'],b['v_memTop']
+        cursor,mem_top=b['mx_cursorY'],b['v_memTop']
         page(0)
         video=m.read(0x9000,0x3000)
         original_cursor=m.read(cursor,2)

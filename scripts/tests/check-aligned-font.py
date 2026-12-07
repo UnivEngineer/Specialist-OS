@@ -13,7 +13,7 @@ def seed(name):
  m=bytearray(65536)
  for at,file in [(0xc000,'bin/BIOS.boot.bin'),(0xd800,f'bin/fonts/{name}.i80')]:
   data=(R/file).read_bytes();m[at:at+len(data)]=data
- m[S['mon2_vars']:S['mon2_vars']+S['MON2_VARIABLES']]=(R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
+ m[S['mx_vars']:S['mx_vars']+S['MON2_VARIABLES']]=(R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
  m[S['bios_upper.escMode']]=255
  lower=0x3000 if name in ('Packed6K','Fast12K','Cpm4Fast') else 0
  if lower:
@@ -27,7 +27,7 @@ for name,width,source in [('Fast8',8,'assets/system-rom/fonts/8x8-KOI8.pf'),('Cp
  for inv in (0,1,255):
   for x in (0,2,4,188,190):
    b=bytearray(m);b[0x9000:0xc000]=bytes([0x55])*12288
-   b[S['mon2_vars.cursorY']:S['mon2_vars.cursorY']+2]=bytes([7,x]);b[S['mon2_vars.inverse']]=inv
+   b[S['mx_cursorY']:S['mx_cursorY']+2]=bytes([7,x]);b[S['mx_vars.inverse']]=inv
    # Все коды и все четыре сочетания чётности в паре.
    text=bytes(range(256))+bytes([0,2,1,3,2,1,3,0,255])
    b[0x1000:0x1000+len(text)]=text
@@ -43,7 +43,7 @@ for name,width,source in [('Fast8',8,'assets/system-rom/fonts/8x8-KOI8.pf'),('Cp
     xp+=width
     if xp>=384:xp=0;y+=10
    assert got[0x9000:0xc000]==expect,(name,inv,x,'pixels')
-   assert got[S['mon2_vars.cursorY']:S['mon2_vars.cursorY']+2]==bytes([y+7,xp//2]),(name,inv,x,'cursor')
+   assert got[S['mx_cursorY']:S['mx_cursorY']+2]==bytes([y+7,xp//2]),(name,inv,x,'cursor')
  # All frontends, same codes and CRLF; stop before NUL in Z variants.
  text=b'ABCD EFGH'+bytes([13,10])+b'IJK';m[0x1000:0x1000+len(text)+1]=text+b'\0'
  for string,char in [('mon2_printStringOld','mon2_printCharOld'),('FONT_ENGINE_RAWZ','FONT_ENGINE_RAW')]:
@@ -56,28 +56,28 @@ for name,width,source in [('Fast8',8,'assets/system-rom/fonts/8x8-KOI8.pf'),('Cp
    for length in (2,3,4,5,7):
     for inverse in (0,255):
      b=bytearray(m);b[0x9000:0xc000]=bytes([0x55])*12288
-     b[S['mon2_vars.cursorY']:S['mon2_vars.cursorY']+2]=bytes([y,x]);b[S['mon2_vars.inverse']]=inverse
+     b[S['mx_cursorY']:S['mx_cursorY']+2]=bytes([y,x]);b[S['mx_vars.inverse']]=inverse
      text=b'!QAmv#R'[:length]
      b[0x1000:0x1000+length]=text
      actual=call(b,S['FONT_ENGINE_LIM'],hl=0x1000,bc=length)
      for code in text:
       b=call(b,S['FONT_ENGINE_RAW'],a=code)
      assert actual[0x9000:0xc000]==b[0x9000:0xc000],(name,y,x,length,inverse)
-     cursor=S['mon2_vars.cursorY']
+     cursor=S['mx_cursorY']
      assert actual[cursor:cursor+2]==b[cursor:cursor+2],(name,y,x,length,inverse,'cursor')
  # Controls use the active width, including ESC Y and left/right.
  tab=width*2
  for code,expected in [(8,20-width//2),(24,20+width//2),(9,(20//tab+1)*tab)]:
-  b=bytearray(m);b[S['mon2_vars.cursorX']]=20
+  b=bytearray(m);b[S['mx_cursorX']]=20
   got=call(b,S['mon2_printCharOld'],bc=code)
-  assert got[S['mon2_vars.cursorX']]==expected,(name,code)
+  assert got[S['mx_cursorX']]==expected,(name,code)
  b=bytearray(m);b[0x1000:0x1006]=bytes([27,89,32,32+40,0,0])
- got=call(b,S['mon2_printStringOld'],hl=0x1000);assert got[S['mon2_vars.cursorX']]==40*width//2
+ got=call(b,S['mon2_printStringOld'],hl=0x1000);assert got[S['mx_cursorX']]==40*width//2
  # Empty strings do not move an unaligned cursor.
- b=bytearray(m);b[S['mon2_vars.cursorX']]=1;b[0x1000]=0
+ b=bytearray(m);b[S['mx_cursorX']]=1;b[0x1000]=0
  for api in ('mon2_printStringOld','FONT_ENGINE_RAWZ','FONT_ENGINE_LIM'):
   got=call(b,S[api],hl=0x1000,bc=0)
-  assert got[S['mon2_vars.cursorX']]==1,(name,api,'empty')
+  assert got[S['mx_cursorX']]==1,(name,api,'empty')
  # KOI переставляет 31 пару, очищает DEL и сохраняет FFh.
  b=call(m,S['FONT_ENGINE_ENCODING'],a=1)
  if name=='Cpm4Compact':
@@ -119,7 +119,7 @@ raw=(raw*10)[:1104];text=b''.join(raw[i:i+46]+b'\r\n' for i in range(0,1104,46))
 (out/'corpus.bin').write_bytes(text)
 rows=[]
 for name in ('Rotate','Compact','Packed6K','Fast12K','Fast8','Cpm4','Cpm4Compact','Cpm4Fast'):
- m=seed(name);m[S['mon2_vars.cursorY']:S['mon2_vars.cursorY']+2]=bytes([8,0]);m[S['mon2_vars.inverse']]=0;m[0x1000:0x1000+len(text)+1]=text+b'\0'
+ m=seed(name);m[S['mx_cursorY']:S['mx_cursorY']+2]=bytes([8,0]);m[S['mx_vars.inverse']]=0;m[0x1000:0x1000+len(text)+1]=text+b'\0'
  row={'engine':name,'sha256':hashlib.sha256((R/f'bin/fonts/{name}.i80').read_bytes()).hexdigest()}
  for api in ('mon2_printStringOld','FONT_ENGINE_LIM'):
   call(m,S[api],hl=0x1000,bc=len(text));row[api]=call.cycles/2000

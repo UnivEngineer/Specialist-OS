@@ -131,7 +131,7 @@ for font, across in [('Rotate',16), ('Fast8',8), ('Cpm4',16)]:
             for dy in range(8):
                 for cell in separators:
                     assert not any(pixel(raw,x,y+dy) for x in range(6*cell,6*(cell+1)))
-            assert raw[S['mon2_vars.cursorY']+1] == 3*slots[0]
+            assert raw[S['mx_cursorY']+1] == 3*slots[0]
         for idx in range(16):
             for char in (False,True):
                 slot=idx%across
@@ -390,9 +390,9 @@ for font,text_mode in [('Cpm4',False),('Rotate',False),('Rotate',True),('Fast8',
         word(m,'v_undoLength',1)
         m[S['v_lineDirty']]=1
         m=render(m,'hexView')
-        high_x=m[S['mon2_vars.cursorY']+1]
+        high_x=m[S['mx_cursorY']+1]
         for key,byte,caret,nibble in [('a',0xA0|(data[offset]&15),offset,1),('5',0xA5,offset+1,0)]:
-            y=m[S['mon2_vars.cursorY']]-4
+            y=m[S['mx_cursorY']]-4
             marker=0x9000+47*256+y
             old=m[marker]
             if offset in (0,15):
@@ -404,7 +404,7 @@ for font,text_mode in [('Cpm4',False),('Rotate',False),('Rotate',True),('Fast8',
             assert document(m)==data[:offset]+bytes([byte])+data[offset+1:],(font,offset,key)
             assert number(m,'hexCaret')==caret and m[S['hexNibble']]==nibble
             if nibble:
-                assert m[S['mon2_vars.cursorY']+1] == high_x+m[S['v_charStep']]
+                assert m[S['mx_cursorY']+1] == high_x+m[S['v_charStep']]
             assert m[S['v_documentDirty']] and not number(m,'v_undoLength')
             assert not m[S['v_lineDirty']]
             fresh=render(m,'hexRepaint')
@@ -516,10 +516,10 @@ for font in ('Rotate','Fast8','Cpm4'):
     m=fixture(bytes([0xAB])*17,font)
     m[S['hexActive']]=1
     m=render(m,'hexView')
-    x=m[S['mon2_vars.cursorX']]
+    x=m[S['mx_cursorX']]
     m=render(m,'hexRight')
     assert number(m,'hexCaret')==0 and m[S['hexNibble']]==1
-    assert m[S['mon2_vars.cursorX']]==x+m[S['v_charStep']]
+    assert m[S['mx_cursorX']]==x+m[S['v_charStep']]
     m=render(m,'hexDown')
     assert number(m,'hexCaret')==m[S['hexAcross']] and m[S['hexNibble']]==1
     m=render(m,'hexUp')
@@ -534,6 +534,20 @@ for font in ('Rotate','Fast8','Cpm4'):
     m=render(m,'hexLeft')
     assert number(m,'hexCaret')==16 and m[S['hexNibble']]==1
 print('HEX NIBBLE NAVIGATION PASS')
+
+# Переход через якорь и границы рядов, включая интервалы между числами.
+for font in ('Rotate','Fast8','Cpm4'):
+    m=fixture(bytes(range(48)),font)
+    m[S['hexActive']]=1
+    word(m,'hexCaret',8)
+    m=render(m,'hexView')
+    m=render(m,'hexMark')
+    for direction,steps in (('hexLeft',5),('hexRight',23),('hexLeft',18)):
+        for _ in range(steps):
+            m=render(m,direction)
+            full=render(m,'hexRepaint')
+            assert m[0x9000:0xc000]==full[0x9000:0xc000], (font,direction,number(m,'hexCaret'))
+print('HEX INCREMENTAL SELECTION PASS')
 
 normal=render(fixture(b'Hex toolbar'),'hexView')
 normal[S['hexActive']]=1

@@ -85,7 +85,7 @@ ncPrintPanelText:
         push bc
         push de
         push hl
-        ld a,(mon2_vars.cursorX)
+        ld a,(mx_cursorX)
         cp 96
         jp c,ncPanelTextLeft
         sub 96

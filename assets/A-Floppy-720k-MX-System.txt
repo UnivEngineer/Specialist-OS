@@ -25,14 +25,22 @@ DOS/EDITTEXT.DLL               ../bin/EDITTEXT.cpu
 DOS/EDITHEX.DLL                ../bin/EDITHEX.cpu
 DOS/UI_GFX.DLL                 ../bin/UI_GFX.cpu
 DOS/CLI.COM                    ../bin/CLI.cpu
+DOS/KEYMAP.COM                 ../bin/KEYMAP.cpu
 DOS/RUN.COM                    ../bin/RUN.cpu
 DOS/MONLOAD.DLL                ../bin/MonLoad.cpu
+DOS/RFFILE.DLL                 ../bin/RfFile.cpu
+DOS/RFBLOCK.DLL                ../bin/RfBlock.cpu
+DOS/FILEPICK.DLL               ../bin/FilePick.cpu
+DOS/RFPICK.DLL                 ../bin/RfPick.cpu
+DOS/PICKGFX.DLL                ../bin/PickGfx.cpu
+TESTS/PICKTEST.COM             ../bin/PickTest.cpu
 DOS/MONITOR2.MON               ../bin/Monitor2X.mon
 DOS/RAMFOS.MON                 ../bin/RamfosX.mon
 DOS/SP580.MON                  ../bin/SP580.mon
 DOS/FORMAT.COM                 ../bin/FORMAT.cpu
 DOS/DEBUG.COM                  ../bin/Debug.cpu
 DOS/CHKDSK.COM                 ../bin/CHKDSK.cpu
+LAFAN/EDRAM_MX.EXE             programs/mx/EdRAM_MX.COM                               0x0000    MODE=MXRF
 
 # Игры и руководство Elite. Части текста помещаются в рабочую память EDIT MAIN.
 GAMES/ALMAZ2MX.EXE             games/families/almaz-2/builds/Almaz2-mx-optimized.exe
@@ -52,7 +60,7 @@ GUIDE2.TXT                     ../bin/mx/GUIDE2.TXT
 GUIDE3.TXT                     ../bin/mx/GUIDE3.TXT
 
 # Диагностика, которая также есть в системном ПЗУ 48 КиБ.
-TEST-MX.COM                    ../bin/TESTMX.cpu
+TEST-MX.COM                    ../bin/TEST-MX.cpu
 TEST-SCR.COM                   ../bin/test-scr.cpu
 DOSTEST.BAT                    system-rom/dostest.bat
 DOSTEST.TXT                    system-rom/dostest.txt

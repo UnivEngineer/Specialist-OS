@@ -20,8 +20,7 @@ ramfosSetCursor:
     jp nz,.column
     ld l,h
     ld h,a
-    ld (ramfos_cursorPos),hl
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     pop hl
     pop bc
     pop af

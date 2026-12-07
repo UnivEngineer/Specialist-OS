@@ -226,6 +226,7 @@ def check_case(machine, report, name, adapter, shell, file, option, mode, *, exc
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int)
+    parser.add_argument("--hidden", action="store_true")
     parser.add_argument("--system", type=Path, default=SYSTEM)
     parser.add_argument("--report", type=Path, default=ROOT / "docs/compat/run-monitor-adapters")
     parser.add_argument("--profile", choices=["Monitor2X", "RamfosX", "SP580", "raw"])
@@ -259,9 +260,9 @@ def main():
         ))
     ]
     results = []
-    with lease(port=args.port, disk=disk, system=args.system, artifact_root=report / "slots") as slot:
+    with lease(port=args.port, disk=disk, system=args.system, artifact_root=report / "slots", hidden=args.hidden) as slot:
         machine = Bench(slot.url)
-        assert slot.hwnd and slot.verify_owner()
+        assert (args.hidden or slot.hwnd) and slot.verify_owner()
         machine.call("emu_speed", factor=32)
         for profile in profiles + [("Monitor2", None, "monitor2_command", "H:/RAW.MON", "")]:
             name, adapter, shell, file, option = profile

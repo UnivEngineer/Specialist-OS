@@ -1,6 +1,8 @@
 """Штатный bootstrap: BIOS в main, DOS в банке 0; холодный и тёплый сброс."""
 from pathlib import Path
+from contextlib import ExitStack
 import runpy, json, argparse
+from mcp_pool import lease
 
 
 def verify_mem_profiles(m,page,BIN,b,k,ls,s,symbols):
@@ -66,6 +68,7 @@ def verify_mem_profiles(m,page,BIN,b,k,ls,s,symbols):
 ROOT=Path(__file__).resolve().parents[2]
 p=argparse.ArgumentParser();p.add_argument('--normal',action='store_true',help='Сохранён для прежних команд; сборка всегда штатная');p.add_argument('--report',type=Path,default=ROOT/'docs/banked/bootstrap-current')
 p.add_argument('--bundle',type=Path,help='Frozen directory with bin/, System.bin and FONT.PF')
+p.add_argument('--hidden',action='store_true')
 p.add_argument('--runtime',type=Path,default=ROOT/'.local/monitor2-001');p.add_argument('--port',type=int,default=19781)
 a=p.parse_args();a.report.mkdir(parents=True,exist_ok=True)
 BIN=(a.bundle/'bin') if a.bundle else ROOT/'bin'
@@ -73,6 +76,9 @@ FONT=(a.bundle/'FONT.PF') if a.bundle else ROOT/'assets/system-rom/fonts/6x8-KOI
 h=runpy.run_path(str(ROOT/'scripts/emu80/benchmark-disks.py'));g=h['Matrix'].__init__.__globals__;g['RUNTIME']=a.runtime.resolve();g['OUT']=a.report.resolve()
 g['mcp_owner']=lambda:h['shell'](f'$p=Get-NetTCPConnection -State Listen -LocalPort {a.port} -ErrorAction SilentlyContinue; if($p){{$p[0].OwningProcess}};exit 0')
 x=h['Matrix']();m=x.m;m.url=f'http://127.0.0.1:{a.port}/mcp';s=h['symbols'](BIN/'bootstrap/BOOT.sym');b=h['symbols'](BIN/'BIOS.sym');k=h['symbols'](BIN/'banked/KERNEL.sym');n=h['symbols'](BIN/'NC.sym');ls=h['symbols'](BIN/'banked/LOCALBLOCK.sym');rows=[]
+# A800h входит в арену DOS DLL. Метка в тексте ошибки BAT лежит в самом загруженном ядре.
+dos_marker = k.get('batErrorText', 0xA800)
+dos_tag = b'bat ' if 'batErrorText' in k else b'DOS survives warm'
 def page(value):m.write(0xFFFD if value else 0xFFFC,bytes([value-1 if value else 0]))
 core_symbols=BIN/'NC_CORE.sym'
 core=h['symbols'](core_symbols) if core_symbols.exists() else {}
@@ -82,15 +88,21 @@ local=(BIN/'banked/LOCALBLOCK.bin').read_bytes()
 overlay_file=BIN/'BIOS.vectors.bin'
 overlays=tuple(runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['read_fixed_bios_vectors'](BIN)) if overlay_file.exists() else ()
 main_profile=tuple(runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['read_main_copy_profile'](BIN,b)) if 'MAIN_CLIENT_PATCH_BYTES' in b else ()
-def verify_overlays():
+def verify_overlays(*, before_bios=False):
  if not overlays:return
  page(1)
- expected=overlay_file.read_bytes()
+ expected=overlay_file.read_bytes()[:0x60+b['PROFILE_VECTOR_BYTES']]
  assert m.read(b['DOS_BIOS_VECTORS_ADDR'],len(expected))==expected
  if main_profile:
   assert m.read(b['MAIN_PATCH_DOS'],b['DOS_MAIN_PROFILE_SIZE'])==b''.join(body for _,body in main_profile)
+ if 'DOS_LAUNCH_FONT_ADDR' in k:
+  size=k['DOS_LAUNCH_FONT_SIZE']
+  offset=k['DOS_LAUNCH_FONT_ADDR']-k['DOS_CODE_START']
+  assert m.read(k['DOS_LAUNCH_FONT_ADDR'],size)==(BIN/'DOS.sys').read_bytes()[offset:offset+size]
  page(0)
  for address,body in main_profile:
+  if before_bios and address==b.get('ramfosCompatEntry'):
+   continue  # biosApplyProfile устанавливает этот код после bootDone.
   actual=m.read(address,len(body))
   # Эти два операнда меняет фиксированный экранный вызов в MAIN.
   mutable={b[name]+offset for name in ('memFixedCallerSP','memFixedVector') for offset in (1,2)}
@@ -107,8 +119,17 @@ def nc():
   if nc_page==0 and m.read(0,32)==(BIN/'NC.i80').read_bytes()[:32]:return state
   m.call('debug_step',mode='into')
  raise AssertionError('NC was not restored')
+owned=ExitStack()
 try:
- x.start('bootstrap',system=a.bundle/'System.bin' if a.bundle else None,nc_binary=BIN/'NC.i80',nc_symbols=BIN/'NC.sym',dos=BIN/'DOS.sys')
+ if a.hidden:
+  image=a.bundle/'System.bin' if a.bundle else ROOT/'images/C-Flash-512k-MMX-System-Emu80.bin'
+  slot=owned.enter_context(lease(size=16,system=image,hidden=True,artifact_root=a.report/'slots'))
+  m.url=slot.url
+  m.call('debug_break')
+  m.call('emu_speed',factor=32)
+  nc()
+ else:
+  x.start('bootstrap',system=a.bundle/'System.bin' if a.bundle else None,nc_binary=BIN/'NC.i80',nc_symbols=BIN/'NC.sym',dos=BIN/'DOS.sys')
  m.call('debug_break');page(1);m.write(k['v_dosModuleReady'],b'\0');page(0)
  ramfos_range=b['mx_callPacket']-b.get('MEM_BANK_CLIENT_START',b['mx_callPacket'])
  ramfos_sentinel=bytes((0xA5^i) for i in range(ramfos_range))
@@ -127,7 +148,7 @@ try:
     if mode=='cold':
      image=(BIN/'DOS.sys').read_bytes();assert m.read(k['DOS_BANK_CODE_ADDR'],len(image))==image
     else:
-     assert m.read(0xA800,17)==b'DOS survives warm'
+     assert m.read(dos_marker,len(dos_tag))==dos_tag
      page(2);assert m.read(0xE000,17)==b'RAM disk survives'
      if 'checkBootRam' in s:
       page(2);assert m.read(s['BOOT_RAM_PROBE'],1)==b'\xA6'
@@ -136,7 +157,7 @@ try:
     if ramfos_range:
      assert m.read(b['MEM_BANK_CLIENT_START'],ramfos_range)==(BIN/'BIOS.vectors.bin').read_bytes()[:ramfos_range]
      page(2);assert m.read(b['MEM_BANK_CLIENT_START'],ramfos_range)==ramfos_sentinel;page(0)
-    verify_overlays()
+    verify_overlays(before_bios=True)
   linear=(FONT).read_bytes()
   font=bytes(linear[c*8+y] for y in range(8) for c in range(256))
   font_at=int.from_bytes(m.read(s['BOOT_FONT_RAM']+42,2),'little')
@@ -150,7 +171,7 @@ try:
   # Общий код MEM и разные данные установки main/DOS; минимальный профиль данных.
   verify_mem_profiles(m,page,BIN,b,k,ls,s,h['symbols'])
 
-  page(1);assert m.read(k['memoryRamPages'],1)==b'\x04';assert m.read(k['v_dosModuleReady'],1)==b'\1';m.write(0xA800,b'DOS survives warm')
+  page(1);assert m.read(k['memoryRamPages'],1)==b'\x04';assert m.read(k['v_dosModuleReady'],1)==b'\1';m.write(dos_marker,dos_tag)
   page(2)
   if mode!='cold':assert m.read(0xE000,17)==b'RAM disk survives'
   m.write(0xE000,b'RAM disk survives')
@@ -190,7 +211,7 @@ try:
    assert m.main_system_driver(b)==driver_address and m.read(driver_address,16)==driver
    verify_overlays()
    page(1);assert m.read(k['v_shell'],1)==bytes([shell=='CLI'])
-   assert m.read(0xA800,17)==b'DOS survives warm'
+   assert m.read(dos_marker,len(dos_tag))==dos_tag
    assert m.read(t['bankDepth'],1)==shell_depth
    assert m.read(b['LOCAL_BLOCK_ENTRY'],ls['localRamCopy']-b['LOCAL_BLOCK_ENTRY'])==local[b['LOCAL_BLOCK_ENTRY']-b['MEM_IMAGE_LOCAL_START']:ls['localRamCopy']-b['MEM_IMAGE_LOCAL_START']]
    assert int.from_bytes(m.read(t['bankServiceSP'],2),'little') <= b['DOS_BANK_STACK_TOP']
@@ -209,7 +230,7 @@ try:
   assert m.read(0,32)==(BIN/'CLI.i80').read_bytes()[:32]
  page(0);assert m.read(marker,1)==original and m.read(m.main_system_driver(b),16)==driver
  page(1);assert m.read(k['v_shell'],1)==bytes([reset_shell=='CLI'])
- assert m.read(0xA800,17)==b'DOS survives warm'
+ assert m.read(dos_marker,len(dos_tag))==dos_tag
  page(2);assert m.read(0xE000,17)==b'RAM disk survives';page(0)
  rows.append(dict(mode='reset-corrupt-main',shell=reset_shell,biosRestored=True,driverRestored=True,dosReloaded=False))
  print('RESET RESTORED BIOS/DRIVER; DOS/B: PRESERVED',flush=True)
@@ -225,4 +246,6 @@ try:
  page(0);rows.append(dict(mode='reset-incompatible-MEM',dosReloaded=True,ramDataPreserved=True))
  print('INCOMPATIBLE MEM RELOADS DOS; RAM DATA PRESERVED',flush=True)
  (a.report/'result.json').write_text(json.dumps(rows,indent=2)+'\n',encoding='utf-8')
-finally:x.stop()
+finally:
+ x.stop()
+ owned.close()

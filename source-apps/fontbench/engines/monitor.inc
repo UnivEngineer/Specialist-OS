@@ -31,14 +31,14 @@ body:
     ld c,a
     ENDIF
 mapped:
-    ld a,(mon2_vars.inverse)
+    ld a,(mx_vars.inverse)
     or a
 printChar_poly:
     call z,normalVideo
     ld hl,(renderFont8)
     jp printChar_alt
 calcCursorAddr:
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     ld a,h
     rrca
     rrca
@@ -74,9 +74,9 @@ printChar_e29:
 ; Обработка кода 9. Табуляция
 
 printChar_c9:
-            ld    a, (mon2_vars.cursorX)
+            ld    a, (mx_cursorX)
             add   a, 12 ; 24
-            ld    (mon2_vars.cursorX),a
+            ld    (mx_cursorX),a
             ret
 
 ; ---------------------------------------------------------------------------
@@ -107,7 +107,7 @@ printChar_de:
             inc   h
             inc   h
             inc   h           
-            ld    (mon2_vars.cursorY), hl
+            ld    (mx_cursorY), hl
 
             ; Корректируем адрес вывода (bc = al - 7)
             ld    b, a

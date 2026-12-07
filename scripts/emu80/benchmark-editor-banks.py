@@ -18,7 +18,7 @@ p.add_argument('--ui-timings',action='store_true',help='Measure movement, scroll
 p.add_argument('--counters',action='store_true',help='Collect system call counters in a separate UI scenario run')
 p.add_argument('--held-down',choices=['timing','wait-trace'],help='Measure or trace eight held Down events inside one viewport')
 p.add_argument('--hex-view',action='store_true',help='Exercise byte view with real keyboard input in both profiles')
-p.add_argument('--byte-roundtrip',action='store_true',help='Save, reload and append a mixed binary document through the editor UI')
+p.add_argument('--byte-roundtrip',action='store_true',help='Save, reload and insert a mixed binary document through the editor UI')
 p.add_argument('--undo-only',action='store_true',help='Time Ctrl+Z after two insertions and after Delete')
 p.add_argument('--max-document',action='store_true',help='Load and navigate an H: file at each profile capacity')
 p.add_argument('--report',type=Path,default=R/'docs/editor/banks-2026-11-17')
@@ -38,14 +38,14 @@ if a.max_document and a.font=='Packed6K':
 if 'EDIT_MN' in a.profiles and not (a.short or a.max_document):p.error('Use --short for MAIN because the full Elite fixture exceeds its document region')
 O=a.report;O.mkdir(parents=True,exist_ok=True)
 sy=lambda f:{k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(R/'bin'/f).read_text(),re.M)}
-n=sy('NC.sym');c=sy('CLI.sym');k=sy('DOS.sym');g=sy('UI_GFX.sym');t=sy('banked/TRANSPORT.sym')
+n=sy('NC.sym');c=sy('CLI.sym');k=sy('banked/KERNEL.sym');g=sy('UI_GFX.sym');t=sy('banked/TRANSPORT.sym')
 profile_tools=runpy.run_path(str(R/'scripts/emu80/benchmark-nc-profiles.py'))
 profile_tools['symbols'].__globals__.update(SNAP=R)
 h=runpy.run_path(str(R/'scripts/emu80/benchmark-disks.py'))
 gl=h['Matrix'].__init__.__globals__;gl.update(OUT=O,RUNTIME=a.runtime.resolve())
 gl['mcp_owner']=lambda:h['shell'](f'$p=Get-NetTCPConnection -State Listen -LocalPort {a.port} -ErrorAction SilentlyContinue; if($p){{$p[0].OwningProcess}};exit 0')
 x=h['Matrix']();m=x.m;m.url=f'http://127.0.0.1:{a.port}/mcp'
-probe=runpy.run_path(str(R/'scripts/emu80/ui-counters.py'))['UiCounters'](m,t,sy('banked/KERNEL.sym')) if a.counters else None
+probe=runpy.run_path(str(R/'scripts/emu80/ui-counters.py'))['UiCounters'](m,t,k) if a.counters else None
 rows=[];elite=(R/'assets/games/families/elite/manuals/Elite.txt').read_bytes()
 shellend=n['mainLoop'];shellenter=n['but_Enter']
 short=elite[:0x6400-sy('EDIT.sym')['EDITOR_TEXT_BEGIN']-129].rsplit(b'\r',1)[0]+b'\r'
@@ -127,6 +127,20 @@ def allocations():
  try:raw=m.read(k['MEM_ALLOC_TABLE'],k['MEM_ALLOC_RECORDS']*6)
  finally:select(current)
  return [dict(bank=raw[i],base=int.from_bytes(raw[i+1:i+3],'little'),size=int.from_bytes(raw[i+3:i+5],'little'),owner=raw[i+5]) for i in range(0,len(raw),6) if raw[i+5]]
+def check_closed_editor():
+ if not banked:return
+ m.call('debug_break')
+ previous=m.read(t['bankPage'],1)[0]
+ select(1)
+ try:
+  keys=m.read(k['residentKeys'],k['MODULE_MAX']*2)
+  table=m.read(k['MODULE_TABLE'],k['MODULE_MAX']*k['MODULE_RECORD_SIZE'])
+ finally:select(previous)
+ slots=[i for i in range(k['MODULE_MAX']) if keys[2*i+1]==ord('E') and table[i*k['MODULE_RECORD_SIZE']+3]==corepage]
+ assert len(slots)==1,keys
+ records=allocations()
+ assert any(r['bank']==corepage and r['base']<=origin<r['base']+r['size'] for r in records),records
+ assert not any(r['bank']==0 and r['owner']==k['MODULE_OWNER_BASE']+slots[0] for r in records),records
 def val(name):return int.from_bytes(get(s[name],2,banked),'little')
 def help_value(name,size=2):
  symbols=g if banked else s
@@ -266,6 +280,12 @@ def action(key,target='keyInput',wait_ready=True,shift=False,operation=None):
  if shift:
   m.call('kbd_send',keys=['shift'],action='press')
   m.call('emu_run_for',ms=500)  # let the Shift toolbar finish before tapping the key
+ if target=='filePick':
+  try:tap(key)
+  finally:
+   if shift:m.call('kbd_send',keys=['shift'],action='release')
+  m.call('emu_run_for',ms=7000)
+  return
  m.stop_at(s[destination]);tap(key);start=m.until(s[destination],90,page=corepage)
  if shift:m.call('kbd_send',keys=['shift'],action='release')
  if banked:
@@ -380,7 +400,7 @@ try:
    held_down()
    ready();m.stop_at(shellend);tap('f10');m.until(shellend,120,page=0)
    assert m.read(0,4)==(R/'bin/NC.i80').read_bytes()[:4]
-   assert not banked or not any(r['bank']==corepage for r in allocations())
+   check_closed_editor()
    continue
   if a.ui_timings:
    edit('right','keyHandler_Right');edit('left','keyHandler_Left')
@@ -406,7 +426,7 @@ try:
    else:
     m.stop_at(shellend);stop=m.until(shellend,120,page=0)['cpu_ticks']
    assert m.read(0,4)==(R/'bin/NC.i80').read_bytes()[:4]
-   assert not banked or not any(r['bank']==corepage for r in allocations())
+   check_closed_editor()
    ready()
    rows.append(dict(profile=name,font=a.font,operation='return_nc',verified=True,cycles=stop-start,ms=(stop-start)/2000))
    if probe:rows[-1]['counters']=counts
@@ -450,11 +470,11 @@ try:
    expected=bytes([0xB1,0x0C])+payload[2:]
    assert doc()==expected and val('hexCaret')==2
    output = ('H' if banked else 'B') + ':/ROUND.BIN'
-   action('f5','lineEditLoop');text(output);action('enter','hexWait')
+   action('f5','filePick');text(output);action('enter','hexWait')
    assert doc()==expected and get(s['v_documentDirty'],1,banked)==bytes(1)
    action('f9','keyInput')
    if banked:assert val('cqAllocation')==1024
-   action('f4','lineEditLoop',shift=True);text(output);action('enter')
+   action('f4','filePick',shift=True);text(output);action('enter')
    assert doc()==expected
    ready();m.stop_at(shellend);tap('f10');m.until(shellend,120,page=0);ready()
    print('HEX VIEW PASS',name,flush=True);continue
@@ -462,14 +482,15 @@ try:
    action('right');action('right')
    edit('x','keyHandler_Space');assert doc()==payload[:2]+b'x'+payload[2:]
    edit('z','editorUndoLine','rpt');assert doc()==payload
-   action('f5','lineEditLoop',shift=True);text('B:/ROUND.BIN');action('enter')
+   action('f5','filePick',shift=True);text('B:/ROUND.BIN');action('enter')
    action('f3',shift=True);assert doc()==b''
-   action('f5','lineEditLoop',shift=True);text('B:/EMPTY.BIN');action('enter')
-   action('f4','lineEditLoop',shift=True);text('B:/ROUND.BIN');action('enter')
+   action('f5','filePick',shift=True);text('B:/EMPTY.BIN');action('enter')
+   action('f4','filePick',shift=True);text('B:/ROUND.BIN');action('enter')
    assert doc()==payload
-   action('f6','lineEditLoop',shift=True);text('B:/COMMON.TXT');action('enter')
-   assert doc()==payload*2
-   action('f4','editorSaveWait',shift=True);action('d','lineEditLoop');text('B:/EMPTY.BIN');action('enter')
+   action('right');action('right')
+   action('f6','filePick',shift=True);text('B:/COMMON.TXT');action('enter')
+   assert doc()==payload[:2]+payload+payload[2:]
+   action('f4','editorSaveWait',shift=True);action('d','filePick');text('B:/EMPTY.BIN');action('enter')
    assert doc()==b'' and val('editorBarV.total')==1
    ready();m.stop_at(shellend);tap('f10');m.until(shellend,120,page=0);ready()
    print('BYTE ROUNDTRIP PASS',name,flush=True);continue
@@ -495,7 +516,7 @@ try:
    edit('home','keyHandler_DocumentHome','rpt')
    assert val('v_lineNumber')==1 and val('v_column')==0 and doc()==payload
    ready();m.stop_at(shellend);tap('f10');m.until(shellend,120,page=0);ready()
-   assert not banked or not any(r['bank']==corepage for r in allocations())
+   check_closed_editor()
    print('CAPACITY PASS',name,a.font,len(payload),flush=True);continue
   if a.bars_only:
    assert val('editorBarV.total')==30 and get(s['editorCopyWidth'],1,banked)[0]<48
@@ -550,7 +571,7 @@ try:
     if a.prefetch_only:
      m.stop_at(shellend);tap('f10');m.until(shellend,120,page=0)
      assert m.read(0,4)==(R/'bin/NC.i80').read_bytes()[:4]
-     assert not any(r['bank']==corepage or r['bank']==0 and r['base']==s['EDIT_MAIN_PACKET'] for r in allocations())
+     check_closed_editor()
      continue
    def page(key):
     edit(key,'editorPageDown' if key=='down' else 'editorPageUp','rpt')
@@ -580,7 +601,7 @@ try:
     page('up')
     assert rows[-1]['rowReads']<s['EDITOR_PAGE_STEP'],rows[-1]
    m.stop_at(shellend);tap('f10');m.until(shellend,120,page=0);ready()
-   assert not banked or not any(r['bank']==corepage or r['bank']==0 and r['base']==s['EDIT_MAIN_PACKET'] for r in allocations())
+   check_closed_editor()
    print('DYNAMIC CACHE AND PREFETCH PASS',name,flush=True);continue
   if a.modal_only:
    for _ in range(4):action('down')
@@ -598,7 +619,7 @@ try:
     if banked:
      m.stop_at(s['ebPollKey']);m.until(s['ebPollKey'],90,page=corepage)
     assert m.read(s['editorShiftState'],1)==bytes([pressed])
-   action('f6','lineEditLoop',shift=True);action('esc',wait_ready=False)
+   action('f6','filePick',shift=True);action('esc',wait_ready=False)
    assert doc()==payload
    action('f2','uiHelpRead',wait_ready=False)
    assert doc()==payload
@@ -632,8 +653,8 @@ try:
    action('esc',wait_ready=False)
    assert main_memory(0x9000,0x3000)==before,(name,'Help restore')
    if banked:assert main_memory(g['ngHelpActive'],1)==b'\0'
-   action('f4','lineEditLoop',wait_ready=False,shift=True);action('esc',wait_ready=False)
-   assert main_memory(0x9000,0x3000)==before,(name,'filename restore')
+   action('f4','filePick',wait_ready=False,shift=True);action('esc',wait_ready=False)
+   assert main_memory(0x9000,0x3000)==clean,(name,'filename repaint')
    action('f9','hexWait',shift=True);action('f9',shift=True)
    action('f9',wait_ready=False)  # unmodified F9 preserves the rebuilt text view
    before=clean  # a full view switch repaints the synthetic modal marker
@@ -644,7 +665,7 @@ try:
    action('f1',wait_ready=False,shift=True)
    assert get(s['v_tabWidth'],1,banked)==b'\x06'
    ready();m.stop_at(shellend);tap('f10');m.until(shellend,120,page=0);ready()
-   assert not banked or not any(r['bank']==corepage for r in allocations())
+   check_closed_editor()
    print('MODAL RESTORE PASS',name,a.font,flush=True);continue
   if a.interaction_only:
    # ELITE is a five-byte word inside the first line, not a whole row.
@@ -662,7 +683,7 @@ try:
    edit('lf','keyHandler_DocumentEnd','rpt');action('f6');assert doc()==payload+b'ELITE'
    action('f8');assert doc()==payload
    edit('home','keyHandler_DocumentHome','rpt')
-   locks=get(s['ebKeyLocks'] if banked else s['mon2_vars.keyLocks'],1,banked)[0];old=locks&1
+   locks=get(s['ebKeyLocks'] if banked else s['mx_vars.keyLocks'],1,banked)[0];old=locks&1
    def typed_letter(language, uppercase):
     char='а' if language else 'a'
     return (char.upper() if uppercase else char).encode('koi8-r')[0]
@@ -688,7 +709,7 @@ try:
    m.call('kbd_send',keys=['shift'],action='release');m.call('emu_run_for',ms=500);tap('caps');m.call('emu_run_for',ms=500)
    action('f2','uiHelpRead');m.screenshot(O/(name+'-new-help.png'));action('esc')
    action('f10','editorSaveWait');m.stop_at(shellend);tap('d');m.until(shellend,120,page=0);ready()
-   assert not banked or not any(r['bank']==corepage for r in allocations())
+   check_closed_editor()
    print('CHARACTER SELECTION/KOI8/CTRL-Z PASS',name,flush=True);continue
   edit('down','editorPageDown','rpt');edit('up','editorPageUp','rpt');assert val('v_lineNumber')==1
   edit('x','keyHandler_Space');assert doc()==b'x'+payload
@@ -700,7 +721,7 @@ try:
    assert val('editorBarV.total')==payload.count(b'\r')+1
    action('f10','editorSaveWait',wait_ready=False)
    ready();m.stop_at(shellend);tap('d');m.until(shellend,120,page=0);ready()
-   assert not banked or not any(r['bank']==corepage for r in allocations())
+   check_closed_editor()
    print('UNDO PASS',name,a.font,len(payload),flush=True);continue
   edit('down','keyHandler_Down');edit('up','keyHandler_Up')
   edit('lf','keyHandler_DocumentEnd','rpt');edit('home','keyHandler_DocumentHome','rpt')
@@ -721,21 +742,20 @@ try:
   print(rows[-1],flush=True)
   m.screenshot(O/(name+'-information.png'));ready();action('enter')
   # Save to the isolated RAM disk, then reload and compare all logical bytes.
-  action('f5','lineEditLoop',shift=True)
-  for _ in range(len(path)):tap('backspace')
+  action('f5','filePick',shift=True)
   text('B:/ROUND.TXT')
   ready();m.stop_at(s['editorWriteGapFile']);tap('enter');m.until(s['editorWriteGapFile'],90,page=corepage)
   assert m.read(s['editorProgressVisible'],1)==b'\x01'
   m.screenshot(O/(name+'-saving.png'))
   endwait();assert doc()==payload;ready()
-  action('f4','lineEditLoop',shift=True);action('enter');assert doc()==payload
+  action('f4','filePick',shift=True);text('B:/ROUND.TXT');action('enter');assert doc()==payload
   action('f2','uiHelpRead');m.screenshot(O/(name+'-help.png'));action('esc')
   action('f1',shift=True);assert get(s['v_tabWidth'],1,banked)==b'\x06'
   edit('x','keyHandler_Space')
   # Exit dirty -> discard, then verify return to the shell and owner cleanup.
   action('f10','editorSaveWait')
   m.stop_at(shellend);tap('d');m.until(shellend,120,page=0);ready()
-  assert not banked or not any(r['bank']==corepage for r in allocations()),'EXEC allocation leaked'
+  check_closed_editor()
   print('PASS',name,flush=True)
  report=dict(cpuHz=2000000,fileSha256=hashlib.sha256(elite).hexdigest(),
              binarySha256={f:hashlib.sha256((R/'bin'/(f+'.i80')).read_bytes()).hexdigest() for f in ['EDIT','EDIT_DOS','EDITCORE','UI_GFX']},

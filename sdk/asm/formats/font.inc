@@ -6,6 +6,15 @@
 
     INCLUDE "image.inc"
 
+; Входы к переменным действующего профиля. Сохраняют флаги и прочие регистры.
+profile_cursorWord   = 0C85Dh
+profile_storeCursor  = 0C861h
+profile_cursorRow    = 0C865h
+profile_cursorColumn = 0C869h
+profile_storeColumn  = 0C86Dh
+profile_inverseByte  = 0C871h
+profile_inverseWord  = 0C875h
+
 ; База автономного FNT1 для загрузки и потолок арены. DLL получает базу при установке.
     IFDEF FONT_BENCH_MAIN
 ; Compile the very same public engines into the FontBen MAIN DLL arena.
@@ -13,7 +22,7 @@ FONT_ENGINE_BASE = 02000h
 FONT_ENGINE_END  = 04880h
     ELSE
 FONT_ENGINE_BASE = 0D800h
-FONT_ENGINE_END  = 0ECB0h
+FONT_ENGINE_END  = 0EC80h
     ENDIF
 ; Опубликованные BIOS входы доступны во всех режимах. Внутренний
 ; заголовок модуля имеет те же смещения от его фактической базы.

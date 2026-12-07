@@ -58,7 +58,7 @@ def check_glyph_reader(g, enabled, flat, fmt_byte):
     stub = 0x5800
     coords = 0xc63e
     saved_rf = g.read(coords,2)
-    flag = bios['mon2_vars.inverse']
+    flag = bios['mx_vars.inverse']
     saved_inv = g.read(flag,1)
     before = g.read(0x9000,512)
     g.write(stub, b'\xcd'+vector.to_bytes(2,'little'))

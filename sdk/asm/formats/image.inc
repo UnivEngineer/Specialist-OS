@@ -62,6 +62,9 @@ IMAGE_POLICY_MANAGED   = 2
 IMAGE_POLICY_TRANSIENT = 3     ; Временная MAIN-программа без записи статической области
 IMAGE_OPTION_FONT_FAST = 4     ; Выбор Fastest перед запуском.
 IMAGE_OPTION_FONT_FREE = 8     ; Выбор Smallest перед запуском.
+IMAGE_OPTION_HW_MX     = 010h  ; Карта MX для сменного ядра в COM/EXE v2.
+IMAGE_OPTION_HW_STD    = 020h  ; Карта STD для сменного ядра в COM/EXE v2.
+IMAGE_OPTION_HW_MASK   = 030h
 IMAGE_OPTION_CACHEABLE = 1
 IMAGE_OPTION_REUSABLE  = 2     ; opt-in MAIN DLL activation on cold load and reuse
 MODULE_ACTIVATE        = 0F0h  ; A at entry; C=0 fresh / 1 reuse; CF=reject

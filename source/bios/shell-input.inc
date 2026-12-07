@@ -49,13 +49,17 @@ biosRestoreFont:
     MXOS_CALL_REGS MXOS_DOS_FONT_CONFIG
     ret c
     or a
-    jp z,.encoding
+    jp z,biosProfileCharset
     ld hl,MAIN_COMMAND_ADDR
     call biosBootExec
     ld a,2
     MXOS_CALL_REGS MXOS_DOS_FONT_CONFIG
     ret c
-.encoding:
-    ld a,(biosProfileEncodingByte)
+
+; Применить кодировку, которую FONTLOAD записал при выборе профиля.
+; Параметров нет. A содержит кодировку, BC/DE/HL и флаги сохранены.
+biosProfileCharset:
+    ld a,0
+biosProfileEncodingByte = biosProfileCharset+1
     ld (ramfos_koi7),a
     jp FONT_ENGINE_ENCODING

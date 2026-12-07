@@ -11,6 +11,9 @@ try {
         & (Join-Path $PSScriptRoot 'build-profile.ps1') $profile -ComponentsReady -Force:$Force
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
+    $extraGames = Join-Path $PSScriptRoot '../../assets/H-Flash-2M-Games-Extra.txt'
+    & (Join-Path $PSScriptRoot '../images/build-image.ps1') Games2M -ManifestFile $extraGames -Force:$Force
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host 'Done.'
     exit 0
 } finally {

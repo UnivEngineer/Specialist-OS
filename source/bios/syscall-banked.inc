@@ -4,18 +4,6 @@
     INCLUDE "../mem/abi.inc"
     INCLUDE "banked/transport-imports.inc"
 
-; B=группа; Z=0 только для готового банкового маршрута DOS. AF разрушен.
-sysBankSelected:
-    ld a,b
-    cp MXOS_GROUP_DOS
-    jp z,sysBankCheck
-    xor a
-    ret
-sysBankCheck:
-    ld a,(v_dosBanked)
-    or a
-    ret
-
 ; BC=операция, DE=MX_REGS в main. Пакет и результаты как у sysCall.
 ; Транспорт сохраняет SP/страницу/owner/home; неподдержанный запрос
 ; не изменяет пакет, как и основной диспетчер. AF/BC/DE/HL — результат.

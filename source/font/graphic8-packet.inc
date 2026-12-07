@@ -7,7 +7,7 @@ graphicPacket:
     dec a
     ld (graphPhase),a
     ENDIF
-    ld a,(mon2_vars.cursorX)
+    call profile_cursorColumn
     rrca
     rrca
     and 3Fh
@@ -89,7 +89,7 @@ graphPlanned:
     ENDIF
     ld a,(graphPhase)
     ld l,a
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     or a
     ld a,l
     jp z,graphSelect
@@ -105,7 +105,7 @@ graphSelect:
     ld d,(hl)
     ex de,hl
     ld (graphJump+1),hl
-    ld a,(mon2_vars.cursorY)
+    call profile_cursorRow
     sub 7
     ld e,a
     IF GRAPH_PRE_MODE
@@ -372,14 +372,14 @@ graphDone:
     IFDEF FONT_ALIGNED_ROWS
     ld a,b
     ELSE
-    ld a,(mon2_vars.cursorX)
+    call profile_cursorColumn
     and 3
     or b
     ENDIF
-    ld (mon2_vars.cursorX),a
+    call profile_storeColumn
     jp graphReturn
 graphWrap:
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     call fontLineEnd
 graphReturn:
     ld hl,(graphNext)

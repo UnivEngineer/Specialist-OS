@@ -4,7 +4,7 @@ bench_init:
     di
     ld a,(bios_upper.koi7)
     ld (savedKoi),a
-    ld a,(mon2_vars.inverse)
+    ld a,(mx_vars.inverse)
     ld (savedInverse),a
     ld a,(bios_upper.escMode)
     ld (savedEsc),a
@@ -12,7 +12,7 @@ bench_init:
     ld (savedFont),hl
     xor a
     call FONT_ENGINE_ENCODING
-    ld (mon2_vars.inverse),a
+    ld (mx_vars.inverse),a
     dec a
     ld (bios_upper.escMode),a
     IFNDEF TEXTBEN_BANK_DLL
@@ -69,7 +69,7 @@ bench_restore:
     ld a,(savedKoi)
     call FONT_ENGINE_ENCODING
     ld a,(savedInverse)
-    ld (mon2_vars.inverse),a
+    ld (mx_vars.inverse),a
     ld a,(savedEsc)
     ld (bios_upper.escMode),a
     ld hl,(savedFont)

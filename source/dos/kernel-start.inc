@@ -78,19 +78,15 @@ kernelNoFlash:
 ; Начальная установка блока переменных DOS при холодном запуске.
 ;
 ; вход:
-;   Страница DOS доступна для записи. Шаблон начинается по dosColdDefaults.
+;   Страница DOS доступна для записи. Bootstrap уже записал холодный шаблон.
 ;
 ; выход:
-;   [dosWorkStart, dosDefaultsEnd) содержит копию шаблона,
-;   [dosDefaultsEnd, dosZeroEnd) заполнен нулями. memoryRamFresh сохранён.
+;   [dosWorkStart, dosDefaultsEnd) сохранён, [dosDefaultsEnd, dosZeroEnd)
+;   заполнен нулями. memoryRamFresh сохранён.
 ;   a = 0, bc = 0, hl = dosZeroEnd, z = 1, cf = 0. de изменяется.
 ;----------------------------------------------------------------------------
 
 dosInitVariables:
-    ld hl,dosColdDefaults
-    ld de,dosWorkStart
-    ld bc,dosDefaultsEnd-dosWorkStart
-    call moveBytesForward
     ld hl,v_cliPath
     ld bc,MAX_PATH
     call cliZero

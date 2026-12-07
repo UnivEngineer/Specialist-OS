@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).absolute().parents[2]
 OVERLAYS = {
-    'ENUM': 'enumerate',
+    'ENUM': 'enum',
     'FILEOPS': 'fileops',
     'FONTLOAD': 'fontload',
     'FONTMODE': 'fontmode',
@@ -66,7 +66,7 @@ def main():
     for name, component in OVERLAYS.items():
         options = [name, '--input-content', '--asm', str(ROOT / f'source/{component}/{name}.asm')]
         if name in ('FONTLOAD', 'FONTMODE'):
-            for header in ('ctrl-arena.inc', 'bios-imports.inc'):
+            for header in ('ctrl-arena.inc', 'bios-imports.inc', 'BIOS.vectors.bin'):
                 options.extend(('--input', str(ROOT / 'bin' / header)))
         for path in (KERNEL, ROOT / ('source/dos/fontload-host.inc' if name == 'FONTMODE' else f'source/dos/{component}-host.inc'), ROOT / 'scripts/build/pack-dos.py', ROOT / 'scripts/images/cpu.py'):
             options.extend(('--input', str(path)))

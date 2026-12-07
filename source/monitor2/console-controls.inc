@@ -1,5 +1,9 @@
 LC0D4:
+    IFDEF CTRL_MON2
+    call profile_cursorWord
+    ELSE
     ld hl,(08FFCh)                             ; C0D4h
+    ENDIF
     cp 020h                                    ; C0D7h
     jp z,LC107                                 ; C0D9h
     cp 00Ah                                    ; C0DCh
@@ -73,5 +77,9 @@ LC157:
 LC15A:
     ld hl,00008h                               ; C15Ah
 LC15D:
+    IFDEF CTRL_MON2
+    call profile_storeCursor
+    ELSE
     ld (08FFCh),hl                             ; C15Dh
+    ENDIF
     jp LC09E                                   ; C160h

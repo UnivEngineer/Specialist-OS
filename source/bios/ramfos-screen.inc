@@ -3,7 +3,7 @@
 ; Установить строку состояния по C82Dh.
 ; вход: MAIN, HL = адрес идентификатора и следующей за ним строки ASCIIZ.
 ; выход: при совпадении идентификатора состояние сохранено, Z=1.
-; После вывода ID записан, курсор обновлён, HL как после ramfosString.
+; После вывода ID записан, курсор обновлён, HL как после printStringZ.
 ;----------------------------------------------------------------------------
 ramfosBottomLine:
     ld a,(ramfosLineId)
@@ -12,7 +12,7 @@ ramfosBottomLine:
     ld a,(hl)
     inc hl
     push af
-    call ramfosString
+    call printStringZ
     pop af
     ld (ramfosLineId),a
     ret

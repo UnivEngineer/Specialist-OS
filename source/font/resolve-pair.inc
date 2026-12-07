@@ -34,7 +34,7 @@ reserveRfControl:
     cp 3
     jp nc,.keep
 .candidate:
-    ld hl,((CTRL_BASE+1024+127) & 0FF00h)+128
+    ld hl,((CTRL_BASE+RF_CONTROL_CAPACITY+127) & 0FF00h)+128
     ex de,hl
     ld hl,(codeTarget)
     call cmp_hl_de

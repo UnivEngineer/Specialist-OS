@@ -16,7 +16,7 @@ biosSetProfile:
     jp z,biosQueryProfile
     dec a
     cp 3
-    jp nc,biosBadProfile
+    jp nc,sysBadPacket
     push bc
     push hl
     push de
@@ -32,13 +32,9 @@ biosSetProfile:
 .install:
     MXOS_CALL_REGS MXOS_DOS_FONT_CONFIG
     jp c,biosSetProfileFailed
-biosProfileCharset:
-    ld a,0                   ; FONTLOAD устанавливает кодировку профиля при смене Ctrl.
-biosProfileEncodingByte = biosProfileCharset+1
-    ld (ramfos_koi7),a
-    call FONT_ENGINE_ENCODING
+    call biosProfileCharset
     ld hl,fontNoGlyph
-    ld de,ctrlArenaBase+15
+    ld de,ctrlArenaBase+RF_CTRL_GLYPH
     ld a,b
     or a
     jp nz,.reader
@@ -56,19 +52,16 @@ biosProfileEncodingByte = biosProfileCharset+1
     pop de
     pop hl
     pop bc
-    jp biosApplyProfile
-biosSetProfileFailed:
-    pop de
-    pop hl
-    pop bc
-    ret
 ; Ранняя загрузка и восстановление векторов до готовности DOS.
 biosApplyProfile:
     push bc
     push de
     push hl
+    ld hl,biosProfile
+    ld c,(hl)
+    ld (hl),a
     ld b,a
-    ld a,(biosProfile)
+    ld a,c
     push af
     ld a,(RAMFOS_PAGE_STATE)
     or a
@@ -81,38 +74,42 @@ biosApplyProfile:
     xor a
     ld (RAMFOS_PAGE_STATE),a
     ld a,b
-    ld (biosProfile),a
     cp BIOS_PROFILE_MON2
     jp nz,biosUseRamfos
-    ld hl,biosMon2Copy
-    call bankCopyFar
-    ld de,biosCompatVectors+036h
-; DE указывает на свободный хвост профиля C800h.
-biosCompatFillTail:
-    ld a,0C9h
-    ld (de),a
-    inc de
-    ld a,e
-    cp low biosCompatVectorsEnd
-    jp nz,biosCompatFillTail
-    ld hl,biosStdPpiTargets
-    ld a,low ioStd.PPI_KEY_MODE
+    cp c
+    jp z,.monitorReady
+    ld hl,mx_vars
+    ld de,mon2_vars
+    ld bc,MON2_VARIABLES
+    call moveBytesForward
+    ld hl,(mx_cursorY)
+    ld (mon2_vars.cursorY),hl
+.monitorReady:
+    ld hl,mon2OldBeep
+    ld a,003h
     jp biosBindPpi
 biosUseRamfos:
     ld hl,biosRamfosCopy
     call bankCopyFar
-    call ramfosCursorOut
-    ld hl,biosMxPpiTargets
+    ld hl,biosRamfosEntryCopy
+    call bankCopyFar
+    ld hl,ramfosKeySound
     ld a,low IO_KEYB_MODE
 biosBindPpi:
+    ld (biosBeep+1),hl
     ld (setKeybMode82+3),a
     ld (setKeybMode91+3),a
+    ld (ppiSoundOn+1),a
+    ld (ppiSoundOff+1),a
+    ld (ctrlModePort+1),a
     dec a
+    ld (scanPortC+1),a
     dec a
     ld (biosKeyRows+1),a
-    ld de,biosPpiVectors
-    ld bc,biosPpiVectorsEnd-biosPpiVectors
-    call moveBytesForward
+    ld (scanPortB+1),a
+    dec a
+    ld (scanPortA+1),a
+    ld (ctrlColumnPort+1),a
 biosProfileDone:
     pop af
     pop hl
@@ -124,23 +121,24 @@ biosQueryProfile:
     ld a,BIOS_PROFILE_DEFAULT
 biosProfile = biosQueryProfile+1
     ret
-biosBadProfile:
-    ld a,DOS_ERR_ARGUMENT
-    scf
+biosSetProfileFailed:
+    pop de
+    pop hl
+    pop bc
     ret
 
 
  ; Эталоны JMP лежат в защищённом банке DOS. Переносит их сама BIOS.
-biosMon2Copy:
-    DB 1
-    DW DOS_MON2_LOW
-    DB 0
-    DW biosCompatVectors,036h
 biosRamfosCopy:
     DB 1
     DW DOS_RAMFOS_LOW
     DB 0
     DW biosCompatVectors,biosCompatVectorsEnd-biosCompatVectors
+biosRamfosEntryCopy:
+    DB DOS_BANK_PAGE
+    DW MAIN_RAMFOS_ENTRY_DOS
+    DB 0
+    DW ramfosCompatEntry,MAIN_RAMFOS_ENTRY_BYTES
 
 biosPpiVectors:
 biosBeep:       jp ramfosKeySound
@@ -151,14 +149,6 @@ biosPpiVectorsEnd:
 biosKeyRows:
     ld a,(IO_KEYB_B)
     ret
-biosMxPpiTargets:
-    jp ramfosKeySound
-    jp ioKeyScan2
-    jp ioKeyReadCtrl
-biosStdPpiTargets:
-    jp ioStd.beep
-    jp ioStd.ioKeyScan2
-    jp ioStd.ioKeyReadCtrl
 
 
 ;----------------------------------------------------------------------------
@@ -173,7 +163,7 @@ biosCanKeepRf:
     cp 081h                    ; Старший бит исходного ключа означает PF RAMFOS.
     ret c
     ld hl,(fontImageOrigin)
-    ld de,ctrlArenaBase+1024
+    ld de,ctrlArenaBase+RF_CONTROL_CAPACITY
     call cmp_hl_de
     ret c
     ld hl,(ramfosGetGlyph+1)

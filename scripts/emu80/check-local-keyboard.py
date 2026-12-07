@@ -119,9 +119,9 @@ def check_keys(bank, timed=False):
                 return (m.call('cpu_state')['cpu_ticks']-start)/2000
             wait_repeat()
             first = (m.call('cpu_state')['cpu_ticks']-pressed_at)/2000
-            following = wait_repeat()
-            assert 300 < first < 440 and 32 < following < 100, (first,following)
-            print('PASS PIT first/repeat %.1f/%.1f ms' % (first, following),flush=True)
+            following = [wait_repeat() for _ in range(3)]
+            assert 300 < first < 440 and all(28 < interval < 40 for interval in following), (first,following)
+            print('PASS PIT first/repeat %.1f/%s ms' % (first, ', '.join(f'{interval:.1f}' for interval in following)),flush=True)
         else:
             m.write(state+k['IO_KEY_STATE.repeatCount'],bytes([0]))
             assert poll() >> 8 == 13

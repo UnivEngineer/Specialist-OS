@@ -29,8 +29,9 @@ stageImage:
 entry:
 stage:
     di
-    ld sp,08FDFh
+    ld sp,STACK_ADDR
     IFDEF ORIGINAL_MX
+    ld (mxBootDisplayFlags),a   ; Бит 0 выставляет сектор MX без заставки.
     ld a,0
     rla
     ld (mxBootMedium),a
@@ -179,9 +180,14 @@ dosLoaded:
     ld a,(BIOS_BOOT_WARM)
     or a
     jp nz,installDosProfile
+    ld de,bootDosDefaults
+    ld hl,BOOT_DOS_DEFAULTS_ADDR
+    ld bc,BOOT_DOS_DEFAULTS_SIZE
+    call install
     ld de,ramFresh
     ld hl,BOOT_RAM_FRESH
     ld bc,1
+    xor a                       ; После пакетной записи заново выбираем банк DOS.
     call install
     ; Нулевой банк сразу получает полный TRANSPORT с собственным MOVE.
     ld a,(pageCount)
@@ -280,7 +286,7 @@ installDosProfile:
     call moveCore
     ld de,bootMainProfile
     ld hl,MAIN_PATCH_DOS
-    ld bc,MAIN_CLIENT_PATCH_BYTES+MAIN_MOVE_PATCH_BYTES
+    ld bc,DOS_MAIN_PROFILE_SIZE
     xor a
     call install
     ld hl,bootMainProfile
@@ -288,7 +294,7 @@ installDosProfile:
     ld bc,bankLocalForward
     call moveCore
     ld hl,bootMainProfile+MAIN_CLIENT_PATCH_BYTES
-    ld de,bootMainProfileEnd
+    ld de,bootMainProfile+MAIN_CLIENT_PATCH_BYTES+MAIN_MOVE_PATCH_BYTES
     ld bc,bankMoveFullEntry
     call moveCore
     call installBiosVectors
@@ -308,17 +314,21 @@ bootFailed:
     jp bootFailed
 
     IFDEF ORIGINAL_MX
-    ; Дискета доставляет неизменяемый эталон в промежутке между MEM и ступенью.
-bootMainProfile = BOOT_STAGE_BASE-0100h
-bootMainProfileEnd = bootMainProfile+MAIN_CLIENT_PATCH_BYTES+MAIN_MOVE_PATCH_BYTES
+    ; Дискета доставляет эталон MAIN и холодные переменные за MEM.
+bootMainProfile = BOOT_STAGE_BASE-DOS_MAIN_PROFILE_SIZE-BOOT_DOS_DEFAULTS_SIZE
+bootMainProfileEnd = bootMainProfile+DOS_MAIN_PROFILE_SIZE
+bootDosDefaults = bootMainProfileEnd
     ASSERT BOOT_MEM_ROM+MEM_WINDOW_OFFSET+MEM_WINDOW_SIZE <= bootMainProfile
-    ASSERT bootMainProfileEnd <= BOOT_STAGE_BASE
+    ASSERT bootDosDefaults+BOOT_DOS_DEFAULTS_SIZE == BOOT_STAGE_BASE
     ELSE
 bootMainProfile:
     INCBIN "BIOS.main-profile.bin"
 bootMainProfileEnd:
+bootDosDefaults:
+    INCBIN "DOS.defaults.bin"
+    ASSERT $-bootDosDefaults == BOOT_DOS_DEFAULTS_SIZE
     ENDIF
-    ASSERT bootMainProfileEnd-bootMainProfile == MAIN_CLIENT_PATCH_BYTES+MAIN_MOVE_PATCH_BYTES
+    ASSERT bootMainProfileEnd-bootMainProfile == DOS_MAIN_PROFILE_SIZE
     INCLUDE "bios-vectors.inc"
     INCLUDE "bios-start.inc"
 

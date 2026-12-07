@@ -1,0 +1,969 @@
+--- a/src/AddrSpace.cpp
++++ b/src/AddrSpace.cpp
+@@ -98,6 +98,22 @@
+ }
+ 
+ 
++void AddrSpace::locateRead(int addr, ReadLocation& location)
++{
++    if (m_addrMask)
++        addr &= m_addrMask;
++    int i = 0;
++    while (i < m_itemCountR && m_firstAddressesR[i] <= addr)
++        ++i;
++    if (i > 0) {
++        --i;
++        const int offset = addr - m_firstAddressesR[i];
++        if (offset < m_itemSizesR[i])
++            m_devicesR[i]->locateRead(offset + m_devFirstAddressesR[i], location);
++    }
++}
++
++
+ uint8_t AddrSpace::readByte(int addr)
+ {
+     if (m_addrMask)
+@@ -195,6 +211,20 @@
+ }
+ 
+ 
++void AddrSpaceMapper::locateRead(int addr, ReadLocation& location)
++{
++    if (location.selectionCount == ReadLocation::maxSelections) {
++        location.truncated = true;
++        return;
++    }
++    auto& selection = location.selections[location.selectionCount++];
++    selection.mapper = this;
++    selection.page = m_curPage;
++    if (m_pages[m_curPage])
++        m_pages[m_curPage]->locateRead(addr + m_offsets[m_curPage], location);
++}
++
++
+ uint8_t AddrSpaceMapper::readByte(int addr)
+ {
+     if (m_pages[m_curPage])
+@@ -320,6 +350,17 @@
+ 
+ }
+ 
++void AddrDecoder::locateRead(int addr, ReadLocation& location)
++{
++    for (const auto& entry : m_devRVector) {
++        if ((addr & entry.matchMask) == entry.match) {
++            entry.device->locateRead(((addr & entry.resMask) >> entry.resShift) + entry.devFirstAddr, location);
++            return;
++        }
++    }
++}
++
++
+ uint8_t AddrDecoder::readByte(int addr)
+ {
+     for (auto& it: m_devRVector) {
+--- a/src/AddrSpace.h
++++ b/src/AddrSpace.h
+@@ -39,6 +39,7 @@
+         bool setProperty(const std::string& propertyName, const EmuValuesList& values) override;
+ 
+         uint8_t readByte(int addr) override;
++        void locateRead(int addr, ReadLocation& location) override;
+         void writeByte(int addr, uint8_t value) override;
+ 
+         void addRange(int firstAddr, int lastAddr, AddressableDevice* addrDevice, int devFirstAddr = 0);
+@@ -82,6 +83,7 @@
+     bool setProperty(const std::string& propertyName, const EmuValuesList& values) override;
+ 
+     uint8_t readByte(int addr) override;
++    void locateRead(int addr, ReadLocation& location) override;
+     void writeByte(int addr, uint8_t value) override;
+ 
+     void addDevice(int matchMask, int match, int resMask, AddressableDevice* addrDevice, int resShift = 0, int devFirstAddr = 0);
+@@ -123,6 +125,7 @@
+ 
+         void writeByte(int addr, uint8_t value) override;
+         uint8_t readByte(int addr) override;
++        void locateRead(int addr, ReadLocation& location) override;
+ 
+         static EmuObject* create(const EmuValuesList& parameters) {return parameters[0].isInt() ? new AddrSpaceMapper(parameters[0].asInt()) : nullptr;}
+ 
+--- a/src/EmuObjects.h
++++ b/src/EmuObjects.h
+@@ -153,6 +153,22 @@
+ #define REG_OUTPUT(name, output) output = registerOutput(name);
+ 
+ 
++class AddressableDevice;
++
++// Side-effect-free resolution of an instruction address through configured mappers.
++struct ReadLocation {
++    AddressableDevice* device = nullptr;
++    int offset = 0;
++    struct Selection {
++        AddressableDevice* mapper = nullptr;
++        int page = 0;
++    };
++    static constexpr int maxSelections = 8;
++    Selection selections[maxSelections];
++    int selectionCount = 0;
++    bool truncated = false;
++};
++
+ class AddressableDevice : public EmuObject
+ {
+     public:
+@@ -164,6 +180,10 @@
+         virtual void writeByte(int addr, uint8_t value) = 0;
+         virtual uint8_t readByte(int) {return 0xFF;}
+ 
++        virtual void locateRead(int addr, ReadLocation& location) {
++            location.device = this;
++            location.offset = m_addrMask ? addr & m_addrMask : addr;
++        }
+         uint8_t readByteEx(int addr, int& tag);
+         void writeByteEx(int addr, uint8_t value, int& tag);
+ 
+--- a/src/Memory.cpp
++++ b/src/Memory.cpp
+@@ -20,6 +20,38 @@
+ 
+ #include "Memory.h"
+ #include "Pal.h"
++
++#ifdef MCP_SERVER
++#include <typeinfo>
++
++namespace {
++const Cpu* writingCpu = nullptr;
++uint16_t cpuWriteAddress = 0;
++}
++
++std::function<void(Ram*, int, uint8_t, const Cpu*, uint16_t)> Ram::writeObserver;
++
++std::function<void(const Cpu*, uint16_t, bool)> Ram::memoryBusObserver;
++
++Ram::CpuWriteScope::CpuWriteScope(const Cpu* cpu, uint16_t address)
++{
++    if (!Ram::writeObserver)
++        return;
++    m_previousCpu = writingCpu;
++    m_previousAddress = cpuWriteAddress;
++    m_observing = true;
++    writingCpu = cpu;
++    cpuWriteAddress = address;
++}
++
++Ram::CpuWriteScope::~CpuWriteScope()
++{
++    if (m_observing) {
++        writingCpu = m_previousCpu;
++        cpuWriteAddress = m_previousAddress;
++    }
++}
++#endif
+ 
+ using namespace std;
+ 
+@@ -80,8 +112,13 @@
+     m_lastTag = m_tag;
+     if (m_addrMask)
+         addr &= m_addrMask;
+-    if (m_buf && addr < m_size)
++    if (m_buf && addr < m_size) {
+         m_buf[addr] = value;
++#ifdef MCP_SERVER
++        if (writeObserver && typeid(*this) == typeid(Ram))
++            writeObserver(this, addr, value, writingCpu, cpuWriteAddress);
++#endif
++    }
+ }
+ 
+ 
+--- a/src/Memory.h
++++ b/src/Memory.h
+@@ -23,6 +23,11 @@
+ 
+ #include "EmuObjects.h"
+ 
++#ifdef MCP_SERVER
++#include <functional>
++class Cpu;
++#endif
++
+ 
+ class Ram : public AddressableDevice
+ {
+@@ -38,6 +43,20 @@
+         uint8_t& operator[](int nAddr) {return m_buf[nAddr];} // no check for borders, use with caution
+         int getSize() {return m_size;}
+ 
++#ifdef MCP_SERVER
++        // The bus context is populated only for CPU memory writes.
++        static std::function<void(Ram*, int, uint8_t, const Cpu*, uint16_t)> writeObserver;
++        static std::function<void(const Cpu*, uint16_t, bool)> memoryBusObserver;
++        class CpuWriteScope {
++        public:
++            CpuWriteScope(const Cpu* cpu, uint16_t address);
++            ~CpuWriteScope();
++        private:
++            const Cpu* m_previousCpu = nullptr;
++            uint16_t m_previousAddress = 0;
++            bool m_observing = false;
++        };
++#endif
+         static EmuObject* create(const EmuValuesList& parameters) {return parameters[0].isInt() ? new Ram(parameters[0].asInt()) : nullptr;}
+ 
+     protected:
+--- a/src/CpuHook.h
++++ b/src/CpuHook.h
+@@ -41,6 +41,9 @@
+ 
+         virtual void setCpu(Cpu* cpu) {m_cpu = cpu;}
+         virtual bool hookProc() = 0; // returns false if continue
++#ifdef MCP_SERVER
++        virtual bool isDebugBreakpoint() const {return false;}
++#endif
+ 
+         void setEnabled(bool isEnabled);
+         inline bool getEnabled() {return m_isEnabled;}
+--- a/src/Debugger.h
++++ b/src/Debugger.h
+@@ -30,12 +30,15 @@
+ class CpuZ80;
+ 
+ 
+-class CodeBreakpoint : public CpuHook
++class CodeBreakpoint final : public CpuHook
+ {
+     public:
+         CodeBreakpoint(uint16_t addr) : CpuHook(addr) {}
+         virtual ~CodeBreakpoint();
+         bool hookProc() override;
++#ifdef MCP_SERVER
++        bool isDebugBreakpoint() const override {return true;}
++#endif
+ 
+         void setSkipCount(int n)  { m_skipCount = n; m_remaining = n; }
+         int  getSkipCount() const { return m_skipCount; }
+--- a/src/Cpu.cpp
++++ b/src/Cpu.cpp
+@@ -21,6 +21,9 @@
+ 
+ #include "Globals.h"
+ #include "Cpu.h"
++#ifdef MCP_SERVER
++#include "Memory.h"
++#endif
+ #include "CpuHook.h"
+ #include "Debugger.h"
+ #include "CpuWaits.h"
+@@ -99,6 +102,10 @@
+         value = m_addrSpace->readByteEx(addr, tag);
+         m_curClock += m_kDiv * m_cycleWaits->getCpuCycleWaitStates(tag, false);
+     }
++#ifdef MCP_SERVER
++    if (Ram::memoryBusObserver)
++        Ram::memoryBusObserver(this, static_cast<uint16_t>(addr), false);
++#endif
+     checkDataBreakpoint(addr & 0xFFFF, false);
+     return value;
+ }
+@@ -106,6 +113,11 @@
+ 
+ void Cpu::as_output(int addr, int value)
+ {
++#ifdef MCP_SERVER
++    const Ram::CpuWriteScope busWrite(this, static_cast<uint16_t>(addr));
++    if (Ram::memoryBusObserver)
++        Ram::memoryBusObserver(this, static_cast<uint16_t>(addr), true);
++#endif
+     if (!m_cycleWaits)
+         m_addrSpace->writeByte(addr, value);
+     else {
+--- a/src/Cpu8080.cpp
++++ b/src/Cpu8080.cpp
+@@ -231,6 +231,10 @@
+ 
+ 
+ void Cpu8080::reset() {
++#ifdef MCP_SERVER
++    if (instructionObserver.discontinuity)
++        instructionObserver.discontinuity(TraceDiscontinuity::Reset);
++#endif
+     C_FLAG = 0;
+     S_FLAG = 0;
+     Z_FLAG = 0;
+@@ -1731,25 +1735,52 @@
+ 
+ void Cpu8080::operate() {
+     if (!m_hooksDisabled) {
+-        bool retFlag = false;
+-        list<CpuHook*>* hookList = m_hookArray[PC];
+-        if (hookList) {
+-            for (auto it = hookList->begin(); it != hookList->end(); it++)
+-                retFlag = retFlag || (*it)->hookProc();
++        auto* hooks = m_hookArray[PC];
++        if (hooks) {
++            for (auto* hook : *hooks) {
++#ifdef MCP_SERVER
++                const bool debugger = instructionObserver.discontinuity && hook->isDebugBreakpoint();
++#endif
++                if (!hook->hookProc())
++                    continue;
++#ifdef MCP_SERVER
++                if (instructionObserver.discontinuity)
++                    instructionObserver.discontinuity(debugger ? TraceDiscontinuity::DebugStop :
++                                                                  TraceDiscontinuity::HookReplacement);
++#endif
++                return;
++            }
+         }
+-        if (retFlag)
+-            return;
+     }
+ 
++#ifdef MCP_SERVER
++    const uint16_t instructionPc = PC;
++    if (instructionObserver.before)
++        instructionObserver.before(instructionPc);
++    uint8_t executedOpcode;
++#endif
+     if (m_waits) {
+         int tag;
+         //int opcode = m_addrSpace->readByteEx(PC++, tag);
+         //int clocks = i8080_execute(opcode);
+         int opcode = m_addrSpace->readByteEx(PC, tag);
+-        int clocks = i8080_execute(RD_BYTE(PC++));
++        const uint8_t fetched = RD_BYTE(PC++);
++        int clocks = i8080_execute(fetched);
+         m_curClock += m_kDiv * (clocks + m_waits->getCpuWaitStates(tag, opcode, clocks));
+-    } else
+-        m_curClock += m_kDiv * i8080_execute(RD_BYTE(PC++));
++#ifdef MCP_SERVER
++        executedOpcode = fetched;
++#endif
++    } else {
++        const uint8_t fetched = RD_BYTE(PC++);
++        m_curClock += m_kDiv * i8080_execute(fetched);
++#ifdef MCP_SERVER
++        executedOpcode = fetched;
++#endif
++    }
++#ifdef MCP_SERVER
++    if (instructionObserver.after)
++        instructionObserver.after(instructionPc, executedOpcode, PC);
++#endif
+ 
+     if (m_stepReq) {
+         m_stepReq = false;
+@@ -1765,6 +1796,10 @@
+ 
+ void Cpu8080::intRst(int vect) {
+     if (IFF != 0) {
++#ifdef MCP_SERVER
++        if (instructionObserver.discontinuity)
++            instructionObserver.discontinuity(TraceDiscontinuity::Interrupt);
++#endif
+         IFF = 0;
+         m_core->inte(false);
+         if (RD_BYTE(PC) == 0x76) {
+@@ -1782,6 +1817,10 @@
+ 
+ void Cpu8080::intCall(uint16_t addr) {
+     if (IFF != 0) {
++#ifdef MCP_SERVER
++        if (instructionObserver.discontinuity)
++            instructionObserver.discontinuity(TraceDiscontinuity::Interrupt);
++#endif
+         IFF = 0;
+         m_core->inte(false);
+         if (RD_BYTE(PC) == 0x76) {
+--- a/src/Cpu8080.h
++++ b/src/Cpu8080.h
+@@ -23,6 +23,10 @@
+ #define CPU8080_H
+ 
+ #include "Cpu.h"
++
++#ifdef MCP_SERVER
++#include <functional>
++#endif
+ 
+ 
+ typedef union {
+@@ -118,6 +122,22 @@
+ 
+         uint8_t getStatusWord() {return m_statusWord;}
+ 
++#ifdef MCP_SERVER
++        // Called on the emulation thread. The observer never reads the bus.
++        enum class TraceDiscontinuity { Reset, Interrupt, HookReplacement, DebugStop };
++        struct InstructionObserver {
++            std::function<void(uint16_t)> before;
++            std::function<void(uint16_t, uint8_t, uint16_t)> after;
++            std::function<void(TraceDiscontinuity)> discontinuity;
++        };
++        InstructionObserver instructionObserver;
++        ReadLocation locateInstruction(uint16_t addr) {
++            ReadLocation location;
++            m_addrSpace->locateRead(addr, location);
++            return location;
++        }
++#endif
++
+         static EmuObject* create(const EmuValuesList&) {return new Cpu8080();}
+ 
+ private:
+--- a/src/mcp/McpServer.cpp
++++ b/src/mcp/McpServer.cpp
+@@ -23,6 +23,7 @@
+ #include "../CpuZ80dasm.h"
+ #include "../CrtRenderer.h"
+ #include "../AddrSpace.h"
++#include "../Memory.h"
+ #include "../EmuConfig.h"
+ #include "../Keyboard.h"
+ #include "../KbdLayout.h"
+@@ -32,7 +33,13 @@
+ #include "McpServer.h"
+ #include "McpMarshal.h"
+ 
++#include <array>
++#include <bitset>
++#include <optional>
+ #include <functional>
++#include <map>
++#include <memory>
++#include <tuple>
+ #include <stdexcept>
+ #include <string>
+ #include <thread>
+@@ -305,6 +312,473 @@
+         if (!ok) throw std::runtime_error("emulator main thread is not ready");
+         if (!err.empty()) throw std::runtime_error(err);
+         return state;
++    }
++
++
++    enum class TraceRegion : uint8_t { External, Game, ApplicationUnknown, System, WrittenApplication };
++
++    const char* TraceRegionName(TraceRegion region)
++    {
++        switch (region) {
++        case TraceRegion::Game: return "game";
++        case TraceRegion::ApplicationUnknown: return "application_unknown";
++        case TraceRegion::System: return "system";
++        case TraceRegion::WrittenApplication: return "written_application";
++        default: return "external";
++        }
++    }
++
++    auto TraceLocationKey(const ReadLocation& loc)
++    {
++        std::array<std::pair<std::uintptr_t, int>, ReadLocation::maxSelections> pages{};
++        for (int i = 0; i < loc.selectionCount; ++i)
++            pages[i] = {reinterpret_cast<std::uintptr_t>(loc.selections[i].mapper), loc.selections[i].page};
++        return std::make_tuple(reinterpret_cast<std::uintptr_t>(loc.device), loc.offset, pages, loc.truncated);
++    }
++
++    json TraceLocationJson(const ReadLocation& loc)
++    {
++        json map = json::array();
++        for (int i = 0; i < loc.selectionCount; ++i)
++            map.push_back({{"device", loc.selections[i].mapper->getName()}, {"page", loc.selections[i].page}});
++        return {{"device", loc.device ? json(loc.device->getName()) : json(nullptr)},
++                {"offset", loc.device ? json(loc.offset) : json(nullptr)},
++                {"map", std::move(map)}, {"truncated", loc.truncated}};
++    }
++
++    enum class TraceFlow : uint8_t { Fallthrough, Call, Jump, Return, IndirectJump, Restart };
++
++    const char* TraceFlowName(TraceFlow flow)
++    {
++        switch (flow) {
++        case TraceFlow::Call: return "call";
++        case TraceFlow::Jump: return "jump";
++        case TraceFlow::Return: return "return";
++        case TraceFlow::IndirectJump: return "indirect_jump";
++        case TraceFlow::Restart: return "restart";
++        default: return "fallthrough";
++        }
++    }
++
++    std::pair<TraceFlow, int> DecodeTraceFlow(uint8_t opcode, uint8_t flags)
++    {
++        const auto pattern = opcode & 0xC7;
++        if (pattern == 0xC0 || pattern == 0xC2 || pattern == 0xC4) {
++            const unsigned cond = (opcode >> 3) & 7;
++            constexpr uint8_t masks[] = {0x40, 0x01, 0x04, 0x80};
++            const bool taken = bool(flags & masks[cond >> 1]) == bool(cond & 1);
++            const auto operation = pattern == 0xC0 ? TraceFlow::Return :
++                                   pattern == 0xC2 ? TraceFlow::Jump : TraceFlow::Call;
++            return {taken ? operation : TraceFlow::Fallthrough, taken};
++        }
++        if (pattern == 0xC7)
++            return {TraceFlow::Restart, -1};
++        switch (opcode) {
++        case 0xC3: case 0xCB: return {TraceFlow::Jump, -1};
++        case 0xCD: case 0xDD: case 0xED: case 0xFD: return {TraceFlow::Call, -1};
++        case 0xC9: case 0xD9: return {TraceFlow::Return, -1};
++        case 0xE9: return {TraceFlow::IndirectJump, -1};
++        default: return {TraceFlow::Fallthrough, -1};
++        }
++    }
++
++    bool IsTraceApplication(TraceRegion region)
++    {
++        return region == TraceRegion::Game || region == TraceRegion::ApplicationUnknown ||
++               region == TraceRegion::WrittenApplication;
++    }
++
++    struct TraceWrite {
++        uint16_t pc;
++        uint8_t value;
++        TraceRegion region;
++
++        bool operator<(const TraceWrite& other) const
++        {
++            return std::tie(pc, value, region) < std::tie(other.pc, other.value, other.region);
++        }
++    };
++
++    using TraceWriteInfo = std::optional<TraceWrite>;
++
++    json TraceWriteJson(const TraceWriteInfo& write)
++    {
++        if (!write)
++            return nullptr;
++        return {{"writer_pc", write->pc}, {"writer_region", TraceRegionName(write->region)}, {"value", write->value}};
++    }
++
++    struct CpuTransitionTrace {
++        struct Owner {
++            AddressableDevice* device = nullptr;
++            int offset = 0;
++            TraceRegion region = TraceRegion::External;
++        };
++        struct Arc {
++            uint16_t source, target;
++            uint8_t opcode;
++            int sourceSp;
++            TraceFlow flow;
++            int taken;
++            TraceRegion from, to;
++            ReadLocation sourceMemory, targetMemory;
++            TraceWriteInfo sourceWrite, targetWrite;
++            uint64_t count, first, last;
++        };
++
++        using LocationKey = decltype(TraceLocationKey(ReadLocation{}));
++        using ArcKey = std::tuple<uint16_t, uint8_t, uint16_t, int, TraceFlow, int, TraceRegion, TraceRegion,
++                                  LocationKey, LocationKey, TraceWriteInfo, TraceWriteInfo>;
++        using WriteKey = std::pair<std::uintptr_t, int>;
++        Cpu8080* cpu = nullptr;
++        std::array<Owner, 65536> owners{};
++        std::size_t capacity = 0;
++        std::string profile;
++        std::vector<Arc> arcs;
++        std::map<ArcKey, std::size_t> arcIndices;
++        uint64_t instructions = 0, transitions = 0, dropped = 0, hooks = 0, interrupts = 0, debugStops = 0;
++        const char* stoppedBy = nullptr;
++        ReadLocation sourceMemory;
++        uint16_t sourceSp = 0, entrySp = 0;
++        uint8_t sourceFlags = 0;
++        TraceRegion from = TraceRegion::External;
++        bool incompleteMapping = false;
++        bool inInstruction = false;
++        uint16_t sourcePc = 0;
++        TraceWriteInfo sourceWrite;
++        std::bitset<65536> writeScope;
++        std::size_t writeCapacity = 0;
++        std::map<WriteKey, TraceWrite> writes;
++        uint64_t writesDropped = 0;
++        const EmuObject* colorRegister = nullptr;
++        const EmuObject* pit = nullptr;
++        const EmuObject* pageSelector = nullptr;
++        std::array<const EmuObject*, 16> banks{};
++        bool bankSelected = false, bankSelectedByApplication = false;
++        uint64_t colorWrites = 0, pitReads = 0, pitWrites = 0;
++        uint64_t applicationBankSelections = 0, applicationBankReads = 0, applicationBankWrites = 0;
++        std::map<std::tuple<std::string, int, uint16_t>, TraceWrite> overlayWrites;
++        std::map<std::tuple<std::string, int, uint16_t>, TraceWrite> overlayExecution;
++
++        void observeBus(uint16_t address, bool write)
++        {
++            if (!inInstruction || stoppedBy)
++                return;
++            if (address < 0xf000 && !bankSelected)
++                return;
++            // The documented MX devices use identical read and write routes in the
++            // supported platform configurations. STD PPI mirrors resolve to another object.
++            const auto location = cpu->locateInstruction(address);
++            if (!location.device || location.truncated)
++                return;
++            if (location.device == colorRegister && write) {
++                ++colorWrites;
++            } else if (location.device == pit) {
++                ++(write ? pitWrites : pitReads);
++            } else if (location.device == pageSelector && write) {
++                bankSelected = (location.offset & 3) == 1;
++                bankSelectedByApplication = bankSelected && IsTraceApplication(from);
++                if (bankSelectedByApplication)
++                    ++applicationBankSelections;
++            } else if (bankSelectedByApplication &&
++                       std::find(banks.begin(), banks.end(), location.device) != banks.end()) {
++                ++(write ? applicationBankWrites : applicationBankReads);
++            }
++        }
++
++        json hardware() const
++        {
++            return {
++                {"color_register", colorRegister ? json{{"writes", colorWrites}} : json(nullptr)},
++                {"vi53", pit ? json{{"reads", pitReads}, {"writes", pitWrites}} : json(nullptr)},
++                {"dozu_direct", pageSelector && banks[0] ?
++                    json{{"selections", applicationBankSelections}, {"reads", applicationBankReads},
++                         {"writes", applicationBankWrites}} : json(nullptr)},
++            };
++        }
++
++        template<class Observations>
++        static json overlay(const Observations& observations)
++        {
++            auto result = json::array();
++            for (const auto& item : observations) {
++                const auto& [device, offset, address] = item.first;
++                const auto& write = item.second;
++                result.push_back({{"device", device}, {"offset", offset}, {"address", address},
++                                  {"writer", TraceWriteJson(write)}});
++            }
++            return result;
++        }
++
++        void observeWrite(Ram* ram, int offset, uint8_t value, const Cpu* writer, uint16_t address)
++        {
++            if (stoppedBy)
++                return;
++            const WriteKey key{reinterpret_cast<std::uintptr_t>(ram), offset};
++            auto previous = writes.find(key);
++            if (writer != cpu || !inInstruction || !IsTraceApplication(from) || !writeScope[address]) {
++                if (previous != writes.end())
++                    writes.erase(previous);
++                return;
++            }
++            const TraceWrite write{sourcePc, value, from};
++            if (address >= 0xc000 && address < 0xd000)
++                overlayWrites.insert_or_assign({ram->getName(), offset, address}, write);
++            if (previous != writes.end())
++                previous->second = write;
++            else if (writes.size() < writeCapacity)
++                writes.emplace(key, write);
++            else
++                ++writesDropped;
++        }
++
++        TraceWriteInfo writeAt(const ReadLocation& location) const
++        {
++            if (writes.empty() || !location.device)
++                return {};
++            const auto write = writes.find({reinterpret_cast<std::uintptr_t>(location.device), location.offset});
++            if (write == writes.end())
++                return {};
++            // A direct buffer update can bypass Ram::writeByte. Reject a stale byte.
++            const auto* ram = static_cast<Ram*>(location.device)->getDataPtr();
++            if (ram[location.offset] != write->second.value)
++                return {};
++            return write->second;
++        }
++
++        TraceRegion classify(uint16_t pc, const ReadLocation& location, const TraceWriteInfo& written = {}) const
++        {
++            const Owner& owner = owners[pc];
++            const bool matches = owner.device && owner.device == location.device && owner.offset == location.offset;
++            if (matches && owner.region == TraceRegion::Game)
++                return TraceRegion::Game;
++            if (written)
++                return TraceRegion::WrittenApplication;
++            return matches ? owner.region : TraceRegion::External;
++        }
++
++        void before(uint16_t pc)
++        {
++            ++instructions;
++            from = TraceRegion::External;
++            inInstruction = true;
++            if (!IsTraceApplication(owners[pc].region) && writes.empty())
++                return;
++            sourcePc = pc;
++            sourceMemory = cpu->locateInstruction(pc);
++            sourceWrite = writeAt(sourceMemory);
++            if (sourceWrite && pc >= 0xc000 && pc < 0xd000)
++                overlayExecution.insert_or_assign({sourceMemory.device->getName(), sourceMemory.offset, pc},
++                                                  *sourceWrite);
++            from = classify(pc, sourceMemory, sourceWrite);
++            if (IsTraceApplication(from)) {
++                sourceSp = cpu->getSP();
++                sourceFlags = static_cast<uint8_t>(cpu->getAF());
++            }
++        }
++
++        void after(uint16_t source, uint8_t opcode, uint16_t target)
++        {
++            inInstruction = false;
++            if (!IsTraceApplication(from))
++                return;
++            const auto targetMemory = cpu->locateInstruction(target);
++            const auto targetWrite = writeAt(targetMemory);
++            incompleteMapping |= targetMemory.truncated;
++            const auto to = classify(target, targetMemory, targetWrite);
++            if (to == TraceRegion::Game || (from == to && to != TraceRegion::Game))
++                return;
++            ++transitions;
++            const auto [flow, taken] = DecodeTraceFlow(opcode, sourceFlags);
++            const int returnSp = flow == TraceFlow::Return ? sourceSp : -1;
++            auto key = std::make_tuple(source, opcode, target, returnSp, flow, taken, from, to,
++                                       TraceLocationKey(sourceMemory), TraceLocationKey(targetMemory), sourceWrite, targetWrite);
++            const auto found = arcIndices.find(key);
++            if (found != arcIndices.end()) {
++                Arc& arc = arcs[found->second];
++                ++arc.count;
++                arc.last = instructions;
++                return;
++            }
++            if (arcs.size() == capacity) {
++                ++dropped;
++                return;
++            }
++            arcIndices.emplace(std::move(key), arcs.size());
++            arcs.push_back({source, target, opcode, returnSp, flow, taken, from, to, sourceMemory,
++                            targetMemory, sourceWrite, targetWrite, 1, instructions, instructions});
++        }
++    };
++
++    using TraceRanges = std::vector<std::pair<unsigned, unsigned>>;
++
++    TraceRanges ParseTraceRanges(const json& args, const char* name, TraceRanges defaults)
++    {
++        if (!args.contains(name))
++            return defaults;
++        const auto& ranges = args[name];
++        if (!ranges.is_array() || ranges.size() > 256)
++            throw std::runtime_error(std::string(name) + " must be an array of at most 256 ranges");
++        TraceRanges result;
++        for (const auto& range : ranges) {
++            if (!range.is_object() || !range.contains("start") || !range.contains("end") ||
++                !range["start"].is_number_unsigned() || !range["end"].is_number_unsigned())
++                throw std::runtime_error("range bounds must be unsigned JSON integers");
++            const auto start = range["start"].get<uint64_t>();
++            const auto end = range["end"].get<uint64_t>();
++            if (start >= end || end > 65536)
++                throw std::runtime_error("range must satisfy 0 <= start < end <= 65536");
++            result.emplace_back(static_cast<unsigned>(start), static_cast<unsigned>(end));
++        }
++        return result;
++    }
++
++    json Tool_CpuTransitionTrace(const json& args)
++    {
++        static std::weak_ptr<CpuTransitionTrace> session;
++        const auto action = args.value("action", std::string());
++        if (action != "start" && action != "drain" && action != "stop")
++            throw std::runtime_error("action must be start, drain or stop");
++        json result;
++        const bool ok = mcp::Run([&] {
++            auto* platform = GetPlatform();
++            auto* cpu = platform ? dynamic_cast<Cpu8080*>(platform->getCpu()) : nullptr;
++            if (!cpu)
++                throw std::runtime_error("a Cpu8080 platform is required");
++            auto trace = session.lock();
++            if (action == "start") {
++                if (trace)
++                    throw std::runtime_error("stop the previous trace before starting another");
++                if (!g_emulation->isDebuggerActive())
++                    throw std::runtime_error("start requires a debugger stop at the application entry");
++                const auto game = ParseTraceRanges(args, "game_ranges", {});
++                const auto application = ParseTraceRanges(args, "application_ranges", {{0, 0xC000}});
++                const auto system = ParseTraceRanges(args, "system_ranges", {{0xC000, 65536}});
++                const auto capacity = args.value("capacity", 4096);
++                if (game.empty() || capacity < 1 || capacity > 8192)
++                    throw std::runtime_error("provide game_ranges and capacity from 1 to 8192");
++                trace = std::make_shared<CpuTransitionTrace>();
++                trace->cpu = cpu;
++                trace->entrySp = cpu->getSP();
++                trace->profile = args.value("profile", std::string());
++                trace->capacity = capacity;
++                trace->arcs.reserve(capacity);
++                if (args.value("track_writes", false)) {
++                    const auto writeCapacity = args.value("write_capacity", 65536);
++                    if (writeCapacity < 1 || writeCapacity > 262144)
++                        throw std::runtime_error("write_capacity must be from 1 to 262144");
++                    trace->writeCapacity = writeCapacity;
++                    for (const auto& range : ParseTraceRanges(args, "written_ranges", {{0xC000, 65536}}))
++                        for (unsigned addr = range.first; addr < range.second; ++addr)
++                            trace->writeScope.set(addr);
++                }
++                const auto mark = [&](const TraceRanges& ranges, TraceRegion region) {
++                    for (const auto& range : ranges) {
++                        for (unsigned addr = range.first; addr < range.second; ++addr) {
++                            auto location = cpu->locateInstruction(static_cast<uint16_t>(addr));
++                            trace->incompleteMapping |= location.truncated;
++                            trace->owners[addr] = {location.device, location.offset, region};
++                        }
++                    }
++                };
++                mark(application, TraceRegion::ApplicationUnknown);
++                mark(system, TraceRegion::System);
++                mark(game, TraceRegion::Game);
++                if (trace->classify(cpu->getPC(), cpu->locateInstruction(cpu->getPC())) != TraceRegion::Game)
++                    throw std::runtime_error("current PC must be in mapped game_ranges");
++                cpu->instructionObserver = {
++                    [trace](uint16_t pc) { if (!trace->stoppedBy) trace->before(pc); },
++                    [trace](uint16_t pc, uint8_t opcode, uint16_t next) {
++                        if (!trace->stoppedBy) trace->after(pc, opcode, next);
++                    },
++                    [trace](Cpu8080::TraceDiscontinuity reason) {
++                        if (trace->stoppedBy)
++                            return;
++                        trace->inInstruction = false;
++                        switch (reason) {
++                        case Cpu8080::TraceDiscontinuity::Reset:
++                            trace->stoppedBy = "reset";
++                            Ram::writeObserver = {};
++                            break;
++                        case Cpu8080::TraceDiscontinuity::Interrupt:
++                            ++trace->interrupts;
++                            break;
++                        case Cpu8080::TraceDiscontinuity::HookReplacement:
++                            ++trace->hooks;
++                            break;
++                        case Cpu8080::TraceDiscontinuity::DebugStop:
++                            ++trace->debugStops;
++                            break;
++                        }
++                    },
++                };
++                if (trace->writeCapacity) {
++                    const std::weak_ptr<CpuTransitionTrace> activeTrace = trace;
++                    Ram::writeObserver = [activeTrace](Ram* ram, int offset, uint8_t value, const Cpu* writer, uint16_t addr) {
++                        if (const auto trace = activeTrace.lock())
++                            trace->observeWrite(ram, offset, value, writer, addr);
++                    };
++                }
++                if (trace->writeCapacity && args.value("track_mx_bus", false)) {
++                    const auto prefix = platform->getName() + ".";
++                    trace->colorRegister = g_emulation->findObject(prefix + "colorReg");
++                    if (!trace->colorRegister)
++                        trace->colorRegister = g_emulation->findObject(prefix + "reg18");
++                    trace->pit = g_emulation->findObject(prefix + "pit");
++                    trace->pageSelector = g_emulation->findObject(prefix + "pageSelector");
++                    for (auto i = 0u; i < trace->banks.size(); ++i)
++                        trace->banks[i] = g_emulation->findObject(prefix + "ramDisk" + std::to_string(i));
++                    const std::weak_ptr<CpuTransitionTrace> activeTrace = trace;
++                    Ram::memoryBusObserver = [activeTrace](const Cpu* cpu, uint16_t address, bool write) {
++                        if (const auto trace = activeTrace.lock(); trace && trace->cpu == cpu)
++                            trace->observeBus(address, write);
++                    };
++                }
++                session = trace;
++            } else if (!trace || trace->cpu != cpu) {
++                throw std::runtime_error("no trace session for the active CPU");
++            } else if (action == "stop") {
++                if (!trace->stoppedBy)
++                    trace->stoppedBy = "stop";
++                cpu->instructionObserver = {};
++                Ram::memoryBusObserver = {};
++                if (trace->writeCapacity)
++                    Ram::writeObserver = {};
++            }
++
++            json events = json::array();
++            for (const auto& arc : trace->arcs)
++                events.push_back({
++                    {"source_pc", arc.source}, {"opcode", arc.opcode}, {"target_pc", arc.target},
++                    {"source_sp", arc.sourceSp < 0 ? json(nullptr) : json(arc.sourceSp)},
++                    {"flow_kind", TraceFlowName(arc.flow)}, {"taken", arc.taken < 0 ? json(nullptr) : json(bool(arc.taken))},
++                    {"source_region", TraceRegionName(arc.from)}, {"target_region", TraceRegionName(arc.to)},
++                    {"source_memory", TraceLocationJson(arc.sourceMemory)}, {"target_memory", TraceLocationJson(arc.targetMemory)},
++                    {"source_write", TraceWriteJson(arc.sourceWrite)}, {"target_write", TraceWriteJson(arc.targetWrite)},
++                    {"count", arc.count}, {"sequence", arc.first},
++                    {"first_occurrence", arc.first}, {"last_occurrence", arc.last},
++                });
++            result = {
++                {"version", trace->writeCapacity ? 2 : 1}, {"active", trace->stoppedBy == nullptr}, {"profile", trace->profile},
++                {"capacity", trace->capacity}, {"instructions", trace->instructions}, {"entry_sp", trace->entrySp},
++                {"transitions", trace->transitions}, {"dropped", trace->dropped},
++                {"hook_count", trace->hooks}, {"interrupt_count", trace->interrupts}, {"debug_stops", trace->debugStops},
++                {"incomplete_mapping", trace->incompleteMapping},
++                {"write_capacity", trace->writeCapacity}, {"tracked_writes", trace->writes.size()}, {"writes_dropped", trace->writesDropped},
++                {"stopped_by", trace->stoppedBy ? json(trace->stoppedBy) : json(nullptr)}, {"events", std::move(events)},
++            };
++            if (trace->writeCapacity) {
++                result["overlay_writes"] = trace->overlay(trace->overlayWrites);
++                result["overlay_execution"] = trace->overlay(trace->overlayExecution);
++            }
++            if (trace->colorRegister || trace->pit || trace->pageSelector)
++                result["mx_hardware"] = trace->hardware();
++            trace->arcs.clear();
++            trace->arcIndices.clear();
++        });
++        if (!ok)
++            throw std::runtime_error("emulator main thread is not ready");
++        return result;
+     }
+ 
+     // ================================================================
+@@ -1983,6 +2457,29 @@
+             &Tool_CpuState
+         });
+ 
++
++        tools.push_back({
++            "cpu_transition_trace",
++            "Collect executed Intel 8080 application-to-external instruction transitions. "
++            "Start at an application-entry debugger stop. Addresses are unsigned JSON integers and end is exclusive. "
++            "Drain returns and clears aggregated arcs. Stop does the same and deactivates the trace.",
++            json{
++                {"type", "object"}, {"required", json::array({"action"})},
++                {"properties", {
++                    {"action", {{"enum", json::array({"start", "drain", "stop"})}}},
++                    {"game_ranges", {{"type", "array"}, {"items", {{"type", "object"}}}}},
++                    {"application_ranges", {{"type", "array"}, {"items", {{"type", "object"}}}}},
++                    {"system_ranges", {{"type", "array"}, {"items", {{"type", "object"}}}}},
++                    {"capacity", {{"type", "integer"}, {"minimum", 1}, {"maximum", 8192}}},
++                    {"profile", {{"type", "string"}}},
++                    {"track_writes", {{"type", "boolean"}}},
++                    {"track_mx_bus", {{"type", "boolean"}}},
++                    {"written_ranges", {{"type", "array"}, {"items", {{"type", "object"}}}}},
++                    {"write_capacity", {{"type", "integer"}, {"minimum", 1}, {"maximum", 262144}}},
++                }},
++            },
++            &Tool_CpuTransitionTrace
++        });
+         {
+             json props = json::object();
+             const json regSchema = { { "type", json::array({ "string", "integer" }) } };
+--- a/src/mcp/README.md
++++ b/src/mcp/README.md
+@@ -134,3 +134,8 @@
+         json.hpp           nlohmann/json v3.11.3
+         httplib.h          cpp-httplib v0.18.3
+         stb_image_write.h  stb v1.16 (PNG encoder for screen tool)
++
++
++### Instruction transition trace
++
++`cpu_transition_trace` observes Intel 8080 instructions. Start with the debugger stopped at the verified game entry, then drain the counters periodically and stop before recovery. `game_ranges`, `application_ranges`, and `system_ranges` accept arrays of integer half-open ranges. The default application and system ranges are 0000h?BFFFh and C000h?FFFFh. Game and application provenance requires the physical device and offset seen at start. The profile label is supplied by the caller. Physical mapper selections are recorded for both endpoints. A reset terminates the trace without clearing its final sample. Host hooks and interrupts are counted separately.
+--- a/doc/MCP-server.md
++++ b/doc/MCP-server.md
+@@ -149,3 +149,10 @@
+ ```json
+ {"method": "tools/call", "params": {"name": "kbd_send", "arguments": {"keys": ["enter"], "action": "tap", "duration_ms": 100}}}
+ ```
++
++
++### ?????? ????????? ??????????
++
++????? `cpu_transition_trace` ? `action=start` ??????????? ?? ???????? ????????? ? ????? ????? Intel 8080. ??????? ?????? `game_ranges` ?? ?????????????? ? ?????????????? `start` ? `end`. ?????????????? `application_ranges` ? `system_ranges` ?? ????????? ????????? 0000h?BFFFh ? C000h?FFFFh. ??? ????????? ?? ???? ??? ?????????? ??????? ??????????? ?????????? ?????????? ? ???????? ? ????????? ?????. ??? ????? ?????? ???????? ???????? ???????? ??????????, ???????? ? ????????? ????????. ????? `profile` ???????? ?????????? ???????.
++
++`drain` ?????????? ? ??????? ??????????? ????, `stop` ????????????? ????????? ????. `count` ????????? ?????????? ? ?????????? ????????, `first_occurrence` ? `last_occurrence` ???????? ??????????? ?????????? ? ?????? ?????. ??? ???????????? ?????? `capacity` ?????? ??????? `dropped` ??? ??????????? ??????????. ? Reset, ?????????? ?????????? ? ???????? ????????????? ????????? ????. Reset ????????? ??????????, ???????? ??????? ?? ????????.

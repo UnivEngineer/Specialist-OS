@@ -30,11 +30,11 @@ skipSpace:
     inc hl
     jp skipSpace
 argument:
+    ld a,(hl)                   ; Вложенный аргумент из FONT.CFG тоже начинается в HL.
     or a
     jp z,usage
     cp '-'
     jp z,fontOption
-    ld a,(hl)
     cp '4'
     jp z,.family
     cp '6'
@@ -185,7 +185,7 @@ fontNeedEngine:
     cp FONT_CONFIG_CTRL_RF
     ld hl,CTRL_NORMAL_END
     jp nz,.endSelected
-    ld hl,CTRL_BASE+1024
+    ld hl,CTRL_BASE+RF_CONTROL_CAPACITY
 .endSelected:
     ld (fontPair.parserEnd),hl
     call fontPair.resolve

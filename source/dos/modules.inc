@@ -272,15 +272,6 @@ moduleLoad:
     cp MODULE_TARGET_DOS+1
     jp nc,mdRange
     ld (mdPlacement),a
-    cp MODULE_TARGET_BANK
-    jp z,mdResidentPlacementReady
-    ; A retained EXEC may use a tracked, disposable MAIN graphics module.
-    ; It remains a child; retaining a module initially still requires no MAIN.
-    or a
-    jp z,mdResidentPlacementReady
-    call residentActorCheck
-    jp nz,residentDenied
-mdResidentPlacementReady:
     call mdBeginLoad
     jp z,mdNoMemory
     ld hl,(kdRegs)
@@ -417,6 +408,14 @@ mdPressureFailed:
     call kdCapture
     jp kdFinish
 mdDos:
+    ; Перемещаемая DLL занимает свободный диапазон общей арены. Фиксированный
+    ; DOS-драйвер по-прежнему проверяет владельца и его предков.
+    ld a,(v_imageHeader+4)
+    cp IMAGE_RELOC_VERSION
+    jp z,mdDosSize
+    call residentActorCheck
+    jp nz,residentDenied
+mdDosSize:
     push hl
     ld hl,(v_imageHeader+IMAGE_BSS)
     inc hl

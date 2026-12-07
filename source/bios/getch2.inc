@@ -13,9 +13,9 @@ getch2:     ; Сохраняем регистры
             push    bc
             push    de
 
-            ; Получаем код нажатой клавиши и сохраняем его в mon2_vars.lastKey
+            ; Получаем код нажатой клавиши и сохраняем его в mx_vars.lastKey
             call    keyScan2
-            ld      (mon2_vars.lastKey),a
+            call profile_storeKey
 
 getch_retry:
             ; Тут будет признак, нарисован курсор или нет
@@ -44,8 +44,8 @@ loc_C23C:   call inputIdle
             cp      0FFh
             jp nz,  getch2_pressed
 
-            ; Записываем mon2_vars.lastKey=0FFh
-            ld      (mon2_vars.lastKey),a
+            ; Записываем mx_vars.lastKey=0FFh
+            call profile_storeKey
 
             ; Повторяем 500h раз
             dec     de
@@ -75,7 +75,7 @@ getch2_pressed:
             jp c,   loc_C269
             call    drawCursor2
 loc_C269:   
-            ld      hl, (mon2_vars.lastLastKey)   ; h = mon2_vars.lastKey, l = mon2_vars.lastLastKey
+            call profile_keyPair; h = mx_vars.lastKey, l = mx_vars.lastLastKey
             ld      a, b        ; a = b = код нажатой клавиши
             cp      h
             jp nz,    loc_C28D    ; Код нажатой клавиши изменился
@@ -106,32 +106,32 @@ loc_C28D:   ; Звуковой сигнал
             call    biosBeep
 
 loc_C290:   ld      l, h
-            ld      h, b  ; код нажатой и предыдущей клавиши сохраняем в mon2_vars.lastKey
-            ld      (mon2_vars.lastLastKey), hl
+            ld      h, b  ; код нажатой и предыдущей клавиши сохраняем в mx_vars.lastKey
+            call profile_storeKeyPair
 
 loc_C295:
             call keyDecodeCurrent
             jp nz,popa_ret_2
-            ld a,(mon2_vars.keyLocks)
+            call profile_keyLocks
             xor e
             ld a,e
-            ld (mon2_vars.keyLocks),a
+            call profile_storeLocks
             jp m,getchCapsBeep
-            ld a,(mon2_vars.beepFreq)
+            call profile_beepFreq
             push af
             ld a,04Fh
-            ld (mon2_vars.beepFreq),a
+            call profile_storeFreq
             call biosBeep
             ld a,05Fh
-            ld (mon2_vars.beepFreq),a
+            call profile_storeFreq
             call biosBeep
             pop af
-            ld (mon2_vars.beepFreq),a
+            call profile_storeFreq
             jp getch_retry
 getchCapsBeep:
-            ld a,(mon2_vars.beepFreq)
+            call profile_beepFreq
             xor 10h
-            ld (mon2_vars.beepFreq),a
+            call profile_storeFreq
             call biosBeep
             jp getch_retry
 

@@ -126,7 +126,7 @@ engineBatch: jp 0
 engineResetStage: jp engineEmpty
 engineEmpty: ret
 engineWrap:
-    ld a,(mon2_vars.cursorX)
+    ld a,(mx_cursorX)
     cp 192
     ret c
     push bc
@@ -180,13 +180,13 @@ hookCountCheck:
     pop hl
     jp z,hookDone
 hookTryBatch:
-    ld a,(mon2_vars.cursorX)
+    ld a,(mx_cursorX)
     and 3
     jp nz,hookOne
     ; Byte-column lookup yields a run fitting the screen, capped at 48.
     ; The table depends on width; no repeated division in the hot path.
     push hl
-    ld a,(mon2_vars.cursorX)
+    ld a,(mx_cursorX)
     rrca
     rrca
     and 63

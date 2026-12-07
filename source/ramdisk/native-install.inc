@@ -74,10 +74,7 @@ BankMountError:
     jp nz,BankReportError
     ; Неизвестная разметка: читаем boot отдельно. Ошибка чтения не означает,
     ; что носитель пуст. Узнаваемый MXOS/FAT-заголовок тоже не стираем.
-    ld b,2
-    ld de,0
-    ld hl,bankBootSector
-    MXOS_CALL_REGS MXOS_DOS_RAW_IO
+    call BankReadBoot
     jp c,BankIoError
     ld hl,(bankBootSector+3)
     ld de,'M'+('X' << 8)
@@ -132,4 +129,11 @@ bankFormatLetter:   DB 'B',': -R -Y',0
 bankFormatText:     DB 'RAMDISK: PREPARING VOLUME',0Ah,0
 bankErrorText:      DB 'RAMDISK: VOLUME UNCHANGED, ERROR ',0
 bankBootSector:     DS 256,0
+
+BankReadBoot:
+    ld b,2
+    ld de,0
+    ld hl,bankBootSector
+    MXOS_CALL_REGS MXOS_DOS_RAW_IO
+    ret
 

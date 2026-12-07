@@ -69,7 +69,7 @@ editorToolbarFiles:
         E_KEY 'F3','New'
         E_KEY 'F4','Load'
         E_KEY 'F5','Save'
-        E_KEY 'F6','App'
+        E_KEY 'F6','FIns'
         E_KEY 'F8','Wrap'
         UI_TOOLBAR_FIELD 2,0,'F9'
         UI_TOOLBAR_FIELD 3,080h,'Hex'
@@ -118,17 +118,13 @@ editorInfoWait:
         RET
 
 ; Show the original author's credit before file I/O and document rendering.
+    IF !EDIT_BANKED
 editorLoadingBanner:
         COLOR COLOR_BIOS
         CALL disableInverse
         LD HL,editorCopyright
         JP mon2_printStringOld
-    MACRO EDIT_STARTUP_CREDIT
-editorCopyright:
-        DB "EDIT ",EDIT_VERSION,'.',EDIT_REVISION,'.',VERSION_BUILD," (C) 2026 SPb SpaceEngineer",13,10
-        DB "Based on E 4.1 (C) 1992 Omsk KSOFT",13,10,0
-    ENDM
-
+    ENDIF
 ; HL = notice text. The size was checked by the file operation.
 ; Preserve HL/DE/BC for the pending read. The modal takes no input.
 editorShowFileProgress:
@@ -176,7 +172,7 @@ editorBusySaving:       DB 'Saving...',0
 ; SDK owns the frame, separators, button geometry and text alignment.
 editorModalBegin:
         PUSH HL
-        LD HL,(mon2_vars.cursorY)
+        LD HL,(mx_cursorY)
         LD (editorModalCursor),HL
         POP HL
         CALL disableInverse
@@ -222,7 +218,7 @@ editorStartupWaitText: DB 13,10,'Press Enter to return.',13,10,0
 editorCloseModal:
         CALL disableInverse
         LD HL,(editorModalCursor)
-        LD (mon2_vars.cursorY),HL
+        LD (mx_cursorY),HL
     IF EDIT_BANKED
         JP ebRestoreModal
     ELSE
@@ -232,10 +228,6 @@ editorCloseModal:
         CALL clearTextViewport
         JP redrawPreservingCursor
     ENDIF
-editorOpenFileModal:
-        LD HL,(editorFilePrompt)
-        EX DE,HL
-        LD HL,editorFileDescriptor
 editorOpenInputModal:
         PUSH HL
         EX DE,HL
@@ -248,7 +240,7 @@ editorOpenInputModal:
         CALL uiModalBodyY
         LD H,36
         LD L,E
-        LD (mon2_vars.cursorY),HL
+        LD (mx_cursorY),HL
         CALL enableInverse
         ; Input occupies 240 pixels inside the SDK's centered 256px window.
         LD A,(FONT_ENGINE_HEADER+5)
@@ -316,7 +308,7 @@ editorDiscardFile:
         JP editorRunPendingAction
 editorSaveFile:
         CALL editorCloseModal
-        CALL editorWriteDocument
+        CALL editorSaveCurrentDocument
         LD A,(v_documentDirty)
         OR A
         RET NZ
