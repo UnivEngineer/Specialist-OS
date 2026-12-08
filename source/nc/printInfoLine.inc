@@ -341,7 +341,6 @@ ncStatusPlatforms:
         DB 'MXRF  ','MXRF'
 ncStatusImageMagic:
         MXOS_IMAGE_SIGNATURE
-ncStatusHeader: DS IMAGE_HEADER_SIZE,0
 
     IF NC_BANKED
 NC_STATUS_QUIET_POLLS = 512

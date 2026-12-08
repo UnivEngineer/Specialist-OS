@@ -12,7 +12,7 @@ pickDefaultSort:
     ld a,NC_PICK_DEFAULT
     ld (ncRegs+7),a
     ld de,ncRegs
-    MXOS_CALL_REGS MXOS_DOS_MODULE_CALL
+    call pickCallNc
     jp c,.file
     ld a,(ncRegs+7)
     cp 3

@@ -12,9 +12,11 @@ GFX_BIND          = 0F1h
 GFX_CURSOR        = 0F2h
 GFX_GLYPH_PADDING = 081h  ; L = первый глиф, C = число глифов. Обновляет отступы в результате.
 ; B:HL = банк и смещение пути, C = длина с нулём. Перед путём лежит байт палитры.
-; DE = буфер фона в MAIN (32 × 148 байт) или 0.
+; DE = буфер фона в MAIN (UI_HELP_PIXELS_BYTES) или 0.
 GFX_HELP_OPEN     = 084h
 GFX_HELP_KEY      = 085h  ; C = символ, бит 0 регистра B = Ctrl.
+; B:HL = банк и адрес буфера (DW длина, затем текст); C = палитра фона, DE как у OPEN.
+GFX_HELP_MEMORY   = 086h
 
 ; Поля записи: операция, цвет, курсор, инверсия, HL/DE/BC/AF, длина данных, данные.
 GFX_RECORD_HEADER         = 16
@@ -45,8 +47,6 @@ GFX_TEXT_PSEUDO           = 24  ; BC = число глифов в записи �
 GFX_COPY_RECT             = 25  ; HL и BC = адреса источника и приёмника в VRAM, D = ширина в байтах, E = высота в пикселях.
 GFX_TEXT_ROWS             = 26  ; Формат GFX_PSEUDO_ROWS, вывод через printStringRawLim.
 
-GFX_PICK_FRAME            = 27  ; B = позиция движка, C = признаки прокрутки. Геометрия FILEPICK в MAIN.
-                                ; Бит 7 C включает частичное обновление: бит 6 — верх рамки, бит 5 — дорожка.
-GFX_TOOLBAR_AT            = 28  ; DE = координаты uiToolbarAt, B/C = палитры, поля в записи.
+GFX_TOOLBAR_AT            = 27  ; DE = координаты uiToolbarAt, B/C = палитры, поля в записи.
 
     ENDIF

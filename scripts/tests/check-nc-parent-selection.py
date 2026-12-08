@@ -21,16 +21,16 @@ def main():
 
     def call(memory, entry):
         memory = bytearray(memory)
-        code = b'\x31' + W(0x8b00) + b'\xcd' + W(n[entry]) + b'\xc3' + W(0x81ff)
-        memory[0x8100:0x8100+len(code)] = code
+        code = b'\x31' + W(0xbb00) + b'\xcd' + W(n[entry]) + b'\xc3' + W(0xb1ff)
+        memory[0xb100:0xb100+len(code)] = code
         (OUT / 'input.bin').write_bytes(memory)
         subprocess.run(['D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe',
-                        '-m8080', '-pc', '8100', '-end', '81ff', '-counter', '30000000',
+                        '-m8080', '-pc', 'b100', '-end', 'b1ff', '-counter', '30000000',
                         '-output', str(OUT / 'output.bin'), str(OUT / 'input.bin')],
                        check=True, capture_output=True, timeout=20)
         result = (OUT / 'output.bin').read_bytes()
-        assert result[65542:65544] == W(0x81ff), (entry, result[65542:65544].hex())
-        assert result[65544:65546] == W(0x8b00), (entry, 'stack imbalance')
+        assert result[65542:65544] == W(0xb1ff), (entry, result[65542:65544].hex())
+        assert result[65544:65546] == W(0xbb00), (entry, 'stack imbalance')
         return bytearray(result[:65536])
 
     def seed(old, new, panel=0):
@@ -38,9 +38,9 @@ def main():
         for address, file in [(0, 'NC.i80'), (0xc000, 'BIOS.sys'), (0xf000, 'IO.main.bin')]:
             data = (ROOT / 'bin' / file).read_bytes()
             memory[address:address+len(data)] = data
-        memory[n['getPanelPath']:n['getPanelPath']+5] = b'\x21' + W(0x8600) + b'\xb7\xc9'
+        memory[n['getPanelPath']:n['getPanelPath']+5] = b'\x21' + W(0xb600) + b'\xb7\xc9'
         memory[n['fileCacheBase']:n['fileCacheBase']+4] = b'\x21' + W(cache) + b'\xc9'
-        for address, value in [(n['vars.path'], old), (0x8600, new)]:
+        for address, value in [(n['vars.path'], old), (0xb600, new)]:
             data = value.encode('koi8-r') + b'\0'
             memory[address:address+len(data)] = data
         memory[n['state.activePanel']] = panel
@@ -78,19 +78,29 @@ def main():
                     memory[n['ncVisibleCount']] = visible
                     memory[n['state.panelA_curFile']+(panel^1)] = 17
                     memory[n['state.panelA_firstFile']+(panel^1)] = 3
+                    memory = call(memory, 'buildFileIndex')
+                    index = n['FILE_INDEX_A'] if panel == 0 else n['FILE_INDEX_B']
+                    order = list(memory[index:index+len(rows)])
+                    selected = order.index(101)
+                    saved_top = max(0, min(selected-visible//2, len(rows)-visible))
+                    memory[n['state.panelA_firstFile']+panel] = saved_top
+                    def paths(old_path, new_path):
+                        for addr, path in ((n['vars.path'], old_path), (0xb600, new_path)):
+                            data = path.encode('koi8-r') + bytes(1)
+                            memory[addr:addr+len(data)] = data
+                    paths(new, old)
+                    memory = call(memory, 'ncParentPrepare')  # Спуск из прокрученной панели.
+                    assert memory[n['ncParentPending']] == 0
+                    paths(old, new)
                     memory = call(memory, 'ncParentPrepare')
                     assert memory[n['ncParentPending']] == 1, (old, new)
                     expected_name = leaf.encode('koi8-r') + b'\0'
                     assert memory[n['ncParentName']:n['ncParentName']+len(expected_name)] == expected_name
                     memory = call(memory, 'directoryResetSelection')
-                    memory = call(memory, 'buildFileIndex')
-                    index = n['FILE_INDEX_A'] if panel == 0 else n['FILE_INDEX_B']
-                    order = list(memory[index:index+len(rows)])
-                    selected = order.index(101)
                     memory = call(memory, 'lf_Cached')
                     assert memory[n['state.panelA_curFile']+panel] == selected, (panel, mode, visible, selected)
                     first = memory[n['state.panelA_firstFile']+panel]
-                    assert first <= selected < first+visible, (selected, first, visible)
+                    assert first == saved_top and first <= selected < first+visible, (selected, first, visible)
                     assert int.from_bytes(memory[n['vars.fileListPtr']:n['vars.fileListPtr']+2], 'little') == index+first
                     assert memory[n['ncParentPending']] == 0
                     assert memory[cache:cache+len(original)] == original

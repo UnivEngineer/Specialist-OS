@@ -189,6 +189,7 @@ editor_vars EDITOR_VARIABLES
     IF !STANDARD_EDITOR
     DEFINE FILE_IO_DESCRIPTOR_ONLY
     INCLUDE "../../sdk/asm/lib/file-io.inc"
+    INCLUDE "../../sdk/asm/lib/ui-help-load.inc"
     INCLUDE "../../sdk/asm/lib/errors.inc"
     IF !EDIT_BANKED
     INCLUDE "hex-view.inc"

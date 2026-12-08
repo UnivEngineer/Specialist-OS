@@ -1,11 +1,54 @@
     INCLUDE "../common/system.inc"
     INCLUDE "../../sdk/asm/abi/filepick.inc"
     INCLUDE "../../sdk/asm/abi/ui-gfx.inc"
+    INCLUDE "../../sdk/asm/lib/ui.inc"
+    INCLUDE "../common/panel-view-abi.inc"
+    IFNDEF PICK_RESIDENT
+    INCLUDE "../mem/abi.inc"
+    INCLUDE "banked/transport-imports.inc"
+    ENDIF
+    IFNDEF PICK_GFX
+    IFNDEF PICK_RF_ONLY
+    DEFINE PICK_LITE
+    ENDIF
+    ENDIF
+    IFDEF PICK_RF_ONLY
+PICK_BYTES     = FILEPICK_RF_WIDTH
+PICK_HEIGHT    = FILEPICK_RF_HEIGHT
+PICK_LINES     = FILEPICK_RF_LINES
+PICK_TABLE_Y   = 16
+PICK_PATH_END  = 25
+PICK_TITLE_Y   = 12
+PICK_BTN_END   = 9
+PICK_ROW_STEP  = FILEPICK_RF_ROW_STEP
+    ELSE
+PICK_BYTES     = FILEPICK_WIDTH_6
+    IFDEF PICK_LITE
+PICK_LINES     = FILEPICK_RF_LINES
+PICK_HEIGHT    = FILEPICK_HEIGHT_ONE_ROW-(FILEPICK_LINES-PICK_LINES)*FILEPICK_ROW_STEP
+    ELSE
+PICK_LINES     = FILEPICK_LINES
+PICK_HEIGHT    = FILEPICK_HEIGHT_ONE_ROW
+    ENDIF
+PICK_TABLE_Y   = FILEPICK_TABLE_Y
+PICK_TITLE_Y   = FILEPICK_BASELINE
+PICK_BTN_END   = FILEPICK_BUTTON_END
+PICK_ROW_STEP  = FILEPICK_ROW_STEP
+    ENDIF
+PICK_TABLE_HEIGHT = PICK_LINES*PICK_ROW_STEP
+PICK_BODY_HEIGHT  = PICK_TABLE_HEIGHT+FILEPICK_PATH_BODY_HEIGHT
+PICK_LEFT_BYTE    = (48-PICK_BYTES)/2
+PICK_LEFT         = PICK_LEFT_BYTE*8
+PICK_Y            = (256-PICK_HEIGHT)/2
+PICK_VIDEO        = 09000h+PICK_LEFT_BYTE*256+PICK_Y
+    IFNDEF PICK_RESIDENT
     ORG 0
     RELOCATE_START
+    ENDIF
 ;----------------------------------------------------------------------------
 ; MXOS. Модальный выбор существующего файла. Контракт — abi/filepick.inc.
-; Весь код в банке DOS. Каталоги, диск и курсор клиента восстанавливаются.
+; PICKGFX исполняется в EXEC, компактные варианты — в DOS.
+; Каталоги, диск и курсор клиента восстанавливаются.
 ;----------------------------------------------------------------------------
 entry:
     IFDEF PICK_GFX
@@ -23,9 +66,9 @@ pickEntry:
     and 07Fh
     cp FILEPICK_QUERY
     jp z,geometry
-    IFDEF PICK_GFX
+    IFNDEF PICK_RF_ONLY
     cp FILEPICK_RF_OPEN
-    jp z,gfxBadRequest
+    jp z,.bad
     ENDIF
     IFDEF PICK_RF_ONLY
     cp FILEPICK_RF_OPEN
@@ -34,44 +77,29 @@ pickEntry:
     cp FILEPICK_INSERT+1
     jp c,.open
     ENDIF
+.bad:
     ld a,DOS_ERR_ARGUMENT
     scf
     ret
 .open:
     ld (manual),a
-    IFNDEF PICK_GFX
-    cp FILEPICK_RF_OPEN
-    ld a,0
-    jp nz,.backupBank
-    inc a                     ; Подложка переходника RAMFOS находится в его DLL в DOS.
-.backupBank:
-    push bc
-    ld b,a
-    ld a,FILEPICK_HEIGHT
-    dec b
-    jp nz,.height
-    ld a,FILEPICK_RF_HEIGHT
-.height:
-    ld (frameHeight),a
-    ld (capture+6),a
-    ld (restore+6),a
-    ld (brush+6),a
-    ; Обе формы центрированы. BIOS принимает X/2 и нижнюю линию глифа.
-    rrca
-    cpl
-    add a,129
-    ld (frameTop),a
-    inc b
-    ld a,b
-    pop bc
-    ld (capture+3),a
-    ld (restore),a
-    ENDIF
     ld a,c
     ld (oldColor),a
     ld a,b
     ld (outCopy+3),a
     ld (outCopy+4),hl
+    IFDEF PICK_GFX
+    push bc
+    push hl
+    push de
+    call mx_memInfo
+    ld (pickBank),a
+    ld (outCopy+MEM_COPY_REQUEST.sourceBank),a
+    ld (seedCopy+MEM_COPY_REQUEST.destinationBank),a
+    pop de
+    pop hl
+    pop bc
+    ENDIF
     IFNDEF PICK_RF_ONLY
     ld (seedCopy+1),hl
     ld a,b
@@ -82,13 +110,10 @@ pickEntry:
     ld a,h
     or l
     jp z,.buffersReady
-    ld de,APP_MEMORY_END-FILEPICK_PIXELS
-    IFNDEF PICK_GFX
-    ld a,(capture+3)
-    or a
-    jp z,.checkBackup
+    IFDEF PICK_RF_ONLY
     ld de,MEM_DATA_LIMIT-FILEPICK_RF_PIXELS
-.checkBackup:
+    ELSE
+    ld de,APP_MEMORY_END-FILEPICK_WIDTH*PICK_HEIGHT
     ENDIF
     ex de,hl
     call compare16
@@ -99,6 +124,8 @@ pickEntry:
     xor a
     ld (editing),a
     ld (typed),a
+    ld (pickFocus),a
+    ld (pickDraftFromSelection),a
     ld a,(manual)
     cp FILEPICK_SAVE
     jp nz,.cursor
@@ -110,9 +137,8 @@ pickEntry:
     ld a,(typed)
     or a
     jp z,.cursor
-    ld a,1
-    ld (editing),a
-    ld (replaceSeed),a
+    ld a,PICK_FOCUS_PATH
+    ld (pickFocus),a
 .cursor:
     ENDIF
     call mx_getCursorPos
@@ -134,28 +160,42 @@ pickEntry:
     ld a,e
     rrca
     ld (fontStep),a
+    IFNDEF PICK_RF_ONLY
+    call pickInitLayout
+    ENDIF
+    ld a,(fontStep)
     ld e,a
     ld d,0
     ld hl,cellCounts-2
     add hl,de
     ld a,(hl)
     ld (pathCells),a
+    IFDEF PICK_RF_ONLY
     ld a,e
     cp 4
     jp z,.textInset
     add a,a
 .textInset:
-    add a,FILEPICK_X_BYTE*4
+    add a,PICK_LEFT_BYTE*4
+    ELSE
+    ld a,(pickVideo+1)
+    sub high MX_SCREEN_BASE
+    add a,a
+    add a,a
+    add a,4                     ; Один байт между внешней рамкой и именами.
+    ENDIF
     ld (textX),a
-    ld a,(frameHeight)
-    cp FILEPICK_RF_HEIGHT
-    ld a,FILEPICK_LINES
-    jp nz,.layout
-    ld a,FILEPICK_RF_LINES
-.layout:
+    IFNDEF PICK_RF_ONLY
+    ld a,(pickFocus)
+    or a
+    call nz,initPathEditor
+    ENDIF
+    ld a,PICK_LINES
     ld (visibleLines),a
+    IFDEF PICK_RF_ONLY
     add a,a
     ld (pageSize),a
+    ENDIF
     ld e,0
     MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
     ld (oldDrive),a
@@ -164,13 +204,18 @@ pickEntry:
     ret c
     ex de,hl
     ld (originalDir),hl
+    IFNDEF PICK_RESIDENT
     ld de,NC_BANK_KEY
     ld a,RESIDENT_FIND
     MXOS_CALL_REGS MXOS_DOS_RESIDENT
     ld (ncHandle),hl
+    ld a,c
+    ld (ncPage),a
+    ENDIF
     xor a
     ld (driveListActive),a
     ld (paintedRows),a
+    ld (pickViewHistory),a
     ld (notice),a
     ld (keyResult),a
     IFDEF PICK_GFX
@@ -186,10 +231,11 @@ pickEntry:
     call copyScreen
     ret c
     ld b,0
-    ld de,0
+    ld de,0080h                  ; Скрыть мигающий курсор BIOS на время диалога.
     ld hl,bios_upper.cursorCfg
     ld a,MEM_OP_PUT8
     call mx_memory
+    ld e,0
     ld hl,mx_vars.inverse
     ld a,MEM_OP_PUT16
     call mx_memory
@@ -239,13 +285,19 @@ pickEntry:
     ret
 geometry:
     IFDEF PICK_RF_ONLY
-    ld hl,FILEPICK_VIDEO+(FILEPICK_HEIGHT-FILEPICK_RF_HEIGHT)/2
-    ld bc,FILEPICK_WIDTH*256+FILEPICK_RF_HEIGHT
-    ld de,FILEPICK_RF_PIXELS
+    ld hl,PICK_VIDEO
+    ld bc,PICK_BYTES*256+PICK_HEIGHT
+    ld de,PICK_BYTES*PICK_HEIGHT
+    ELSE
+    IFDEF PICK_LITE
+    ld hl,09000h+FILEPICK_X_BYTE*256+(256-PICK_HEIGHT)/2
+    ld bc,FILEPICK_WIDTH*256+PICK_HEIGHT
+    ld de,FILEPICK_WIDTH*PICK_HEIGHT
     ELSE
     ld hl,FILEPICK_VIDEO
     ld bc,FILEPICK_WIDTH*256+FILEPICK_HEIGHT
     ld de,FILEPICK_PIXELS
+    ENDIF
     ENDIF
     xor a
     ret
@@ -291,38 +343,41 @@ keys:
     jp z,.input
     IFNDEF PICK_RF_ONLY
     ld c,a
-    ld a,(editing)
+    ld a,(pickFocus)
     or a
-    ld a,c
     jp z,.browse
-    cp 0Dh
-    jp z,acceptTyped
-    cp 8
-    jp z,editBack
-    cp 07Fh
-    jp z,editBack
-    cp ' '
-    jp nc,editAppend
-    xor a
-    ld (editing),a
+    dec a
     ld a,c
+    jp z,editPathKey
+    jp pickButtonsKey
 .browse:
+    ld a,c
     cp 07Fh
-    jp z,editSelectedBack
+    jp z,editPathShortcut
     ELSE
     cp 07Fh
     jp z,.backPath
     ENDIF
     cp 0Dh
     jp z,.enter
-    cp 019h
-    jp z,.prev
-    cp 01Ah
-    jp z,.next
-    cp 018h
-    jp z,.right
-    cp 8
-    jp z,.left
+    ld e,a
+    ld hl,(total)
+    ld a,h
+    or l
+    jp z,.otherKey
+    dec hl
+    ld d,l
+    ld hl,(offset)
+    ld a,(choice)
+    add a,l
+    ld c,a
+    ld a,(visibleLines)
+    ld b,a
+    ld a,e
+    call panelViewKey
+    jp c,.navigate
+.otherKey:
+    ld a,e
     cp 2
     jp z,.name
     cp 3
@@ -333,28 +388,13 @@ keys:
     cp ' '
     jp c,keys
     IFNDEF PICK_RF_ONLY
-    ld a,(manual)
-    cp FILEPICK_RF_OPEN
-    jp z,.pass
-    xor a
-    ld (typed),a
-    inc a
-    ld (replaceSeed),a
-    ld (editing),a
-    ld a,c
-    jp editAppend
+    jp editPathShortcut
 .input:
-    ld c,a
-    ld a,(manual)
-    cp FILEPICK_RF_OPEN
-    jp nz,toggleInput
-    jp .empty
-.pass:
+    jp toggleFocus
     ELSE
 .input:
     cp 9
     jp z,.empty
-    ENDIF
 .passKey:
     ld a,c
     ld (keyResult),a
@@ -362,6 +402,7 @@ keys:
     ld a,2
     or a
     ret
+    ENDIF
     IFDEF PICK_RF_ONLY
 .backPath:
     call buildPath
@@ -391,12 +432,18 @@ keys:
     xor a
 .sort:
     ld (sortMode),a
-    ld a,1                      ; Заголовок рисуется после чтения каталога в batch.
-    ld (notice),a
+    call resetSelection
+    jp .page
 .reload:
-    call resetPage
+    IFNDEF PICK_RF_ONLY
+    xor a
+    ld (editing),a
+    ENDIF
+    call pickChangedPage
+    jp .loaded
 .page:
     call loadPage
+.loaded:
     ret c
     ld a,(choice)
     ld b,a
@@ -430,6 +477,7 @@ keys:
     ld (drive),a
     xor a
     ld (driveListActive),a
+    ld (pickViewHistory),a
     call resetPage
     call loadPage
     jp nc,.paint
@@ -499,115 +547,89 @@ keys:
     pop hl
     jp inputError
     ENDIF
-.left:
-    ld a,(visibleLines)
+.navigate:
+    cp c
+    jp z,keys
+    ld l,a
+    ld h,0
+    push de                     ; Клавиша нужна для прямого перехода к краю.
+    ex de,hl
+    ld hl,(offset)
+    ex de,hl
+    ld a,(pageSize)
     ld b,a
-    jp .back
-.prev:
+    call panelViewReveal
+    pop bc                      ; E исходной пары — клавиша.
+    ld b,c
+    ld c,a
+    ld a,l
+    sub e
+    jp z,.samePage
+    ld a,b
+    cp 0Ch
+    jp z,.firstPage
+    cp 0Ah
+    jp z,.lastPage
+    ld a,l
+    sub e
+    jp c,.backShift
+.forwardShift:
     ld b,1
-.back:
-    ld a,(choice)
-    sub b
-    jp nc,.move
+    ld de,-1
+    jp .shift
+.backShift:
     cpl
     inc a
-    ld c,a                      ; Сколько строк требуется открыть сверху.
-    ld hl,(offset)
-    ld a,h
-    or a
-    jp nz,.backShift
-    ld a,l
-    cp c
-    jp nc,.backShift
-    ld c,a
-.backShift:
-    ld a,c
-    or a
-    jp z,.move
-    xor a
-    ld (choice),a
-    ld e,c
-    ld d,0
-    ld a,l
-    sub e
-    ld l,a
-    ld a,h
-    sbc a,d
-    ld h,a
-    ld (offset),hl
-    ld a,(pageSize)
-    sub c                       ; Первый исключённый элемент справа.
-    call rowAt
-    ld de,anchor
-    call copyRecord
-    ld a,2
-    ld (direction),a
-    jp .page
-.right:
-    ld a,(visibleLines)
-    ld b,a
-    jp .forward
-.next:
-    ld b,1
-.forward:
-    ld a,(choice)
-    add a,b
-    ld b,a
-    ld a,(rows)
-    or a
-    jp z,keys
-    cp b
-    ld a,b
-    jp z,.shift
-    jp nc,.move
+    ld b,2
+    ld de,0
 .shift:
-    ld a,(rows)
-    dec a
-    ld c,a
-    ld a,b
-    sub c
-    ld b,a                      ; Желаемый сдвиг окна.
-    ld hl,(offset)
-    ld a,(rows)
-    ld e,a
-    ld d,0
-    add hl,de
-    ex de,hl
-    ld hl,(total)
-    ld a,l
-    sub e
-    ld c,a
-    ld a,h
-    sbc a,d
-    jp nz,.forwardShift
-    ld a,c
-    cp b
-    jp nc,.forwardShift
-    ld b,c
-.forwardShift:
-    ld a,(rows)
-    dec a
-    ld c,a
-    ld a,b
-    or a
-    ld a,c
-    jp z,.move
-    ld (choice),a
-    ld hl,(offset)
-    ld e,b
-    ld d,0
-    add hl,de
+    IFDEF PICK_GFX
+    call prepareBitmapScroll
+    ENDIF
     ld (offset),hl
-    ld a,b
-    dec a                       ; Последний исключённый элемент слева.
+    push bc
+    ld h,0
+    ld l,a
+    dec b
+    jp z,.anchor
+    ld b,a
+    ld a,(pageSize)
+    sub b
+    ld l,a
+.anchor:
+    add hl,de
+    ld a,l
     call rowAt
     ld de,anchor
     call copyRecord
-    ld a,1
+    pop bc
+    ld a,c
+    ld (choice),a
+    ld a,b
     ld (direction),a
     jp .page
-.move:
+.lastPage:
+    ld a,3                      ; Отобрать последние имена без граничной записи.
+    jp .edgePage
+.firstPage:
+    xor a
+.edgePage:
+    ld (direction),a
+    ld (offset),hl
+    ld a,c
+    ld (choice),a
+    IFNDEF PICK_RF_ONLY
+    xor a
+    ld (editing),a
+    ENDIF
+    jp .page
+.samePage:
+    ld a,c
     push af
+    IFNDEF PICK_RF_ONLY
+    xor a
+    ld (editing),a
+    ENDIF
     ld a,(choice)
     ld b,0
     call drawRow
@@ -628,10 +650,16 @@ returnPath:
     ret
 resetPage:
     ld a,1
-    ld (headerDirty),a
+    ld (directoryDirty),a
+    ld a,NC_PICK_NEW_DIR
+    ld (cacheRequest),a
+resetSelection:
     xor a
     ld (choice),a
     ld (direction),a
+    IFDEF PICK_GFX
+    ld (pickScrollRows),a
+    ENDIF
     ld hl,0
     ld (offset),hl
     ret
@@ -683,25 +711,55 @@ inputError:
     jp keys
     ENDIF
     INCLUDE "catalog.inc"
+    INCLUDE "parent.inc"
+    IFDEF PICK_RESIDENT
+pickDefaultSort = @ncPickDefault
+    ELSE
     INCLUDE "default-sort.inc"
+    ENDIF
     INCLUDE "screen.inc"
     IFDEF PICK_GFX
     INCLUDE "gfx.inc"
     ENDIF
-    INCLUDE "../nc/compactName.inc"
+    IFDEF PICK_RESIDENT
+compactName = @compactName
+panelViewSlotPosition = @panelViewSlotPosition
+panelViewSlotAt = @panelViewSlotAt
+panelDirectoryChange = @panelDirectoryChange
+panelEntryMatches = @panelEntryMatches
+panelViewKey = @panelViewKey
+panelViewReveal = @panelViewReveal
+panelViewScroll = @panelViewScroll
+    ELSE
+    INCLUDE "../common/panel-parent.inc"
+    INCLUDE "../common/compactName.inc"
+    IFDEF PICK_GFX
+    DEFINE PANEL_VIEW_SCROLL
+    ENDIF
+    INCLUDE "../common/panel-view.inc"
+    ENDIF
 
 outCopy:     MEM_COPY_REQUEST 1,fullPath,0,0,0
     IFNDEF PICK_RF_ONLY
 seedCopy:    MEM_COPY_REQUEST 0,0,1,typed,MAX_PATH
     ENDIF
     IFNDEF PICK_GFX
-capture:     MEM_COPY_REQUEST 0,0,0,0,FILEPICK_HEIGHT
-restore:     MEM_COPY_REQUEST 0,0,0,0,FILEPICK_HEIGHT
-brush:       MEM_COPY_REQUEST 1,column,0,0,FILEPICK_HEIGHT
-frameDestination = brush+4
+    IFDEF PICK_RF_ONLY
+BACKUP_BANK = 1
+brush:       MEM_COPY_REQUEST 1,column,0,0,PICK_HEIGHT
+    ELSE
+BACKUP_BANK = 0
     ENDIF
-ncRegs:      MX_REGS
+capture:     MEM_COPY_REQUEST 0,0,BACKUP_BANK,0,PICK_HEIGHT
+restore:     MEM_COPY_REQUEST BACKUP_BANK,0,0,0,PICK_HEIGHT
+    ENDIF
+    IFNDEF PICK_RESIDENT
 ncHandle:    DW 0
+ncPage:      DB 0
+    ENDIF
+pickBank:    DB DOS_BANK_PAGE
+directoryDirty: DB 0
+cacheRequest: DB 0             ; Новый каталог, готовый слот (0) или потоковый обход (FFh).
 oldCursor:   DW 0
 oldInverse:  DW 0
 underlay:    DW 0
@@ -711,7 +769,7 @@ total:       DW 0
 manual:      DB 0
 oldColor:    DB 0
 grayPanel:   DB 0
-frameHeight: DB FILEPICK_HEIGHT
+frameHeight: DB PICK_HEIGHT
 visibleLines: DB 0
 oldCfg:      DB 0
 oldDrive:    DB 0
@@ -725,45 +783,88 @@ choice:      DB 0
 fontStep:    DB 0
 textX:       DB 0
 pathCells:   DB 0
-cellCounts:  DB FILEPICK_WIDTH*8/4-4,FILEPICK_WIDTH*8/6-4,FILEPICK_WIDTH-2
-columnStep:  DB FILEPICK_WIDTH*2
-frameTop:    DB low FILEPICK_VIDEO
+    IFDEF PICK_RF_ONLY
+cellCounts:  DB (PICK_BYTES-2)*8/4,(PICK_BYTES-2)*8/6,PICK_BYTES-2
+    ELSE
+cellCounts:  DB FILEPICK_WIDTH_4*2-4,(FILEPICK_WIDTH_6-2)*8/6,FILEPICK_WIDTH_8-2
+    ENDIF
+columnStep:  DB PICK_BYTES*2
+frameTop:    DB PICK_Y
 pageSize:    DB 0
 rows:        DB 0
 bodyEnd:
+    IFDEF PICK_RESIDENT
+pageRows = @NC_END
+    ELSE
 pageRows = bodyEnd
+    ENDIF
     IFDEF PICK_RF_ONLY
 anchor   = pageRows+2*FILEPICK_RF_LINES*FILE_INFO+1
     ELSE
+    IFDEF PICK_LITE
+anchor   = pageRows+2*PICK_LINES*FILE_INFO+1
+    ELSE
 anchor   = pageRows+FILEPICK_ROWS*FILE_INFO+1
+    ENDIF
     ENDIF
 batch    = anchor+FILE_INFO
 fullPath = batch+BATCH_ROWS*FILE_INFO+1
 cfgTokenText = fullPath
 dirPath  = fullPath+MAX_PATH
 leaf     = dirPath+MAX_PATH
-typed    = leaf+16
+pickViewHistory = leaf+16
+pickParentTop   = pickViewHistory+1+MAX_PATH/2
+typed    = pickParentTop+1
     IFDEF PICK_GFX
 column   = typed+MAX_PATH
 ; Перечисление каталога и вывод чередуются. Перед чтением клавиши
 ; очередь сбрасывается, следующая страница снова может занять batch.
 gfxPacket = batch
     ASSERT GFX_PICK_PACKET_SIZE <= BATCH_ROWS*FILE_INFO
-gfxStack  = column+PATH_CELLS+1
-workEnd   = gfxStack+512
+pickCopySource = column+PICK_TABLE_HEIGHT
+pickCopyDest   = pickCopySource+2
+pickCopyWidth  = pickCopyDest+2
+pickCopyHeight = pickCopyWidth+1
+pickCopyColors = pickCopyHeight+1
+    IFDEF PICK_RESIDENT
+pickSavedLineEdit = pickCopyColors+PICK_LINES
+pickSavedModal    = pickSavedLineEdit+@lineEditStateEnd-@lineEditOrigin
+gfxStack         = pickSavedModal+@uiModalStateEnd-@uiModalFocusIndex
+    ELSE
+gfxStack  = pickCopyColors+PICK_LINES
+    ENDIF
+gfxStackTop = gfxStack+512      ; Верх частного стека формы в EXEC.
+pickBuffersEnd = gfxStackTop
     ELSE
 ; После перечисления FAT автономная форма использует batch для растра и текста.
 column    = batch
     IFDEF PICK_RF_ONLY
     ASSERT FILEPICK_RF_HEIGHT <= BATCH_ROWS*FILE_INFO
-workEnd   = typed
+pickBuffersEnd = typed
     ELSE
     ASSERT FILEPICK_HEIGHT <= BATCH_ROWS*FILE_INFO
-workEnd   = typed+MAX_PATH
+pickBuffersEnd = typed+MAX_PATH
     ENDIF
     ENDIF
+    IFDEF PICK_RF_ONLY
+pickInputEnd = pickBuffersEnd
+    ELSE
+shortName    = pickBuffersEnd
+pickInputEnd = shortName+11
+    ENDIF
+    IFDEF PICK_RESIDENT
+workEnd = pickInputEnd
+    ELSE
+ncRegs  = pickInputEnd
+workEnd = ncRegs+MX_REGS
+    ENDIF
+    IFNDEF PICK_RESIDENT
     RELOCATE_END
+    IFDEF PICK_GFX
+IMAGE_FLAGS      = IMAGE_FLAG_BANK
+    ELSE
 IMAGE_FLAGS      = IMAGE_FLAG_DRIVER
+    ENDIF
 IMAGE_MEM_BEGIN  = 0
 IMAGE_MEM_END    = workEnd-entry
 IMAGE_BODY_SIZE  = bodyEnd-entry
@@ -772,3 +873,4 @@ IMAGE_RELOC_KIND = 0
 IMAGE_ALIGN_LOG2 = 0
     RELOCATE_TABLE entry
     END
+    ENDIF

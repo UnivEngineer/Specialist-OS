@@ -124,25 +124,14 @@ mainLoop_keyKept:
             jp z,   but_F7
             dec     a     ; F8 (07h)
             jp z,   but_F8
-            dec     a     ; стрелка влево (08h)
-            jp z,   but_Left
-            dec     a     ; Tab/Таб (09h)
+            ld      a,c
+            cp      09h
             jp z,   but_Tab
-            dec     a     ; End/ПС (0Ah)
-            jp z,   but_End
-            sub     2     ; Home/стрелка влево-вверх (0Ch)
-            jp z,   but_Home
-            dec     a     ; Enter/ВК (0Dh)
+            cp      0Dh
             jp z,   but_Enter
-            sub     0Bh   ; стрелка вправо (18h)
-            jp z,   but_Right
-            dec     a     ; стрелка вверх (19h)
-            jp z,   but_Up
-            dec     a     ; стрелка вниз (1Ah)
-            jp z,   but_Down
-            dec     a     ; Esc/АР2 (1Bh)
+            cp      1Bh
+            jp c,   ncPanelKey
             jp z,   but_Esc
-            add     1Bh
             cp      7Fh   ; Del/ЗБ (7Fh)
             jp z,   but_Bkspc
             cp      8Bh   ; F10 — самостоятельный CLI

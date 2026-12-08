@@ -29,6 +29,9 @@ scrollBitmapPanel:
             sub     e
             ld      (vars.scrollRemain), a
             pop     bc
+    IF NC_FILE_COLORS
+            jp      bitmapAdaptive
+    ELSE
             ld a,(ncFontWidth)
             cp 6
             jp nz,bitmapAdaptive
@@ -126,105 +129,35 @@ bitmapLeftCopy:
             call    printFilesUpDownScroll
             scf
             ret
+    ENDIF
 
-; Runtime geometry for 1 or 3 columns. The old selection is already erased;
-; move each column before consuming the boundary strip from its neighbour.
-; Forward visits columns left-to-right, backward right-to-left.
+; Общий перенос колонок. Выделение уже снято обработчиком клавиш.
 bitmapAdaptive:
             ld a,b
             ld (bitmapDirection),a
-            ld a,(ncColumns)
-            ld (bitmapColumnsLeft),a
-            ld a,SCROLL_LEFT
-            ld (bitmapColumn),a
-            dec b
-            jp z,bitmapAdaptiveForward
-            ld a,(ncColumns)
-            dec a
-            jp z,bitmapAdaptiveBackward
-            ld b,a
-            ld a,(ncColumnStep)
-            rrca
-            rrca
-            ld c,a
-            ld a,SCROLL_LEFT
-bitmapLastColumn:
-            add a,c
-            dec b
-            jp nz,bitmapLastColumn
-            ld (bitmapColumn),a
-            jp bitmapAdaptiveBackward
-bitmapAdaptiveForward:
-            ld a,(bitmapColumn)
-            ld h,a
-            ld b,a
-            ld c,SCROLL_TOP
-            ld a,(vars.scrollPixels)
-            add a,SCROLL_TOP
-            ld l,a
-            ld a,(vars.scrollRemain)
-            ld e,a
-            ld a,(ncCellBytes)
-            ld d,a
-            call bitmapCopy
-            call bitmapColumnDone
-            jp z,bitmapAdaptivePrint
-            call bitmapNextColumn
-            ld a,(vars.scrollRemain)
-            add a,SCROLL_TOP
-            ld c,a
-            ld l,SCROLL_TOP
-            ld a,(vars.scrollPixels)
-            ld e,a
-            call bitmapCopy
-            ld a,h
-            ld (bitmapColumn),a
-            jp bitmapAdaptiveForward
-bitmapAdaptiveBackward:
-            ld a,(bitmapColumn)
-            ld h,a
-            ld b,a
-            ld l,SCROLL_TOP
-            ld a,(vars.scrollPixels)
-            add a,SCROLL_TOP
-            ld c,a
-            ld a,(vars.scrollRemain)
-            ld e,a
-            ld a,(ncCellBytes)
-            ld d,a
-            call bitmapCopy
-            call bitmapColumnDone
-            jp z,bitmapAdaptivePrint
-            ld a,(ncColumnStep)
-            rrca
-            rrca
-            ld c,a
-            ld a,h
-            sub c
-            ld h,a
-            ld a,(vars.scrollRemain)
-            add a,SCROLL_TOP
-            ld l,a
-            ld c,SCROLL_TOP
-            ld a,(vars.scrollPixels)
-            ld e,a
-            call bitmapCopy
-            ld a,h
-            ld (bitmapColumn),a
-            jp bitmapAdaptiveBackward
-bitmapColumnDone:
-            ld a,(bitmapColumnsLeft)
-            dec a
-            ld (bitmapColumnsLeft),a
-            ret
-bitmapNextColumn:
-            ld a,(ncColumnStep)
-            rrca
-            rrca
-            add a,h
-            ld h,a
-            ret
+            call ncActiveView
+            ld a,(vars.scrollRows)
+            ld de,bitmapCopyAbsolute
+            call panelViewScroll
 bitmapAdaptivePrint:
+    IF NC_FILE_COLORS
+            ld a,(ncFontWidth)
+            cp 6
+            jp nz,.adaptive
+            ld a,(bitmapDirection)
+            dec a
+            ld a,(vars.scrollRows)
+            ld b,a
+            jp nz,.back
+            call printFilesDownUp
+            scf
+            ret
+.back:
+            call printFilesUpDownScroll
+            scf
+            ret
+.adaptive:
+    ENDIF
             ld a,(bitmapDirection)
             dec a
             ld a,0
@@ -258,8 +191,6 @@ bitmapAdaptiveNewRow:
             scf
             ret
 bitmapDirection:    DB 0
-bitmapColumnsLeft:  DB 0
-bitmapColumn:       DB 0
 bitmapSlot:         DB 0
 
 ; Относительные HL/BC, D=ширина, E=высота, кратная 10. Ноль — no-op.
@@ -287,4 +218,22 @@ bitmapCopy:
             pop     de
             pop     bc
             pop     hl
+            ret
+
+; Абсолютные адреса для общего viewport. Остальные параметры как у bitmapCopy.
+bitmapCopyAbsolute:
+            ld      a,e
+            or      a
+            ret z
+            push    bc
+            push    de
+            push    hl
+    IF NC_FILE_COLORS
+            call    ncCopyColoredText
+    ELSE
+            call    uiCopyTextRect
+    ENDIF
+            pop     hl
+            pop     de
+            pop     bc
             ret

@@ -82,6 +82,7 @@ def main():
                 cache = symbols['FILE_CACHE_A' if panel == 0 else 'FILE_CACHE_B']
                 slot_base = symbols['ncCatalogBases'] + 2*panel
                 memory[slot_base:slot_base+2] = word(cache)
+                memory[symbols['ncCatalogs']+8*panel] = 1
                 index = symbols['FILE_INDEX_A' if panel == 0 else 'FILE_INDEX_B']
                 other = symbols['FILE_INDEX_B' if panel == 0 else 'FILE_INDEX_A']
                 data = b''.join(rows) + b'\xff'

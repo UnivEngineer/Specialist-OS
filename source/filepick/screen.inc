@@ -11,13 +11,28 @@ copyScreen:
     ret z
     ld a,(frameTop)
     ld l,a
-    ld h,high FILEPICK_VIDEO
+    IFDEF PICK_RF_ONLY
+    ld h,high PICK_VIDEO
+    ELSE
+    ld a,(pickVideo+1)
+    ld h,a
+    ENDIF
     ld (capture+1),hl
     ld (restore+4),hl
+    IFNDEF PICK_RF_ONLY
+    ld a,(frameHeight)
+    ld (capture+MEM_COPY_REQUEST.count),a
+    ld (restore+MEM_COPY_REQUEST.count),a
+    ENDIF
     ld hl,(underlay)
     ld (capture+4),hl
     ld (restore+1),hl
-    ld b,FILEPICK_WIDTH
+    IFDEF PICK_RF_ONLY
+    ld b,PICK_BYTES
+    ELSE
+    ld a,(pickWidth)
+    ld b,a
+    ENDIF
 .loop:
     ld a,(screenDirection)
     or a
@@ -49,8 +64,11 @@ screenDirection: DB 0
 ; MXOS. Фон и рамка в MAIN через общий транспорт MEM. Регистры рабочие.
 ;----------------------------------------------------------------------------
 drawFrame:
+    ld a,(pickTruncated)
+    ld (frameTruncated),a
     call frameState
-    jp pickPanelFrame
+    call pickOpenModal
+    jp pickPanelTrack
 frameState:
     ld hl,(offset)
     ld a,h
@@ -73,41 +91,34 @@ frameState:
 .scroll:
     ld a,c
     ld (frameScroll),a
-    or a
-    ld a,0
-    jp z,.thumbReady
-    ld a,c
-    and 2
-    push af
-    ld a,(frameHeight)
-    sub 56
-    ld (thumbTravel),a
-    pop af
-    ld a,(thumbTravel)
-    jp z,.thumbReady
     ld hl,(offset)
     ld b,h
     ld c,l
+    ld a,(pageSize)
+    ld e,a
+    ld d,0
     ld hl,(total)
-    ex de,hl
-    ld a,(thumbTravel)
-    call scrollScale
+    ld a,PICK_TABLE_HEIGHT-UI_COMPACT_THUMB
+    call uiCompactPosition
+    jp nc,.thumbReady
+    xor a
 .thumbReady:
-    add a,2*FILEPICK_ROW_STEP
+    add a,PICK_TABLE_Y
     ld (frameThumb),a
     ld a,071h
     call panelColor
     ld (framePalette),a
     ret
-framePalette: DB 0
+pickTruncated:  DB 0
+frameTruncated: DB 0
+framePalette:   DB 0
 frameScroll:  DB 0
 frameThumb:   DB 0
-thumbTravel:  DB 0
 
-    IFNDEF PICK_GFX
-    INCLUDE "../common/pick-panel-frame.inc"
-    ENDIF
+
+    INCLUDE "modal.inc"
     INCLUDE "../../sdk/asm/lib/ui-scroll-scale.inc"
+    INCLUDE "../../sdk/asm/lib/ui-compact-column.inc"
 
 ; Сохранить цвет переднего плана и установить серый фон в теме EDIT.
 panelColor:
@@ -141,16 +152,29 @@ panelColor:
 
 drawPage:
     call drawTitle
-    call drawDirectory
     call drawEntries
-    call drawPath
-    jp drawButtons
+    IFNDEF PICK_RF_ONLY
+    call drawPathBackground
+    ENDIF
+    jp drawPath
 
-; MXOS. Вывести заголовок и текущую сортировку. Вход: manual, sortMode.
-; Выход: строка сообщения очищена, AF/BC/DE/HL рабочие.
+;----------------------------------------------------------------------------
+; MXOS. Вывести заголовок операции в центре окна.
+; вход: manual содержит режим вызова.
+; выход: notice сброшен, AF/BC/DE/HL рабочие.
+;----------------------------------------------------------------------------
 drawTitle:
     xor a
     ld (notice),a
+    IFDEF PICK_RF_ONLY
+    ld de,openTitle
+    ld a,(pickTruncated)
+    or a
+    jp z,drawTitleText
+    ld de,rfWarningTitle
+    jp drawTitleText
+rfWarningTitle: DB "Open File  WARNING: >255",0
+    ELSE
     ld a,(manual)
     cp FILEPICK_INSERT
     ld de,insertTitle
@@ -160,35 +184,77 @@ drawTitle:
     jp nz,.title
     ld de,saveTitle
 .title:
-    call drawTitleText
-    ld a,(sortMode)
-    ld de,diskLabel
+    ld a,(pickTruncated)
     or a
-    jp z,.mode
-    dec a
-    ld de,nameLabel
-    jp z,.mode
-    ld de,extLabel
-.mode:
+    jp nz,pickDrawLimitTitle
+    jp drawTitleText
+
+; DE=название операции. Заголовок остаётся доступен, пока каталог усечён.
+; На узкой строке заголовка выбираем короткий текст по оставшимся знакоместам.
+pickDrawLimitTitle:
+    push de
+    ld de,pickEmptyTitle
+    call drawTitleText
+    pop de
     ld a,(frameTop)
-    add a,FILEPICK_BASELINE
+    add a,PICK_TITLE_Y
     ld l,a
-    ld a,(fontStep)
-    add a,a
-    add a,a
-    ld h,a                      ; Четыре буквы и отступ от правого края.
     ld a,(textX)
-    add a,h
     ld h,a
-    ld a,48*4
-    sub h
+    push hl
+    push de
+    ld a,(framePalette)
+    call textAtColor
+    pop de
+    pop hl
+    ld a,(fontStep)
+    ld b,a
+    ld c,1
+    cp 4
+    jp z,.space
+    inc c
+.space:
+    ld a,h
+    add a,b
     ld h,a
-    ld a,071h
+    dec c
+    jp nz,.space
+    ld a,(pathCells)
+    dec a
+    dec a                       ; Зарезервировать два пробела перед предупреждением.
+    ld c,a
+.caption:
+    ld a,(de)
+    or a
+    jp z,.warning
+    inc de
+    dec c
+    ld a,h
+    add a,b
+    ld h,a
+    jp .caption
+.warning:
+    ld a,c
+    cp pickWarningLongEnd-pickWarningLong-1
+    ld de,pickWarningShort
+    jp c,.paint
+    ld de,pickWarningLong
+.paint:
+    ld a,PICK_WARNING_COLOR
     jp textAt
+pickEmptyTitle:   DB 0
+pickWarningLong:  DB "WARNING: Directory is too large",0
+pickWarningLongEnd:
+pickWarningShort: DB "WARNING: List >255",0
+    ENDIF
 
 ; MXOS. Обновить список, подписи и изменившуюся дорожку. Статические
 ; части формы уже нарисованы. AF/BC/DE/HL рабочие.
 refreshPage:
+    ld a,(pickTruncated)
+    ld hl,frameTruncated
+    cp (hl)
+    jp nz,.frame
     ld hl,(frameScroll)
     ld a,l
     and 3
@@ -202,55 +268,24 @@ refreshPage:
     jp nz,.track
     ld a,l
     cp e
-    ld a,l
-    jp z,.mode
+    jp z,.caption
 .track:
     ld a,l
-    or 020h
-.mode:
-    ld c,a
-    ld a,(headerDirty)
-    or a
-    jp z,.patch
-    ld de,dirPath
-    call pathTail
-    ld a,b
-    ld hl,headingLength
-    cp (hl)
-    jp nc,.patch
-    ld a,c
-    or 040h
-    ld c,a
-.patch:
-    ld a,c
-    and 060h
-    jp z,.caption
-    ld a,c
-    or 080h
-    ld (frameScroll),a
-    call pickPanelFrame
+    call pickPanelTrack
 .caption:
-    ld a,(headerDirty)
-    or a
-    call nz,drawDirectory
+    IFDEF PICK_GFX
+    call scrollEntries
+    call nc,drawEntries
+    ELSE
     call drawEntries
+    ENDIF
     call drawPath
     jp restoreTitle
-
-drawDirectory:
+.frame:
     xor a
-    ld (headerDirty),a
-    ld de,dirPath
-    call pathTail
-    ld a,b
-    ld (headingLength),a
-    ld a,(frameTop)
-    add a,FILEPICK_ROW_STEP+FILEPICK_BASELINE
-    ld l,a
-    ld a,(textX)
-    ld h,a
-    ld a,071h
-    jp textAt
+    ld (paintedRows),a
+    call drawFrame
+    jp drawPage
 
 drawEntries:
     ld c,0
@@ -262,7 +297,13 @@ drawEntries:
     ld a,(choice)
     cp c
     ld b,1
+    jp nz,.plain
+    IFNDEF PICK_RF_ONLY
+    ld a,(pickFocus)
+    or a
+    ENDIF
     jp z,.render
+.plain:
     ld a,(paintedRows)
     cp c
     ld b,0                      ; Затереть прежнее имя до конца ячейки.
@@ -293,8 +334,10 @@ drawEntries:
     ld (paintedRows),a
     ret
 paintedRows:   DB 0
-headerDirty:   DB 0
-headingLength: DB 0
+
+    IFDEF PICK_GFX
+    INCLUDE "scroll.inc"
+    ENDIF
 
 restoreTitle:
     ld a,(notice)
@@ -309,75 +352,38 @@ showNotice:
     ld a,1
     ld (notice),a
 drawTitleText:
-    call pathWindow.fill
-    ld a,(frameTop)
-    add a,FILEPICK_BASELINE
-    ld l,a
-    ld a,(textX)
-    ld h,a
-    ld a,071h
-    jp textAt
+    ld a,(framePalette)
+    call pickSetColor
+    ex de,hl
+    jp pickModalTitle
 notice: DB 0
 
-; MXOS. Центрировать подписи в трёх уже нарисованных кнопках. Для каждого
-; шрифта начала подписей лежат на сетке от левого края формы.
-; Вход: fontStep, manual. Выход: AF/BC/DE/HL рабочие.
-drawButtons:
-    ld hl,buttonColumns
-    ld a,(fontStep)
-    sub 2
-    ld e,a
-    add a,a
-    add a,e
-    ld e,a
-    ld d,0
-    add hl,de
-    ld de,sortLabel
-    call .label
-    ld de,cancelLabel
-    call .label
-    ld a,(manual)
-    cp FILEPICK_SAVE
-    ld de,openLabel
-    jp nz,.label
-    ld de,saveLabel
-.label:
-    ld a,(hl)
-    inc hl
-    push hl
-    add a,FILEPICK_X_BYTE*4
-    ld h,a
-    call pathBaseline
-    add a,FILEPICK_ROW_STEP+3    ; Зазор между полем пути и контуром кнопок.
-    ld l,a
-    ld a,071h
-    call textAt
-    pop hl
-    ret
-; Смещения X/2 от левого края формы для 4×8, 6×8 и 8×8.
-buttonColumns: DB 12,60,112
-               DB  9,54,108
-               DB  4,48,104
-sortLabel:   DB "Sort [F1]",0
-cancelLabel: DB "Cancel [Esc]",0
-openLabel:   DB "Open [Ok]",0
-saveLabel:   DB "Save [Ok]",0
-diskLabel:   DB "Disk",0
-nameLabel:   DB "Name",0
-extLabel:    DB "Ext ",0
+sortLabel:    DB "Sort [F1]",0
+cancelLabel:  DB "Cancel [Esc]",0
+openLabel:    DB "Open [Enter]",0
+sortLabel8:   DB "Sort",0
+cancelLabel8: DB "Cancel",0
+openLabel8:   DB "Open",0
+    IFNDEF PICK_RF_ONLY
+saveLabel:    DB "Save [Enter]",0
+saveLabel8:   DB "Save",0
+    ENDIF
 
 ; A=номер ячейки (0..pageSize-1), B=1 выделить. На выходе AF/BC/DE/HL рабочие.
+    IFDEF PICK_RF_ONLY
     DEFINE PANEL_SLOT_NAME pickSlotPosition
-    DEFINE PANEL_SLOT_XY 2*FILEPICK_ROW_STEP+FILEPICK_BASELINE
+    DEFINE PANEL_SLOT_XY PICK_TABLE_Y+PICK_ROW_STEP-2
     DEFINE PANEL_SLOT_LINES FILEPICK_LINES
     DEFINE PANEL_SLOT_DYNAMIC
     DEFINE PANEL_SLOT_STEP columnStep
-    DEFINE PANEL_SLOT_HEIGHT FILEPICK_ROW_STEP
+    DEFINE PANEL_SLOT_HEIGHT PICK_ROW_STEP
     INCLUDE "../common/panel-slot.inc"
+    ENDIF
 
 drawRow:
     push bc
     push af
+    IFDEF PICK_RF_ONLY
     call pickSlotPosition
     ld a,(textX)
     add a,d
@@ -385,6 +391,10 @@ drawRow:
     ld a,(frameTop)
     add a,e
     ld e,a
+    ELSE
+    ld hl,(pickView)
+    call panelViewSlotPosition
+    ENDIF
     ex de,hl
     IFDEF PICK_GFX
     ld (gfxCursor),hl
@@ -392,7 +402,11 @@ drawRow:
     call mx_setCursorPos
     ENDIF
     ld hl,column
+    IFDEF PICK_RF_ONLY
     ld b,13
+    ELSE
+    ld b,12                       ; Полное имя 8.3, косая черта только если помещается.
+    ENDIF
     ld a,' '
 .pad:
     ld (hl),a
@@ -415,23 +429,35 @@ drawRow:
     call rowAt
     ld de,column
     call compactName
+    IFNDEF PICK_RF_ONLY
+    push hl
+    ld hl,column+12
+    call compare16
+    pop hl
+    jp z,.color
+    ENDIF
     push de
+    push hl
     ld de,FILE_INFO.attrib
     add hl,de
     ld a,(hl)
     and 010h
+    pop hl
     pop de
     jp z,.file
     ld a,'/'
     ld (de),a
     inc de
+    jp .color
 .file:
     ld a,' '
     ld (de),a
-    inc hl
-    inc hl
-    inc hl
-    inc hl
+.color:
+    ; DE всё ещё нужен для короткой строки свежей ячейки.
+    push de
+    ld de,FILE_INFO-1
+    add hl,de
+    pop de
     ld a,(hl)
     pop bc
     dec b
@@ -486,6 +512,7 @@ buildPath:
     call compactName
 joinLeaf:
     ld hl,dirPath
+joinLeafFrom:
     ld de,fullPath
     ld b,MAX_PATH
 .dir:
@@ -536,27 +563,36 @@ joinLeaf:
     ret
 
 drawPath:
+    IFNDEF PICK_RF_ONLY
+    ld a,(pickFocus)
+    cp PICK_FOCUS_PATH
+    jp z,lineEditRedraw
+    ENDIF
     call pathSource
     call pathWindow
 printPath:
     call pathBaseline
     ld l,a
+    IFDEF PICK_RF_ONLY
+    ld a,PICK_LEFT_BYTE*4+4
+    ld h,a
+    ld a,(rfPathPalette)
+    jp textAtColor
+    ELSE
     ld a,(textX)
     ld h,a
-    ld a,0B1h
-    IFNDEF PICK_RF_ONLY
+    ld a,1
+    call pathInverse
+    ld a,071h
     call textAt
-    ld a,(editing)
-    or a
-    ret z
-    call typedEnd
-    jp drawCaret
-
-    ELSE
-    jp textAt
+    xor a
+    jp pathInverse
     ENDIF
     IFNDEF PICK_RF_ONLY
 pathSource:
+    ld a,(pickFocus)
+    or a
+    jp z,selectedPathSource
     ld a,(editing)
     or a
     ld de,typed
@@ -564,14 +600,43 @@ pathSource:
     ELSE
 pathSource:
     ENDIF
+selectedPathSource:
     call buildPath
     ld de,fullPath
     ret nc
     ld de,longPath
     ret
 
+    IFNDEF PICK_RF_ONLY
+; Вход: геометрия активного поля. Рисует инверсный фон с отступом от глифов.
+; AF/BC/DE/HL разрушены. При уходе из поля восстанавливает фон под курсором.
+drawPathBackground:
+    ld a,0FFh
+    ld (pickCaretCell),a
+    ld a,071h
+    call panelColor
+    call pickSetColor
+    call pathBaseline
+    ld d,a
+    ld a,(pickWidth)
+    sub 2
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    ld b,h
+    ld c,l
+    ld a,(textX)
+    ld l,a
+    ld h,0
+    add hl,hl
+    ld a,8
+    jp uiInputFieldPixels
+    ENDIF
+
 ; Показывать правый край пути. DE — строка, результат — поле шириной pathCells.
-PATH_CELLS = FILEPICK_WIDTH*2-2    ; Ёмкость рабочего буфера строки.
+PATH_CELLS = PICK_BYTES*2-2    ; Ёмкость рабочего буфера строки.
 pathWindow:
     call pathTail
     jp .fill
@@ -606,6 +671,7 @@ pathWindow.fill:
     ld hl,column
     ld a,(pathCells)
     ld b,a
+fillPathCells:
 .char:
     ld a,(de)
     or a
@@ -626,16 +692,46 @@ pathWindow.fill:
 ; AF рабочие, остальные регистры сохранены. Базовая линия пути над кнопками.
 ; RAW очищает также строку после базовой линии. Путь занимает девять пикселей.
 pathBaseline:
+    IFDEF PICK_RF_ONLY
     push hl
     ld hl,frameHeight
     ld a,(frameTop)
     add a,(hl)
-    sub 15                      ; Строка пути под нижней линией таблицы.
+    sub PICK_PATH_END
     pop hl
+    ELSE
+    ld a,(frameTop)
+    add a,PICK_TABLE_Y+PICK_TABLE_HEIGHT+FILEPICK_PATH_BASELINE
+    ENDIF
     ret
+
+;----------------------------------------------------------------------------
+; MXOS. Задать инверсию глифов, как в поле ввода NC.
+; вход: A=1 для пути, 0 для остального окна. Выход: BC/DE/HL сохранены.
+;----------------------------------------------------------------------------
+    IFNDEF PICK_RF_ONLY
+pathInverse:
+    IFDEF PICK_GFX
+    ld (gfxInverse),a
+    ELSE
+    push bc
+    push de
+    push hl
+    ld e,a
+    ld b,0
+    ld hl,mx_vars.inverse
+    ld a,MEM_OP_PUT8
+    call mx_memory
+    pop hl
+    pop de
+    pop bc
+    ENDIF
+    ret
+    ENDIF
 
 textAt:
     call panelColor
+textAtColor:
     IFDEF PICK_GFX
     ld (gfxCursor),hl
     ex de,hl
@@ -647,8 +743,10 @@ textAt:
     MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING_RAW_Z
     ret
     ENDIF
-insertTitle: DB "Insert File",0
 openTitle:  DB "Open File",0
-saveTitle:  DB "Save File",0
+    IFNDEF PICK_RF_ONLY
+insertTitle: DB "Insert File",0
+saveTitle:   DB "Save File",0
+    ENDIF
 driveError: DB "Drive not ready",0
 longPath:   DB "Path too long",0

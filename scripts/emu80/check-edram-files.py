@@ -3,6 +3,7 @@ from pathlib import Path
 import runpy
 import sys
 from tempfile import TemporaryDirectory
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scripts/games"), str(ROOT / "scripts/images")]
@@ -110,6 +111,17 @@ def check_path_edit(g, pending):
     finish(g, pending, "esc")
 
 
+def check_picker_layout(g):
+    with Image.open(g.out / "picker.png") as frame:
+        bitmap = frame.convert("RGB")
+    background = bitmap.getpixel((296, 158))
+    path_fill = bitmap.crop((296, 147, 328, 157)).getcolors()
+    assert len(path_fill) == 1 and path_fill[0][1] != background, path_fill
+    for left in (128, 224):
+        gap = bitmap.crop((left, 160, left + 16, 174)).getcolors()
+        assert gap == [(16 * 14, background)], gap
+
+
 def run(g, slot, original, payload, source, system_drive, editor):
     keyboard_for_test(g)
     g.line(f"{system_drive}:/DOS/RUN.COM {editor}", "command")
@@ -121,7 +133,9 @@ def run(g, slot, original, payload, source, system_drive, editor):
     g.points()
     g.advance(950)
     g.frame("editor")
-    check_path_edit(g, begin(g, OPEN))
+    pending = begin(g, OPEN)
+    check_picker_layout(g)
+    check_path_edit(g, pending)
     finish(g, begin(g, OPEN, manual=False), "clear")
     top = int.from_bytes(g.read(g.bios["ramfos_memTop"], 2), "little")
     pending = begin(g, OPEN)

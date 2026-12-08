@@ -72,4 +72,3 @@ ncOverwriteYes:         DB 'Yes [Y]',0
 ncOverwriteYesAll:      DB 'All [A]',0
 ncOverwriteNo:          DB 'No [N]',0
 ncOverwriteNoAll:       DB 'Skip all [S]',0
-ncOverwriteName:        DS 16,0

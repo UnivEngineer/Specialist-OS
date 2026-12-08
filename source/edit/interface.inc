@@ -80,9 +80,44 @@ editorToolbarEnd:       DB 'End '
 editorToolbarUnmark:    DB 'Unmk'
 
 editorHelp:
+        ; Первый байт gap — сторожевой. Снимок Undo остаётся в конце.
+        LD DE,1
+    IF !EDIT_BANKED
+        LD A,(hexActive)
+        OR A
+        JP Z,editorHelpSpace
+        LD DE,1+UI_HELP_PIXELS_BYTES
+editorHelpSpace:
+    ENDIF
+        PUSH DE
+        CALL gapFree
+        POP DE
+        CALL nativeMath.sub_hl_de
+        JP C,editorHelpReadFile
+        LD B,H
+        LD C,L
+        LD A,B
+        OR A
+        JP NZ,editorHelpCache
+        LD A,C
+        CP 2
+        JP C,editorHelpReadFile
+editorHelpCache:
+        LD HL,(v_gapLo)
+        ADD HL,DE
+        EX DE,HL
+        LD HL,editorHelpPath
+        CALL uiHelpLoad
+        JP C,editorHelpReadFile
+        LD C,COLOR_TEXT
+        CALL uiShowHelpMemory
+        JP NC,editorHelpReturn
+        JP editorHelpFailed
+editorHelpReadFile:
         LD HL,editorHelpPath
         CALL uiShowHelp
         JP NC,editorHelpReturn
+editorHelpFailed:
         LD HL,editorHelpError
         CALL editorInfoModal
         CALL editorCloseModal
@@ -179,13 +214,30 @@ editorModalBegin:
         COLOR 007h
         LD A,(FONT_ENGINE_HEADER+5)
         JP uiModalOpen
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Показать ошибку открытия или редактирования и дождаться подтверждения.
+;
+; вход:
+;   hl = текст ASCIIZ. editorErrorModal подставляет заголовок Error,
+;   editorErrorWithTitle принимает заголовок ASCIIZ в de.
+;
+; выход:
+;   До открытия документа в консоли Enter завершает текстовое сообщение.
+;   При вызове из NC и в открытом редакторе Enter или Esc закрывает ожидание
+;   в диалоге. Экран восстанавливает вызывающий код. Регистры и флаги рабочие.
+;----------------------------------------------------------------------------
 editorErrorModal:
         LD DE,editorErrorTitle
-; HL = explanation, DE = title.
 editorErrorWithTitle:
+        LD A,(editorLaunchedFromNC)
+        OR A
+        JP NZ,editorDrawError
         LD A,(editorInterfaceReady)
         OR A
         JP Z,editorStartupError
+editorDrawError:
         PUSH HL
         PUSH DE
         LD HL,editorErrorDescriptor
@@ -202,7 +254,6 @@ editorErrorWait:
         CP 27
         JP NZ,editorErrorWait
         RET
-; Startup errors precede the editor UI and use the console's normal text.
 editorStartupError:
         CALL disableInverse
         COLOR COLOR_BIOS

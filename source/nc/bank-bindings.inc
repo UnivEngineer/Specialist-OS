@@ -18,10 +18,11 @@
     DEFINE ncKeyScan io_bankKeyScan
     DEFINE ncDiskDriver ncBankDiskInfo
     DEFINE mon2_init ncBankReturn
-ncBankQueue      = 0D000h
 ncBankCursor     = 0DF00h
+ncBankQueue      = ncBankCursor-NC_GFX_QUEUE_BYTES
 ncBankInverse    = 0DF02h
 ncBankCursorCfg  = 0DF04h
 ncBankRamPages   = 0DF05h
 ncBankFontHeader = 0DF08h
-    DEFINE UI_BUTTON_RECOLOR ncBankRecolor
+NC_BANK_BSS_END  = ncBankFontHeader+8
+    DEFINE UI_BUTTON_RECOLOR ncWidgetRecolor

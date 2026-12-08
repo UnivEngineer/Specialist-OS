@@ -10,9 +10,9 @@ assert M['EDITOR_TEXT_BEGIN']&255==0
 assert 'uiHelpLine' not in C and 'uiHelpLine' in S
 assert C['EDIT_MAIN_PIXELS']==C['EDIT_MAIN_PACKET']+C['EDIT_QUEUE_BYTES']
 assert C['EDIT_MAIN_CACHE']==C['EDIT_MAIN_END']
-assert S['ngFileEnd']==S['IMAGE_MEM_END']<=C['EDIT_MAIN_PACKET']
+assert S['ngFileEnd']+S['IMAGE_BSS_SIZE']==S['IMAGE_MEM_END']<=C['EDIT_MAIN_PACKET']
 assert 'EDIT_MAIN_CACHE' not in S and 'ngPanelColors' not in S
-assert C['EDIT_MAIN_END']<=0x6400 and C['EDIT_MAIN_END']-C['EDIT_MAIN_PIXELS']==C['FILEPICK_PIXELS']
+assert C['EDIT_MAIN_END']<=0x6400 and C['EDIT_MAIN_END']-C['EDIT_MAIN_PIXELS']==max(C['FILEPICK_PIXELS'],C['UI_HELP_PIXELS_BYTES'])
 core=(R/'bin/EDITCORE.i80').read_bytes();base=bytearray(65536)
 base[S['entry']:S['ngFileEnd']]=gfx
 for name,at in [('BIOS.sys',0xc000),('IO.main.bin',0xf000)]:

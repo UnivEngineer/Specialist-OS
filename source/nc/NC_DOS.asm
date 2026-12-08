@@ -117,17 +117,17 @@ copyright:      DB 'Commander ',NC_VERSION,'.',NC_REVISION,'.',VERSION_BUILD,' B
 corePath:       DB 'C:',05Ch,'DOS',05Ch,'NC_CORE.DLL',0
 message:        DB 'NC BANK: load/call error ',0
 coreHandle:     DW 0
-registers:      DS MX_REGS,0
 autoOption:     DB '-' & 0DFh,"AUTO"
 autoOptionEnd:
     INCLUDE "../common/argNext.inc"
     DEFINE APP_COMMAND_ADDR DOS_BANK_CMD_ADDR
     INCLUDE "../../sdk/asm/lib/app-drive.inc"
+registers = $
     RELOCATE_END
 IMAGE_FONT_OPTION = IMAGE_OPTION_FONT_FAST
 IMAGE_BODY_SIZE  = $-entry
-IMAGE_MEM_END    = IMAGE_BODY_SIZE
-IMAGE_BSS_SIZE   = 0
+IMAGE_MEM_END    = IMAGE_BODY_SIZE+MX_REGS
+IMAGE_BSS_SIZE   = MX_REGS
 IMAGE_RELOC_KIND = IMAGE_RELOC_WORD16
 IMAGE_ALIGN_LOG2 = 0
     RELOCATE_TABLE entry

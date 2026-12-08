@@ -174,7 +174,7 @@ ncDirSizePaint:
     call ncProgressBytes
     ld a,24
     call uiModalBodyY
-    ld hl,ncProgressText
+    ld hl,vars.displayPath
     jp ncPrintCentered
 
 ncDirSizeTitle:  DB 'Calculating directory size...',0

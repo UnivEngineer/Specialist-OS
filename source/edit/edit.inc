@@ -13,7 +13,7 @@ editorRunPendingAction:
 editorPendingAction: DW editorExitNow
 editorExitNow:
     IF EDIT_BANKED
-        LD A,(ebQuiet)
+        LD A,(editorLaunchedFromNC)
         OR A
         JP NZ,ebReturn
     ENDIF

@@ -18,7 +18,7 @@
 editorBankEntry:
     cp 2                        ; Закрытие неактивного резидента.
     jp z,ebClosed
-    ld (ebQuiet),a
+    ld (editorLaunchedFromNC),a
     ld a,c
     ld (ebArgBank),a
     ex de,hl
@@ -836,7 +836,6 @@ ebMemTop:
     INCLUDE "bank-cache.inc"
     INCLUDE "../../sdk/asm/lib/command-queue.inc"
 ebNumber:           DB 0
-ebQuiet:            DB 0
 ebRetained:         DB 0
 ebTextReady:        DB 0
 ebDirtyReason:      DB 'EDIT.COM',0,'Document has unsaved changes',0

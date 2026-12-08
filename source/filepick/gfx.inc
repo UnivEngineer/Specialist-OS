@@ -11,9 +11,12 @@ copyScreen:
     or l
     ret z
     ld (gfxDE),hl
-    ld hl,FILEPICK_VIDEO
+    ld hl,(pickVideo)
     ld (gfxHL),hl
-    ld hl,FILEPICK_WIDTH*256+FILEPICK_HEIGHT
+    ld a,(pickWidth)
+    ld h,a
+    ld a,(frameHeight)
+    ld l,a
     ld (gfxBC),hl
     ld a,(oldColor)
     ld (gfxColor),a
@@ -26,18 +29,6 @@ copyScreen:
     ld c,0
     call gfxQueue
     jp gfxFlush
-
-pickPanelFrame:
-    ld a,(framePalette)
-    ld (gfxColor),a
-    ld a,(frameThumb)
-    ld h,a
-    ld a,(frameScroll)
-    ld l,a
-    ld (gfxBC),hl
-    ld c,0
-    ld a,GFX_PICK_FRAME
-    jp gfxQueue
 
 ; Вход: A = цвет, HL = строка ASCIIZ. Координаты уже заданы в gfxCursor.
 gfxText:
@@ -56,7 +47,6 @@ gfxText:
     ld a,c
     or a
     ret z
-gfxGlyphs:
     ld b,0
     push hl
     ld h,b
@@ -65,20 +55,6 @@ gfxGlyphs:
     pop hl
     ld a,GFX_TEXT
     jp gfxQueue
-
-; Как mx_printCharRaw, сохраняет BC/DE/HL.
-pickPrintChar:
-    push bc
-    push de
-    push hl
-    ld (gfxGlyph),a
-    ld hl,gfxGlyph
-    ld c,1
-    call gfxGlyphs
-    pop hl
-    pop de
-    pop bc
-    ret
 
 ; A = операция GFX, HL = полезные данные, C = их длина. Записи идут
 ; целиком: при нехватке места предыдущая пачка уходит в MAIN.
@@ -147,19 +123,18 @@ gfxFlush:
 gfxHeader: DB 0
 gfxColor:  DB 0
 gfxCursor: DW 0
-           DW 0                 ; Оба байта инверсии.
+gfxInverse: DW 0                ; Инверсия текста и экрана.
 gfxHL:     DW 0
 gfxDE:     DW 0
 gfxBC:     DW 0
-           DW 0                 ; AF исполнителя.
+gfxAF:     DW 0
 gfxLength: DW 0
     ASSERT $-gfxHeader == GFX_RECORD_HEADER
 gfxUsed:   DB 0
 gfxError:  DB 0
-gfxGlyph:  DB 0
 
 ; Модальная форма приостанавливается для исполнения пакета или чтения клавиши.
-; Её стек находится в BSS этой DLL, стек диспетчера принадлежит одному
+; Частный стек лежит в рабочей области формы, стек диспетчера принадлежит одному
 ; MODULE_CALL. RESUME возвращает AF графического движка в точку gfxYield.
 gfxStart:
     push hl
@@ -171,16 +146,61 @@ gfxStart:
     pop af
     ld hl,2
     add hl,sp
-    ld (gfxReturn+1),hl
+    ld (gfxRestoreSP+1),hl
     pop hl
-    ld sp,workEnd
+    ld sp,gfxStackTop
+    IFDEF PICK_RESIDENT
+    push af
+    push bc
+    push de
+    push hl
+    ld hl,@lineEditOrigin
+    ld de,@lineEditStateEnd
+    ld bc,pickSavedLineEdit
+    call @ncBankCopy.memcpy_bc_hl
+    ld hl,@uiModalFocusIndex
+    ld de,@uiModalStateEnd
+    ld bc,pickSavedModal
+    call @ncBankCopy.memcpy_bc_hl
+    ld a,1
+    ld (@ncWidgetPicker),a
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ENDIF
     call pickEntry
+    IFDEF PICK_RESIDENT
+    push af
+    push bc
+    push de
+    push hl
+    ld hl,pickSavedLineEdit
+    ld de,pickSavedLineEdit+@lineEditStateEnd-@lineEditOrigin
+    ld bc,@lineEditOrigin
+    call @ncBankCopy.memcpy_bc_hl
+    ld hl,pickSavedModal
+    ld de,pickSavedModal+@uiModalStateEnd-@uiModalFocusIndex
+    ld bc,@uiModalFocusIndex
+    call @ncBankCopy.memcpy_bc_hl
+    pop hl
+    pop de
+    pop bc
+    pop af
+    ENDIF
     jp gfxReturn
 .busy:
     pop af
     pop hl
     jp gfxBadRequest
 gfxReturn:
+    IFDEF PICK_RESIDENT
+    push af
+    xor a
+    ld (@ncWidgetPicker),a
+    pop af
+    ENDIF
+gfxRestoreSP:
     ld sp,0
     ret
 gfxYield:
@@ -197,12 +217,16 @@ gfxSuspend:
     add hl,sp
     ld (gfxSavedSP),hl
     ex de,hl
+    push af
+    ld a,(pickBank)
+    ld d,a
+    pop af
     or a
     jp gfxReturn
 gfxResume:
     ld hl,0
     add hl,sp
-    ld (gfxReturn+1),hl
+    ld (gfxRestoreSP+1),hl
     ld hl,(gfxSavedSP)
     ld a,h
     or l
@@ -210,6 +234,10 @@ gfxResume:
     ld sp,hl
     ld hl,0
     ld (gfxSavedSP),hl
+    IFDEF PICK_RESIDENT
+    ld a,1
+    ld (@ncWidgetPicker),a
+    ENDIF
     push de
     pop af
     ret

@@ -1,10 +1,16 @@
-; Two lazy 432-byte snapshots, outside the file image. First paint goes through
-; the installed font, then captures VRAM. Cache replay writes the same per-field
-; colors: hardware does not provide a readable attribute framebuffer.
+; Снимок обычного тулбара в хвосте рабочей области модальных окон MAIN.
+; Для сравнения сборка допускает
+; прямой вывод обоих состояний или хранение обоих снимков.
 drawToolbar:
     ld a,(IO_KEYB_B)
     and 2
     ld (ncShiftState),a
+    IF NC_TOOLBAR_SNAPSHOTS == 1
+    jp z,ncToolbarRender
+    ld a,(ncToolbarValid)
+    or a
+    jp nz,ncToolbarReplay
+    ELSEIF NC_TOOLBAR_SNAPSHOTS == 2
     ld hl,ncToolbarValid
     ld de,NC_TOOLBAR_CACHE
     jp nz,ncToolbarSelect
@@ -19,24 +25,48 @@ ncToolbarSelect:
     or a
     jp nz,ncToolbarReplay
     ld (hl),1
+    ENDIF
+ncToolbarRender:
     ld a,(ncShiftState)
     call ncToolbarGetText
     ld b,COLOR_HELP_F
     ld c,COLOR_HELP_TEXT
     call uiToolbar
+    IF NC_TOOLBAR_SNAPSHOTS == 1
+    ld a,(ncShiftState)
+    or a
+    jp z,ncToolbarFinish
+    ld a,(ncDialogActive)
+    or a
+    jp nz,ncToolbarFinish
+    inc a
+    ld (ncToolbarValid),a
+    ENDIF
+    IF NC_TOOLBAR_SNAPSHOTS
 ncToolbarCapture:
+    IF NC_TOOLBAR_SNAPSHOTS == 2
     ld hl,(ncToolbarBuffer)
     ex de,hl
+    ELSE
+    ld de,NC_TOOLBAR_CACHE
+    ENDIF
     ld hl,090F7h
     ld b,48
     ld c,9
     call uiBitmapSave
+    ENDIF
+ncToolbarFinish:
     ld hl,0
     ld (mx_vars.inverse),hl
     ret
+    IF NC_TOOLBAR_SNAPSHOTS
 ncToolbarReplay:
+    IF NC_TOOLBAR_SNAPSHOTS == 2
     ld hl,(ncToolbarBuffer)
     ex de,hl
+    ELSE
+    ld de,NC_TOOLBAR_CACHE
+    ENDIF
     ld h,090h
     ld b,48
     ld c,0
@@ -46,7 +76,8 @@ ncToolbarReplayColumn:
     ld a,COLOR_HELP_F
     jp c,ncToolbarReplayColor
     ld a,COLOR_HELP_TEXT
-    ; Shift's final F10 field is three bytes, its label also three.
+    IF NC_TOOLBAR_SNAPSHOTS == 2
+    ; У Shift последние подписи F10 занимают по три байта.
     push af
     ld a,h
     cp 0BCh
@@ -59,6 +90,7 @@ ncToolbarReplayColumn:
     jp ncToolbarReplayColor
 ncToolbarReplayPop:
     pop af
+    ENDIF
 ncToolbarReplayColor:
     ld (IO_COLOR),a
     push bc
@@ -82,5 +114,17 @@ ncToolbarReplayNext:
     dec b
     jp nz,ncToolbarReplayColumn
     ret
-ncToolbarValid:     DB 0,0
+ncToolbarValid:     BLOCK NC_TOOLBAR_SNAPSHOTS,0
+    IF NC_TOOLBAR_SNAPSHOTS == 1
+; Снимок будет перезаписан подложкой окна или большим списком. Регистры сохранены.
+ncToolbarInvalidate:
+    push af
+    xor a
+    ld (ncToolbarValid),a
+    pop af
+    ret
+    ENDIF
+    IF NC_TOOLBAR_SNAPSHOTS == 2
 ncToolbarBuffer:    DW 0
+    ENDIF
+    ENDIF

@@ -352,12 +352,6 @@ pipFontComma:           DB ', ',0
 pipFontUnit:            DB ' bytes',0
 pipFontUnit8:           DB ' B',0
 pipFontBytes:           DW 0
-pipFontText:            DS 28,0
-    IF NC_BANKED
-pipFontName: DS 8,0
-    ENDIF
-pipGeometry:            DS DISK_INFO.clusterBytes+2-DISK_INFO.volumeLabel
-pipGeometryEnd:
 pipHasVolume:           DB 0
 pipDiskState:           DB 0
 pipMainFree:            DW 0

@@ -33,6 +33,12 @@ start:
     ld a,MEM_ERROR_RANGE
     jp .error
 .open:
+    ld b,0
+    ld hl,pixels
+    ld de,FILEPICK_PIXELS
+    ld a,MEM_OP_MAINREGISTER
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
+    jp c,.error
     ld hl,filename
     ld de,pixels
     ld bc,0F0h
@@ -73,10 +79,12 @@ start:
 cancelText: DB "Cancelled",0
 option:     DB 0
 errorText:  DB "File picker error ",0
+    DEFINE FILEPICK_GFX_BUFFER gfxPacket
     INCLUDE "../../sdk/asm/lib/filepick.inc"
 filename = $
-pixels   = filename+MAX_PATH
+gfxPacket = filename+MAX_PATH
+pixels    = 04000h
 IMAGE_FLAGS     = IMAGE_FLAG_MAIN
-IMAGE_BSS_SIZE  = MAX_PATH+FILEPICK_PIXELS
-IMAGE_MEM_END   = pixels+FILEPICK_PIXELS
+IMAGE_BSS_SIZE  = MAX_PATH+FILEPICK_PACKET_BYTES
+IMAGE_MEM_END   = gfxPacket+FILEPICK_PACKET_BYTES
     END

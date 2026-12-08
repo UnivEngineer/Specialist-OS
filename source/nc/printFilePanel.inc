@@ -75,10 +75,34 @@ ncLegacyPanel:
 printFilesUpDownScroll:
         ; При прокрутке назад выбран верхний левый файл.
         ld      hl, (vars.fileListPtr)
-        ld      de, (P_FILE_LIST_X1 << 8) + P_FILE_LIST_Y
+        ld      c,0
+        xor     a
+        call    ncSlotPosition
         call    printFirstScrollFile
         jp      pfud_Next
 
+; MXOS. Обновить движок активной файловой панели по её видимому окну.
+; Регистры рабочие. Штрихи рамки остаются по сторонам зазора.
+ncPanelIndicator:
+        call ncSetPanelBorder
+        ld hl,state.panelA_filesCnt
+        call readBytePanel
+        ld (ncPanelBar.total),a
+        ld hl,state.panelA_firstFile
+        call readBytePanel
+        ld (ncPanelBar.position),a
+        ld a,(ncVisibleCount)
+        ld (ncPanelBar.visible),a
+        ld a,(state.activePanel)
+        or a
+        ld hl,184
+        jp z,.left
+        ld hl,376
+.left:
+        ld (ncPanelBar.x),hl
+        ld hl,ncPanelBar
+        jp uiDrawCompactScroll
+ncPanelBar: UI_SCROLLBAR 184,SCROLL_TOP,SCROLL_HEIGHT,8,0,0,0,0
 ncPreparePrintFilePanel:
         ld a,b
         or a
@@ -104,6 +128,7 @@ printWholeFileList:
 pfAdaptiveWhole:
         call ncPrintAdaptiveList
 pfShowDiskStatus:
+        call ncPanelIndicator
         ld hl,vars.panelA_diskError
         call readBytePanel
         cp DOS_ERR_NO_MEDIA
@@ -116,7 +141,9 @@ pfShowDiskStatus:
         ld hl,vars.drawnLeftA
         call writeBytePanel
 pfNoMediaText:
-        ld hl,(P_FILE_LIST_X1 << 8)+P_FILE_LIST_Y
+        xor a
+        call ncSlotPosition
+        ex de,hl
         call setCursorPosPanel
         ld hl,aNoMedia
         jp ncPrintPanelText
@@ -148,8 +175,8 @@ panelLeftReady:
         ld c,a
         ld a,b
         call writeBytePanel
-        ld hl,(SCROLL_LEFT << 8)+SCROLL_TOP
-        call activePanelPos
+        xor a
+        call ncSlotVideoAddress
         call clearColumnTail
         ld a,(vars.newRows)
         sub P_FILE_LIST_H
@@ -162,8 +189,8 @@ panelRightReady:
         ld c,a
         ld a,b
         call writeBytePanel
-        ld hl,(SCROLL_RIGHT << 8)+SCROLL_TOP
-        call activePanelPos
+        ld a,P_FILE_LIST_H
+        call ncSlotVideoAddress
         jp clearColumnTail
 
 ; HL=верх колонки, B=новая высота, C=прежняя, в текстовых строках.
@@ -211,79 +238,42 @@ panelRowsToPixels:
         ret
 
 printFilesUpDown:
-        ; Указатель списка файлов - на нулевой файл
-        ld      hl, (vars.fileListPtr)
-
-        ; Положение курсора - на нулевой файл
-        ld      de, (P_FILE_LIST_X1 << 8) + P_FILE_LIST_Y
-
+        ld      hl,(vars.fileListPtr)
+        ld      c,0
 pfud_Loop:
-        ; Прерываем цикл по достижении конца списка файлов
-        ; (первый символ имени = FF)
-        ld      a, (hl)
+        ld      a,(hl)
         inc     a
-        ret z
-
+        ret     z
+        ld      a,c
+        call    ncSlotPosition
         call    printPanelFile
-
 pfud_Next:
         dec     b
-        ret z
-        ; Следующий файл
-        push    bc
-        ld      bc, 1
-        add     hl, bc
-        pop     bc
-
-        ; Курсор на следующую строку
-        ld      a, e
-        add     10
-        ld      e, a
-
-        ; Курсор на следующий столбец
-        cp      P_FILE_LIST_Y_MAX
-        jp c,   pfud_Loop
-        ld      de, (P_FILE_LIST_X2 << 8) + P_FILE_LIST_Y
+        ret     z
+        inc     hl
+        inc     c
         jp      pfud_Loop
 
-;----------------------------------------------------------------------------
-; Цикл печати снизу вверх
-
+; Печать новой части списка в обратном порядке. Сначала крайняя ячейка с курсором.
 printFilesDownUp:
-        ; Указатель списка файлов - на последний файл
-        ld      hl, (vars.fileListPtr)
-        ld      de, FILE_LIST_SIZE-1
-        add     hl, de
-
-        ; Положение курсора - на последний файл
-        ld      de, (P_FILE_LIST_X2 << 8) + P_FILE_LIST_Y_MAX - 10
-
-        ; При прокрутке вперёд выбран нижний правый файл.
+        ld      a,(ncVisibleCount)
+        dec     a
+        ld      c,a
+        ld      hl,(vars.fileListPtr)
+        ld      e,a
+        ld      d,0
+        add     hl,de
+        call    ncSlotPosition
         call    printFirstScrollFile
-        jp      pfdu_Next
-
-pfdu_Loop:
-        call    printPanelFile
-
 pfdu_Next:
         dec     b
-        ret z
-        ; Предыдущий файл
-        push    bc
-        ld      bc, -1
-        add     hl, bc
-        pop     bc
-
-        ; Курсор на предыдущую строку
-        ld      a, e
-        sub     10
-        ld      e, a
-
-        ; Курсор на предыдущий столбец
-        cp      P_FILE_LIST_Y
-        jp nc,  pfdu_Loop
-        ld      de, (P_FILE_LIST_X1 << 8) + P_FILE_LIST_Y_MAX - 10
-        jp      pfdu_Loop
+        ret     z
+        dec     hl
+        dec     c
+        ld      a,c
+        call    ncSlotPosition
+        call    printPanelFile
+        jp      pfdu_Next
 
 ;----------------------------------------------------------------------------
 ; Первая строка прокрутки: имя, затем курсор до остальных строк.
@@ -336,18 +326,18 @@ printKeptScrollFile:
         push    hl
         push    de
         push    bc
-        ld      a, e
-        ld      bc, 1
-        cp      P_FILE_LIST_Y
+        ld      a,c
+        or      a
+        ld      bc,1
         jp z,   pks_Below
-        ld      bc, -1
-        sub     10
+        ld      bc,-1
+        dec     a
         jp      pks_Normal
 pks_Below:
-        add     10
+        inc     a
 pks_Normal:
-        ld      e, a
-        add     hl, bc
+        add     hl,bc
+        call    ncSlotPosition
         call    printPanelFile
         pop     bc
         pop     de

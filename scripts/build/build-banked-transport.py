@@ -30,6 +30,7 @@ def main():
     (OUT/'transport-imports.inc').write_text('; Генерируемые адреса внутреннего транспорта.\n'+''.join(
         f'{name} = 0{sy[name]:04X}h\n' for name in ('bankCopyMoveRemote','bankMoveToRam','bankMoveToMain','bankMxRegsDos','bankFastPrepare','bankFastBiosSP','bankFastLanding','bankFastDos','bankFastReturn','bankLocalChecked','bankLocalBlockBad','bankQueueBefore','bankQueueBind','bankPublishSP','bankQueueResetImage','bankCall','bankCallPacket','bankCallback','bankModuleCallback','bankCopyFar','bankCopyEnter','bankCopySector','bankCopyPhysical','bankCopyBytes','bankCopyQuads','bankCopyPrepared','bankCopyRequest','bankCopyOK','bankCopyError','bankCopyPair','bankCopyPageCheck','bankCopyRange','bankCopyReturn','bankCopyClone','bankCopySP','bankCopyRest','bankCopyTail','bankCopyLocalParams','bankCopySourcePair','bankCopyDestPair','bankCopyReturnPair','bankCopyCount','bankPageCount','bankPage','bankOwner','bankHome','bankDepth','bankServiceSP','bankStackFloor')),encoding='utf-8')
     with (OUT/'transport-imports.inc').open('a',encoding='utf-8') as stream:
+        stream.write(f"bankFrameStatus = 0{sy['BANK_FRAME_STATUS']:04X}h\n")
         for name in ('bankTextCopy32','bankTextChecked','bankTextCopyPartial'):
             stream.write(f'{name} = 0{sy[name]:04X}h\n')
         stream.write(f'bankNearForward = 0{sy["compact223Forward"]:04X}h\n')

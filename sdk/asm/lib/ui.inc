@@ -16,15 +16,19 @@
     DEFINE UI_DEFINITIONS
     INCLUDE "../hardware/spec_mx.inc"
     INCLUDE "../formats/font.inc"
+    INCLUDE "ui-modal-metrics.inc"
 ; Формат списков объектов uiDraw. Координаты в пикселях.
 ; A: бит 7 — абсолютный X; иначе добавляется смещение из ABI-входа A.
 ; Список заканчивается одним нулевым байтом.
     MACRO G_WINDOW A,X,Y,W,H
         DB A|2, Y, 90h+(X>>3), H-6, (W>>3)-2
     ENDM
-    MACRO G_MODAL_WINDOW A,X,Y,W,H
-        DB A|12h, Y, 90h+(X>>3), H-6, (W>>3)-2
+    MACRO G_MODAL_WINDOW arga,argx,argy,argw,argh
+        DB arga|12h, argy, 90h+(argx>>3), argh-6, (argw>>3)-2
     ENDM
+UI_COMPACT_THUMB       = 6
+UI_COMPACT_FRAME_MASK  = 00Ah   ; Две линии правой рамки.
+UI_COMPACT_THUMB_MASK  = 01Fh   ; Движок выступает на пиксель с каждой стороны.
     STRUCT UI_SCROLLBAR
 x               DW 0
 y               DB 0
@@ -48,17 +52,17 @@ text            DW 0
 left            DB 0    ; X/2
 width           DB 0    ; Width/2
 top             DB 0
-height          DB 14
+height          DB UI_MODAL_BUTTON_HEIGHT
 font            DB 6
 selected        DB 0
 normal          DB 007h
 focused         DB 003h
     ENDS
-    MACRO G_LINE A,X,Y,W
-        DB A|1, Y, 90h+(X>>3), (((X&7)+W+7)>>3)-2, 0FFh>>(X&7), (0FF00h>>((W+X)&7)) & 0FFh
+    MACRO G_LINE arga,argx,argy,argw
+        DB arga|1, argy, 90h+(argx>>3), (((argx&7)+argw+7)>>3)-2, 0FFh>>(argx&7), (0FF00h>>((argw+argx)&7)) & 0FFh
     ENDM
-    MACRO G_VLINE A,X,Y,H
-        DB A|3, Y, 90h+(X>>3), H, 80h>>(X&7)
+    MACRO G_VLINE arga,argx,argy,argh
+        DB arga|3, argy, 90h+(argx>>3), argh, 80h>>(argx&7)
     ENDM
 
 ; Shared centered modal style. BEGIN, row-major BUTTONs, END: clients specify
@@ -67,41 +71,62 @@ focused         DB 003h
     DEFINE UI_M_LEFT 64
     DEFINE UI_M_WIDTH 256
     DEFINE UI_M_COMPACT 0
-    UI_MODAL_CORE argBodyHeight,argRowCount,argColCount,1
+    UI_MODAL_CORE argBodyHeight,argRowCount,argColCount,1,argRowCount*argColCount
+    ENDM
+    ; Кнопки заданной ширины с общими вертикальными и горизонтальными отступами.
+    MACRO UI_MODAL_SIZED_BEGIN argWidth,argBodyHeight,argRowCount,argButtonCount
+    ASSERT (argWidth & 7) == 0 && argWidth <= 384
+    DEFINE UI_M_LEFT (((384-argWidth)/16)*8)
+    DEFINE UI_M_WIDTH argWidth
+    DEFINE UI_M_COMPACT 0
+    UI_MODAL_CORE argBodyHeight,argRowCount,argButtonCount,1,argButtonCount
+uiModalNextLeft DEFL UI_M_LEFT+UI_MODAL_BUTTON_GAP
+uiModalNextRow  DEFL 0
+    ENDM
+    MACRO UI_MODAL_SIZED_ROW argRow,argContentWidth
+    ASSERT argRow < UI_M_ROWS && ((UI_M_WIDTH-(argContentWidth)) & 7) == 0
+    ASSERT (argContentWidth)+16 <= UI_M_WIDTH
+uiModalNextLeft DEFL UI_M_LEFT+((UI_M_WIDTH-(argContentWidth))/16)*8
+uiModalNextRow  DEFL argRow
+    ENDM
+    MACRO UI_MODAL_NEXT_BUTTON argCaption,argWidth,argSelected
+    ASSERT (argWidth & 7) == 0 && uiModalNextLeft+argWidth+8 <= UI_M_LEFT+UI_M_WIDTH
+    UI_BUTTON argCaption,uiModalNextLeft/2,argWidth/2,UI_M_TOP+UI_M_BUTTON_Y+UI_MODAL_BUTTON_STEP*uiModalNextRow,UI_MODAL_BUTTON_HEIGHT,6,argSelected
+uiModalNextLeft DEFL uiModalNextLeft+argWidth+UI_MODAL_BUTTON_GAP
     ENDM
     MACRO UI_MODAL_COMPACT_BEGIN argBodyHeight,argRowCount,argColCount
     DEFINE UI_M_LEFT 24
     DEFINE UI_M_WIDTH 144
     DEFINE UI_M_COMPACT 1
-    UI_MODAL_CORE argBodyHeight,argRowCount,argColCount,1
+    UI_MODAL_CORE argBodyHeight,argRowCount,argColCount,1,argRowCount*argColCount
     ENDM
     MACRO UI_MODAL_BUTTONS_BEGIN argRowCount,argColCount
     DEFINE UI_M_LEFT 64
     DEFINE UI_M_WIDTH 256
     DEFINE UI_M_COMPACT 0
-    UI_MODAL_CORE 0,argRowCount,argColCount,0
+    UI_MODAL_CORE 0,argRowCount,argColCount,0,argRowCount*argColCount
     ENDM
     MACRO UI_MODAL_COMPACT_BUTTONS_BEGIN argRowCount,argColCount
     DEFINE UI_M_LEFT 24
     DEFINE UI_M_WIDTH 144
     DEFINE UI_M_COMPACT 1
-    UI_MODAL_CORE 0,argRowCount,argColCount,0
+    UI_MODAL_CORE 0,argRowCount,argColCount,0,argRowCount*argColCount
     ENDM
-    MACRO UI_MODAL_CORE argBodyHeight,argRowCount,argColCount,argHasBody
+    MACRO UI_MODAL_CORE argBodyHeight,argRowCount,argColCount,argHasBody,argButtonCount
     ASSERT argColCount >= 1 && argColCount <= 4 && argRowCount >= 1
-    DEFINE UI_M_BUTTON_Y (26+argBodyHeight+9*argHasBody)
+    DEFINE UI_M_BUTTON_Y (UI_MODAL_BODY_TOP+argBodyHeight+UI_MODAL_BODY_GAP*argHasBody)
     DEFINE UI_M_ROWS argRowCount
     DEFINE UI_M_COLS argColCount
     DEFINE UI_M_GRID_COLS argColCount
-    DEFINE UI_M_HEIGHT (UI_M_BUTTON_Y+5+18*argRowCount)
+    DEFINE UI_M_HEIGHT (UI_M_BUTTON_Y+UI_MODAL_BUTTON_HEIGHT+UI_MODAL_BOTTOM_GAP+UI_MODAL_BUTTON_STEP*(argRowCount-1))
     ASSERT argBodyHeight >= 0 && UI_M_HEIGHT <= 256
     DEFINE UI_M_TOP ((256-UI_M_HEIGHT)/2)
-    DB UI_M_TOP+16,UI_M_TOP+26,argBodyHeight,UI_M_TOP+UI_M_BUTTON_Y,argRowCount*argColCount
+    DB UI_M_TOP+UI_MODAL_TITLE_BASELINE,UI_M_TOP+UI_MODAL_BODY_TOP,argBodyHeight,UI_M_TOP+UI_M_BUTTON_Y,argButtonCount
     DW $+14+6*argHasBody
     G_MODAL_WINDOW 80h,UI_M_LEFT,UI_M_TOP,UI_M_WIDTH,UI_M_HEIGHT
-    G_LINE 80h,UI_M_LEFT+4,UI_M_TOP+21,UI_M_WIDTH-8
+    G_LINE 80h,UI_M_LEFT+4,UI_M_TOP+UI_MODAL_TITLE_RULE,UI_M_WIDTH-8
     IF argHasBody
-    G_LINE 80h,UI_M_LEFT+4,UI_M_TOP+UI_M_BUTTON_Y-5,UI_M_WIDTH-8
+    G_LINE 80h,UI_M_LEFT+4,UI_M_TOP+UI_M_BUTTON_Y-UI_MODAL_RULE_GAP,UI_M_WIDTH-8
     ENDIF
     DB 0
     ENDM
@@ -109,34 +134,34 @@ focused         DB 003h
     ASSERT argRowIndex < UI_M_ROWS && argColIndex < UI_M_COLS
     IF UI_M_COMPACT
     IF UI_M_GRID_COLS == 1
-    UI_BUTTON argCaption,32,32,UI_M_TOP+UI_M_BUTTON_Y+18*argRowIndex,14,6,argSelected
+    UI_BUTTON argCaption,32,32,UI_M_TOP+UI_M_BUTTON_Y+UI_MODAL_BUTTON_STEP*argRowIndex,UI_MODAL_BUTTON_HEIGHT,6,argSelected
     ELSE
     IF UI_M_GRID_COLS == 2
-    UI_BUTTON argCaption,20+32*argColIndex+16*(2-UI_M_COLS),24,UI_M_TOP+UI_M_BUTTON_Y+18*argRowIndex,14,6,argSelected
+    UI_BUTTON argCaption,20+32*argColIndex+16*(2-UI_M_COLS),24,UI_M_TOP+UI_M_BUTTON_Y+UI_MODAL_BUTTON_STEP*argRowIndex,UI_MODAL_BUTTON_HEIGHT,6,argSelected
     ELSE
     IF UI_M_GRID_COLS == 3
     IF UI_M_COLS == 2
     ; Center two 32px buttons on byte boundaries with a 16px gap.
-    UI_BUTTON argCaption,28+24*argColIndex,16,UI_M_TOP+UI_M_BUTTON_Y+18*argRowIndex,14,6,argSelected
+    UI_BUTTON argCaption,28+24*argColIndex,16,UI_M_TOP+UI_M_BUTTON_Y+UI_MODAL_BUTTON_STEP*argRowIndex,UI_MODAL_BUTTON_HEIGHT,6,argSelected
     ELSE
-    UI_BUTTON argCaption,20+20*argColIndex+10*(3-UI_M_COLS),16,UI_M_TOP+UI_M_BUTTON_Y+18*argRowIndex,14,6,argSelected
+    UI_BUTTON argCaption,20+20*argColIndex+10*(3-UI_M_COLS),16,UI_M_TOP+UI_M_BUTTON_Y+UI_MODAL_BUTTON_STEP*argRowIndex,UI_MODAL_BUTTON_HEIGHT,6,argSelected
     ENDIF
     ELSE
-    UI_BUTTON argCaption,20+16*argColIndex+8*(4-UI_M_COLS),8,UI_M_TOP+UI_M_BUTTON_Y+18*argRowIndex,14,6,argSelected
+    UI_BUTTON argCaption,20+16*argColIndex+8*(4-UI_M_COLS),8,UI_M_TOP+UI_M_BUTTON_Y+UI_MODAL_BUTTON_STEP*argRowIndex,UI_MODAL_BUTTON_HEIGHT,6,argSelected
     ENDIF
     ENDIF
     ENDIF
     ELSE
     IF UI_M_COLS == 1
-    UI_BUTTON argCaption,68,56,UI_M_TOP+UI_M_BUTTON_Y+18*argRowIndex,14,6,argSelected
+    UI_BUTTON argCaption,68,56,UI_M_TOP+UI_M_BUTTON_Y+UI_MODAL_BUTTON_STEP*argRowIndex,UI_MODAL_BUTTON_HEIGHT,6,argSelected
     ELSE
     IF UI_M_COLS == 2
-    UI_BUTTON argCaption,36+64*argColIndex,56,UI_M_TOP+UI_M_BUTTON_Y+18*argRowIndex,14,6,argSelected
+    UI_BUTTON argCaption,36+64*argColIndex,56,UI_M_TOP+UI_M_BUTTON_Y+UI_MODAL_BUTTON_STEP*argRowIndex,UI_MODAL_BUTTON_HEIGHT,6,argSelected
     ELSE
     IF UI_M_COLS == 3
-    UI_BUTTON argCaption,40+40*argColIndex,32,UI_M_TOP+UI_M_BUTTON_Y+18*argRowIndex,14,6,argSelected
+    UI_BUTTON argCaption,(UI_M_LEFT+UI_MODAL_BUTTON_GAP+(64+UI_MODAL_BUTTON_GAP)*argColIndex)/2,32,UI_M_TOP+UI_M_BUTTON_Y+UI_MODAL_BUTTON_STEP*argRowIndex,UI_MODAL_BUTTON_HEIGHT,6,argSelected
     ELSE
-    UI_BUTTON argCaption,44+28*argColIndex,20,UI_M_TOP+UI_M_BUTTON_Y+18*argRowIndex,14,6,argSelected
+    UI_BUTTON argCaption,44+28*argColIndex,20,UI_M_TOP+UI_M_BUTTON_Y+UI_MODAL_BUTTON_STEP*argRowIndex,UI_MODAL_BUTTON_HEIGHT,6,argSelected
     ENDIF
     ENDIF
     ENDIF
@@ -245,14 +270,50 @@ uiDrawNext:  ; hl=de и следующий цикл
 ; ---------------------------------------------------------------------------
 ; Заполнить c байт памяти байтом b
 
-uiDrawFill:      ld    a, b
+uiDrawFill:
+    IFDEF UI_FAR_COLUMN
+            ld a,c
+            call uiMapWriteColumn
+            ld a,b
+            call uiFillColumn
+            call uiUnmapColumn
+    ELSE
+            ld    a, b
             call  uiFillColumn
+    ENDIF
             jp    uiDrawNext
 
 ; ---------------------------------------------------------------------------
 ; Линия hl-адрес, b-первый байт, c-средняя длина, *de++ - последний байт
 
-uiDrawLine:      ; *hl++ |= b
+uiDrawLine:
+    IFDEF UI_FAR_COLUMN
+            ld a,b
+            call uiFarLineByte
+            inc h
+uiFarLineMiddle:
+            ld a,0FFh
+            call uiFarLineByte
+            inc h
+            dec c
+            jp nz,uiFarLineMiddle
+            ld a,(de)
+            inc de
+            call uiFarLineByte
+            jp uiDrawNext
+uiFarLineByte:
+            push hl
+            push af
+            ld a,1
+            call uiMapReadColumn
+            pop af
+            or (hl)
+            ld (hl),a
+            call uiUnmapColumn
+            pop hl
+            ret
+    ELSE
+            ; *hl++ |= b
             ld    a, b
             or    (hl)
             ld    (hl), a
@@ -271,6 +332,7 @@ uiDrawLineLoop:
             ld    (hl), a
 
             jp    uiDrawNext
+    ENDIF
 
 ; ---------------------------------------------------------------------------
 ; Рисуем окно (b=ширина-2, с=высота-6)
@@ -344,6 +406,16 @@ uiDrawColumn:    ; Сохраняем регистры
 
             ; Копируем 3 байта (сверху-вниз)
     IFDEF UI_MODAL_BORDER
+    IFDEF UI_FAR_COLUMN
+            ld a,c
+            add a,6
+            push hl
+            ld hl,uiWindowPadding
+            add a,(hl)
+            add a,(hl)
+            pop hl
+            call uiMapWriteColumn
+    ENDIF
             call uiWindowPad
     ENDIF
             call  uiCopyThree
@@ -357,6 +429,9 @@ uiDrawColumn:    ; Сохраняем регистры
             call  uiCopyThree
     IFDEF UI_MODAL_BORDER
             call uiWindowPad
+    ENDIF
+    IFDEF UI_FAR_COLUMN
+            call uiUnmapColumn
     ENDIF
 
             ; Восстаналиваем регистры
@@ -381,9 +456,9 @@ uiWindowPad:
         or a
         ret z
         ld (hl),0
-        inc l
+        inc hl
         ld (hl),0
-        inc l
+        inc hl
         ret
     ENDIF
 uiCopyThree:

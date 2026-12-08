@@ -156,7 +156,7 @@ ncRateAppend:
     ld h,a
     ld l,e
     call mx_setCursorPos
-    ld hl,ncProgressText
+    ld hl,vars.displayPath
     ld b,NC_RATE_CHARS
     jp ncPrintRightField
 

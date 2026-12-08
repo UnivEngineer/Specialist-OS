@@ -111,6 +111,19 @@ for name,width,cols in [('Cpm4',4,3),('Compact',6,2),('Fast8',8,1)]:
    q[0x8300:0x8300+len(stub)]=stub
    q=call(q,'testInfoKiB',de=count,hl=unit)
    assert q[0x8406:0x8408]==W(expected),(unit,count,'KiB conversion')
+ # Both rectangles may move independently, including a right-hand buffer at
+ # an X coordinate below the default middle of the screen.
+ q=bytearray(m);rect=0x8440;probe=0x8454;out=0x8460
+ q[N['ncViewPair']:N['ncViewPair']+2]=W(rect)
+ descriptor=bytes((18,42,6,2,10,8,7))
+ q[rect:rect+18]=W(0x970e)+descriptor+W(0x921b)+descriptor
+ N['testSlotRect']=probe
+ stub=b'\xcd'+W(N['ncSlotVideoAddress'])+b'\x22'+W(out)+b'\xc9'
+ q[probe:probe+len(stub)]=stub
+ for panel,expected in [(0,0xa11c),(1,0x9c29)]:
+  q[N['state.activePanel']]=panel
+  result=call(q,'testSlotRect',a=8)
+  assert result[out:out+2]==W(expected),(name,panel,'custom RECT')
  # Every visible slot fits the panel interior, aligned to screen bytes and glyphs.
  for slot in range(m[N['ncVisibleCount']]):
   q=call(m,'ncSlotPosition',a=slot)
@@ -132,11 +145,13 @@ for name,width,cols in [('Cpm4',4,3),('Compact',6,2),('Fast8',8,1)]:
   q=bytearray(m);q[N['IO_KEYB_B']]=shift;q[0x9000:0xc000]=bytes([0x55])*12288
   first=call(q,'drawToolbar')
   assert all(first[0x9000+x*256:0x9000+x*256+247]==bytes([0x55])*247 for x in range(48)),(name,shift,'toolbar overflow')
-  valid=N['ncToolbarValid']+(shift==0);assert first[valid]==1
+  snapshots=N['NC_TOOLBAR_SNAPSHOTS']
+  if shift==2 or snapshots==2:
+   valid=N['ncToolbarValid']+(shift==0);assert first[valid]==1
   q=bytearray(first)
   for x in range(48):q[0x9000+x*256+247:0x9000+x*256+256]=bytes(9)
   replay=call(q,'drawToolbar');assert replay[0x9000:0xc000]==first[0x9000:0xc000],(name,shift,'replay')
-  reset=call(first,'ncLayoutInit');assert reset[N['ncToolbarValid']:N['ncToolbarValid']+2]==b'\0\0'
+  reset=call(first,'ncLayoutInit');assert reset[N['ncToolbarValid']:N['ncToolbarValid']+snapshots]==bytes(snapshots)
  # Full name with extension, file size/DIR: cannot overwrite any other cell.
  for directory in [False,True]:
   q=bytearray(m);q[0x8000:0x8010]=b'ABCDEFGHXYZ'+bytes([16 if directory else 0,0,0,255,255])
@@ -230,7 +245,8 @@ for name,width,cols in [('Cpm4',4,3),('Compact',6,2),('Fast8',8,1)]:
      if panel==0 and delta==1:
       old=bytearray(q)
       copy_entry=N['ncCopyColoredText'] if N['ENABLE_COLOR'] else N['uiCopyTextRect']
-      at=old.index(b'\xcd'+W(copy_entry),N['bitmapCopy'],N['bitmapCopy']+64)
+      copy=N['bitmapCopyAbsolute'] if N['ENABLE_COLOR'] or width!=6 else N['bitmapCopy']
+      at=old.index(b'\xcd'+W(copy_entry),copy,copy+32)
       old[at+1:at+3]=W(N['uiCopyRect'])
       baseline=call(old,'scrollBitmapPanel',bc=direction<<8)
       assert baseline[0x9000:0xc000]==result[0x9000:0xc000]

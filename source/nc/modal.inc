@@ -1,3 +1,49 @@
+    IF NC_BANKED
+; MXOS. Перенаправить общие виджеты в текущий графический поток.
+; Все регистры и флаги передаются выбранному исполнителю без изменений.
+; Форма выставляет флаг только на своём стеке и снимает его при каждом yield.
+    MACRO NC_WIDGET_OP name,ncTarget,pickTarget
+name:
+    push af
+    ld a,(ncWidgetPicker)
+    or a
+    jp z,.nc
+    pop af
+    jp pickTarget
+.nc:
+    pop af
+    jp ncTarget
+    ENDM
+    NC_WIDGET_OP ncWidgetSnapshot,ncModalSnapshot,uiModalNoSnapshot
+    NC_WIDGET_OP ncWidgetDraw,uiDraw,NcFilePick.uiDraw
+    NC_WIDGET_OP ncWidgetButton,ncDrawButton,uiDrawButton
+    IF ENABLE_COLOR
+    NC_WIDGET_OP ncWidgetColor,ncSetColor,NcFilePick.pickSetColor
+    ELSE
+    NC_WIDGET_OP ncWidgetColor,uiButtonSetColor,NcFilePick.pickSetColor
+    ENDIF
+    NC_WIDGET_OP ncWidgetCursor,ncBankSetCursor,NcFilePick.pickModalCursor
+    NC_WIDGET_OP ncWidgetPrint,ncBankPrintRaw,NcFilePick.pickModalPrint
+    NC_WIDGET_OP ncWidgetFill,uiFillRectPixels,NcFilePick.uiFillRectPixels
+    NC_WIDGET_OP ncWidgetFrame,uiFrameRectPixels,NcFilePick.uiFrameRectPixels
+    NC_WIDGET_OP ncWidgetRecolor,ncBankRecolor,NcFilePick.pickRecolorButton
+
+; При первом выводе обычной кнопки FilePick фон и текст уже имеют её цвет.
+; Входов нет; uiButtonObject указывает на кнопку, AF/DE/HL рабочие.
+ncWidgetAfterDraw:
+    ld a,(ncWidgetPicker)
+    or a
+    jp z,uiButtonPaint
+    ld hl,(uiButtonObject)
+    ld de,UI_BUTTON.selected
+    add hl,de
+    ld a,(hl)
+    or a
+    ret z
+    jp uiButtonPaint
+ncWidgetPicker: DB 0
+    ENDIF
+
 ; NC owns snapshot/palette and keyboard policy; shared UI owns geometry.
 ncModalSnapshot:
     push hl
@@ -74,7 +120,7 @@ ncCatalogWarnPanel:
     call uiModalTitle
     ld a,10
     call uiModalBodyY
-    ld hl,ncCatalogWarningMemory
+    ld hl,ncCatalogWarningLimit
     call ncPrintCentered
     ld a,22
     call uiModalBodyY
@@ -131,7 +177,7 @@ ncCatalogFormatWarning:
     jp copyPanelPath
 ncCatalogWarnPending:       DB 0
 ncCatalogWarningTitle:      DB 'Directory is too large',0
-ncCatalogWarningMemory:     DB 'Not enough memory.',0
+ncCatalogWarningLimit:     DB 'Use subdirectories.',0
 ncCatalogDisplayedText:     DB 'Displayed ',0
 ncCatalogRecordsText:       DB ' records of ',0
 ncCatalogWarningModal:

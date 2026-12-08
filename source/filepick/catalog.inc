@@ -1,7 +1,7 @@
 ;----------------------------------------------------------------------------
 ; MXOS. Вход: текущий каталог, offset, sortMode, direction и граничная запись
 ; предыдущего экрана в anchor. Выход: CF/A при ошибке, иначе массив pageRows,
-; число видимых rows и полное 16-разрядное total. AF/BC/DE/HL рабочие.
+; число видимых rows и ограниченное total. pickTruncated=1 при усечении.
 ;----------------------------------------------------------------------------
     IFDEF PICK_RF_ONLY
 BATCH_ROWS = 8
@@ -14,12 +14,18 @@ loadPage:
     ld a,(driveListActive)
     or a
     jp nz,loadDriveList
+    ld a,(directoryDirty)
+    or a
+    jp z,.havePath
     ld hl,dirPath
     ld a,DIR_OP_GETCWD
     MXOS_CALL_REGS MXOS_DOS_DIRECTORY
     ret c
+    xor a
+    ld (directoryDirty),a
     ; У корня FAT нет физической записи "..". Смещаем дисковый индекс
     ; на один, а на первой странице оставляем одну ячейку над файлами.
+.havePath:
     ld a,(dirPath+3)
     or a
     jp nz,loadDirectoryPage
@@ -62,29 +68,69 @@ loadDriveList:
     jp pageCount
     INCLUDE "../common/panel-root.inc"
 loadDirectoryPage:
+    IFDEF PICK_RESIDENT
+    ld a,(cacheRequest)
+    cp 0FFh
+    jp z,localPage
+    ld hl,sortMode
+    or (hl)
+    ld c,a
+    ld a,(pageSize)
+    ld b,a
+    ld hl,(offset)
+    ld a,h
+    or a
+    jp nz,.stream
+    ld e,l
+    ld a,(pickBank)
+    ld d,a
+    ld hl,pageRows
+    call @ncPickPage
+    jp c,.stream
+    xor a
+    ld (cacheRequest),a
+    ld h,b
+    ld l,c
+    jp pageCount
+    ELSE
     ld hl,(ncHandle)
     ld a,h
     or l
     jp z,localPage
     ld a,NC_PICK_PAGE
     ld (ncRegs+7),a
-    ld a,(sortMode)
+    ld a,(cacheRequest)
+    cp 0FFh
+    jp z,localPage
+    ld hl,sortMode
+    or (hl)
     ld (ncRegs+4),a
     ld a,(pageSize)
     ld (ncRegs+5),a
     ld hl,(offset)
+    ld a,h
+    or a
+    jp nz,.stream
+    ld a,(pickBank)
+    ld h,a
     ld (ncRegs+2),hl
     ld hl,pageRows
     ld (ncRegs),hl
     ld hl,(ncHandle)
     ld de,ncRegs
-    MXOS_CALL_REGS MXOS_DOS_MODULE_CALL
-    jp c,localPage
+    call pickCallNc
+    jp c,.stream
     ld a,(ncRegs+6)
     rra
-    jp c,localPage
+    jp c,.stream
+    xor a
+    ld (cacheRequest),a
     ld hl,(ncRegs+4)
     jp pageCount
+    ENDIF
+.stream:
+    ld a,0FFh
+    ld (cacheRequest),a
 localPage:
     call getDirectory
     ret c
@@ -120,7 +166,20 @@ listTotal:
     ret z
     dec hl
     ret
+; HL=фактическое число записей. Ограничить видимый список, сохранить признак
+; усечения. BC/DE сохранены. Для корня виртуальный пункт добавляется отдельно.
+capTotal:
+    ld a,h
+    or a
+    ld a,0
+    jp z,.save
+    ld hl,FILEPICK_LIST_LIMIT
+    inc a
+.save:
+    ld (pickTruncated),a
+    ret
 pageCount:
+    call capTotal
     ld (total),hl
     ex de,hl
     ld hl,(offset)
@@ -143,6 +202,45 @@ pageCount:
     or a
     ret
 
+    IFNDEF PICK_RESIDENT
+; HL=дескриптор NC, DE=MX_REGS. Если NC остановил интерфейс для
+; синхронного редактора, повторить только вызов сервиса каталога.
+pickCallNc:
+    push hl
+    push de
+    MXOS_CALL_REGS MXOS_DOS_MODULE_CALL
+    pop de
+    pop hl
+    ret nc
+    cp MEM_ERROR_ACTIVE
+    scf
+    ret nz
+    ; Регистрация NC была проверена RESIDENT_FIND. Вектор служит только
+    ; каталогу остановленного NC и использует банковый стек транспорта.
+    ld a,(ncPage)
+    or a
+    scf
+    ret z
+    ld bc,NC_PICK_SERVICE
+    ld hl,bankModuleCallback
+    call bankCallPacket
+    ld (ncRegs+MX_REGS.hl),hl
+    ex de,hl
+    ld (ncRegs+MX_REGS.de),hl
+    ld h,b
+    ld l,c
+    ld (ncRegs+MX_REGS.bc),hl
+    push af
+    pop hl
+    ld (ncRegs+MX_REGS.af),hl
+    ld a,(BANK_FRAME_STATUS)
+    or a
+    ret z
+    ld a,MEM_ERROR_STACK
+    scf
+    ret
+    ENDIF
+
 ;----------------------------------------------------------------------------
 ; MXOS. На MX хранится только одна отсортированная страница. За один проход
 ; оставляем ближайшие имён по нужную сторону от anchor. При движении
@@ -160,14 +258,18 @@ scanSorted:
     MXOS_CALL_REGS MXOS_DOS_DIRECTORY
     pop bc
     ret c
-    push de
     call listTotal
+    call capTotal
     ld (total),hl
-    pop de
-    ld a,e
+    ld a,(skipDot)
+    or a
+    jp z,.remaining
+    inc hl
+.remaining:
+    ld a,l
     sub c
     ld l,a
-    ld a,d
+    ld a,h
     sbc a,b
     jp c,.end
     or a
@@ -214,7 +316,7 @@ scanSorted:
 .end:
     ld a,(direction)
     cp 2
-    jp nz,colorPage
+    jp c,colorPage
     ld a,(rows)
     or a
     ret z
@@ -256,6 +358,8 @@ scanSorted:
 consider:
     ld a,(direction)
     or a
+    jp z,.eligible
+    cp 3
     jp z,.eligible
     ld de,anchor
     call ordered
@@ -334,7 +438,7 @@ ordered:
     push de
     ld a,(direction)
     cp 2
-    jp nz,.rank
+    jp c,.rank
     ex de,hl
 .rank:
     call rank
@@ -411,6 +515,7 @@ colorPage:
     ret z
     ld b,a
     ld hl,pageRows
+colorRecords:
 .row:
     call ncFileColor
     ld de,FILE_INFO-1

@@ -111,7 +111,7 @@ def main():
                 bank = c.page_now()
                 assert bank not in (0, 1, c.page)
                 assert c.read(bank, editor['ebKeyState.timed'], 1) == bytes([1])
-                assert c.read(bank, editor['ebQuiet'], 1) == bytes([1])
+                assert c.read(bank, editor['editorLaunchedFromNC'], 1) == bytes([1])
                 actual_path = c.read(bank, editor['FILE_NAME_HISTORY'], 64).split(bytes(1))[0].upper()
                 assert actual_path == path, (actual_path, path)
                 start = int.from_bytes(c.read(bank, editor['v_textBeginLo'], 2), 'little')

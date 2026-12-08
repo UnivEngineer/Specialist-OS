@@ -531,7 +531,7 @@ editorStatusNoWrap:     DB '    ',0
 ;                          Col TAB Wrap Mode KOI Lang
 editorStatusLayout4:    DB  16, 33,  49,  62, 76,  93
 editorStatusLayout6:    DB  12, 24,  35,  44, 53,  61
-editorStatusLayout8:    DB  10, 20,  27,  31, 37,  45
+editorStatusLayout8:    DB  10, 20,  27,  32, 37,  45
 editorStatusColPos:     DB  12
 editorStatusTabPos:     DB  24
 editorStatusWrapPos:    DB  35

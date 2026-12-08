@@ -225,12 +225,16 @@ def editing_keys():
             at=S['editorGetch'];probe[at:at+4]=bytes([0x3e,key,0x37,0xc9])
             run(probe,'keyInput',end=S[target])
     assert not any(name in S for name in ['keyHandler_Esc_S','keyHandler_Esc_J','readTapeByte'])
-    # Startup errors use the console; errors within an active editor use
-    # the shared modal. Stop before getch so the CPU fixture needs no input.
+    # Активный редактор и запуск из NC используют один диалог ошибки.
     m=fixture(b'ABC\r')
     run(m,'editorShowFileTooLarge',end=S['editorErrorWait'])
     m[S['editorInterfaceReady']]=0
     run(m,'editorShowFileTooLarge',end=S['editorStartupErrorWait'])
+    m[0x8200:0x820a]=b'-NC X.TXT\0'
+    m=run(m,'openCommandLineFile',de=0x8200,end=S['editorLoadingDone'])
+    assert m[S['editorLaunchedFromNC']]==1
+    m=run(m,'editorShowFileTooLarge',end=S['editorErrorWait'])
+    assert number(m,'uiModalCurrent')==S['editorErrorDescriptor']
 
 
 def packet_alignment():

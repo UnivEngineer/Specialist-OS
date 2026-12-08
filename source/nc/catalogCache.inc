@@ -16,6 +16,7 @@ ncCatalogClear:
     dec a
     ld (vars.cacheSlotA),a
     ld (vars.cacheSlotB),a
+    call ncArenaReset
     ret
 
 ; A=номер слота, HL=метаданные; BC сохранены, DE разрушается.
@@ -70,11 +71,29 @@ ncCatalogBase:
     ld l,a
     pop de
     ret
+    IF NC_BANKED
 ncCatalogIndexBase:
-    ld hl,CATALOG_INDEX_A
-    add a,h
-    ld h,a
+    ; Индекс лежит сразу за записями и их байтом FFh.
+    push de
+    push af
+    call ncCatalogEntry
+    ld de,4
+    add hl,de
+    ld l,(hl)
+    ld h,0
+    ld a,l
+    ld (ncCatalogIndexCount),a
+    DUP 4
+        add hl,hl
+    EDUP
+    inc hl
+    ex de,hl
+    pop af
+    call ncCatalogBase
+    add hl,de
+    pop de
     ret
+    ENDIF
 
 ; C=диск. CF=0: каталог уже есть, CF=1: слот назначен для чтения с диска.
 ; Активная панель задаёт кластер каталога; AF/BC/DE/HL разрушаются.
@@ -87,8 +106,16 @@ ncCatalogAcquire:
     ld hl,state.panelA_dirHigh
     call readBytePanel
     ld (ncCatalogDirectory+1),a
-    ld c,0
+    call ncCatalogFind
+    jp nc,ncCatalogMatch
+    call ncCatalogNew
+    jp ncCatalogStartRead
+
+; Поиск по диску и кластеру, включая историю предупреждения о длинном списке.
+; CF=0 и C=слот при совпадении. CF=1 при отсутствии.
 ncCatalogFind:
+    ld c,0
+ncCatalogFindLoop:
     ld a,c
     call ncCatalogEntry
     ld a,(hl)
@@ -115,14 +142,18 @@ ncCatalogMatchKey:
     inc hl
     ld a,(ncCatalogDirectory+1)
     cp (hl)
-    jp z,ncCatalogMatch
+    ret z                       ; Равенство после CP сбрасывает CF.
 ncCatalogFindNext:
     inc c
     ld a,c
     cp NC_CATALOG_SLOTS
-    jp c,ncCatalogFind
+    jp c,ncCatalogFindLoop
+    scf
+    ret
+ncCatalogNew:
     call ncCatalogVictim
     ld (ncCatalogChoice),a
+ncCatalogDiscardMatched:
     ld c,a
     call ncCatalogDiscard
     ld a,(ncCatalogChoice)
@@ -130,7 +161,7 @@ ncCatalogFindNext:
     ld de,CATALOG_OVERFLOW
     add hl,de
     ld (hl),0
-    jp ncCatalogStartRead
+    ret
 ncCatalogMatch:
     ld a,c
     ld (ncCatalogChoice),a
@@ -143,6 +174,17 @@ ncCatalogStartRead:
     xor a
     ld hl,vars.cacheValidA
     call writeBytePanel
+    call ncCatalogPrepare
+    call ncCatalogAssign
+    IF !NC_BANKED
+    call ncCatalogRoom
+    ld (ncCatalogCapacity),a
+    ENDIF
+    scf
+    ret
+
+; Заполнить ключ слота под новый список. Панель назначается отдельно.
+ncCatalogPrepare:
     ld a,(ncCatalogChoice)
     call ncCatalogEntry
     ld (hl),0
@@ -160,14 +202,7 @@ ncCatalogStartRead:
     inc hl
     ld (hl),0FFh
     inc hl
-    ld (hl),2
-    call ncCatalogAssign
-    IF NC_BANKED
-    call ncCatalogTouch
-    ELSE
-    call ncCatalogPlace
-    ENDIF
-    scf
+    ld (hl),NC_CATALOG_SLOTS
     ret
 ncCatalogFound:
     IF !NC_BANKED
@@ -193,13 +228,15 @@ ncCatalogFound:
     pop af
     cp (hl)
     jp c,ncCatalogFoundReady
-    jp nz,ncCatalogStartRead
+    jp z,ncCatalogFoundReady
+    ld a,(ncCatalogChoice)
+    ld c,a
+    call ncCatalogDiscard
+    jp ncCatalogStartRead
 ncCatalogFoundReady:
     ENDIF
     call ncCatalogAssign
-    IF NC_BANKED
     call ncCatalogTouch
-    ENDIF
     ld a,(ncCatalogChoice)
     call ncCatalogEntry
     ld de,4
@@ -234,17 +271,23 @@ ncCatalogOtherReady:
     ret
 
 ncCatalogVictim:
-    call ncCatalogOtherSlot
-    IF !NC_BANKED
+    ld c,0
+ncCatalogFreeSlot:
+    ld a,c
+    call ncCatalogEntry
+    ld a,(hl)
+    or a
+    ld a,c
+    ret z
+    inc c
+    ld a,c
     cp NC_CATALOG_SLOTS
-    jp c,ncCatalogOpposite
-    xor a
-    ret
-ncCatalogOpposite:
-    xor 1
-    ret
-    ELSE
-    ; Prefer to retain roots of the two panel drives, with LRU in each group.
+    jp c,ncCatalogFreeSlot
+    jp ncCatalogOldest
+
+; A = самый давний действительный слот, кроме каталога соседней панели.
+ncCatalogOldest:
+    call ncCatalogOtherSlot
     ld (ncCatalogOther),a
     ld a,0FFh
     ld (ncCatalogBest),a
@@ -259,33 +302,10 @@ ncCatalogVictimLoop:
     call ncCatalogEntry
     ld a,(hl)
     or a
-    ld a,c
-    ret z
-    inc hl
+    jp z,ncCatalogVictimNext
+    ld de,6
+    add hl,de
     ld a,(hl)
-    ld b,a
-    inc hl
-    ld a,(hl)
-    inc hl
-    or (hl)
-    ld e,0
-    jp nz,ncCatalogScore
-    ld a,(state.panelA_drive)
-    cp b
-    jp z,ncCatalogPreferredRoot
-    ld a,(state.panelB_drive)
-    cp b
-    jp nz,ncCatalogScore
-ncCatalogPreferredRoot:
-    ld e,NC_CATALOG_SLOTS
-ncCatalogScore:
-    ; HL points at directory high. Age is three bytes further.
-    inc hl
-    inc hl
-    inc hl
-    ld a,(hl)
-    sub e
-    add a,NC_CATALOG_SLOTS
     ld b,a
     ld a,(ncCatalogBest)
     cp 0FFh
@@ -316,6 +336,9 @@ ncCatalogTouch:
 ncCatalogAgeLoop:
     ld a,c
     call ncCatalogEntry
+    ld a,(hl)
+    or a
+    jp z,ncCatalogAgeNext
     ld de,6
     add hl,de
     ld a,(ncCatalogChoice)
@@ -336,56 +359,35 @@ ncCatalogAgeNext:
     jp c,ncCatalogAgeLoop
     ret
 
-    ENDIF
-
     IF !NC_BANKED
-; Report free records for the chosen slot while reserving the other list.
-; DE = bytes to preserve (zero when there is no distinct list to move).
+; Сколько записей поместится при вытеснении всех каталогов, кроме соседнего.
+; Для пустой панели оставляем место под одну колонку. A=ёмкость (до 255).
 ncCatalogRoom:
     call ncCatalogOtherSlot
-    ld de,0
     cp NC_CATALOG_SLOTS
-    jp nc,ncCatalogRoomReserve
-    ld b,a
-    ld a,(ncCatalogChoice)
-    cp b
-    jp z,ncCatalogRoomReserve
-    ld a,b
+    jp nc,.reserve
     call ncCatalogEntry
+    ld a,(hl)
+    or a
+    jp z,.reserve
     ld de,4
     add hl,de
-    ld l,(hl)             ; Include the other list's sentinel.
+    ld a,(hl)
+    cp NC_MIN_CATALOG_CAPACITY
+    jp nc,.count
+.reserve:
+    ld a,NC_MIN_CATALOG_CAPACITY
+.count:
+    ld l,a
     ld h,0
-    inc hl
     DUP 4
         add hl,hl
     EDUP
+    ld de,8                     ; Два заголовка блока по 3 байта и два FFh.
+    add hl,de
     ex de,hl
-    push de
-    ld hl,(NC_MIN_CATALOG_CAPACITY+1)*FILE_INFO_SIZE
-    call mon2_cmp_hl_de
-    jp c,ncCatalogRoomCompute
-    ex de,hl
-ncCatalogRoomCompute:
-    call ncCatalogFreeCount
-    pop de
-    ret
-ncCatalogRoomReserve:
-    ; Give the second panel a full column at initialization.
-    ld de,(NC_MIN_CATALOG_CAPACITY+1)*FILE_INFO_SIZE
-    call ncCatalogFreeCount
-    ld de,0
-    ret
-ncCatalogFreeCount:
     ld hl,(ncCatalogPoolSize)
     call nativeMath.sub_hl_de
-    ld bc,FILE_INFO_SIZE
-    ld a,l
-    sub c
-    ld l,a
-    jp nc,ncCatalogCountShift
-    dec h
-ncCatalogCountShift:
     ld a,h
     cp 16
     ld a,255
@@ -402,42 +404,7 @@ ncCatalogCountShift:
     EDUP
     or c
     ret
-
-; Compact the preserved list at the bottom, then read the replacement
-; directly into the contiguous tail. Relocating FILE_INFO preserves indices.
-ncCatalogPlace:
-    call ncCatalogRoom
-    ld (ncCatalogCapacity),a
-    ld hl,FILE_CACHE_A
-    ld a,d
-    or e
-    jp z,ncCatalogSetBase
-    add hl,de
-    push hl                 ; end of the preserved list at its destination
-    call ncCatalogOtherSlot
-    push af
-    call ncCatalogBase
-    ld bc,FILE_CACHE_A
-    ld a,h
-    cp b
-    jp nz,ncCatalogMoveOther
-    ld a,l
-    cp c
-    jp z,ncCatalogOtherPlaced
-ncCatalogMoveOther:
-    push hl
-    add hl,de
-    ex de,hl
-    pop hl
-    call mon2_memcpy_bc_hl
-ncCatalogOtherPlaced:
-    pop af
-    ld hl,FILE_CACHE_A
-    call ncCatalogStoreBase
-    pop hl
-ncCatalogSetBase:
-    ld a,(ncCatalogChoice)
-    ; Fall through to write the base for this physical slot.
+    ENDIF
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -448,11 +415,12 @@ ncCatalogSetBase:
 ;   a = индекс каталога, hl = базовый адрес буфера.
 ;
 ; выход:
-;   Адрес сохранён в ncCatalogBases в порядке от младшего байта к старшему. de =
-;   исходный адрес, hl указывает на старший байт ячейки. af и bc изменяются.
+;   Адрес сохранён в ncCatalogBases. DE = исходный адрес, HL указывает на
+;   старший байт ячейки. BC сохранён, AF рабочий.
 ;----------------------------------------------------------------------------
 
 ncCatalogStoreBase:
+    push bc
     add a,a
     ld e,a
     ld d,0
@@ -462,33 +430,37 @@ ncCatalogStoreBase:
     ld (hl),e
     inc hl
     ld (hl),d
+    pop bc
     ret
-    ENDIF
 
 ; Завершение чтения: A=1 при успехе, 0 при ошибке (ошибка не кэшируется).
 ncCatalogCommit:
-    push af
+    or a
+    jp z,ncCatalogEmptyIndex
     ld hl,vars.cacheSlotA
     call readBytePanel
-    call ncCatalogEntry
-    pop af
-    ld (hl),a
-    ld de,4
-    add hl,de
-    push hl
+    ld (ncCatalogChoice),a
     ld hl,state.panelA_filesCnt
     call readBytePanel
-    pop hl
-    ld (hl),a
+    call ncArenaPublish
+    jp ncCatalogBuildIndex
+ncCatalogEmptyIndex:
     call buildFileIndex
-    jp ncCatalogSaveIndex
+    xor a
+    ld hl,vars.cacheValidA
+    jp writeBytePanel
 
-; Индекс нужного режима уже у панели, сохранён в слоте либо строится впервые.
+; Использовать рабочий индекс панели нужного режима. EXEC может восстановить
+; сохранённый индекс слота, MAIN строит индекс из уже прочитанного списка.
 ncCatalogUseIndex:
     ld hl,vars.cacheValidA
     call readBytePanel
     or a
+    IF NC_BANKED
     jp z,ncCatalogRestoreIndex
+    ELSE
+    jp z,ncCatalogBuildIndex
+    ENDIF
     ld hl,vars.cacheSortA
     call readBytePanel
     ld b,a
@@ -496,6 +468,7 @@ ncCatalogUseIndex:
     call readBytePanel
     cp b
     ret z
+    IF NC_BANKED
 ncCatalogRestoreIndex:
     ld hl,vars.cacheSlotA
     call readBytePanel
@@ -513,9 +486,7 @@ ncCatalogRestoreIndex:
     ld c,l
     ld a,(ncCatalogChoice)
     call ncCatalogIndexBase
-    ld d,h
-    ld e,l
-    inc d
+    call ncCatalogIndexEnd
     call mon2_memcpy_bc_hl
     jp ncCatalogIndexReady
 ncCatalogBuildIndex:
@@ -528,9 +499,7 @@ ncCatalogSaveIndex:
     ld b,h
     ld c,l
     call fileIndexBase
-    ld d,h
-    ld e,l
-    inc d
+    call ncCatalogIndexEnd
     call mon2_memcpy_bc_hl
     ld a,(ncCatalogChoice)
     call ncCatalogEntry
@@ -541,6 +510,13 @@ ncCatalogSaveIndex:
     call readBytePanel
     pop hl
     ld (hl),a
+    ELSE
+ncCatalogBuildIndex:
+    call buildFileIndex
+    ld hl,vars.cacheSlotA
+    call readBytePanel
+    ld (ncCatalogChoice),a
+    ENDIF
 ncCatalogIndexReady:
     ld hl,state.panelA_sort
     call readBytePanel
@@ -554,7 +530,6 @@ ncCatalogIndexReady:
 
 ; Отмена слота C и обоих панельных индексов, если они ссылаются на него.
 ncCatalogDiscard:
-    IF NC_BANKED
     ; Удаление любого ранга сжимает оставшиеся: 0 — самый свежий.
     ; Это сохраняет точный LRU и после уведомлений, и при замене слота.
     ld a,c
@@ -562,6 +537,7 @@ ncCatalogDiscard:
     ld a,(hl)
     or a
     jp z,ncCatalogDiscardData
+    call ncArenaRelease
     ld de,6
     add hl,de
     ld b,(hl)
@@ -586,7 +562,6 @@ ncCatalogCloseAgeNext:
     jp c,ncCatalogCloseAgeGap
     pop bc
 ncCatalogDiscardData:
-    ENDIF
     ld a,c
     call ncCatalogEntry
     ld (hl),0
@@ -596,12 +571,16 @@ ncCatalogDiscardData:
     ld a,(vars.cacheSlotA)
     cp c
     jp nz,ncCatalogDiscardRight
+    ld a,0FFh
+    ld (vars.cacheSlotA),a
     xor a
     ld (vars.cacheValidA),a
 ncCatalogDiscardRight:
     ld a,(vars.cacheSlotB)
     cp c
     ret nz
+    ld a,0FFh
+    ld (vars.cacheSlotB),a
     xor a
     ld (vars.cacheValidB),a
     ret
@@ -720,23 +699,13 @@ ncCatalogPanelOverflow:
 ncCatalogNoOverflow:
     xor a
     ret
-ncCatalogBases:
-    IF NC_BANKED
-    DW FILE_CACHE_A,FILE_CACHE_B,FILE_CACHE_C,FILE_CACHE_C+FILE_CACHE_BYTES
-    ELSE
-    DW FILE_CACHE_A,FILE_CACHE_A
-    ENDIF
-ncCatalogs:             BLOCK  NC_CATALOG_SLOTS*8,0
-ncCatalogTotals:        BLOCK  NC_CATALOG_SLOTS*2,0     ; Only used for a valid truncated listing.
 ncCatalogDrive:         DB     0
 ncCatalogDirectory:     DW     0
 ncCatalogChoice:        DB     0
-    IF NC_BANKED
 ncCatalogOther:     DB 0
 ncCatalogBest:      DB 0
 ncCatalogBestAge:   DB 0
 ncCatalogTouchAge:  DB 0
-    ENDIF
 ncCatalogReadOk:            DB 0
 ncCatalogNotifyDrive:       DB 0
 ncCatalogNotifyDirectory:   DW 0

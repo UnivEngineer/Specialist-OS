@@ -49,6 +49,7 @@ rfImage:
     ld a,(saving)
     ld (fpRegs+7),a
     ld hl,blockModule
+    ld a,MODULE_TARGET_DOS
     jp filePickCall
 
     DEFINE FILEPICK_RF_CLIENT

@@ -1,62 +1,41 @@
     INCLUDE "../common/catalog-colors.inc"
 
-; Absolute screen address of a cell -> HL=software palette entry.
-; BC/DE destroyed. Three columns reserved per panel; ascending column, then Y.
+; MXOS. HL=абсолютный адрес ячейки активной панели.
+; Выход: HL=адрес её цвета, AF/BC/DE рабочие.
 ncRowColorAt:
-    ld a,h
-    sub SCROLL_LEFT
-    ld c,0
-    cp 24
-    jp c,ncRowColorPanel
-    sub 24
-    ld c,3*P_FILE_LIST_H
-ncRowColorPanel:
-    ld d,a
-    ld a,(ncColumnStep)
-    rrca
-    rrca
+    ex de,hl
+    call ncActiveView
+    call panelViewSlotAt
+    ld b,a
+    ld a,(state.activePanel)
+    or a
+    ld a,b
+    jp z,.color
+    add a,3*P_FILE_LIST_H
+.color:
     ld e,a
-    ld a,d
-ncRowColorColumn:
-    sub e
-    jp c,ncRowColorY
-    ld d,a
-    ld a,c
-    add a,P_FILE_LIST_H
-    ld c,a
-    ld a,d
-    jp ncRowColorColumn
-ncRowColorY:
-    ld a,l
-    sub SCROLL_TOP
-ncRowColorRow:
-    sub 10
-    jp c,ncRowColorReady
-    inc c
-    jp ncRowColorRow
-ncRowColorReady:
-    ld b,0
+    ld d,0
     ld hl,vars.rowColors
-    add hl,bc
+    add hl,de
     ret
 
-; HL=record, DE=relative BIOS coordinates. Store the normal color even when
-; a retained cursor is printed inversely. BC/DE/HL preserved.
+; HL=запись, курсор установлен на ячейку. Сохраняет обычный цвет даже
+; при выводе активного выделения. BC/DE/HL сохранены.
 ncPaintFileColor:
     push hl
     push de
     push bc
     call ncFileColor
     push af
-    ld a,d
+    ld hl,(mx_cursorY)
+    ld a,h
     rrca
     rrca
-    add a,090h
+    add a,high MX_SCREEN_BASE
     ld h,a
-    ld a,e
+    ld a,l
     sub 8
     ld l,a
-    call activePanelPos
     call ncRowColorAt
     pop af
     ld (hl),a
@@ -96,5 +75,4 @@ ncCopyColoredText:
     call uiCopyTextRectColors
     ld (ncCurrentColor),a
     ret
-ncColorCopyRequest: DS 10,0
     ENDIF
