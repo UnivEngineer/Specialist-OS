@@ -458,9 +458,6 @@ ncStateDisabled:    DB 0
 ncStateDrive:       DB 0
 ncStateActive:      DB 0
 ncStateKeys:        DW 0
-ncStateIO:
-    DW vars.pathArg,NC_SORT_KEYS,2047,0
-    DS FILE_DESCRIPTOR,0
  ; Return HL = NC state path for the current RAM disk. AF/BC/DE are scratch.
 ncRamStatePath:
     IF !NC_BANKED
@@ -573,7 +570,6 @@ ncBankUnpackLeaf:
     call compactName
     ld a,1
     ret
-ncBankSnapshot: DS RESIDENT_STATE_BYTES,0
     ASSERT state.panelA_curFile-state.activePanel == 9
     ASSERT stateEnd-state.panelA_sort == 4
     ASSERT 13+2*11 == RESIDENT_STATE_BYTES

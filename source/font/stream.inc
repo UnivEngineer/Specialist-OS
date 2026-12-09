@@ -5,13 +5,13 @@
     MODULE rowStream
 tryGroup:
     ld (text),hl
-    ld a,(mon2_vars.cursorX)
+    call profile_cursorColumn
     cp 192
     jp nc,empty
     and 3
     jp nz,empty
     IFNDEF CELL_WIDTH
-    ld a,(mon2_vars.cursorY)
+    call profile_cursorRow
     cp 7
     jp c,empty
     ENDIF
@@ -22,7 +22,7 @@ tryGroup:
     inc a
     jp nz,empty
 streamCapacity:
-    ld a,(mon2_vars.cursorX)
+    call profile_cursorColumn
     rrca
     rrca
     add a,high MX_SCREEN_BASE
@@ -106,13 +106,13 @@ streamPlanned:
     ld (streamInverseLimit+1),a
     xor a
     ld (streamRow),a
-    ld a,(mon2_vars.cursorY)
+    call profile_cursorRow
     sub 7
     ld e,a
     ld hl,0
     add hl,sp
     ld (streamSavedSP+1),hl
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     or a
     jp nz,streamInverse
 
@@ -277,10 +277,10 @@ streamSavedSP: ld sp,0
     sub high MX_SCREEN_BASE
     add a,a
     add a,a
-    ld (mon2_vars.cursorX),a
+    call profile_storeColumn
     cp 192
     jp c,streamReturn
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     call fontLineEnd
 streamReturn:
     ld hl,(streamNext)

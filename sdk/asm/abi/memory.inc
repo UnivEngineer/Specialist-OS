@@ -131,7 +131,8 @@ count               DW 0
     ASSERT MEM_COPY_REQUEST == 8
 
 MEM_DATA_LIMIT        = 0FE00h  ; исключающий конец для FAR
-APP_MEMORY_END        = 08E00h  ; исключающий предел нативного приложения перед стеком MAIN
+APP_MEMORY_END        = 09000h  ; исключающий предел нижней MAIN в MXOS2 и RAMFOS
+MON2_MEMORY_END       = 08F00h  ; последняя страница отведена под стек и переменные Monitor-2
 LEGACY_APP_MEMORY_END = 08C00h  ; начало временной области загрузки в режимах совместимости
 ; Текущий доступный диапазон MAIN уточняется через mx_getMemTop.
 

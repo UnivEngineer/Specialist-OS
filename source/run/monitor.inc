@@ -36,6 +36,13 @@ monitorProfile:
     ld hl,launchRf
 .announce:
     call mon2_printStringOld
+    ld a,(monitorKind)
+    cp 2
+    ld hl,hardwareStd
+    jp nz,.hardware
+    ld hl,hardwareMx
+.hardware:
+    call mon2_printStringOld
     ld hl,foreignFontText
     call mon2_printStringOld
     ; The staging buffer is video RAM. Hide both its writes and the old NC

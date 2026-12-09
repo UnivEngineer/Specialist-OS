@@ -51,7 +51,7 @@ ncPanelNameDone:
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Дополнить имя в 8×8 пятисимвольным полем размера или маркером каталога.
+; Дополнить имя в 8×8 размером или маркером каталога у правого края ячейки.
 ;
 ; вход:
 ;   HL = FILE_INFO, первые 12 символов ncTextBuffer содержат имя на панели.
@@ -78,23 +78,22 @@ ncPrintDetailedFile:
         call ncFormatFileSize
         ld a,(ncDecimalCount)
         ld c,a
-        ld a,5
-        sub c
-        ld de,ncTextBuffer+12
-        jp z,ncDetailedCopy
+        jp ncDetailedPad
+ncDetailedDirectory:
+        ld hl,ncDirectory5
+        ld c,5
+ncDetailedPad:
+        ld a,(ncCellBytes)
+        sub 12
+        sub c                  ; В ячейке 8×8 после имени всегда есть пробелы.
         ld b,a
+        ld de,ncTextBuffer+12
         ld a,' '
 ncDetailedGap:
         ld (de),a
         inc de
         dec b
         jp nz,ncDetailedGap
-        jp ncDetailedCopy
-ncDetailedDirectory:
-        ld hl,ncDirectory5
-        ld c,5
-        ld de,ncTextBuffer+12
-ncDetailedCopy:
         ld b,c
         call ncStatusCopy
         xor a
@@ -106,7 +105,7 @@ ncDirectory5: DB '<DIR>'
     IF !ENABLE_COLOR
 ; The 1px right border follows the inverse cursor in monochrome.
 ncNamePadding:
-        ld hl,(mon2_vars.cursorY)
+        ld hl,(mx_cursorY)
         ld a,h
         ld h,0
         ld d,l
@@ -117,7 +116,7 @@ ncNamePadding:
         ld d,a
         ld e,10
         ld bc,1
-        ld a,(mon2_vars.inverse)
+        ld a,(mx_vars.inverse)
         jp uiFillRectPixels
     ENDIF
 ; Поля FAT не являются ASCIIZ; непечатный байт заменяется пробелом.

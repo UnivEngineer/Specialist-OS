@@ -97,11 +97,12 @@ mxInstallDriver:
     xor a
     call install
     jp dosLoaded
-mxLinearRomMask: DB 0FFh
-mxDriverLimit: DW 0
-mxBootMedium:  DB 0
-mxRomBundle:   DB 0
-               DD MX_BOOT_ID
+mxLinearRomMask:    DB 0FFh
+mxDriverLimit:      DW 0
+mxBootDisplayFlags: DB 0
+mxBootMedium:       DB 0
+mxRomBundle:        DB 0
+                    DD MX_BOOT_ID
 mxBootIdentityEnd:
     ASSERT mxBootIdentityEnd-mxBootMedium == 6
 mxResident:

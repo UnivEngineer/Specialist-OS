@@ -1,10 +1,9 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Position = 0)]
     [ValidateSet("OS", "All", "MX")]
     [string] $Target = "OS",
     [switch] $Force,
-    [switch] $ComponentsReady,
     [Parameter(DontShow)]
     [switch] $IncludeGames,
     [Parameter(DontShow)]
@@ -16,7 +15,7 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 2.0
 $repositoryRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $buildScript = Join-Path $PSScriptRoot 'build-if-needed.ps1'
-$allExtras = @(
+$ramfosTests = @(
     @{ Directory = 'source/ramfos'; Source = 'test-low'; Output = 'RFTEST'; Extension = 'cpu'; Address = '0' },
     @{ Directory = 'source/ramfos'; Source = 'test-high'; Output = 'RFTESTHI'; Extension = 'cpu'; Address = '0xE800' }
 )
@@ -40,20 +39,21 @@ if ($PrepareBenchmarks) {
         & python (Join-Path $repositoryRoot 'source-apps/fontbench/build-standalone.py') --entries
         if ($LASTEXITCODE -ne 0) { throw 'Font benchmark renderer entries failed.' }
     } finally { Pop-Location }
+    [void][IO.Directory]::CreateDirectory((Join-Path $repositoryRoot 'bin/fontlab'))
     Push-Location (Join-Path $repositoryRoot 'source-apps/textbench')
     try {
         foreach ($kind in @('TEXTBEN','FONTBEN')) {
             $fontTest = if ($kind -eq 'FONTBEN') { 1 } else { 0 }
-            $moduleName = if ($fontTest) { 'FONTBANK' } else { 'TEXTBANK' }
+            $moduleName = if ($fontTest) { 'fontlab/FontBank' } else { 'TextBank' }
+            $moduleSource = if ($fontTest) { 'FontBank_com.asm' } else { 'TextBank_dll.asm' }
             $moduleLoad = if ($fontTest) { 0x4000 } else { 0 }
-            & (Join-Path $repositoryRoot 'tasm/sjasmplus.exe') --i8080 "--inc=$repositoryRoot/bin" -Wno-rdlow "-DFONT_TEST=$fontTest" "--raw=../../bin/$moduleName.i80" "--sym=../../bin/$moduleName.sym" bank-loop.asm
+            & (Join-Path $repositoryRoot 'tasm/sjasmplus.exe') --i8080 "--inc=$repositoryRoot/bin" -Wno-rdlow "--raw=../../bin/$moduleName.i80" "--sym=../../bin/$moduleName.sym" $moduleSource
             if ($LASTEXITCODE -ne 0) { throw "$kind bank loop assembly failed." }
             Set-Content -LiteralPath (Join-Path $repositoryRoot "bin/$moduleName.cpu") -Value (New-CpuDescriptor -Load $moduleLoad -Flags 2 -Fields (Get-CpuFieldsFromSymbols ([IO.File]::ReadAllText((Join-Path $repositoryRoot "bin/$moduleName.sym"))))) -Encoding ASCII
         }
     } finally { Pop-Location }
     exit 0
 }
-if ($ComponentsReady -and $Target -ne 'MX') { throw '-ComponentsReady is only supported for MX.' }
 if ($IncludeGames -and $Target -ne 'All') { throw '-IncludeGames requires All.' }
 $forceArgs = @()
 if ($Force) { $forceArgs += '--force' }
@@ -69,19 +69,17 @@ function Build-MxImages {
         & (Join-Path $repositoryRoot 'scripts/images/build-image.ps1') $image -Force:$Force
         if ($LASTEXITCODE) { throw "$image generation failed." }
     }
+    & (Join-Path $repositoryRoot 'scripts/images/build-image.ps1') MxFloppy -MxUseRomBundle -Force:$Force
+    if ($LASTEXITCODE) { throw 'MX ROM bundle generation failed.' }
     Copy-Item -LiteralPath (Join-Path $repositoryRoot 'bin/mx/MxRom2.bin') -Destination (Join-Path $repositoryRoot 'images/C-ROM-2k-MX-boot.bin') -Force
-}
-
-if ($ComponentsReady) {
-    Build-MxImages
-    exit 0
 }
 
 $components = @(
     @{ Directory = 'source-apps/test-scr'; Source = 'test-scr'; Extension = 'cpu'; Address = '0' },
-    @{ Directory = 'source/exe'; Source = 'EXE'; Extension = 'cpu'; Address = 'EXE_LOAD_ADDR' },
+    @{ Directory = 'source/mkexe'; Source = 'MKEXE'; Extension = 'cpu'; Address = 'MKEXE_LOAD_ADDR' },
     @{ Directory = 'source/font'; Source = 'FONT'; Extension = 'cpu'; Address = '0' },
-    @{ Directory = "source-apps/test-mx"; Source = "TESTMX"; Extension = "cpu"; Address = "0" },
+    @{ Directory = 'source/keymap'; Source = 'KEYMAP'; Extension = 'cpu'; Address = '0' },
+    @{ Directory = "source-apps/test-mx"; Source = "TEST-MX"; Extension = "cpu"; Address = "0" },
     @{ Directory = "source-apps\copybench"; Source = "COPYBEN"; Extension = "cpu"; Address = "0" },
     @{ Directory = "source-apps\\chkdsk"; Source = "CHKDSK"; Extension = "cpu"; Address = "0" },
     @{ Directory = 'source/floppy'; Source = 'FLOPPY'; Extension = 'cpu'; Address = 'DOS_BANK_DRIVER_ADDR' },
@@ -108,8 +106,14 @@ $components += @(
     @{ Directory = 'source/ramfos';        Source = 'RamfosX';   Extension = 'mon'; Address = '0xC000' },
     @{ Directory = 'source/monitor_sp580'; Source = 'SP580';     Extension = 'mon'; Address = '0xC000' },
     @{ Directory = 'source/run';           Source = 'MonLoad';   Extension = 'cpu'; Address = '0' },
-    @{ Directory = 'source-apps/textbench'; Source = 'STANDALONE'; Output = 'TEXTCOM'; Extension = 'cpu'; Address = '0' },
-    @{ Directory = 'source-apps/fontbench'; Source = 'FONTGRID'; Extension = 'cpu'; Address = '0' },
+    @{ Directory = 'source/rffile';        Source = 'RfFile';    Extension = 'cpu'; Address = '0' },
+    @{ Directory = 'source/rffile';        Source = 'RfBlock';   Extension = 'cpu'; Address = '0' },
+    @{ Directory = 'source/filepick';      Source = 'FilePick';  Extension = 'cpu'; Address = '0' },
+    @{ Directory = 'source/filepick';      Source = 'RfPick';  Extension = 'cpu'; Address = '0' },
+    @{ Directory = 'source/filepick';      Source = 'PickGfx';   Extension = 'cpu'; Address = '0' },
+    @{ Directory = 'source-apps/picktest'; Source = 'PickTest';  Extension = 'cpu'; Address = '0' },
+    @{ Directory = 'source-apps/textbench'; Source = 'TextBen'; Extension = 'cpu'; Address = '0' },
+    @{ Directory = 'source-apps/fontbench'; Source = 'FontBank_dll'; Output = 'FontBank'; Extension = 'cpu'; Address = '0' },
     @{ Directory = 'source-apps/fontbench'; Source = 'ENGINEM'; Extension = 'cpu'; Address = '0x6000' },
     @{ Directory = 'source-apps/fontbench'; Source = 'ENGINEB'; Extension = 'cpu'; Address = '0x6000' },
     @{ Directory = 'source-apps/fontbench'; Source = 'ENGINE6'; Extension = 'cpu'; Address = '0x6000' },
@@ -120,7 +124,7 @@ $components += @(
     @{ Directory = 'source-apps/fontbench'; Source = 'ENGINEQ'; Extension = 'cpu'; Address = '0x6000' },
     @{ Directory = 'source-apps/fontbench'; Source = 'ENGINES'; Extension = 'cpu'; Address = '0x6000' },
     @{ Directory = 'source-apps/fontbench'; Source = 'ENGINE4'; Extension = 'cpu'; Address = '0x6000' },
-    @{ Directory = 'source-apps/fontbench'; Source = 'STANDALONE'; Output = 'FONTCOM'; Extension = 'cpu'; Address = '0' },
+    @{ Directory = 'source-apps/fontbench'; Source = 'FontBen'; Extension = 'cpu'; Address = '0' },
     @{ Directory = 'source-apps/fontbench'; Source = 'LEGACY'; Output = 'FONTLAB'; Extension = 'cpu'; Address = '0' },
     @{ Directory = 'source-apps/fontbench'; Source = 'BLOCK32'; Output = 'FONTBLK'; Extension = 'cpu'; Address = '0' },
     @{ Directory = 'source-apps/fontbench'; Source = 'REMAP32'; Output = 'FONTRMP'; Extension = 'cpu'; Address = '0' }
@@ -128,27 +132,23 @@ $components += @(
 
 & python (Join-Path $PSScriptRoot 'build-syscalls.py')
 if ($LASTEXITCODE -ne 0) { throw 'System call registry generation failed.' }
-if ($Target -eq 'MX') {
-    $components = @($components | Where-Object { $_.Source -in @('TESTMX','test-scr','FLOPPY','EDIT','CLI','FORMAT','DEBUG','CHKDSK','FONT','Flash','FlashFst','Rom','Rom64','RAMDISK','NC','RUN','MonLoad','Monitor2X','RamfosX','SP580') })
-} else {
-    $benchArgs = @('Benchmark support', '--input-content')
-    foreach ($source in 'source-apps/fontbench/engines/SHIFT.asm', 'source-apps/textbench/bank-loop.asm') {
-        $benchArgs += @('--asm', (Join-Path $repositoryRoot $source))
-    }
-    foreach ($path in 'bin/BIOS.sym', 'bin/fonts/Compact.pf', 'assets/system-rom/fonts/6x8-KOI8.pf',
-            'assets/system-rom/fonts/4x8-KOI8.pf', 'source-apps/fontbench/build-standalone.py',
-            'source-apps/fontbench/analyze-fontkoi.py', 'scripts/build/font-format.py', 'scripts/images/cpu.ps1') {
-        $benchArgs += @('--input', (Join-Path $repositoryRoot $path))
-    }
-    foreach ($name in 'FONTKOI.packed.glyphs.bin', 'FONTKOI.packed.overrides.inc', 'FONTKOI.packed.bin',
-            'FONTKOI.packed.index.bin', 'FONTKOI.packed.codes.bin', 'FONTBEN.shifts.bin', 'FONTBEN.font4.bin',
-            'FONTBEN.renderer.bin', 'FONTBEN.renderer.sym', 'FONTBEN.renderer.entries.inc', 'FONTBEN.bios.entries.inc',
-            'FONTBANK.cpu', 'FONTBANK.i80', 'FONTBANK.sym', 'TEXTBANK.cpu', 'TEXTBANK.i80', 'TEXTBANK.sym') {
-        $benchArgs += @('--output', (Join-Path $repositoryRoot "bin/$name"))
-    }
-    $benchArgs += $forceArgs
-    $benchArgs += @('--', $PSCommandPath, '-PrepareBenchmarks')
+$benchArgs = @('Benchmark support', '--input-content')
+foreach ($source in 'source-apps/fontbench/engines/SHIFT.asm', 'source-apps/textbench/TextBank_dll.asm', 'source-apps/textbench/FontBank_com.asm') {
+    $benchArgs += @('--asm', (Join-Path $repositoryRoot $source))
 }
+foreach ($path in 'bin/BIOS.sym', 'bin/fonts/Compact.pf', 'assets/system-rom/fonts/6x8-KOI8.pf',
+        'assets/system-rom/fonts/4x8-KOI8.pf', 'source-apps/fontbench/build-standalone.py',
+        'source-apps/fontbench/analyze-fontkoi.py', 'scripts/build/font-format.py', 'scripts/images/cpu.ps1') {
+    $benchArgs += @('--input', (Join-Path $repositoryRoot $path))
+}
+foreach ($name in 'FONTKOI.packed.glyphs.bin', 'FONTKOI.packed.overrides.inc', 'FONTKOI.packed.bin',
+        'FONTKOI.packed.index.bin', 'FONTKOI.packed.codes.bin', 'FONTBEN.shifts.bin', 'FONTBEN.font4.bin',
+        'FONTBEN.renderer.bin', 'FONTBEN.renderer.sym', 'FONTBEN.renderer.entries.inc', 'FONTBEN.bios.entries.inc',
+        'fontlab/FontBank.cpu', 'fontlab/FontBank.i80', 'fontlab/FontBank.sym', 'TextBank.cpu', 'TextBank.i80', 'TextBank.sym') {
+    $benchArgs += @('--output', (Join-Path $repositoryRoot "bin/$name"))
+}
+$benchArgs += $forceArgs
+$benchArgs += @('--', $PSCommandPath, '-PrepareBenchmarks')
 Write-Host '[prepare] Component build plan'
 $planTimer = [Diagnostics.Stopwatch]::StartNew()
 $jobs = @(
@@ -156,19 +156,17 @@ $jobs = @(
     Get-ComponentJob @{ Directory = 'source/dos'; Source = 'DOS'; Extension = 'sys'; Address = '0x0100' }
     @{ cwd = $repositoryRoot; describe = @((Join-Path $PSScriptRoot 'build-font-engines.py')) + $forceArgs; serial = $false }
     Get-ComponentJob @{ Directory = 'source/ui-gfx'; Source = 'UI_GFX'; Extension = 'cpu'; Address = 'entry' }
-    if ($Target -ne 'MX') {
-        @{ cwd = (Get-Location).ProviderPath; describe = @((Join-Path $repositoryRoot 'source-apps/copybench/build.py')) + $forceArgs; serial = $false }
-    }
+    @{ cwd = $repositoryRoot; describe = @((Join-Path $repositoryRoot 'source-apps/copybench/build.py')) + $forceArgs; serial = $false }
     if ($IncludeGames) {
         & (Join-Path $PSScriptRoot 'build-almaz.ps1') -Describe -Force:$Force
         & (Join-Path $PSScriptRoot 'build-almaz2.ps1') All -PublishMxTimer -Describe -Force:$Force
         & (Join-Path $PSScriptRoot 'build-exolon.ps1') -Publish -Describe -Force:$Force
     }
-    if ($Target -ne 'MX') { @{ cwd = $repositoryRoot; args = $benchArgs; serial = $true } }
+    @{ cwd = $repositoryRoot; args = $benchArgs; serial = $true }
     foreach ($component in $components) { Get-ComponentJob $component }
+    foreach ($component in $ramfosTests) { Get-ComponentJob $component }
     if ($Target -eq 'All') {
         @{ cwd = $repositoryRoot; describe = @((Join-Path $repositoryRoot 'source-apps/fontbench/build-tape.py')) + $forceArgs; serial = $false }
-        foreach ($component in $allExtras) { Get-ComponentJob $component }
     }
 )
 $jobsJson = ConvertTo-Json -InputObject $jobs -Depth 4 -Compress
@@ -180,12 +178,17 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & python (Join-Path $PSScriptRoot 'build-overlays.py') @forceArgs
 if ($LASTEXITCODE -ne 0) { throw 'DOS overlay assembly failed.' }
 
-if ($Target -eq 'MX') {
-    Build-MxImages
-    exit 0
-}
-
 & (Join-Path $repositoryRoot 'source-apps/diskbench/build.ps1') -Force:$Force
 if ($LASTEXITCODE -ne 0) { throw 'DISKBEN assembly failed.' }
 & python (Join-Path $repositoryRoot 'source-apps/sortbench/build.py') @forceArgs
 if ($LASTEXITCODE -ne 0) { throw 'SORTBEN assembly failed.' }
+
+Build-MxImages
+$buildImage = Join-Path $repositoryRoot 'scripts/images/build-image.ps1'
+& $buildImage SystemHardware 512 -FontsReady -Force:$Force
+if ($LASTEXITCODE) { throw 'SystemHardware generation failed.' }
+foreach ($image in 'SystemEmuWritable','SystemRamfos','Floppy720','MxRamfos32') {
+    & $buildImage $image -FontsReady -Force:$Force
+    if ($LASTEXITCODE) { throw "$image generation failed." }
+}
+exit 0

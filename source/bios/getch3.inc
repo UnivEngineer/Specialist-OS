@@ -4,7 +4,7 @@
 ; Расшифровать код матрицы с учётом раскладки и модификаторов.
 ;
 ; вход:
-;   b = сырой код матрицы, d = режим КОИ-7, e = состояние переключателей.
+;   b = сырой код последнего сканирования, d = режим КОИ-7, e = состояние переключателей.
 ;   keyDecodeCurrent читает D/E из текущих переменных BIOS. Вход Shift
 ;   читается с платы клавиатуры.
 ;
@@ -16,7 +16,7 @@
 keyDecodeCurrent:
     ld a,(bios_upper.koi7)
     ld d,a
-    ld a,(mon2_vars.keyLocks)
+    call profile_keyLocks
     ld e,a
 keyDecode:
     ld a,b
@@ -24,10 +24,16 @@ keyDecode:
     jp z,keyToggle
     cp 021h
     jp c,keyModifiers
-    cp 040h
-    jp c,keyPunctuation
     cp 07Fh
     jp nc,keyModifiers
+    ld a,KEYMAP_JCUKEN
+keyMapMode = $-1
+    or a
+    ld a,b
+    jp nz,keyMapDecode
+keyHistorical:
+    cp 040h
+    jp c,keyPunctuation
     call biosKeyRows
     and 2
     rrca
@@ -87,25 +93,32 @@ keyToggleLock:
     xor a
     ret
 
-; Private register entry via MEM bankCall. B = hide caret on delivery.
-; The same matrix table and decoder serve both Monitor-2 and banked input.
+;----------------------------------------------------------------------------
+; MXOS. Декодировать банковое событие и определить задержку повтора.
+; Вход: B = скрыть курсор, C = предыдущий сырой код (FFh для нового
+; нажатия), D/E = кодировка и фиксаторы. Исполняется в MAIN.
+; Выход: AF от keyDecode, B = сырой код, C/HL = маски ряда и столбца,
+; D = порог повтора, E = фиксаторы. При отпускании B=FFh, Z=1, CF=0.
+;----------------------------------------------------------------------------
 bankKeyEvent:
     call keyScan2
-    ld c,b                  ; remember requested hide
-    ld b,a                  ; return raw key for repeat tracking
-    cp 0FFh
-    ret z                   ; released before reaching MAIN; Z=1, CF=0
     push bc
-    call keyDecode
-    pop hl                  ; H = raw, L = hide
-    jp z,keySwitchCoords
+    ld b,a
+    cp 0FFh
+    call nz,keyDecode
+    pop hl                  ; H = запрос скрытия, L = предыдущий код.
     push af
-    ld a,l
+    jp z,keySwitchCoords
+    ld a,h
     or a
     call nz,bankCursorHide
-    pop af
 keySwitchCoords:
-    push af
+    ld a,b
+    ld d,KEY_REPEAT_FIRST
+    cp l                    ; Полный скан мог поймать уже другую клавишу.
+    jp nz,keyEventCoords
+    ld d,KEY_REPEAT_NEXT
+keyEventCoords:
     ld a,(keyRow)
     ld c,a
     ld a,1

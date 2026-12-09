@@ -183,15 +183,8 @@ rawFileReady:
     ld de,stats+40
     call addElapsed
 rawVerified:
-    ld a,2
-    ld (operation),a
-    call prepareRawBuffer
-    call begin
-    call rawSeries
+    call rawReadPass
     jp c,failed
-    call timer_sample
-    ld de,stats+10
-    call addStats
     call validateRawData
     jp c,failed
     IFDEF WORKER_MAIN
@@ -283,32 +276,55 @@ begin:
     ld (flushTicks+2),hl
     jp reset_timing
 
+; Измерить обычное RAW-чтение и накопить статистику. CF/A — ошибка чтения.
+rawReadPass:
+    ld a,2
+    ld (operation),a
+    call prepareRawBuffer
+    call begin
+    call rawSeries
+    ret c
+    call timer_sample
+    ld de,stats+10
+    call addStats
+    or a
+    ret
+
 ; RAW использует один стабильный секторный буфер. Подготовка и обычная
 ; валидация отделены от непрерывной измеряемой передачи всего списка LBA.
 prepareRawBuffer:
     ld a,(sectorPages)
     ld d,a
     ld hl,(bufferAddress)
+    call bufferPattern
+rawFillPage:
+    call bufferFillPage
+    dec d
+    jp nz,rawFillPage
+    ret
+; Вне замера: шаблон одного байта без номера страницы и адреса.
+bufferPattern:
     ld a,(operation)
     cp 1
     ld a,0
-    jp z,rawFillPattern
+    jp z,.pass
     dec a
-rawFillPattern:
+.pass:
     ld b,a
     ld a,(pass)
     xor b
     ld b,a
+    ret
+; Заполнить 256 байт по HL шаблоном B с учётом младшего байта адреса.
+bufferFillPage:
     ld c,0
-rawFill:
+.byte:
     ld a,b
     xor l
     ld (hl),a
     inc hl
     dec c
-    jp nz,rawFill
-    dec d
-    jp nz,rawFill
+    jp nz,.byte
     ret
 rawSeries:
     ld a,(operation)
@@ -381,7 +397,7 @@ validateRawByte:
     ld a,(pass)
     xor l
     cp (hl)
-    jp nz,mismatch
+    jp nz,bhShort
     inc hl
     dec c
     jp nz,validateRawByte
@@ -392,10 +408,6 @@ validateRawSectorDone:
     dec (hl)
     jp nz,validateRawNext
     xor a
-    ret
-mismatch:
-    ld a,DOS_ERR_IO
-    scf
     ret
 
 ; Создание и выделение всей цепочки вне WRITE. SEEK за EOF и запись
@@ -438,27 +450,11 @@ prepareFileBuffer:
     xor a
     ld (index),a
 bulkFillPage:
-    ld a,(operation)
-    cp 1
-    ld a,0
-    jp z,bulkFillPattern
-    dec a
-bulkFillPattern:
-    ld b,a
-    ld a,(pass)
-    xor b
-    ld b,a
+    call bufferPattern
     ld a,(index)
     xor b
     ld b,a
-    ld c,0
-bulkFill:
-    ld a,b
-    xor l
-    ld (hl),a
-    inc hl
-    dec c
-    jp nz,bulkFill
+    call bufferFillPage
     ld a,(index)
     inc a
     ld (index),a
@@ -485,7 +481,7 @@ bulkCompare:
     ld a,b
     xor l
     cp (hl)
-    jp nz,mismatch
+    jp nz,bhShort
     inc hl
     dec c
     jp nz,bulkCompare
@@ -906,10 +902,8 @@ readOnlySize:
     and 1
     jp z,readOnlyNext
     call rawCount
-    push hl
     ld hl,(config+6)
     ex de,hl
-    pop hl
     ld hl,sectors
     ld b,a
 readOnlyList:
@@ -926,19 +920,11 @@ readOnlyNext:
     ld a,(config+8)
     and 1
     jp z,readOnlyFile
-    ld a,1
     ld (raw),a
     call prepareRaw
     ret c
-    ld a,2
-    ld (operation),a
-    call prepareRawBuffer
-    call begin
-    call rawSeries
+    call rawReadPass
     ret c
-    call timer_sample
-    ld de,stats+10
-    call addStats
     IFDEF WORKER_MAIN
     call workerMapped
     call z,rawHigh

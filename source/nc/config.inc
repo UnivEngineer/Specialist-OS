@@ -14,6 +14,8 @@ ncConfigInit:
     ld (ncConfigRuleEnd),hl
     ret
 ncConfigLoad:
+    ld a,2
+    ld (ncDefaultSort),a
     xor a
     ld (vars.stateFile),a
     ld (ncConfigStateLayer),a
@@ -139,7 +141,13 @@ ncConfigSort:
     sub '0'
     cp 3
     ret nc
+    ld b,a
+    ld a,(ncConfigStateLayer)
+    or a
+    ld a,b
+    jp nz,.panels
     ld (ncDefaultSort),a
+.panels:
     ld (state.panelA_sort),a
     ld (state.panelB_sort),a
     ret

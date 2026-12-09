@@ -80,6 +80,7 @@ if (-not $Ramfos) {
     }
     Write-Host "[deploy] Drive 0: $workingDisk"
 }
+Set-SpecialistKeyboardLayout -Runtime $runtime
 if (-not $PrepareOnly) {
     Start-Process -FilePath $executable -ArgumentList '--conf-file', $config, '--platform', $platform -WorkingDirectory $runtime -WindowStyle Normal
 }

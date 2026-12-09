@@ -493,7 +493,6 @@ dosWorkNext = DOS_RESIDENT_WORK
     DOS_FIELD mrFloor, 2
     DOS_FIELD mrBase, 2
     DOS_FIELD mrCeiling, 2
-    DOS_FIELD mrOperation, 1
 
 ; memory
     DOS_FIELD legacyPageOwner, 1

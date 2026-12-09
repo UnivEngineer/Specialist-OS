@@ -61,7 +61,7 @@ editorToggleWrap:
         LD (v_leftColumn),HL
         LD (v_leftColumnHi),A
         LD A,EDITOR_FIRST_Y
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         LD A,(editorCopyWidth)
         PUSH AF
         CALL editorSetScrollLayout
@@ -552,7 +552,7 @@ editorWrapStartPaint:
         LD A,(editorWrapPaintAt)
         CALL editorWrapPixels
         ADD A,8
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         POP HL
 editorWrapPaintRow:
         ; Рендерер принимает тот же буфер глифов, что и в обычном режиме.
@@ -579,9 +579,9 @@ editorWrapPaintGlyphs:
         POP HL
         PUSH HL
         CALL drawTextLine
-        LD A,(mon2_vars.cursorY)
+        LD A,(mx_cursorY)
         ADD A,10
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         LD A,(editorWrapPaintAt)
         INC A
         LD (editorWrapPaintAt),A
@@ -613,7 +613,7 @@ editorWrapForgetTail:
         ; пробелами и сбрасывает сохранённую длину каждого ряда.
         XOR A
         LD (editorWrapResume),A
-        LD A,(mon2_vars.cursorY)
+        LD A,(mx_cursorY)
         LD HL,(v_textEnd)
         CALL editorPaintRows
 editorWrapPaintDone:
@@ -826,7 +826,7 @@ editorWrapPlaceCursor:
         LD A,(editorWrapCursorRow)
         CALL editorWrapPixels
         ADD A,8
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         LD A,(editorWrapX)
         LD L,A
         JP editorCursorX

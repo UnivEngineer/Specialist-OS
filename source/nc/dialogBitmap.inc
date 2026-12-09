@@ -14,6 +14,11 @@ ncDialogOpen:
     jp nz,ncDialogFallback ; Console output has no panel palette to snapshot.
     ld a,(ncCurrentColor)
     ld (ncDialogOldColor),a
+    IF NC_BANKED
+    ld de,ncHelpWindow
+    call mon2_cmp_hl_de
+    jp z,ncDialogHelpArea
+    ENDIF
     ld a,(hl)
     and 80h
     ld d,a
@@ -67,6 +72,18 @@ ncDialogSize:
     ld de,3073
     call mon2_cmp_hl_de
     jp nc,ncDialogFallback
+    IF NC_BANKED
+    jp ncDialogSave
+ncDialogHelpArea:
+    ld hl,UI_HELP_VIDEO
+    ld (ncDialogRequest),hl
+    ld hl,(UI_HELP_HEIGHT<<8)+(UI_HELP_WIDTH/8)
+    ld (ncDialogRequest+2),hl
+ncDialogSave:
+    ENDIF
+    IF NC_TOOLBAR_SNAPSHOTS == 1
+    call ncToolbarInvalidate
+    ENDIF
     ld hl,ncDialogRequest
     call uiBitmapSaveColors
     jp c,ncDialogFallback
@@ -112,7 +129,7 @@ ncDialogRequest:
     DW 0
     DB 0,0
     IF NC_BANKED
-    DW NC_MAIN_PIXELS,NC_MAIN_COLORS,1024,0
+    DW NC_MAIN_PIXELS,NC_MAIN_COLORS,NC_DIALOG_RUN_BYTES,0
     ELSE
     DW NC_DIALOG_PIXELS,NC_DIALOG_COLORS,NC_DIALOG_COLOR_BYTES,ncDialogColorRun
     ENDIF

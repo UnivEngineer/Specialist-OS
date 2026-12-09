@@ -76,9 +76,7 @@ drawPanelHeaderRow:
             or a
             ret nz
             jp ncDrawFileDividers
-panelHeaderLeft:   DB 0,0,0,0,07Fh,040h,05Fh,050h,050h
-panelHeaderMiddle: DB 0,0,0,0,0FFh,0,0FFh,0,0
-panelHeaderRight:  DB 0,0,0,0,0FEh,2,0FAh,00Ah,00Ah
+    INCLUDE "../common/panel-header.inc"
 
 ; Repaint the frame and dividers without clearing the file list.
 ncUpdateCatalogFrame:

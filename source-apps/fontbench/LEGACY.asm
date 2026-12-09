@@ -1,2 +1,2 @@
     DEFINE FONT_LEGACY
-    INCLUDE "STANDALONE.asm"
+    INCLUDE "FontBen.asm"

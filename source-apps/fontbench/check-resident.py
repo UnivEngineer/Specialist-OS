@@ -6,7 +6,7 @@ from pathlib import Path
 import runpy,re,time,json,hashlib,sys,os
 R=Path(__file__).resolve().parents[2];O=R/os.environ.get('FONTBEN_REPORT_DIR','docs/bench/resident-far1024');O.mkdir(parents=True,exist_ok=True)
 sy=lambda p:{k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9a-fA-F]+)',p.read_text(),re.M)}
-s=sy(R/'bin/FONTCOM.sym');n=sy(R/'bin/NC.sym');f=sy(R/'bin/FONT.sym');t=sy(R/'bin/banked/TRANSPORT.sym')
+s=sy(R/'bin/FontBen.sym');n=sy(R/'bin/NC.sym');f=sy(R/'bin/FONT.sym');t=sy(R/'bin/banked/TRANSPORT.sym')
 h=runpy.run_path(str(R/'scripts/emu80/benchmark-disks.py'));h['Matrix'].__init__.__globals__.update(OUT=O,RUNTIME=R/'.local/font-import-runtime')
 x=h['Matrix']();m=x.m
 cases=[('Rotate','6x8/Rotate','BIOS','OFF',6),('PagedOff','6x8/Rotate','ROW6','OFF',6),('Packed6K','6x8/Packed','BIOS','ON',6),('Tripack','6x8/Rotate','TRIPACK','ON',6),('Fast12K','6x8/Fast','BIOS','ON',6),('PagedOn','6x8/Rotate','ROW6','ON',6),('Fast8','8x8/Rotate','BIOS','OFF',8),('Standalone8','8x8/Rotate','ROW8','ON',8),('Cpm4','4x8/Packed','BIOS','OFF',4),('Dup4','4x8/Packed','4DUP','ON',4)]
@@ -58,7 +58,7 @@ try:
  disk.write_bytes(b''.join((R/f'images/H-Flash-2M-Games-chip{i}.bin').read_bytes() for i in range(1,5)))
  tree=runpy.run_path(str(R/'scripts/tests/check-nested-image.py'))['read_tree'](disk.read_bytes())[0]
  assert s['CORPUS_IO_BUFFER']==0x3500,'corpus scratch overlaps resident table'
- assert tree['BENCH/FontBen/FontBen.com'][32:]==(R/'bin/FONTCOM.i80').read_bytes(),'stale FontBen image'
+ assert tree['BENCH/FontBen/FontBen.com'][32:]==(R/'bin/FontBen.i80').read_bytes(),'stale FontBen image'
  x.start('paired-font-grid',system=R/'images/C-Flash-512k-MMX-System-Emu80.bin',disk=disk)
  for tag,module,engine,pre,width in cases:
   folder=O/(tag+('-inverse' if inverse else ''));folder.mkdir(exist_ok=True)
@@ -86,7 +86,7 @@ try:
    expect,cursor=refs[kind in (1,3,4)];actual=m.read(0x9000,12288)
    diffs=[i for i in range(12288) if i%256<240 and actual[i]!=expect[i]]
    assert not diffs,(tag,stage,kind,route,'pixels',diffs[:12])
-   assert m.read(s['mon2_vars.cursorY'],2)==cursor,(tag,stage,'cursor')
+   assert m.read(s['mx_cursorY'],2)==cursor,(tag,stage,'cursor')
    ticks=int.from_bytes(m.read(s['v_elapsed'],4),'little');assert 0<ticks<65536,(tag,stage,ticks)
    results.append(dict(kind=kind,route=route,ticks=ticks,ms=round(ticks*.128,3)))
    (folder/'results.json').write_text(json.dumps(dict(module=module,engine=engine,results=results),indent=2))

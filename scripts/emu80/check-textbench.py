@@ -30,7 +30,7 @@ machine = matrix.m
 machine.url = f'http://127.0.0.1:{args.port}/mcp'
 
 symbols = helpers['symbols']
-textbench = symbols(ROOT / 'bin/TEXTCOM.sym')
+textbench = symbols(ROOT / 'bin/TextBen.sym')
 nc = symbols(ROOT / 'bin/NC.sym')
 kernel = symbols(ROOT / 'bin/banked/KERNEL.sym')
 
@@ -67,7 +67,7 @@ try:
     machine.stop_at(textbench['entry'])
     machine.tap('enter')
     machine.until(textbench['entry'], 120, page=0)
-    assert machine.read(0, 32) == (ROOT / 'bin/TEXTCOM.i80').read_bytes()[:32]
+    assert machine.read(0, 32) == (ROOT / 'bin/TextBen.i80').read_bytes()[:32]
 
     machine.stop_at(textbench['waitKey'])
     machine.call('emu_run')

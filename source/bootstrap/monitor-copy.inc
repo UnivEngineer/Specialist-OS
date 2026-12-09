@@ -88,5 +88,5 @@ bootMonCopy:
     ret
     ENT
 bootMonEnd:
-    ASSERT BOOT_MON_COPY+bootMonEnd-bootMonBody < BOOT_MON_STACK-8
+    ASSERT BOOT_MON_COPY+bootMonEnd-bootMonBody <= BOOT_MON_GAME_MAP
     ASSERT $ <= 0100h

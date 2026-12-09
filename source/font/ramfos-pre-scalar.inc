@@ -6,14 +6,14 @@
 ;----------------------------------------------------------------------------
     ld a,c
     ld (rfScalarGlyph),a
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 190
     call nc,biosEngineNewLine
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     add a,3
-    ld (mon2_vars.cursorX),a
+    call profile_storeColumn
     ld a,l
     sub 8
     ld l,a
@@ -25,7 +25,7 @@
     add a,high MX_SCREEN_BASE
     ld h,a
     ld (rfScalarScreen),hl
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     ld b,a
     ld a,c
     and 3

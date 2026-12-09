@@ -290,6 +290,11 @@
         "id": 49,
         "name": "PRINT_LAUNCH_FONT",
         "target": "biosPrintLaunchFont"
+      },
+      {
+        "id": 50,
+        "name": "KEYMAP",
+        "target": "biosKeymap"
       }
     ],
     "commands": [

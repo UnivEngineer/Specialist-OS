@@ -129,7 +129,7 @@ Dir_D:  CALL  debug_printHexWord
         ADD   A,A
         ADD   A,C
         ADD   A,0FH
-        LD    (mon2_vars.cursorX),A
+        LD    (mx_cursorX),A
 hexDumpByte:  LD    A,(HL)
         CALL  debug_printHexByte
         LD    A,B

@@ -20,7 +20,7 @@ base = bytearray(65536)
 for name, address in [('BIOS', 0xC000), ('IO', 0xF000)]:
     data = (R/f'bin/{name}.sys').read_bytes()
     base[address:address+len(data)] = data
-base[S['mon2_vars']:S['mon2_vars']+S['MON2_VARIABLES']] = (R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
+base[S['mx_vars']:S['mx_vars']+S['MON2_VARIABLES']] = (R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
 base[S['FONT_ADDR']:S['FONT_ADDR']+len(compact)] = compact
 base[S['bios_upper.charGen']:S['bios_upper.charGen']+9] = (R/'bin/BIOS.defaults.bin').read_bytes()[S['MON2_VARIABLES']:]
 base[0x6000:0x6800] = font
@@ -47,13 +47,13 @@ def call(memory, entry, af=0, hl=0, bc=0x1357, de=0x2468):
     return execute(memory, code)
 
 def state(data):
-    return tuple(bytes(data[S[k]:S[k]+n]) for k, n in [('mon2_vars.cursorY', 2), ('bios_upper.escMode', 1), ('bios_upper.koi7', 1)])
+    return tuple(bytes(data[S[k]:S[k]+n]) for k, n in [('mx_cursorY', 2), ('bios_upper.escMode', 1), ('bios_upper.koi7', 1)])
 
 def render(memory, text, entry, x=0, y=8, inverse=0, koi=0):
     m = bytearray(memory)
     m[0x1000:0x1000+len(text)+1] = text+b'\0'
-    m[S['mon2_vars.cursorY']:S['mon2_vars.cursorY']+2] = bytes([y, x])
-    m[S['mon2_vars.inverse']:S['mon2_vars.inverse']+2] = bytes([inverse])*2
+    m[S['mx_cursorY']:S['mx_cursorY']+2] = bytes([y, x])
+    m[S['mx_vars.inverse']:S['mx_vars.inverse']+2] = bytes([inverse])*2
     m = bytearray(call(m,S['FONT_ENGINE_ENCODING'],af=koi<<8)[0][:65536])
     got, cycles = call(m, entry, af=0x5A97, hl=0x1000)
     assert got[65536:65538] == bytes([0x97, 0x5A]), got[65536:65538].hex()
@@ -105,7 +105,7 @@ for xphase in range(4):
         for koi in (0,255):
             for memory in (m,built[:65536]):
                 mem=bytearray(memory)
-                mem[S['mon2_vars.inverse']:S['mon2_vars.inverse']+2]=bytes([inv])*2
+                mem[S['mx_vars.inverse']:S['mx_vars.inverse']+2]=bytes([inv])*2
                 mem=bytearray(call(mem,S['FONT_ENGINE_ENCODING'],af=koi<<8)[0][:65536])
                 expected=bytearray(mem)
                 code=b'\x31'+W(0x8FE0)
@@ -113,9 +113,9 @@ for xphase in range(4):
                 for c in range(256):
                     x=(c%24)*8+xphase
                     y=7+(c//24)*8
-                    code+=b'\x21'+W((x<<8)|y)+b'\x22'+W(S['mon2_vars.cursorY'])
+                    code+=b'\x21'+W((x<<8)|y)+b'\x22'+W(S['mx_cursorY'])
                     code+=bytes([0x3E,c,0xCD])+W(S['FONT_ENGINE_RAW'])
-                    code+=b'\x2A'+W(S['mon2_vars.cursorY'])+b'\x22'+W(0x7800+c*2)
+                    code+=b'\x2A'+W(S['mx_cursorY'])+b'\x22'+W(0x7800+c*2)
                     accepted=True
                     positions+=list(bytes([y,x+3 if accepted else x]))
                     if not accepted: continue
@@ -235,7 +235,7 @@ for linear, (plain, pre) in prepared.items():
         for row in range(24):
             address = 0x1000+row*49
             mem[address:address+49] = corpus[row*48:row*48+48]+b'\0'
-            code += b'\x21'+W(7+row*8)+b'\x22'+W(S['mon2_vars.cursorY'])+b'\x21'+W(address)+b'\xcd'+W(entry)
+            code += b'\x21'+W(7+row*8)+b'\x22'+W(S['mx_cursorY'])+b'\x21'+W(address)+b'\xcd'+W(entry)
         code += b'\xc3'+W(0x2000)
         got, cycles = execute(mem, code)
         images.append(got[0x9000:0xC000])
@@ -249,7 +249,7 @@ for memory in prepared[False]:
         for phase in range(4):
             raw=bytearray(memory)
             raw[0x1000:0x1000+n+4]=bytes(c&255 for c in range(n+4))
-            raw[S['mon2_vars.cursorY']:S['mon2_vars.cursorY']+2]=bytes([7,phase])
+            raw[S['mx_cursorY']:S['mx_cursorY']+2]=bytes([7,phase])
             routine=bytearray.fromhex('78 B1 CA 00 00 C5 E5 7E CD')+W(S['FONT_ENGINE_RAW'])+bytes.fromhex('E1 C1 23 0B C3 00 08 C9')
             routine[3:5]=W(0x800+len(routine)-1)
             raw[0x800:0x800+len(routine)]=routine
@@ -267,7 +267,7 @@ for memory in prepared[False]:
 for n in (0,1,3,4,20,256,257):
     raw=bytearray(prepared[False][0])
     raw[S['bios_upper.charGen']:S['bios_upper.charGen']+2]=W(0x6000)
-    raw[S['mon2_vars.cursorY']:S['mon2_vars.cursorY']+2]=bytes([7,1])
+    raw[S['mx_cursorY']:S['mx_cursorY']+2]=bytes([7,1])
     raw[0x1000:0x1000+n+4]=bytes(c&255 for c in range(n+4))
     raw[0x800:0x800+len(routine)]=routine
     ref,_=call(raw,0x800,hl=0x1000,bc=n)

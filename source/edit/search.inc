@@ -86,7 +86,7 @@ editorBlockInsert:
         LD HL,(v_selectionBegin)
         LD A,H
         OR L
-        JP Z,Beep4
+        RET Z
         EX DE,HL
         LD HL,(v_selectionEnd)
         CALL nativeMath.sub_hl_de
@@ -106,7 +106,7 @@ editorBlockInsert:
         EX DE,HL
         POP HL
         CALL compareHLDE
-        JP C,Beep4
+        RET C
         JP NZ,editorBlockOutside
 editorBlockEdge:
         LD A,(editorBlockMove)
@@ -121,7 +121,7 @@ editorBlockOutside:
         CALL editorAddLines
         LD A,(editorBlockMove)
         OR A
-        JP Z,editorBlockReposition
+        JP Z,editorRevealBlockResult
         ; Removing the source can join another pair at either boundary.
         LD HL,(v_selectionBegin)
         EX DE,HL
@@ -141,7 +141,7 @@ editorBlockDeleteSource:
         POP HL
         CALL nativeMath.sub_hl_de
         LD (v_selectionBegin),HL
-        JP editorBlockReposition
+        JP editorRevealBlockResult
 
 ; Shared byte operations. The caller owns range validation and geometry.
 editorCopyBlockBytes:
@@ -200,8 +200,67 @@ editorFillBlockBytes:
         CALL compareHLDE
         JP NZ,editorFillBlockBytes
         RET
-editorBlockReposition:
+;----------------------------------------------------------------------------
+; MXOS. Показать результат блочной правки в текущем текстовом окне.
+; вход: editorBlockResult — логическая позиция курсора. Второй вход принимает
+; позицию в HL. Изменения текста и счётчик строк уже опубликованы.
+; выход: курсор видим, верх окна сдвинут только при выходе за его границу.
+; В Wrap перерисовка запрошена на входе в цикл EDIT. AF, BC, DE и HL рабочие.
+;----------------------------------------------------------------------------
+editorRevealBlockResult:
         LD HL,(editorBlockResult)
+editorRevealEditResult:
+        CALL editorLocateByteCaret
+        LD A,(editorWrap)
+        OR A
+        JP NZ,editorInvalidateWrap
+        CALL editorNormalizeTop
+        LD A,(editorCopyWidth)
+        PUSH AF
+        CALL editorSetScrollLayout
+        POP AF
+        CALL editorWrapClearBarStrip
+        CALL editorFindVisibleLine
+        CALL C,editorPlaceAtBottom
+        CALL editorPositionCursor
+        JP redrawPreservingCursor
+
+;----------------------------------------------------------------------------
+; MXOS. Вернуть верх окна к началу строки после объединения строк.
+; вход: v_topLine — логическая позиция в изменённом тексте без Wrap.
+; выход: v_topLine — начало строки, AF/DE/HL рабочие, BC сохранена.
+;----------------------------------------------------------------------------
+editorNormalizeTop:
+        LD HL,(v_textBeginLo)
+        EX DE,HL
+        LD HL,(v_topLine)
+        CALL compareHLDE
+        RET Z
+        DEC HL
+        CALL gapRead
+        INC HL
+        CP 10
+        RET Z
+        CP 13
+        JP NZ,.find
+        CALL gapRead
+        CP 10
+        RET NZ
+        INC HL
+        JP .store
+.find:
+        CALL previousLine
+.store:
+        LD (v_topLine),HL
+        RET
+
+;----------------------------------------------------------------------------
+; MXOS. Найти строку и столбец для логической позиции в тексте.
+; вход: HL = адрес границы байтов в документе.
+; выход: v_currentLine, v_lineNumber и v_column задают каретку; граница
+; внутри CRLF переносится за LF. Целевая колонка сброшена. Регистры рабочие.
+;----------------------------------------------------------------------------
+editorLocateByteCaret:
         CALL editorInsideCRLF
         JP NZ,editorBlockBoundary
         INC HL
@@ -227,15 +286,10 @@ editorBlockNextLine:
         JP editorBlockFindLine
 editorBlockCaret:
         LD HL,(v_currentLine)
-        LD (v_topLine),HL
         EX DE,HL
         CALL nativeMath.sub_hl_de
         LD (v_column),HL
-        LD A,EDITOR_FIRST_Y
-        LD (mon2_vars.cursorY),A
-        CALL editorResetGoal
-        CALL editorPositionCursor
-        JP redrawPreservingCursor
+        JP editorResetGoal
 editorBlockTarget:  DW 0
 editorBlockLength:  DW 0
 editorBlockResult:  DW 0

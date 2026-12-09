@@ -98,7 +98,8 @@ eqNext:
     jp nz,eqNext
     jp eqPublish
 eqEnd:
-    or a
+    inc a                    ; Проверить код окончания, сохранив перенос от enumRun.
+    dec a
     jp nz,eqError
     ld a,1
     ld (KD_OBJECT+ENUM_REQUEST.state),a

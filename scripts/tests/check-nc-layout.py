@@ -4,8 +4,8 @@ import re,runpy,subprocess
 R=Path(__file__).resolve().parents[2]; O=R/'.local/nc-layout-cpu'; O.mkdir(exist_ok=True)
 def sy(p): return {k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',p.read_text(encoding='utf-8'),re.M)}
 N=sy(R/'bin/NC.sym'); S=sy(R/'bin/BIOS.sym'); W=lambda n:n.to_bytes(2,'little')
-# The trampoline belongs above the NC workspace so it cannot overwrite a catalog record.
-CALL_ADDR=N['APP_MEMORY_END']; STOP_ADDR=CALL_ADDR+0xff
+# Тестовый вызов занимает свободный участок между стеком пробы и видеопамятью.
+CALL_ADDR=0x8c20; STOP_ADDR=CALL_ADDR+0xff
 def call(m,entry,a=0,bc=0,de=0,hl=0):
  global LAST_CYCLES
  m=bytearray(m)
@@ -20,7 +20,7 @@ def seed(name):
  runpy.run_path(str(Path(__file__).with_name('mem-image.py')))['install'](m,S,main=True)
  for at,file in [(0,'bin/NC.i80'),(0xd800,f'bin/fonts/{name}.i80')]:
   data=(R/file).read_bytes();m[at:at+len(data)]=data
- m[S['mon2_vars']:S['mon2_vars']+S['MON2_VARIABLES']]=(R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
+ m[S['mx_vars']:S['mx_vars']+S['MON2_VARIABLES']]=(R/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
  m[S['bios_upper.escMode']]=255
  m=call(m,'FONT_ENGINE_INIT');m=call(m,'ncLayoutInit')
  return m
@@ -111,6 +111,19 @@ for name,width,cols in [('Cpm4',4,3),('Compact',6,2),('Fast8',8,1)]:
    q[0x8300:0x8300+len(stub)]=stub
    q=call(q,'testInfoKiB',de=count,hl=unit)
    assert q[0x8406:0x8408]==W(expected),(unit,count,'KiB conversion')
+ # Both rectangles may move independently, including a right-hand buffer at
+ # an X coordinate below the default middle of the screen.
+ q=bytearray(m);rect=0x8440;probe=0x8454;out=0x8460
+ q[N['ncViewPair']:N['ncViewPair']+2]=W(rect)
+ descriptor=bytes((18,42,6,2,10,8,7))
+ q[rect:rect+18]=W(0x970e)+descriptor+W(0x921b)+descriptor
+ N['testSlotRect']=probe
+ stub=b'\xcd'+W(N['ncSlotVideoAddress'])+b'\x22'+W(out)+b'\xc9'
+ q[probe:probe+len(stub)]=stub
+ for panel,expected in [(0,0xa11c),(1,0x9c29)]:
+  q[N['state.activePanel']]=panel
+  result=call(q,'testSlotRect',a=8)
+  assert result[out:out+2]==W(expected),(name,panel,'custom RECT')
  # Every visible slot fits the panel interior, aligned to screen bytes and glyphs.
  for slot in range(m[N['ncVisibleCount']]):
   q=call(m,'ncSlotPosition',a=slot)
@@ -132,15 +145,17 @@ for name,width,cols in [('Cpm4',4,3),('Compact',6,2),('Fast8',8,1)]:
   q=bytearray(m);q[N['IO_KEYB_B']]=shift;q[0x9000:0xc000]=bytes([0x55])*12288
   first=call(q,'drawToolbar')
   assert all(first[0x9000+x*256:0x9000+x*256+247]==bytes([0x55])*247 for x in range(48)),(name,shift,'toolbar overflow')
-  valid=N['ncToolbarValid']+(shift==0);assert first[valid]==1
+  snapshots=N['NC_TOOLBAR_SNAPSHOTS']
+  if shift==2 or snapshots==2:
+   valid=N['ncToolbarValid']+(shift==0);assert first[valid]==1
   q=bytearray(first)
   for x in range(48):q[0x9000+x*256+247:0x9000+x*256+256]=bytes(9)
   replay=call(q,'drawToolbar');assert replay[0x9000:0xc000]==first[0x9000:0xc000],(name,shift,'replay')
-  reset=call(first,'ncLayoutInit');assert reset[N['ncToolbarValid']:N['ncToolbarValid']+2]==b'\0\0'
+  reset=call(first,'ncLayoutInit');assert reset[N['ncToolbarValid']:N['ncToolbarValid']+snapshots]==bytes(snapshots)
  # Full name with extension, file size/DIR: cannot overwrite any other cell.
  for directory in [False,True]:
   q=bytearray(m);q[0x8000:0x8010]=b'ABCDEFGHXYZ'+bytes([16 if directory else 0,0,0,255,255])
-  q[N['mon2_vars.cursorY']:N['mon2_vars.cursorY']+2]=bytes([N['P_FILE_LIST_Y'],4])
+  q[N['mx_cursorY']:N['mx_cursorY']+2]=bytes([N['P_FILE_LIST_Y'],4])
   q[0x9000:0xc000]=bytes([0x55])*12288
   result=call(q,'printFileNamOnPanel',hl=0x8000)
   changed=[i for i,(a,b) in enumerate(zip(q[0x9000:0xc000],result[0x9000:0xc000])) if a!=b]
@@ -149,11 +164,11 @@ for name,width,cols in [('Cpm4',4,3),('Compact',6,2),('Fast8',8,1)]:
    assert m[N['ncCellBytes']]==6 and {i//256 for i in changed}==set(range(1,7)), '12 narrow characters occupy exactly 6 screen bytes'
  # The editing cursor uses the selected width, including a scrolled window.
  q=bytearray(m);q[N['lineEditOrigin']:N['lineEditOrigin']+2]=bytes([243,8]);q[N['lineEditPosition']]=13;q[N['lineEditOffset']]=3
- q=call(q,'lineEditCursor');assert q[N['mon2_vars.cursorX']]==8+10*width//2
+ q=call(q,'lineEditCursor');assert q[N['mx_cursorX']]==8+10*width//2
  # BIOS blinking cursor: width, engine alignment, XOR restoration, right edge.
  for x in [0,1,2,3,4,186,188,190]:
   if width==6 and x==190:continue
-  q=bytearray(m);q[N['mon2_vars.cursorY']:N['mon2_vars.cursorY']+2]=bytes([243,x])
+  q=bytearray(m);q[N['mx_cursorY']:N['mx_cursorY']+2]=bytes([243,x])
   q[N['bios_upper.cursorCfg']]=1
   q[0x9000:0xc000]=bytes([0x55])*12288
   result=call(q,'drawCursor3')
@@ -230,7 +245,8 @@ for name,width,cols in [('Cpm4',4,3),('Compact',6,2),('Fast8',8,1)]:
      if panel==0 and delta==1:
       old=bytearray(q)
       copy_entry=N['ncCopyColoredText'] if N['ENABLE_COLOR'] else N['uiCopyTextRect']
-      at=old.index(b'\xcd'+W(copy_entry),N['bitmapCopy'],N['bitmapCopy']+64)
+      copy=N['bitmapCopyAbsolute'] if N['ENABLE_COLOR'] or width!=6 else N['bitmapCopy']
+      at=old.index(b'\xcd'+W(copy_entry),copy,copy+32)
       old[at+1:at+3]=W(N['uiCopyRect'])
       baseline=call(old,'scrollBitmapPanel',bc=direction<<8)
       assert baseline[0x9000:0xc000]==result[0x9000:0xc000]

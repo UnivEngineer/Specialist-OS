@@ -156,18 +156,17 @@ biosClearReturnScreen:
     ld a,COLOR_BIOS
     ld (IO_COLOR),a
     ld hl,0
-    ld (mon2_vars.inverse),hl
+    ld (mx_vars.inverse),hl
     ld l,8                     ; Базовая линия первой строки, как у кода 0Ch.
-    ld (mon2_vars.cursorY),hl
-    ld (ramfos_cursorPos),hl
+    ld (mx_cursorY),hl
     jp clearScreen
 
 bios_reset_sound:
     call ioResetSound
     ld hl,BIOS_BEEP_DURATION_DEFAULT*256+BIOS_BEEP_FREQ_DEFAULT
-    ld (mon2_vars.beepFreq),hl
+    ld (mx_vars.beepFreq),hl
     ret
-    ASSERT mon2_vars.beepDuration == mon2_vars.beepFreq+1
+    ASSERT mx_vars.beepDuration == mx_vars.beepFreq+1
 
 ; В банковой системе BIOS обслуживает только физический C:. B:/H:
 ; принадлежат DOS; старый BIOS-драйвер B: иначе затёр бы её страницу.
@@ -195,76 +194,22 @@ biosPhysicalNative:
 ; выход: BC/DE/HL сохранены, AF рабочий. Имя FNT в IO занимает ровно 8 байт.
 ;----------------------------------------------------------------------------
 biosPrintLaunchFont:
-    push hl
     push bc
+    ld b,a
+    ld a,(v_dosBanked)
     or a
-    jp z,.font
-    push af
+    jp z,.unavailable
+    push de
+    push hl
     ld a,(biosProfile)
-    cp BIOS_PROFILE_MON2
-    ld hl,.ramfos
-    jp nz,.core
-    ld hl,.mon2
-.core:
-    call .text
-    ld hl,.hardware
-    call .text
-    pop af
-    dec a
-    jp nz,.done
-.font:
-    ld hl,.label
-    call printStringZ
-    ld hl,io_vars.fontName
-    ld b,8
-    ld a,(hl)
-    cp ' '+1
-    jp nc,.name
-    ld c,'?'
-    call printChar
-    jp .encoding
-.name:
-    call .ascii
-    inc hl
-    dec b
-    jp z,.encoding
-    ld a,(hl)
-    cp ' '+1
-    jp nc,.name
-.encoding:
-    ld hl,.koi
-    call printStringZ
+    ld c,a
     ld a,(bios_upper.koi7)
-    or a
-    ld c,'8'
-    jp z,.digit
-    dec c
-.digit:
-    call printChar
-    ld c,10
-    call printChar
-.done:
-    pop bc
+    ld e,a
+    ld a,DOS_BANK_PAGE
+    ld hl,DOS_LAUNCH_FONT_ADDR
+    call bankCall
     pop hl
+    pop de
+.unavailable:
+    pop bc
     ret
-.text:
-    ld a,(hl)
-    or a
-    ret z
-    call .ascii
-    inc hl
-    jp .text
-.ascii:
-    ld c,a
-    ld a,(bios_upper.koi7)
-    or a
-    jp z,printChar
-    ld a,c
-    call upperCase
-    ld c,a
-    jp printChar
-.ramfos:   DB "BIOS: RAMFOS core",10,0
-.mon2:     DB "BIOS: Monitor-2 core",10,0
-.hardware: DB "Hardware: MX",10,0
-.label:    DB "FONT: ",0
-.koi:      DB "  KOI-",0

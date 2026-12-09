@@ -44,7 +44,7 @@ calcCursorAd_0 = biosEnginePosition
     INCLUDE "char.inc"
 printCharRawHelper:
     call scalar
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 192
     ret c

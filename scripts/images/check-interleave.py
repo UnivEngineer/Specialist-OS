@@ -6,15 +6,34 @@ import runpy
 from dataclasses import replace
 import struct
 from pathlib import Path
-from executable import convert, encode
+from executable import convert, decode, encode
 
 ROOT = Path(__file__).resolve().parents[2]
+FOLDER_MODES = {'GAMES/MXRF': 'MXRF', 'GAMES/MXMON2': 'STD', 'GAMES/RAMFOS': 'RF',
+                'GAMES/MON2': 'MON', 'GAMES/SP580': 'MON:SP580'}
+
+
+def check_unique_games(volumes):
+    seen = {}
+    for disk, files in volumes:
+        for name, packed in files.items():
+            ext = Path(name).suffix.lower()
+            if ext not in ('.rks', '.exe'):
+                continue
+            image = decode(packed, ext)
+            key = image.load, image.entry, image.data
+            location = f'{disk}/{name}'
+            if key in seen:
+                raise ValueError(f'Повтор игрового тела и адресов: {seen[key]} и {location}')
+            seen[key] = location
+    return len(seen)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     standard = ROOT / 'assets/H-Flash-2M-Games.txt'
     parser.add_argument('--manifest', type=Path, default=standard)
+    parser.add_argument('--other-image', type=Path, help='Сверить уникальность игр внутри двух томов и между ними')
     args = parser.parse_args()
     standard_image = args.manifest.resolve() == standard
     manifest = args.manifest.read_text(encoding='utf-8-sig').splitlines()
@@ -28,7 +47,8 @@ def main():
     assert len(image) == 2097152 and datastart < 2048
     assert image == (ROOT / f'images/{stem}.bin').read_bytes()
     entries = {}
-    files_by_path, _ = runpy.run_path(str(ROOT / 'scripts/tests/check-nested-image.py'))['read_tree'](image, entries)
+    read_tree = runpy.run_path(str(ROOT / 'scripts/tests/check-nested-image.py'))['read_tree']
+    files_by_path, _ = read_tree(image, entries)
     with (ROOT / 'assets/games/catalog.csv').open(encoding='utf-8-sig', newline='') as catalog:
         games = {'games/' + row['File'].replace('\\', '/').lower(): row for row in csv.DictReader(catalog)}
     label_lines = [line.strip()[7:].strip() for line in manifest if line.strip().startswith('@label ')]
@@ -52,6 +72,10 @@ def main():
         if ext in ('com', 'exe', 'dll', 'fnt', 'rks'):
             expected, program = convert(path, ext, address)
             mode = explicit if ext == 'exe' else None
+            folder = name.upper().rpartition('/')[0]
+            if folder in FOLDER_MODES:
+                assert explicit == FOLDER_MODES[folder], (name, explicit)
+                assert ext == 'exe' or (ext == 'rks' and explicit == 'STD'), name
             if explicit and ext == 'rks':
                 assert explicit == 'STD', name
             if source.lower().startswith('games/') and ext == 'exe':
@@ -60,8 +84,6 @@ def main():
                     mode = game['RunMode']
                     if standard_image:
                         mode = {'MON': 'STD', 'RF': 'MXRF'}.get(mode, mode)
-                if standard_image and name.upper().startswith('MX/'):
-                    assert mode in ('MXRF', 'RF', 'MXOS', 'MX', 'NATIVE'), name
             if mode:
                 mode, _, monitor = mode.partition(':')
                 number = {'AUTO': 0, 'NATIVE': 0, 'MXOS': 1, 'MX': 1, 'STD': 2, 'MON': 3, 'RF': 4, 'MXRF': 5}[mode]
@@ -97,6 +119,18 @@ def main():
     report = dict(files=files, dataSectors=len(allclusters), sectorsPerChip=chips,
                   metadataChip=0, allPayloadsMatch=True, noSharedClusters=True,
                   numbering='physical, compatible with Flash and FlashFst')
+    if args.other_image:
+        other_files, _ = read_tree(args.other_image.read_bytes())
+        report['uniqueExecutables'] = check_unique_games(((stem, files_by_path), (args.other_image.stem, other_files)))
+        other_manifest = ROOT / 'assets' / args.other_image.with_suffix('.txt').name
+        if other_manifest.is_file():
+            games_on_disks = []
+            for lines, contents in ((manifest, files_by_path), (other_manifest.read_text(encoding='utf-8-sig').splitlines(), other_files)):
+                names = [fields[0] for line in lines if len(fields := line.split()) >= 2
+                         and fields[1].lower().startswith('games/') and Path(fields[0]).suffix.lower() in ('.rks', '.exe')]
+                assert set(names) <= contents.keys()
+                games_on_disks.extend(names)
+            report['uniqueGames'] = len(games_on_disks)
     path = ROOT / 'docs/flash/interleave-001' / ('image.json' if standard_image else f'{stem}.json')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

@@ -205,10 +205,10 @@ gridRouteNext:
     ld a,(gridInverse)
     ld l,a
     ld h,a
-    ld (mon2_vars.inverse),hl
+    ld (mx_vars.inverse),hl
     call engineHook
     ld hl,0007h
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ld a,(gridRoute)
     or a
     jp nz,gridBankRun
@@ -236,7 +236,7 @@ gridRouteReady:
     ld (v_elapsed+2),hl
 gridMeasured:
     ld hl,0
-    ld (mon2_vars.inverse),hl
+    ld (mx_vars.inverse),hl
     call engineUnhook
     call gridResultAddress
     ex de,hl
@@ -247,7 +247,7 @@ gridMeasured:
     inc (hl)
     call gridClearInfo
     ld hl,00F7h ; row 240: engine + stage; both lines fit 48 cells at 8x8
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     call engineName
     call puts
     ld hl,gridProgress
@@ -259,7 +259,7 @@ gridMeasured:
     ; Status is outside the timer. Do not wrap at the physical bottom:
     ; wrapping would scroll the test image even though timing is finished.
     ld hl,00FFh ; row 248: phase/API/transport/time
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     call gridPrintLabel
     call gridPrintRoute
     ld hl,v_elapsed
@@ -365,10 +365,10 @@ gridError:
     call puts
 gridExit:
     ld hl,0
-    ld (mon2_vars.inverse),hl
+    ld (mx_vars.inverse),hl
     call engineUnhook
     ; Quick mode leaves the last timing on the bottom line.
-    ld a,(mon2_vars.cursorX)
+    ld a,(mx_cursorX)
     or a
     ld hl,gridCRLF
     call nz,puts

@@ -14,9 +14,9 @@ def main():
     parser.add_argument('--ticks', type=Path, default=Path('D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe'))
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    s = {k: int(v, 16) for k, v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)', (ROOT / 'bin/FONTCOM.sym').read_text(), re.M)}
+    s = {k: int(v, 16) for k, v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)', (ROOT / 'bin/FontBen.sym').read_text(), re.M)}
     base = bytearray((i * 37 + (i >> 8) * 13) & 255 for i in range(65536))
-    program = (ROOT / 'bin/FONTCOM.i80').read_bytes()
+    program = (ROOT / 'bin/FontBen.i80').read_bytes()
     base[:len(program)] = program
     font = (ROOT / 'assets/system-rom/fonts/6x8-KOI8.pf').read_bytes()
     word = lambda x: x.to_bytes(2, 'little')
@@ -37,7 +37,7 @@ def main():
         nonlocal checks
         m = bytearray(base)
         m[0x7800:0x7800 + len(chars)] = chars
-        m[s['mon2_vars.cursorY']:s['mon2_vars.cursorY'] + 2] = bytes((y, x // 2))
+        m[s['mx_cursorY']:s['mx_cursorY'] + 2] = bytes((y, x // 2))
         count = len(chars)
         valid = (not scalar and count == 0) or (count <= 48 and x % 8 == 0 and x + count * 8 <= 384 and y >= 7)
         c = chars[0] if scalar else count
@@ -52,7 +52,7 @@ def main():
         assert data[0x9000:0xc000] == expected, ('pixels', scalar, chars, x, y)
         assert data[0x83c0:0x83c6] == word(0x7800) + bytes((c, 0x12, 0x78, 0x56)), 'registers'
         assert data[0x83c7] == 0xa5 and bool(data[0x83c6] & 1) == (not valid), 'AF/CF'
-        assert data[s['mon2_vars.cursorY']:s['mon2_vars.cursorY'] + 2] == bytes((y, (x + (count * 8 if valid else 0)) // 2))
+        assert data[s['mx_cursorY']:s['mx_cursorY'] + 2] == bytes((y, (x + (count * 8 if valid else 0)) // 2))
         assert data[0x2800:0x3800] == base[0x2800:0x3800]
         assert data[0xdb90:0xeb90] == base[0xdb90:0xeb90], 'no cache'
         checks += 1

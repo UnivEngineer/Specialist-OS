@@ -9,6 +9,13 @@
 ; Возврат A=Enter/Escape либо переданная клавиша; CF=1 для переданного CTRL.
 ; Буфер ASCIIZ. AF/BC/DE/HL разрушены, кроме указанных результатов.
 ; Последний столбец экрана не используется, поэтому ввод не прокручивает экран.
+; LINEEDIT_EMBEDDED заменяет ожидание ключа внешним циклом. lineEdit с C>0
+; инициализирует состояние и возвращается. lineEditKey принимает одну клавишу,
+; lineEditRedraw рисует текущую строку. LINEEDIT_PAINT(HL=текст, B=ширина)
+; выводит поле, LINEEDIT_CURSOR(A=видимая позиция) рисует курсор.
+; LINEEDIT_SHARED — оба режима в одном экземпляре. B.7 выбирает внешний
+; цикл и точки LINEEDIT_EXTERNAL_PAINT/CURSOR. Состояние [lineEditOrigin,
+; lineEditStateEnd) принадлежит владельцу до его синхронного возврата.
     INCLUDE "../formats/font.inc"
 lineEdit:
     ld (lineEditBuffer),hl
@@ -22,11 +29,26 @@ lineEdit:
     ld a,l
     ld (lineEditLength),a
     ld (lineEditPosition),a
+    IFDEF LINEEDIT_EMBEDDED
+    ld a,c
+    ld (lineEditWidth),a
+lineEditLoop:
+    ret
+    ELSE
+    IFDEF LINEEDIT_SHARED
+    ld a,b
+    or a
+    jp p,lineEditLocal
+    ld a,c
+    ld (lineEditWidth),a
+    ret
+lineEditLocal:
+    ENDIF
     ld a,(FONT_ENGINE_HEADER+5)
     or a
     rra
     ld d,a ; Шаг символа в единицах cursorX.
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     ld a,c
     or a
     jp nz,lineEditWidthReady
@@ -44,7 +66,7 @@ lineEdit:
 lineEditOriginNewline:
     ld c,0Ah
     call mon2_printCharOld
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
 lineEditOriginReady:
     ; Оставить последнюю ячейку пустой: печать не должна прокрутить экран.
     ld a,192
@@ -62,6 +84,11 @@ lineEditWidthReady:
     ld (lineEditOrigin),hl
     jp lineEditRedraw
 lineEditLoop:
+    IFDEF LINEEDIT_SHARED
+    ld a,(lineEditFlags)
+    or a
+    ret m
+    ENDIF
     call mon2_getchOld
     jp nc,lineEditKey
     push af
@@ -72,19 +99,28 @@ lineEditLoop:
     ret
 lineEditControlIgnored:
     pop af
+    ENDIF
 lineEditKey:
+    IFNDEF LINEEDIT_EMBEDDED
     cp 0Dh
     ret z
     ld c,a
     ld a,(lineEditFlags)
+    IFDEF LINEEDIT_SHARED
+    and 88h
+    ld a,c
+    jp m,lineEditOrdinaryKey
+    ELSE
     and 8
     ld a,c
+    ENDIF
     jp z,lineEditOrdinaryKey
     cp 019h
     ret z
     cp 01Ah
     ret z
 lineEditOrdinaryKey:
+    ENDIF
     cp 07Fh
     jp z,lineEditBackspace
     cp 8
@@ -107,11 +143,13 @@ lineEditOrdinaryKey:
     ELSE
     jp z,lineEditEnd
     ENDIF
+    IFNDEF LINEEDIT_EMBEDDED
     cp 01Bh
     IFDEF LINEEDIT_HISTORY
     jp z,cliHistoryClear
     ELSE
     jp z,lineEditClear
+    ENDIF
     ENDIF
     cp 020h
     jp c,lineEditUnhandled
@@ -152,8 +190,16 @@ lineEditInserted:
     ld a,b
     inc a
     ld (lineEditPosition),a
+    IFDEF LINEEDIT_EMBEDDED
+    jp lineEditRedraw
+    ELSE
     ; Добавление в конец без сдвига окна печатает только новый символ.
     ld b,a
+    IFDEF LINEEDIT_SHARED
+    ld a,(lineEditFlags)
+    or a
+    jp m,lineEditRedraw
+    ENDIF
     ld a,(lineEditLength)
     cp b
     jp nz,lineEditRedraw
@@ -173,6 +219,7 @@ lineEditInserted:
     call mon2_printCharOld
     ENDIF
     jp lineEditLoop
+    ENDIF
     IFDEF LINEEDIT_RECALL
 lineEditReplace:
     call lineEditCancelRecall
@@ -195,9 +242,16 @@ lineEditCancelRecall:
     ret
     ENDIF
 lineEditUnhandled:
+    IFDEF LINEEDIT_EMBEDDED
+    ret
+    ELSE
     push af
     ld a,(lineEditFlags)
+    IFDEF LINEEDIT_SHARED
+    and 82h
+    ELSE
     and 2
+    ENDIF
     jp z,lineEditUnhandledIgnore
     pop af
     or a
@@ -205,6 +259,7 @@ lineEditUnhandled:
 lineEditUnhandledIgnore:
     pop af
     jp lineEditLoop
+    ENDIF
 lineEditBackspace:
     IFDEF LINEEDIT_RECALL
     call lineEditCancelRecall
@@ -230,8 +285,15 @@ lineEditDeleteLoop:
     jp nz,lineEditDeleteLoop
     ld hl,lineEditLength
     dec (hl)
+    IFDEF LINEEDIT_EMBEDDED
+    jp lineEditRedraw
+    ELSE
     jp nz,lineEditRedraw
     ld a,(lineEditFlags)
+    IFDEF LINEEDIT_SHARED
+    or a
+    jp m,lineEditRedraw
+    ENDIF
     and 4
     jp z,lineEditRedraw
     ; Сначала стереть последний знак, затем вернуть управление панели.
@@ -240,7 +302,7 @@ lineEditDeleteLoop:
     ld a,07Fh
     or a
     ret
-    jp lineEditRedraw
+    ENDIF
 lineEditLeft:
     ld a,(lineEditPosition)
     or a
@@ -265,10 +327,20 @@ lineEditMoved:
     call lineEditCancelRecall
     ENDIF
     ld (lineEditPosition),a
+    IFDEF LINEEDIT_EMBEDDED
+    jp lineEditRedraw
+    ELSE
+    IFDEF LINEEDIT_SHARED
+    ld a,(lineEditFlags)
+    or a
+    jp m,lineEditRedraw
+    ENDIF
     call lineEditWindow
     jp nz,lineEditPaint
     call lineEditCursor
     jp lineEditLoop
+    ENDIF
+    IFNDEF LINEEDIT_EMBEDDED
 lineEditClear:
     ld a,(lineEditFlags)
     and 1
@@ -279,14 +351,23 @@ lineEditClear:
     ld (hl),a
     ld (lineEditLength),a
     ld (lineEditPosition),a
+    ENDIF
 lineEditRedraw:
     call lineEditWindow
 lineEditPaint:
     call lineEditPaintOnly
     jp lineEditLoop
 lineEditPaintOnly:
+    IFNDEF LINEEDIT_EMBEDDED
+    IFDEF LINEEDIT_SHARED
+    ld a,(lineEditFlags)
+    or a
+    jp m,lineEditPaintText
+    ENDIF
     ld hl,(lineEditOrigin)
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
+lineEditPaintText:
+    ENDIF
     ld a,(lineEditOffset)
     ld e,a
     ld d,0
@@ -294,6 +375,17 @@ lineEditPaintOnly:
     add hl,de
     ld a,(lineEditWidth)
     ld b,a
+    IFDEF LINEEDIT_EMBEDDED
+    call LINEEDIT_PAINT
+    ELSE
+    IFDEF LINEEDIT_SHARED
+    ld a,(lineEditFlags)
+    or a
+    jp p,lineEditLocalPaint
+    call LINEEDIT_EXTERNAL_PAINT
+    jp lineEditCursor
+lineEditLocalPaint:
+    ENDIF
     IFDEF LINEEDIT_BATCH
     call LINEEDIT_PAINT
     ELSE
@@ -308,6 +400,7 @@ lineEditPaintSpace:
     call mon2_printCharOld
     dec b
     jp nz,lineEditPaintLoop
+    ENDIF
     ENDIF
     call lineEditCursor
     ret
@@ -343,7 +436,16 @@ lineEditCursor:
     ld b,a
     ld a,(lineEditPosition)
     sub b
+    IFDEF LINEEDIT_EMBEDDED
+    jp LINEEDIT_CURSOR
+    ELSE
     ld b,a
+    IFDEF LINEEDIT_SHARED
+    ld a,(lineEditFlags)
+    or a
+    ld a,b
+    jp m,LINEEDIT_EXTERNAL_CURSOR
+    ENDIF
     ld a,(FONT_ENGINE_HEADER+5)
     cp 6
     ld a,b
@@ -363,15 +465,19 @@ lineEditCursorReady:
     ld hl,(lineEditOrigin)
     add a,h
     ld h,a
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ret
+    ENDIF
+    IFNDEF LINEEDIT_EMBEDDED
 lineEditOrigin:   DW 0
+    ENDIF
 lineEditWidth:    DB 0
 lineEditLength:   DB 0
 lineEditPosition: DB 0
 lineEditOffset:   DB 0
 lineEditBuffer:   DW 0
 lineEditFlags:    DB 0
+lineEditStateEnd:
 
     MODULE lineEditMath
     DEFINE MATH_SUB

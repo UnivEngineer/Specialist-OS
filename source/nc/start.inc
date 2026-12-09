@@ -12,7 +12,7 @@ Start:
             ld (ncStartupPrepared),a
             call FONT_ENGINE_ENCODING ; Always restore KOI-8 before any NC output.
             ld hl,0
-            ld (mon2_vars.inverse),hl
+            ld (mx_vars.inverse),hl
     IF !NC_BANKED
             call ncStartupCopyright
     ENDIF
@@ -28,6 +28,8 @@ ncStartupBannerReady:
             xor a
             MXOS_CALL_REGS MXOS_DOS_SET_SHELL
             xor     a
+            ld (ncBuffers.ncViewHistoryA),a
+            ld (ncBuffers.ncViewHistoryB),a
             ld      (vars.path), a
             ld      (vars.scrollCursorKept), a
             ld      (vars.cacheValidA), a
@@ -46,6 +48,10 @@ ncStartupBannerReady:
             ld e,DRIVE_GET_BOOT
             MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
             ld (state.panelA_drive),a
+    IF !NC_BANKED
+            add a,'A'
+            ld (ncAssociatedEditor),a
+    ENDIF
             call    initRightDrive
             call    ncConfigLoad
 

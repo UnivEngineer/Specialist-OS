@@ -15,15 +15,15 @@ $src = Join-Path $root 'source-apps/exolon'
 $assembler = Join-Path $root 'tasm/sjasmplus.exe'
 $bin = Join-Path $root 'bin'
 $variants = @(
-    @{Mode='Reference'; Stem='Exolon-reference'; Format='exe'; Pit=0},
-    @{Mode='MX';        Stem='Exolon-mx';        Format='exe'; Pit=1},
-    @{Mode='MXOS2';     Stem='Exolon-mxos2';     Format='exe'; Pit=1},
-    @{Mode='Ramfos';    Stem='Exolon-ramfos';    Format='rks'; Pit=1},
-    @{Mode='StdBW';     Stem='Exolon-bw';        Format='rks'; Pit=0; Original='exolonbw.rks.bin'; Hash='9d4c9d203204fba4040499ca7749ae2f7f3ff3817943e71b93b565dadddc23ba'},
-    @{Mode='Std8';      Stem='Exolon-8color';    Format='rks'; Pit=0; Original='exolon8c.rks.bin'; Hash='bca604bb169a16d23bc8fd29500a5289988018634e1eb6753aeadcc9bfaf8b27'}
+    @{Mode='Reference'; Stem='Exolon-mx-reference'; Format='exe'; Pit=0},
+    @{Mode='MX';        Stem='Exolon-mx-optimized';       Format='exe'; Pit=1; SoftStem='Exolon-mx-optimized-soft'},
+    @{Mode='MXOS2';     Stem='Exolon-mxos2-optimized'; Format='exe'; Pit=1; SoftStem='Exolon-mxos2-optimized-soft'},
+    @{Mode='Ramfos';    Stem='Exolon-ramfos-optimized';   Format='rks'; Pit=1; SoftStem='Exolon-ramfos-optimized-soft'},
+    @{Mode='StdBW';     Stem='Exolon-std-bw';       Format='rks'; Pit=0; Original='exolonbw.rks.bin'; Hash='9d4c9d203204fba4040499ca7749ae2f7f3ff3817943e71b93b565dadddc23ba'},
+    @{Mode='Std8';      Stem='Exolon-std-8color';   Format='rks'; Pit=0; Original='exolon8c.rks.bin'; Hash='bca604bb169a16d23bc8fd29500a5289988018634e1eb6753aeadcc9bfaf8b27'}
 ) | Where-Object { $Mode -eq 'All' -or $_.Mode -eq $Mode }
 foreach ($v in $variants) {
-    if ($SoftwareSound -and $v.Pit) { $v.Stem += '-soft'; $v.Pit = 0 }
+    if ($SoftwareSound -and $v.SoftStem) { $v.Stem = $v.SoftStem; $v.Pit = 0 }
 }
 if (!$RunBuild) {
     $opts = @("Exolon ($Mode)", '--content', '--asm', "$src/Exolon.asm", '--asm', "$src/Std.asm",
@@ -50,6 +50,7 @@ foreach ($v in $variants) {
     $prefix = "$bin/$($v.Stem)"
     $asm = "$src/Exolon.asm"
     $defs = @("-DEXOLON_PIT=$($v.Pit)")
+    if ($v.Mode -in @('MX','Ramfos')) { $defs += '-DEXOLON_LOW_QUEUE=1' }
     if ($v.Mode -eq 'MXOS2') {
         & python "$root/scripts/games/exolon-maps.py" --hero-planes "$bin/exolon-hero.bin" --packed "$bin/exolon-planes.rle"
         if ($LASTEXITCODE) { throw 'Hero phase table generation failed' }

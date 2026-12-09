@@ -11,7 +11,7 @@ for font in ['Rotate','Fast8','Cpm4']:
     for operation in ['editorCopySelection','editorMoveSelection']:
      m=fixture(payload,font);m=run(m,'gapMove',hl=T+gap)
      word(m,'v_selectionBegin',T+start);word(m,'v_selectionEnd',T+end)
-     word(m,'editorBlockResult',T+pos);m=run(m,'editorBlockReposition')
+     m=run(m,'editorRevealEditResult',hl=T+pos)
      m=run(m,operation)
      if start<pos<end or operation=='editorMoveSelection' and pos in (start,end):want=payload;caret=pos
      elif operation=='editorCopySelection':want=payload[:pos]+payload[start:end]+payload[pos:];caret=pos+end-start
@@ -64,4 +64,67 @@ for font in ['Rotate','Fast8','Cpm4']:
     assert m[0x9000:0xc000]==want,(font,tab,left,start,end,a,b)
     word(m,'v_selectionBegin',0);m=run(m,'redrawPreservingCursor')
     assert m[0x9000:0xc000]==base[0x9000:0xc000],(font,'clear',tab,left,start,end)
+def check_moving_mark(font, wrapped):
+    line = b'AB\tCD' * 24 + b'\r'
+    m = fixture(line * 30, font)
+    m = run(m, 'redrawPreservingCursor')
+    if wrapped:
+        m = run(run(m, 'editorToggleWrap'), 'editorRefreshWrap')
+    word(m, 'v_column', 2)
+    m = run(m, 'editorToggleMark')
+    for move in ('Right', 'Down', 'Down', 'Right', 'Up', 'Up', 'Left', 'Left', 'Left', 'Left'):
+        m = run(m, 'keyHandler_' + move)
+        m = run(m, 'editorUpdateMark')
+        m = run(m, 'editorPositionCursor')
+        if wrapped:
+            m = run(m, 'editorRefreshWrap')
+            full = run(run(m, 'editorInvalidateWrap'), 'editorRefreshWrap')
+        else:
+            full = run(m, 'redrawPreservingCursor')
+        assert m[0x9000:0xc000] == full[0x9000:0xc000], (font, wrapped, move)
+
+
+for font in ('Rotate', 'Fast8', 'Cpm4'):
+    for wrapped in (False, True):
+        check_moving_mark(font, wrapped)
+
+# Начало выделения находится внутри окна, выше окна или ниже последнего ряда.
+for start, expected_top in [(15, 10), (6, 6), (38, 16)]:
+    m = fixture(b'x\r' * 55)
+    word(m, 'v_topLine', T + 20)
+    word(m, 'v_selectionBegin', T + 2 * start)
+    word(m, 'v_selectionEnd', T + 2 * (start + 3))
+    m = run(m, 'editorDeleteSelection')
+    assert number(m, 'v_topLine') == T + 2 * expected_top, (start, expected_top)
+    assert m[S['mx_cursorY']] == S['EDITOR_FIRST_Y'] + 10 * (start - expected_top)
+
+# Вставка удерживает прежний первый ряд, пока каретка видна. При переносе
+# удаление источника выше окна меняет адрес первого ряда, сохраняя его текст.
+lines = [f'{i:02d}\r'.encode() for i in range(60)]
+for op, start, end, target, expected_top, expected_row in (
+    ('editorCopySelection', 1, 3, 15, 10, 7),
+    ('editorMoveSelection', 1, 3, 15, 8, 7),
+    ('editorCopySelection', 0, 16, 29, 23, 22),
+):
+    m = fixture(b''.join(lines))
+    word(m, 'v_topLine', T + 3 * 10)
+    m = run(m, 'editorRevealEditResult', hl=T + 3 * target)
+    word(m, 'v_selectionBegin', T + 3 * start)
+    word(m, 'v_selectionEnd', T + 3 * end)
+    m = run(m, op)
+    assert number(m, 'v_topLine') == T + 3 * expected_top, op
+    assert m[S['mx_cursorY']] == S['EDITOR_FIRST_Y'] + 10 * expected_row, op
+
+# Удаление строк при Wrap сохраняет верхний срез длинной строки.
+m = fixture(b'X' * 180 + b'\r' + b'abc\r' * 40)
+m = run(run(m, 'editorToggleWrap'), 'editorRefreshWrap')
+for _ in range(7):
+    m = run(run(m, 'keyHandler_Down'), 'editorRefreshWrap')
+top = m[S['editorWrapTop']:S['editorWrapTop']+7]
+start = number(m, 'v_currentLine')
+word(m, 'v_selectionBegin', start)
+word(m, 'v_selectionEnd', start+8)
+m = run(run(m, 'editorDeleteSelection'), 'editorRefreshWrap')
+assert m[S['editorWrapTop']:S['editorWrapTop']+7] == top and number(m, 'v_currentLine') == start
+
 print('EDITOR BYTE SELECTION PASS',g['run'].__globals__['count'])

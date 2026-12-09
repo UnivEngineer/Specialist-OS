@@ -43,6 +43,7 @@ strToHex_loop:    ; Чтение символа
             jp M, strToHex_0
 
             ; Если некорректный символ, выходим с флагами С,Z
+            and   0DFh          ; BIOS выдаёт a..f при выключенном фиксаторе регистра.
             cp    11h
             jp M, xra_a_stc_ret
             cp    17h

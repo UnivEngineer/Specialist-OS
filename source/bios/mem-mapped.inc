@@ -126,4 +126,15 @@ mainTransportPatchEnd:
 MAIN_CLIENT_PATCH_BYTES = mainClientPatchEnd-mainClientPatch
 MAIN_MOVE_PATCH_BYTES   = mainTransportPatchEnd-mainTransportPatch
 MAIN_PATCH_DOS          = DOS_MAIN_PROFILE_ADDR
-    ASSERT MAIN_CLIENT_PATCH_BYTES+MAIN_MOVE_PATCH_BYTES == DOS_MAIN_PROFILE_SIZE
+MAIN_RAMFOS_ENTRY_DOS   = MAIN_PATCH_DOS+MAIN_CLIENT_PATCH_BYTES+MAIN_MOVE_PATCH_BYTES
+
+; В MXOS и RAMFOS профиль копирует этот обработчик из защищённого банка DOS.
+; EFD7h используется переходником RUN только при запуске в STD.
+    INCLUDE "../run/adapter-exit.inc"
+mainRamfosEntryPatch:
+    DISP ramfosCompatEntry
+    MON_GAME_C800 ramfosInit, mon2_init
+    ASSERT $ <= 0F000h
+    ENT
+MAIN_RAMFOS_ENTRY_BYTES = $-mainRamfosEntryPatch
+    ASSERT MAIN_CLIENT_PATCH_BYTES+MAIN_MOVE_PATCH_BYTES+MAIN_RAMFOS_ENTRY_BYTES == DOS_MAIN_PROFILE_SIZE

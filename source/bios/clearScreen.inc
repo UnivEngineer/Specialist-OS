@@ -16,13 +16,12 @@ clearScreen:
             ; Сохранение sp
             ld    hl, 0
             add   hl,sp
-            ld    (mon2_vars.oldSP), hl
-
-            ; Устанавливаем sp в конец видеопамяти
-            ld    sp, MX_SCREEN_END
+            call  profile_storeOldSP
+            ld    (clearScreenRestore+1), hl
 
             ; Байт (слово) для заполнения памяти
-            ld    hl, (mon2_vars.inverse)
+            call profile_inverseWord
+            ld    sp, MX_SCREEN_END
 
             ; Помещаем в стек 3000h байт
             ld    bc, MX_SCREEN_BYTES / 16
@@ -41,8 +40,8 @@ clearScreen_0:
             jp nz,  clearScreen_0
 
             ; Восстанавливаем sp
-            ld    hl, (mon2_vars.oldSP)
-            ld    sp, hl
+clearScreenRestore:
+            ld    sp, 0
 
             ; bc, hl были сохранены. de - не используется
             pop   bc

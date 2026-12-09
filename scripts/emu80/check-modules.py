@@ -70,6 +70,8 @@ try:
  image=fixture['system'].read_bytes()
  autoexec=get_file(image,'AUTOEXEC.BAT')[1]
  bank_boot=b'C:\\DOS\\NC.COM'
+ if bank_boot+b' -AUTO' in autoexec:
+  bank_boot+=b' -AUTO'
  assert autoexec.count(bank_boot)==1 and image.count(autoexec)==1
  main_boot=autoexec.replace(bank_boot,b'NC_MN.COM'.ljust(len(bank_boot)))
  image=image.replace(autoexec,main_boot,1)

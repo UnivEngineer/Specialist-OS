@@ -94,12 +94,6 @@ hexSetGoal:
     and l
     ld (hexGoal),a
     ret
-editorRedrawMark:
-    ld a,(hexActive)
-    or a
-    jp nz,hexMarkMoved
-    jp redrawPreservingCursor
-
 hexToolbar:
     ld a,(editorShiftState)
     or a
@@ -304,7 +298,7 @@ editorSwitchOverlay:
     jp c,ebFailed
     pop af
     ret
-    ASSERT EDIT_BANK_STATE-EDIT_HEX_OVERLAY <= 32*148
+    ASSERT EDIT_BANK_STATE-EDIT_HEX_OVERLAY <= EDIT_MAIN_END-EDIT_MAIN_PIXELS
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -320,6 +314,8 @@ editorSwitchOverlay:
 ;----------------------------------------------------------------------------
 
 editorLoadOverlay:
+    xor a
+    ld (ebTextReady),a
     ld (editorOverlayFile),hl
     ld e,0
     MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
@@ -331,6 +327,16 @@ editorLoadOverlay:
     MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
     jp c,hexRestoreError
     pop af
+    ret c
+    ld hl,(editorOverlayFile)
+    ld de,textOverlayFile
+    call compareHLDE
+    ld a,0
+    jp nz,.ready
+    inc a
+.ready:
+    ld (ebTextReady),a
+    xor a
     ret
 hexRestoreError:
     pop af

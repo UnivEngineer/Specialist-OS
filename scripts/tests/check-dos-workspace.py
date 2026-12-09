@@ -14,17 +14,21 @@ with tempfile.TemporaryDirectory(prefix='mxos-intervals-') as d:
  install_dos_mem(memory, R/'bin')
  memory[0x100:0x100+len(base)]=base
  start=s['dosWorkStart'];defaults=s['dosDefaultsEnd'];end=s['dosWorkEnd']
- initial=bytes(memory[s['dosColdDefaults']:s['dosColdDefaults']+defaults-start])
+ initial=(R/'bin/DOS.defaults.bin').read_bytes()
+ assert len(initial)==defaults-start
+ memory[start:defaults]=initial
  stub=b'\x31'+word(0xEF00)+b'\xCD'+word(s['dosInitVariables'])+b'\xC3'+word(0xE000)
  memory[0xDF00:0xDF00+len(stub)]=stub
  (out/'in').write_bytes(memory)
  subprocess.run(['D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe','-m8080','-pc','DF00','-end','E000','-counter','200000','-output',str(out/'result'),str(out/'in')],check=True,capture_output=True)
  result=(out/'result').read_bytes()
  assert int.from_bytes(result[65542:65544],'little')==0xE000
- assert result[start:defaults]==initial and result[defaults:end-1]==bytes(end-1-defaults)
- assert result[start-1]==result[s['memoryRamFresh']]==result[end]==0xA5
- path = bytes([s['BOOT_VOLUME_LETTER']]) + b':\\DOS'
- assert result[s['v_cliPath']:s['v_cliPath']+128] == path.ljust(128, b'\0')
+ zero_end=s['dosZeroEnd']
+ assert result[start:defaults]==initial and result[defaults:zero_end]==bytes(zero_end-defaults)
+ assert result[zero_end:end]==bytes([0xA5])*(end-zero_end)
+ assert result[start-1]==result[s['v_cliPath']+s['MAX_PATH']]==0xA5
+ path_offset=s['dosInitialPath']-start
+ assert result[s['v_cliPath']:s['v_cliPath']+128] == initial[path_offset:path_offset+7].ljust(128, b'\0')
  assert result[s['v_drives']:s['v_drives']+4]==word(s['diskDriverDummy'])+word(s['diskDriver'])
  def test(start,end,ranges=(),cached=None,pinned=False,driver=None,floppy=None,conflict=False,evicted=False):
   m=bytearray(65536);m[0x100:0x100+len(base)]=base

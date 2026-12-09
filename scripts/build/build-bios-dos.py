@@ -26,15 +26,17 @@ def emit_vector_templates(inc):
              '    UNDEFINE BIOS_RAMFOS_HIGH_PREFIX']
     lines += [inc(ROOT/'source/bios/ramfos-high-vectors.inc'),
               '    ASSERT $-biosVectorTemplatesStart == 060h',
-              inc(ROOT/'source/bios/ramfos-vectors.inc')]
+              inc(ROOT/'source/bios/ramfos-vectors.inc'), inc(ROOT/'source/bios/profile-operands.inc'), 'biosMonitorTemplate:']
     monitor = ('reboot3 getch t_tapeRead printChar t_tapeWrite input keyScan2 '
                'printHexByte printStringZ keyScan2 getCursorPos 0 t_tapeLoad '
                't_tapeSave calcCS 0 setMemTop getMemTop').split()
     for target in monitor:
         lines.extend(['    DB 0C9h', '    DW 0'] if target == '0' else [f'    jp {target}'])
-    lines += ['biosVectorTemplatesEnd:',
-              '    ASSERT biosVectorTemplatesEnd-biosVectorTemplatesStart == 060h+05Dh+036h',
-              '    ASSERT biosVectorTemplatesEnd-biosVectorTemplatesStart <= DOS_BIOS_VECTORS_SIZE']
+    lines += ['    DS 05Dh-036h,0C9h', '    DEFINE PROFILE_MON2',
+              inc(ROOT/'source/bios/profile-operands.inc'), '    UNDEFINE PROFILE_MON2',
+              'biosVectorTemplatesEnd:',
+              '    ASSERT biosMonitorTemplate-biosVectorTemplatesStart <= DOS_BIOS_VECTORS_SIZE',
+              '    ASSERT biosVectorTemplatesEnd-biosMonitorTemplate == PROFILE_VECTOR_BYTES']
     return lines
 
 
@@ -59,8 +61,9 @@ def main():
     main_io = ['bankBiosImageStart:',
                inc(ROOT/'source/io/main-bios-gate.inc'),
                'bankBiosImageEnd:',
+               'ioTablesStart:', inc(ROOT/'source/bios/syscall-tables.inc'), 'ioTablesEnd:',
                inc(ROOT/'source/io/main-ppi.inc'),
-               inc(ROOT/'source/io/key-scan.inc'),
+               inc(ROOT/'source/bios/set-keymap.inc'),
                inc(ROOT/'source/io/beep-timer.inc'),
                inc(ROOT/'source/io/input-clock.inc'),
                'mainPpiImageEnd:',
@@ -117,6 +120,10 @@ def main():
     raw=(out/'System.linked.bin').read_bytes()
     assert raw[:len(dos)]==dos, 'РљРѕРЅС‚СЂРѕР»СЊРЅР°СЏ СЃСѓРјРјР° РЅРµ РґРѕР»Р¶РЅР° РјРµРЅСЏС‚СЊ DOS'
     bios=raw[0xC000-dos_start:sy['biosLowEnd']-dos_start]
+    legacy_sound = sy['ramfosKeySound']
+    assert bios[legacy_sound - 0xC000] == 0xE5  # PUSH HL, который заменяет захват ВИ53.
+    (out/'banked/timer-imports.inc').write_text(
+        f'BIOS_LEGACY_KEY_SOUND = 0{legacy_sound:04X}h\n', encoding='ascii')
     (out/'BIOS.boot.bin').write_bytes(raw[0xC000-dos_start:sy['ctrlBootEnd']-dos_start])
     io=raw[sy['BIOS_IO_ADDR']-dos_start:sy['ioImageEnd']-dos_start]
     key_imports = ('bankKeyEvent', 'bankCursorSet')
@@ -148,7 +155,7 @@ def main():
         f'romInfo = 0{sy["v_diskInfo"]:04X}h\n'
         f'systemDriverEntry = 0{sy["v_drives"]+2*sy["SYSTEM_DRIVE"]:04X}h\n'
         f'systemDriverBase = 0{sy["systemDriverBase"]:04X}h\n', encoding='utf-8')
-    (out/'ctrl-arena.inc').write_text(f'CTRL_BASE = 0{sy["ctrlArenaBase"]:04X}h\nCTRL_NORMAL_END = 0{sy["ctrlBootEnd"]:04X}h\nCTRL_VECTOR = 0{sy["printCharBody"]:04X}h\n', 'ascii')
+    (out/'ctrl-arena.inc').write_text(f'CTRL_BASE = 0{sy["ctrlArenaBase"]:04X}h\nCTRL_RF_BYTES = 0{sy["RF_CONTROL_CAPACITY"]:04X}h\nCTRL_NORMAL_END = 0{sy["ctrlBootEnd"]:04X}h\nCTRL_VECTOR = 0{sy["printCharBody"]:04X}h\n', 'ascii')
     imports = {
         'biosUiCopyRect': 'uiCopyRect',
         'biosBindFont': 'fontBind',
@@ -183,7 +190,7 @@ def main():
                 temporaryBuffer=dict(start=sy['BIOS_TEMP_BUFFER'],end=sy['BIOS_TEMP_BUFFER_END']),
                 runWorkspace=dict(start=sy['runWorkspace'],end=sy['ctrlArenaBase']),
                 runLoader=dict(start=sy['MAIN_COMMAND_ADDR'],end=sy['MAIN_COMMAND_ADDR']+sy['CMD_LINE_SIZE']),
-                upperReserve=dict(start=sy['FONT_ADDR']+sy['FONT_BYTES'],end=sy['BIOS_BANK_STACK_BOTTOM']),
+                upperReserve=dict(start=sy['FONT_ADDR']+sy['FONT_BYTES'],end=sy['FONT_ARENA_END']),
                 glyphCache=dict(start=sy['FONT_ADDR']+sy['FONT_BYTES'],end=sy['GLYPH_CACHE_END']),
                 dos=dict(start=dos_start,end=sy['dosCoreEnd'],bytes=len(dos)),
                 units={k:[u['name'] for u in v] for k,v in groups.items()},windows=manifest['fixed'],
@@ -192,13 +199,13 @@ def main():
                         if b['block']['key'] not in ('rawLocalAdapter','glyphCacheAdapter','bankedBoot')]
                        + [dict(name='bankBiosGateway', address=sy['bankBiosImageStart'],
                                size=sy['bankBiosImageEnd']-sy['bankBiosImageStart']),
-                          dict(name='mainPpi', address=sy['bankBiosImageEnd'],
-                               size=sy['mainPpiImageEnd']-sy['bankBiosImageEnd']),
+                          dict(name='mainPpi', address=sy['ioTablesEnd'],
+                               size=sy['mainPpiImageEnd']-sy['ioTablesEnd']),
                           dict(name='ioTimer', address=sy['io_pitRead'],
                                size=sy['ioImageEnd']-sy['io_pitRead']),
                           dict(name='bankDiskBridge', address=sy['bankIoImageStart'],
                                size=sy['bankIoImageEnd']-sy['bankIoImageStart']),
-                          dict(name='bankedBoot',address=sy['biosBootFinish'],size=sy['ioTablesStart']-sy['biosBootFinish']),
+                          dict(name='bankedBoot',address=sy['biosBootFinish'],size=sy['biosBankedBootEnd']-sy['biosBootFinish']),
                           dict(name='rawMain',address=sy['sysRawRoute'],size=sy['sysRawEnd']-sy['sysRawRoute']),
                           dict(name='glyphCache',address=sy['glyphCacheService'],size=sy['glyphCacheEnd']-sy['glyphCacheService']),
                           dict(name='ioInitialize',address=sy['ioInitialize'],size=sy['ioInitializeEnd']-sy['ioInitialize']),

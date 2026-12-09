@@ -25,6 +25,15 @@ uiHelpPathReady:
     ld b,a
     ld de,UI_HELP_PIXELS
     ld a,GFX_HELP_OPEN
+    jp uiHelpBankOpen
+
+; HL = адрес буфера (DW размер, затем текст), C = палитра.
+uiShowHelpMemory:
+    ld a,(UI_HELP_BANK)
+    ld b,a
+    ld de,UI_HELP_PIXELS
+    ld a,GFX_HELP_MEMORY
+uiHelpBankOpen:
     call uiHelpBankCall
     ret c
 uiHelpRead:

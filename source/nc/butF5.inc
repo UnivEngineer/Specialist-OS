@@ -5,7 +5,10 @@
 ; 2013-12-18 Дизассемблировано vinxru
 ;----------------------------------------------------------------------------
 
-but_F5: ; Рисуем окно
+but_F5:
+        ld a,(ncShiftState)
+        or a
+        jp z,ncDirSize
         ld a,CLI_OP_COPY
         ld (copyFileOperation+1),a
         call    drawWindowIfSel

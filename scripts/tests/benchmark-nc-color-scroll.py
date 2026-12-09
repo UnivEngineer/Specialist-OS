@@ -184,7 +184,7 @@ forwardRow:
 def source(n):
     return f'''
 IO_COLOR EQU {n['IO_COLOR']}
-CURSOR EQU {n['mon2_vars.cursorY']}
+CURSOR EQU {n['mx_cursorY']}
     ORG 4000h
 empty: ret
 lookupShift:
@@ -850,7 +850,7 @@ def main():
                                (0xd800, inputs/f'bin/fonts/{font}.i80'), (0xf000, inputs/'bin/IO.main.bin'),
                                (0x4000, out/'bench.bin')]:
                 data = path.read_bytes(); m[addr:addr+len(data)] = data
-            m[bios['mon2_vars']:bios['mon2_vars']+bios['MON2_VARIABLES']] = (inputs/'bin/BIOS.defaults.bin').read_bytes()[:bios['MON2_VARIABLES']]
+            m[bios['mx_vars']:bios['mx_vars']+bios['MON2_VARIABLES']] = (inputs/'bin/BIOS.defaults.bin').read_bytes()[:bios['MON2_VARIABLES']]
             m[bios['bios_upper.escMode']] = 255
             m[n['ncFontWidth']] = width
             prepared = font in ('Packed6K','Fast12K')
@@ -867,7 +867,7 @@ def main():
             for slot in range(visible):
                 col, row = divmod(slot, rows)
                 x, y = (n['SCROLL_LEFT']-0x90+col*step)*4, n['P_FILE_LIST_Y']+row*10
-                prep += b'\x21'+bytes([y,x])+b'\x22'+W(n['mon2_vars.cursorY'])
+                prep += b'\x21'+bytes([y,x])+b'\x22'+W(n['mx_cursorY'])
                 prep += b'\x21'+W(0x5200+(first+slot)*16)+b'\xcd'+W(n['printFileNamOnPanel'])
                 base = (n['SCROLL_LEFT']+col*step)*256+n['SCROLL_TOP']+row*10
                 for byte in range(cell): m[base+byte*256:base+byte*256+10] = bytes(10)

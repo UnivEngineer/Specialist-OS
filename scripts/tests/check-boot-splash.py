@@ -53,7 +53,10 @@ for column in range(46):
     offset = 0x100 + column * 256 + 112
     expected[offset:offset + 39] = bitmap[column * 39:(column + 1) * 39]
 assert shown[0x9000:0xC000] == expected
-assert shown[0xC000:0xFFF8] == memory[0xC000:0xFFF8], 'BIOS copied before logo'
+stack = boot['STACK_ADDR']
+# Два вложенных CALL при выводе логотипа оставляют адреса возврата на стеке.
+assert shown[0xC000:stack-4] == relocated[0xC000:stack-4], 'BIOS copied before logo'
+assert shown[stack:0xFFF8] == relocated[stack:0xFFF8]
 assert shown[0xFFF8] == 0xF0, 'Default color not restored'
 assert 0x8000 + len(image) <= boot['BOOT_STAGE_LIMIT']
 print(f'BOOT SPLASH PASS: {len(image)} bytes relocated, exact bitmap before BIOS')

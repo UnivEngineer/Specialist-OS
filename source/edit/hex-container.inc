@@ -364,7 +364,7 @@ hexContainerName:
     COLOR COLOR_STATUSBAR
     call enableInverse
     ld hl,0008h
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ld hl,hexContainerTitle
     ld bc,hexContainerEnd-hexContainerTitle
     call hexPrintAt

@@ -275,10 +275,14 @@ def run_arm(args, worker_slot, job, primary, files, scenario, probe, packed, see
                 or report["initial_media"]["flash-disk.bin"] != primary["game_disk_sha256"]
                 or report["initial_media"]["floppy720-test.img"] != sha(args.floppy.read_bytes())):
             raise RuntimeError("Хеши начальных A:/C:/H: отличаются от подготовленных носителей")
+        if "cohort" in job:
+            report.update(cohort=job["cohort"], platform_hypothesis=job["decision"])
         guest = Guest(slot, target, args.build, job["profile"], files, report)
+        report["abi_trace"] = dict(status="entry_not_reached")
         try:
-            guest.launch(job, packed)
-            sample_arm(guest, scenario, probe, arm.startswith("input-"), reference)
+            guest.launch(job, packed, command=job.get("command"))
+            with guest.trace_game(job["record"], required=args.require_abi_trace):
+                sample_arm(guest, scenario, probe, arm.startswith("input-"), reference)
         except Observation as reason:
             report["obstacle"] = str(reason)
             report["obstacle_registers"] = guest.regs()
@@ -439,7 +443,7 @@ def trial(args, worker_slot, job, primary, files, context):
             return key, "busy"
         source = job["record"]
         packed = build_route(source, job["route"])
-        disk, _ = trial_disk(packed, job["route"]["kind"], args.games)
+        disk, _ = trial_disk(packed, job["route"]["kind"], args.games, installed=job.get("installed"))
         scenario = current_scenario(args, job, primary)
         scenario_source = ("controls.json" if job["card"] else
                            "primary_result" if primary.get("scenario") else "default_input")
@@ -469,7 +473,10 @@ def trial(args, worker_slot, job, primary, files, context):
             archived = output / old["evidence"] / "result.json"
             if not archived.exists():
                 CAMPAIGN["write"](archived, old)
+            traced = all(arm.get("abi_trace", {}).get("status") in ("complete", "entry_not_reached")
+                         for arm in old.get("arms", [])) and len(old.get("arms", [])) == len(ARMS)
             if (not args.force and old.get("status") != "infrastructure_error"
+                    and (not args.require_abi_trace or traced)
                     and (old["version"] == version or args.missing)
                     and same_observation_inputs(old, recipe)):
                 return key, "cached"
@@ -508,7 +515,7 @@ def trial(args, worker_slot, job, primary, files, context):
 
 
 def queue_worker(args, tasks, files, context, progress):
-    worker_slot = WorkerMachine(args.pool_size, args.port, args.out / "slots")
+    worker_slot = WorkerMachine(args.pool_size, args.port, args.out / "slots", hidden=args.hidden)
     try:
         while True:
             try:
@@ -538,6 +545,8 @@ def main():
     parser.add_argument("--port", type=int, choices=range(19781, 19797))
     parser.add_argument("--pool-size", type=int, choices=range(1, 17), default=8)
     parser.add_argument("--workers", type=int, choices=range(1, 17), default=1)
+    parser.add_argument("--hidden", action="store_true", help="Скрыть окна принадлежащих стенду Emu80")
+    parser.add_argument("--installed-dir", "--installed-matrix", dest="installed_matrix", metavar="DIR", help="Повторить пары каталога H: из первичного плана")
     parser.add_argument("--file", action="append", default=[])
     parser.add_argument("--trial", action="append", default=[])
     parser.add_argument("--without-card", action="store_true")
@@ -546,15 +555,71 @@ def main():
     parser.add_argument("--index-only", action="store_true",
                         help="Сверить применимость первичных и парных результатов, сохранить index.json")
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--require-abi-trace", action="store_true",
+                        help="Считать отсутствие или потери трассы ABI ошибкой стенда")
     args = parser.parse_args()
     args.out = (args.out or args.campaign / "paired").resolve()
+    manifest = args.games.with_suffix(".txt").name
     files, context = CAMPAIGN["build_context"](args)
-    args.harness = {path.name: sha(path.read_bytes()) for path in (Path(__file__), Path(campaign_controls.__file__))}
+    args.harness = dict(context["harness"])
+    for path in (Path(__file__), Path(campaign_controls.__file__)):
+        args.harness[path.name] = sha(path.read_bytes())
     inventory = load(args.inventory)
     if inventory["catalog_sha256"] != sha((ROOT / "assets/games/catalog.csv").read_bytes()):
         parser.error("После изменения catalog.csv запустите аудит заново")
     cards = load(ROOT / "assets/games/controls.json")["cards"]
-    jobs = CAMPAIGN["jobs"](inventory["files"], cards)
+    plan_path = args.campaign / "plan.json"
+    plan = load(plan_path) if plan_path.is_file() else {}
+    prefix = args.installed_matrix.replace("\\", "/").strip("/").upper()+"/" if args.installed_matrix else ""
+    if plan.get("protocol") == "historical-first":
+        records = {r["file"]:r for r in inventory["files"]}
+        jobs = []
+        for row in plan["jobs"]:
+            if row["status"] != "ready":
+                continue
+            name = row["installed"]
+            if prefix and (not name or not name.upper().startswith(prefix)):
+                continue
+            record = records[row["file"]]
+            route = next(r for r in record["routes"] if r["id"] == row["route"])
+            source = row["decision"]["source"]
+            path = row["file"].removeprefix("assets/games/")
+            card = CAMPAIGN["control_card"](cards, path, source) or CAMPAIGN["control_card"](
+                cards, path, {"MON":"STD", "RF":"MXRF"}.get(source, source))
+            job = dict(id=row["id"], record=record, route=route, aliases=row["aliases"], profile=row["profile"],
+                       card=card, installed=name, command=row["command"], cohort=row["cohort"], baseline=row["baseline"],
+                       decision=row["decision"])
+            if CAMPAIGN["trial_recipe"](job, context)[1] != row["version"]:
+                parser.error("Образы или сценарий расходятся с исходным планом")
+            jobs.append(job)
+    elif plan.get("protocol") == "diagnostic" and any(row.get("installed") for row in plan["jobs"]):
+        # Команда штатного H: и явная диагностика профиля имеют разные рецепты.
+        records = {record["file"]:record for record in inventory["files"]}
+        disk = CAMPAIGN["read_tree"](args.games.read_bytes())[0]
+        jobs = []
+        for row in plan["jobs"]:
+            name = row["installed"]
+            if not name or not name.upper().startswith(prefix):
+                continue
+            record = records[row["file"]]
+            route = next(r for r in record["routes"] if r["id"] == row["route"])
+            if sha(disk[name]) != route["sha256"]:
+                parser.error(f"На H: изменился файл {name}")
+            card = CAMPAIGN["control_card"](cards, record["file"].removeprefix("assets/games/"), row["profile"])
+            job = dict(id=row["id"], record=record, route=route, aliases=row["aliases"], profile=row["profile"],
+                       card=card, installed=name, command=row["command"], installed_manifest=manifest)
+            if CAMPAIGN["trial_recipe"](job, context)[1] != row["version"]:
+                parser.error("Образы или сценарий расходятся с исходным диагностическим планом")
+            jobs.append(job)
+    elif args.installed_matrix:
+        jobs = CAMPAIGN["installed_jobs"](inventory["files"], cards, args.games.read_bytes(),
+                                          manifest=manifest, matrix_dir=args.installed_matrix)
+        plan = load(args.campaign / "plan.json")
+        versions = {row["id"]:row["version"] for row in plan["jobs"]}
+        if versions != {job["id"]:CAMPAIGN["trial_recipe"](job, context)[1] for job in jobs}:
+            parser.error("Образы, очередь или сценарии отличаются от первичного плана")
+    else:
+        jobs = CAMPAIGN["jobs"](inventory["files"], cards)
     if args.index_only:
         CAMPAIGN["write"](args.out / "index.json", build_index(args, jobs, context))
         return 0
@@ -590,6 +655,8 @@ def main():
             future.result()
     if not args.trial and not args.file:
         CAMPAIGN["write"](args.out / "index.json", build_index(args, jobs, context))
+    if args.out == (args.campaign / "paired").resolve():
+        CAMPAIGN["write_abi_report"](args.campaign)
     return int(bool(errors))
 
 

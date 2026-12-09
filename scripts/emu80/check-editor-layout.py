@@ -59,6 +59,14 @@ def doc():
  return m.read(begin,lo-begin)+m.read(hi,end-lo)
 
 def edit(key,target=None,shift=False):
+ if target=='filePick':
+  ready()
+  if shift:m.call('kbd_send',keys=['shift'],action='press')
+  try:tap(key)
+  finally:
+   if shift:m.call('kbd_send',keys=['shift'],action='release')
+  m.call('emu_run_for',ms=7000)
+  return
  target=target or s['editorStatusLoop']
  m.stop_at(target)
  if shift:m.call('kbd_send',keys=['shift'],action='press')
@@ -139,7 +147,7 @@ try:
    edit('f8');assert doc()!=copied
    chord('rpt','z');assert doc()==copied
    edit('f4',s['editorSaveWait'],shift=True);edit('esc');assert doc()==copied
-   edit('f4',s['editorSaveWait'],shift=True);edit('d',s['lineEditLoop']);edit('enter');assert doc()==expected
+   edit('f4',s['editorSaveWait'],shift=True);edit('d','filePick');text('B:/EDITTEST.TXT');edit('enter');assert doc()==expected
    edit('f2',s['uiHelpRead']);m.screenshot(O/(font+'-keyboard-help.png'))
    assert m.read(s['bios_upper.cursorCfg'],1)==b'\0'
    edit('t',s['uiHelpRead']);assert m.read(s['v_tabWidth'],1)==b'\4'
@@ -152,7 +160,7 @@ try:
    edit('f3',s['lineEditLoop']);replace_input('not-found');edit('enter',s['editorInfoWait']);m.screenshot(O/(font+'-find-information.png'));edit('enter')
    edit('home')
    # Real KOI8 keys: Shift changes case; LANG alone changes alphabet.
-   ready();locks=m.read(s['mon2_vars.keyLocks'],1)[0];old=locks&1
+   ready();locks=m.read(s['mx_vars.keyLocks'],1)[0];old=locks&1
    def typed_letter(language, uppercase):
     char='а' if language else 'a'
     return (char.upper() if uppercase else char).encode('koi8-r')[0]
@@ -164,32 +172,32 @@ try:
    modified=doc();edit('f9',s['hexWait'],shift=True);edit('f9',shift=True);assert doc()==modified
    chord('rpt','z');assert doc()==expected
    ready();tap('caps');m.call('emu_run_for',ms=500)
-   assert m.read(s['mon2_vars.keyLocks'],1)[0]==locks^1
+   assert m.read(s['mx_vars.keyLocks'],1)[0]==locks^1
    assert m.read(s['editorLastLanguage'],1)[0]==(old^1)
    edit('a');assert doc()[0]==typed_letter(old^1,not locks&128)
    chord('rpt','z');assert doc()==expected
    ready();m.call('kbd_send',keys=['shift'],action='press');tap('caps')
    m.call('kbd_send',keys=['shift'],action='release');m.call('emu_run_for',ms=500)
-   assert m.read(s['mon2_vars.keyLocks'],1)[0]==locks^0x81
+   assert m.read(s['mx_vars.keyLocks'],1)[0]==locks^0x81
    assert m.read(s['editorLastLanguage'],1)[0]==old^1
    edit('a');assert doc()[0]==typed_letter(old^1,bool(locks&128))
    chord('rpt','z');assert doc()==expected
    ready();m.call('kbd_send',keys=['shift'],action='press');tap('caps')
    m.call('kbd_send',keys=['shift'],action='release');m.call('emu_run_for',ms=500)
    tap('caps');m.call('emu_run_for',ms=500)
-   assert m.read(s['mon2_vars.keyLocks'],1)[0]==locks
+   assert m.read(s['mx_vars.keyLocks'],1)[0]==locks
    assert m.read(s['editorLastLanguage'],1)[0]==old
    edit('f3',s['editorSaveWait'],shift=True);edit('esc');assert doc()==expected
    edit('f3',s['editorSaveWait'],shift=True);edit('d');assert doc()==b'' and not m.read(s['v_documentDirty'],1)[0]
-   edit('f4',s['lineEditLoop'],shift=True);replace_input('B:/EDITTEST.TXT');edit('enter');assert doc()==expected
-   edit('f5',s['lineEditLoop'],shift=True);edit('enter')
+   edit('f4','filePick',shift=True);text('B:/EDITTEST.TXT');edit('enter');assert doc()==expected
+   edit('f5','filePick',shift=True);tap('enter');ready();edit('y')
    m.stop_at(n['mainLoop']);tap('f10');m.until(n['mainLoop'],90,page=0);ready()
    print('PASS',font,'Shift toolbars, mark/copy/delete, modal find/help, real language, New/Load/Save/F10',flush=True)
    continue
   if args.tab_width_only:
    def visual():return val('v_visualColumn')+(m.read(s['v_visualColumnHi'],1)[0]<<16)
    assert m.read(s['v_tabWidth'],1)==b'\4'
-   assert m.read(s['editorLastLanguage'],1)[0]==(m.read(s['mon2_vars.keyLocks'],1)[0]&1)
+   assert m.read(s['editorLastLanguage'],1)[0]==(m.read(s['mx_vars.keyLocks'],1)[0]&1)
    edit('right');edit('right');edit('right');assert visual()==4
    for tab in [6,8,2,4]:
     action('tab');assert m.read(s['v_tabWidth'],1)==bytes([tab])
@@ -207,16 +215,16 @@ try:
    (O/'keyboard-schema.json').write_text(json.dumps(schema,indent=2))
    names=schema.get('inputSchema',{}).get('properties',{}).get('keys',{}).get('items',{}).get('enum',[])
    lang=next((key for key in names if key.lower() in ['rus','ruslat','lang','rc']),None)
-   old=m.read(s['mon2_vars.keyLocks'],1)[0]
+   old=m.read(s['mx_vars.keyLocks'],1)[0]
    ready()
    if lang:tap(lang)
-   else:m.write(s['mon2_vars.keyLocks'],bytes([old^1]))
+   else:m.write(s['mx_vars.keyLocks'],bytes([old^1]))
    m.call('emu_run_for',ms=500)
    assert m.read(s['editorLastLanguage'],1)[0]==((old^1)&1)
    assert doc()==expected
    m.screenshot(O/(font+'-rus-indicator.png'))
    if lang:tap(lang)
-   else:m.write(s['mon2_vars.keyLocks'],bytes([old]))
+   else:m.write(s['mx_vars.keyLocks'],bytes([old]))
    m.call('emu_run_for',ms=500)
    assert m.read(s['editorLastLanguage'],1)[0]==(old&1)
    edit('down');edit('down');edit('down');edit('lf')
@@ -226,7 +234,7 @@ try:
    edit('x');assert doc()!=expected
    edit('up');chord('rpt','z');assert doc()==expected and val('v_lineNumber')==4 and val('v_column')==11
    m.screenshot(O/(font+'-edit-without-clear.png'))
-   action('save',s['lineEditLoop']);edit('enter')
+   action('save','filePick');tap('enter');ready();edit('y')
    m.stop_at(n['mainLoop']);tap('clear');m.until(n['mainLoop'],90,page=0);ready()
    print('PASS',font,'Tab widths, menu, language polling, edit/undo and save',flush=True)
    continue
@@ -235,7 +243,7 @@ try:
    edit('right');edit('x');first=doc();assert first!=expected
    edit('down');pending()
    action('help',s['uiHelpRead']);edit('esc');pending()
-   action('save',s['lineEditLoop']);edit('esc');pending()
+   action('save','filePick');edit('esc');pending()
    edit('clear',s['editorSaveWait']);edit('esc');pending()
    chord('rpt','z');assert doc()==expected and val('v_lineNumber')==1 and val('v_column')==1
    edit('x');first=doc()
@@ -247,7 +255,7 @@ try:
    edit('up');chord('rpt','z')
    assert doc()==first and val('v_currentLine')==second and val('v_column')==0
    edit('y');pending()
-   action('save',s['lineEditLoop']);edit('enter');pending()
+   action('save','filePick');tap('enter');ready();edit('y');pending()
    assert m.read(s['v_documentDirty'],1)==b'\0'
    chord('rpt','z');assert doc()==first and val('v_currentLine')==second
    assert m.read(s['v_documentDirty'],1)==b'\1'
@@ -271,7 +279,7 @@ try:
    chord('rpt','z');assert doc()==expected and val('v_column')==1
    edit('tab');assert doc()==modified
    gap=(val('v_gapLo'),val('v_gapHi'))
-   action('save',s['lineEditLoop']);edit('enter')
+   action('save','filePick');tap('enter');ready();edit('y')
    assert (val('v_gapLo'),val('v_gapHi'))==gap
    m.stop_at(n['mainLoop']);tap('clear');m.until(n['mainLoop'],90,page=0);ready()
    command('C:/DOS/EDIT_MN B:/EDITTEST.TXT',s['editorStatusLoop']);assert doc()==modified
@@ -283,7 +291,7 @@ try:
    edit('right');assert visual()==8 and val('v_column')==1
    edit('down');assert visual()==8 and val('v_column')==8
    edit('lf');assert visual()==65 and val('v_column')==62
-   assert m.read(s['mon2_vars.cursorX'],1)[0]==(visual()-val('v_leftColumn'))*(width//2)
+   assert m.read(s['mx_cursorX'],1)[0]==(visual()-val('v_leftColumn'))*(width//2)
    m.screenshot(O/(font+'-tabs-scroll.png'))
    edit('home');assert val('v_leftColumn')==0
    assert b'\t' not in m.read(s['editorRowBuffer'],96)
@@ -313,17 +321,17 @@ try:
    action('help',s['uiHelpRead']);m.screenshot(O/(font+'-selection-menu.png'));edit('esc')
    # Cancel the save question and the filename modal; both keep editing.
    edit('clear',s['editorSaveWait']);m.screenshot(O/(font+'-save-changes.png'));edit('esc')
-   edit('clear',s['editorSaveWait']);edit('enter',s['lineEditLoop']);edit('esc')
+   edit('clear',s['editorSaveWait']);edit('enter','filePick');edit('esc')
    assert doc()==expected and m.read(s['v_documentDirty'],1)==b'\1'
    # Failed save must not exit or clear the dirty flag.
-   edit('clear',s['editorSaveWait']);edit('enter',s['lineEditLoop'])
-   replace_input('B:/NO-DIR/ERR.TXT')
-   edit('enter',s['editorErrorWait']);m.screenshot(O/(font+'-exit-save-error.png'));edit('enter')
+   edit('clear',s['editorSaveWait']);edit('enter','filePick')
+   text('B:/NO-DIR/ERR.TXT')
+   tap('enter');ready();m.screenshot(O/(font+'-exit-save-error.png'));edit('esc')
    assert doc()==expected and m.read(s['v_documentDirty'],1)==b'\1'
    # Successful save exits to NC. Reopen and verify the actual disk content.
-   edit('clear',s['editorSaveWait']);edit('enter',s['lineEditLoop'])
-   replace_input('B:/EDITTEST.TXT')
-   m.stop_at(n['mainLoop']);tap('enter');m.until(n['mainLoop'],90,page=0);ready()
+   edit('clear',s['editorSaveWait']);edit('enter','filePick')
+   text('B:/EDITTEST.TXT');tap('enter');ready()
+   m.stop_at(n['mainLoop']);tap('y');m.until(n['mainLoop'],90,page=0);ready()
    command('C:/DOS/EDIT_MN B:/EDITTEST.TXT',s['editorStatusLoop']);assert doc()==expected
    edit('x');edit('clear',s['editorSaveWait'])
    m.stop_at(n['mainLoop']);tap('d');m.until(n['mainLoop'],90,page=0);ready()
@@ -332,14 +340,14 @@ try:
    print('PASS',font,'editing keys, INS default, CTRL navigation, save/cancel/discard/error',flush=True)
    continue
   if args.scroll_only:
-   action('load',s['lineEditLoop']);edit('enter')
+   action('load','filePick');text('B:/EDITTEST.TXT');edit('enter')
    # F4 must paint the margins with COLOR_TEXT instead of console black.
    m.screenshot(O/(font+'-f4-open.png'))
    action('add',s['lineEditLoop'])
    m.screenshot(O/(font+'-append-prompt.png'))
    edit('enter')
    assert doc()==expected+expected
-   action('load',s['lineEditLoop']);edit('enter');assert doc()==expected
+   action('load','filePick');text('B:/EDITTEST.TXT');edit('enter');assert doc()==expected
    old_limit=val('v_textLimitLo')
    action('add',s['lineEditLoop'])
    m.write(s['v_textLimitLo'],w(val('v_textEnd')+1))
@@ -356,7 +364,7 @@ try:
    assert val('v_leftColumn')==0
    for _ in range(25):edit('down')
    assert val('v_lineNumber')==26
-   assert m.read(s['mon2_vars.cursorY'],1)==bytes([s['EDITOR_LAST_Y']])
+   assert m.read(s['mx_cursorY'],1)==bytes([s['EDITOR_LAST_Y']])
    m.screenshot(O/(font+'-scroll-down.png'))
    for _ in range(25):edit('up')
    assert val('v_lineNumber')==1 and val('v_topLine')==val('v_textBeginLo')
@@ -378,7 +386,7 @@ try:
   edit('home');edit('right');edit('enter')
   assert doc()==expected[:1]+b'\r'+expected[1:]
   edit('backspace');assert doc()==expected
-  action('save',s['lineEditLoop']);m.screenshot(O/(font+'-save-prompt.png'));edit('enter')
+  action('save','filePick');m.screenshot(O/(font+'-save-prompt.png'));tap('enter');ready();edit('y')
   print('PASS',font,'editing, undo, Esc menu and save',flush=True)
   # Native Specialist STR (1Fh) is the MCP 'clear' key.
   m.stop_at(n['mainLoop']);tap('clear');m.until(n['mainLoop'],90,page=0);ready()

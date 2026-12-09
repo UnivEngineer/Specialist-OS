@@ -13,7 +13,7 @@ debugMemoryReady:
 RestartNoCls:
         LD    SP,STACK_ADDR ; Системный стек снова вне переменных DEBUG.
         LD    HL,debug_restart           ; установить обработчик ошибки магнитофона
-        LD    (mon2_vars.tapeError),HL  ; на рестарт монитора
+        LD    (mx_vars.tapeError),HL  ; на рестарт монитора
         LD    HL,7EFFH    ; 32511
         LD    (vars1.LegacyMemoryTop),HL
         CALL  MonitorMain

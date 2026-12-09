@@ -30,15 +30,15 @@ initialize:
 ; Нарисовать один символ заменой восьми экранных строк в текущей позиции.
 ;
 ; вход:
-;   c = код KOI8. Позиция задана mon2_vars.cursorY и mon2_vars.cursorX,
+;   c = код KOI8. Позиция задана mx_cursorY и mx_cursorX,
 ;   положение должно допускать запись знакоместа без переноса строки.
 ;
 ; выход:
-;   mon2_vars.cursorX увеличен на 4. AF, BC, DE, HL и флаги меняются.
+;   mx_cursorX увеличен на 4. AF, BC, DE, HL и флаги меняются.
 ;----------------------------------------------------------------------------
 
 scalar:
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     ld a,h
     rrca
     rrca
@@ -46,9 +46,9 @@ scalar:
     add a,90h
     ld h,a
     ld (screenCursor),hl
-    ld a,(mon2_vars.cursorX)
+    ld a,(mx_cursorX)
     add a,4
-    ld (mon2_vars.cursorX),a
+    ld (mx_cursorX),a
     ld a,c
 glyph:
     ld hl,blockMap               ; D172: original table, relocated

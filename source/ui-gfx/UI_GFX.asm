@@ -14,6 +14,8 @@ entry:
     jp z,ngHelpOpen
     cp GFX_HELP_KEY
     jp z,ngHelpKey
+    cp GFX_HELP_MEMORY
+    jp z,ngHelpOpenMemory
     cp GFX_GLYPH_PADDING
     jp z,ngPadding
     jp ngBatch
@@ -80,7 +82,7 @@ ngBindCheckDll:
     pop hl
     jp c,ngBindReady
     jp z,ngBindReady
-    ld de,ngFileEnd
+    ld de,IMAGE_MEM_END
     call mon2_cmp_hl_de
     jp c,ngBad
 ngBindReady:
@@ -148,16 +150,16 @@ ngStorePadding:
     xor a
     ret
 ngSaveCursor:
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     ld (ngResult),hl
-    ld hl,(mon2_vars.inverse)
+    ld hl,(mx_vars.inverse)
     ld (ngResult+2),hl
     xor a
     ret
 ; CURSOR: HL = позиция BIOS, B = конфигурация курсора на один вывод,
 ; C = цвет. Восстанавливает прежнюю конфигурацию и возвращает A=0, CF=0.
 ngCursor:
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ld a,c
     ld (IO_COLOR),a
     ld a,(bios_upper.cursorCfg)
@@ -171,9 +173,28 @@ ngCursor:
     ret
 
 ngBatch:
-    ; A=source bank, HL=source, BC=exact bytes, DE=0.
+    ; A = банк источника, HL = адрес, BC = длина, DE = контакт или 0.
     ld (ngTransfer),a
     ld (ngTransfer+1),hl
+    ex de,hl
+    ld (ngKeyColumn),hl
+    ex de,hl
+    xor a
+    ld (ngKeyReleased),a
+    ld a,d
+    DUP GFX_KEY_ROW_SHIFT
+        rrca
+    EDUP
+    and 7
+    jp z,ngKeyRowReady
+    ld d,a
+    ld a,1
+ngKeyRowMask:
+    add a,a
+    dec d
+    jp nz,ngKeyRowMask
+ngKeyRowReady:
+    ld (ngKeyRow),a
     ld h,b
     ld l,c
     ex de,hl
@@ -204,16 +225,17 @@ ngBatchSizeOK:
     ld (ngEnd),hl
     pop hl
 ngRecord:
+    call ngSampleKey
     ex de,hl
     ld hl,(ngEnd)
     ex de,hl
     call mon2_cmp_hl_de
-    jp z,ngSaveCursor
+    jp z,ngBatchDone
     jp nc,ngBad
     ld a,(hl)
     or a
     jp z,ngBad
-    cp GFX_TEXT_ROWS+1
+    cp GFX_TOOLBAR_AT+1
     jp nc,ngBad
     ld (ngOperation),a
     inc hl
@@ -225,14 +247,14 @@ ngRecord:
     ld d,(hl)
     inc hl
     ex de,hl
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ex de,hl
     ld e,(hl)
     inc hl
     ld d,(hl)
     inc hl
     ex de,hl
-    ld (mon2_vars.inverse),hl
+    ld (mx_vars.inverse),hl
     ex de,hl
     ld (ngRegisters),hl
     ld de,8
@@ -297,6 +319,46 @@ ngDispatch:
 ngNext:
     ld hl,(ngNextRecord)
     jp ngRecord
+ngBatchDone:
+    ld a,(ngKeyReleased)
+    ld e,a
+    ld d,0
+    jp ngSaveCursor
+
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Проверить отпускание контакта между командами пакета MAIN.
+;
+; вход:
+;   ngKeyRow = маска ряда ВВ55 или 0, ngKeyColumn = маски PA и PC из пакета.
+;
+; выход:
+;   При размыкании ngKeyReleased = 1 до конца пакета, опрос прекращён.
+;   Восстановлен режим 82h. BC, DE и HL сохранены, AF рабочий.
+;----------------------------------------------------------------------------
+ngSampleKey:
+    ld a,(ngKeyRow)
+    or a
+    ret z
+    ld a,(ngKeyColumn+1)
+    and GFX_KEY_COLUMN_C_MASK
+    ld (IO_KEYB_C),a
+    ld a,(ngKeyColumn)
+    ld (IO_KEYB_A),a
+    ld a,(IO_KEYB_B)
+    push hl
+    ld hl,ngKeyRow
+    and (hl)
+    ld a,082h
+    ld (IO_KEYB_MODE),a
+    jp z,ngKeySampleDone
+    ld (hl),0
+    ld a,1
+    ld (ngKeyReleased),a
+ngKeySampleDone:
+    pop hl
+    ret
 ngBad:
     ld a,MEM_ERROR_RANGE
     scf
@@ -308,7 +370,13 @@ ngVector:
     DW ngToolbar,uiBitmapSave,ngRestoreColors,ngTileColumn
     DW ngStore,uiBitmapRestore,ngStoreText,FONT_ENGINE_LIM
     DW ngScrollbar,uiRecolorRectBytes,ngPseudoRows,ngTextPseudo,uiCopyRect,ngTextRows
+    DW ngToolbarAt
     INCLUDE "text-rows.inc"
+; BC = палитры клавиш и подписей; DE = адрес первого столбца полосы в VRAM.
+ngToolbarAt:
+    ld hl,(ngPayload)
+    jp uiToolbarAt
+
 ngScrollbar:
     ld hl,(ngPayload)
     jp uiDrawScrollbar
@@ -479,7 +547,12 @@ ngTransfer: DB 0
 ngPacketLimit: DW 0
 ngResult:      DS GFX_RESULT_BYTES,0
 ngFileEnd:
-IMAGE_MEM_END       = ngFileEnd
+ngHelpTransfer      = ngFileEnd
+ngKeyColumn         = ngHelpTransfer + MEM_COPY_REQUEST
+ngKeyRow            = ngKeyColumn + 2
+ngKeyReleased       = ngKeyRow + 1
+IMAGE_MEM_END       = ngKeyReleased + 1
+IMAGE_BSS_SIZE      = IMAGE_MEM_END-ngFileEnd
 IMAGE_CACHEABLE     = IMAGE_OPTION_CACHEABLE|IMAGE_OPTION_REUSABLE
 IMAGE_MEMORY_POLICY = IMAGE_POLICY_MANAGED
 IMAGE_API           = 2

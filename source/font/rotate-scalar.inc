@@ -12,7 +12,7 @@ scalar6Draw:
     ld a,h
     ex de,hl
     ld e,a
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     add a,0FFh                 ; Любое ненулевое значение выставляет перенос.
     sbc a,a
     and 3Fh
@@ -24,7 +24,7 @@ scalar6Draw:
     and 3
     ex de,hl
     ld e,a
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     or a
     jp nz,inverse
     ld a,e

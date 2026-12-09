@@ -62,7 +62,7 @@ def build():
     mem_bytes = (BIN / 'MEM.sys').read_bytes()
     rom_font = ROM_FONT.read_bytes()
     rom_bundle_id = zlib.crc32(bios_bytes + rom_font + io_bytes + mem_bytes)
-    boot_id = zlib.crc32(padded + (BIN / "BIOS.main-profile.bin").read_bytes() + BOOT_FONT.read_bytes() + (BIN/'bootstrap/CtrlMXOS.bin').read_bytes() + rom_bundle_id.to_bytes(4, 'little'))
+    boot_id = zlib.crc32(padded + (BIN / "BIOS.main-profile.bin").read_bytes() + (BIN / "DOS.defaults.bin").read_bytes() + BOOT_FONT.read_bytes() + (BIN/'bootstrap/CtrlMXOS.bin').read_bytes() + rom_bundle_id.to_bytes(4, 'little'))
     imports = {'MX_DEFAULT_FONT_BYTES': BOOT_FONT.stat().st_size, 'MX_ROM_BUNDLE_ID': rom_bundle_id, 'MX_ROM_FONT_BYTES': len(rom_font),
                'MX_ROM_IO_BYTES': len(io_bytes), 'MX_ROM_MEM_BYTES': len(mem_bytes),
                'MX_BOOT_ID': boot_id, 'MX_BOOT_COOKIE': dos['mxBootCookie'],
@@ -94,7 +94,8 @@ def build():
     assemble(ROOT / 'source/bootstrap/MXBOOT.asm', stage, [])
 
     config = PACK['symbols'](stage.with_suffix('.sym'))
-    segments = [(stage, config['BOOT_STAGE_BASE']), (BIN / 'BIOS.main-profile.bin', config['bootMainProfile']), (BIN / 'BIOS.sys', stage_base),
+    segments = [(stage, config['BOOT_STAGE_BASE']), (BIN / 'BIOS.main-profile.bin', config['bootMainProfile']),
+                (BIN / 'DOS.defaults.bin', config['bootDosDefaults']), (BIN / 'BIOS.sys', stage_base),
                 (BOOT_FONT, config['BOOT_FONT_ROM']), (BIN / 'IO.sys', config['BOOT_IO_ROM']),
                 (BIN / 'MEM.sys', config['BOOT_MEM_ROM'])]
     payload = bytearray(stage_limit - stage_base)
@@ -150,7 +151,7 @@ def write_manuals():
 if __name__ == '__main__':
     sys.exit(python_build(__file__, 'Original MX bootstrap', build,
         asm=['source/bootstrap/MXBOOT.asm', 'source/bootstrap/MXSECTOR.asm', 'source/bootstrap/SECTOR.asm', 'source/bootstrap/MXFLASH.asm', 'source/bootstrap/MXROM.asm'],
-        inputs=['bin/banked/KERNEL.sym', 'bin/FLOPPYSVC.bin', 'bin/BIOS.sym', 'bin/BIOS.sys', 'bin/BIOS.main-profile.bin', 'bin/DOS.sys', 'bin/IO.sys', 'bin/MEM.sys', BOOT_FONT, ROM_FONT,
+        inputs=['bin/banked/KERNEL.sym', 'bin/FLOPPYSVC.bin', 'bin/BIOS.sym', 'bin/BIOS.sys', 'bin/BIOS.main-profile.bin', 'bin/DOS.sys', 'bin/DOS.defaults.bin', 'bin/IO.sys', 'bin/MEM.sys', BOOT_FONT, ROM_FONT,
                 'bin/banked/LOCALBLOCK.sym', 'bin/bootstrap/config.inc', 'bin/bootstrap/CtrlMXOS.bin',
                 'scripts/build/pack-dos.py', 'scripts/build/build-rom-driver.py', 'scripts/images/executable.py', 'scripts/images/cpu.py',
                 'assets/system-rom/boot-system.bin', 'assets/system-rom/fonts/6x8-KOI8.pf', 'assets/system-rom/README.TXT',

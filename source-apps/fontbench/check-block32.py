@@ -10,7 +10,7 @@ corpus=bytes(c if c>=32 else 32 for c in source)[:1152].ljust(1152,b' ')
 corpus=bytes(c if c in codes else 32 for c in corpus)
 ops=[lambda b:b<<2,lambda b:b>>2,lambda b:(b<<6)&255,lambda b:b>>4,lambda b:(b<<4)&255]
 results={};checks=0
-for compact,name in [(False,'FONTCOM'),(True,'FONTBLK'),(False,'FONTRMP')]:
+for compact,name in [(False,'FontBen'),(True,'FONTBLK'),(False,'FONTRMP')]:
  s={k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',(R/f'bin/{name}.sym').read_text(),re.M)}
  base=bytearray(65536);binary=(R/f'bin/{name}.i80').read_bytes();base[:len(binary)]=binary
  data=bytes(font[c*8+y] for c in codes for y in range(8)) if compact else bytes(font[c*8+y] for y in range(8) for c in range(256))

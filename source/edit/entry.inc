@@ -12,7 +12,8 @@ keyInput:
         JP C,editorFunctionKey
         JP keyInput2
 editorWriteDocument:
-        CALL  inputFileName
+        LD A,FILEPICK_SAVE
+        CALL editorPickDocument
         LD A,(editorFileCancelled)
         OR A
         RET NZ
@@ -27,13 +28,10 @@ editorWriteDocument:
         ; Сохранённый байт выравнивания исходной версии.
         NOP
 
-prepareFilePrompt:
-        LD    HL,FILE_NAME_HISTORY
-        RET
 ; Проверка до загрузки: точный N и завершающий маркер должны войти в буфер.
 ; Выход: CF=1 — файл не помещается между v_textBeginLo и v_textLimitLo.
 ; Разрушает AF, DE, HL, флаги; BC сохраняет.
-; Учитывает верхнее слово размера, но не суммарный размер добавления F6.
+; Учитывает верхнее слово размера, размер вставки F6 проверяется по свободному зазору.
 editorCheckFileSize:
     IF !STANDARD_EDITOR
         LD    HL,(fileDescSize + 2)
@@ -66,23 +64,19 @@ editorShowFileTooLarge:
 ; Инициализировать документ и обработать стартовый путь.
 ;
 ; вход:
-;   de = аргументы ASCIIZ. Префикс -NC подавляет баннер в MAIN; графический вызов EXEC
-;   передаёт путь напрямую и использует ebQuiet.
+;   de = аргументы ASCIIZ. В MAIN префикс -NC обозначает вызов из NC.
+;   В EXEC путь передаётся напрямую, editorLaunchedFromNC уже установлен вызывающим входом.
 ;
 ; выход:
 ;   editorStart получает загруженный или пустой документ. MAIN регистрирует буфер в DOS
 ;   до первой записи. При нехватке памяти, недопустимом размере или пути к каталогу
-;   показан диалог и вызван mon2_init.
+;   ошибка показана в окне NC или в консоли, после подтверждения вызван mon2_init.
 ;----------------------------------------------------------------------------
 
 openCommandLineFile:
         ; NC already drew its launch notice. A banked graphical caller
         ; supplies a plain path; the COM handoff prefixes it with -NC.
-    IF EDIT_BANKED
-        LD A,(ebQuiet)
-        OR A
-        JP NZ,editorLoadingDone
-    ENDIF
+    IF !EDIT_BANKED
         PUSH DE
         EX DE,HL
         CALL editArgs.argNext
@@ -101,12 +95,15 @@ openCommandLineFile:
         LD A,(DE)
         CP 'C'
         JP NZ,editorConsoleBanner
+        LD A,1
+        LD (editorLaunchedFromNC),A
         POP DE
         EX DE,HL
         JP editorLoadingDone
 editorConsoleBanner:
         CALL editorLoadingBanner
         POP DE
+    ENDIF
 editorLoadingDone:
         PUSH  DE
         CALL  mx_getMemTop

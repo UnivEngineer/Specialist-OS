@@ -39,7 +39,7 @@ scrollFillColumn:
             ret
 scrollFillTen:
             push hl
-            ld hl,(mon2_vars.inverse)
+            call profile_inverseWord
             ex de,hl
             pop hl
             DUP 5

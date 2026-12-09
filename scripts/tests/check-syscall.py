@@ -11,10 +11,10 @@ W=lambda n:n.to_bytes(2,'little')
 base=bytearray(65536)
 for name,addr in [('BIOS.sys',0xC000),('IO.main.bin',S['BIOS_IO_ADDR']),('DOS.native.sys',S['dosCoreStart'])]:
     data=(ROOT/'bin'/name).read_bytes();base[addr:addr+len(data)]=data
-base[S['mon2_vars']:S['mon2_vars']+S['MON2_VARIABLES']]=(ROOT/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
+base[S['mx_vars']:S['mx_vars']+S['MON2_VARIABLES']]=(ROOT/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
 font=(ROOT/'bin/fonts/Compact.pf').read_bytes()
 base[S['FONT_ADDR']:S['FONT_ADDR']+len(font)]=font
-__import__('runpy').run_path(str(Path(__file__).with_name('mem-image.py')))['install'](base, S)
+__import__('runpy').run_path(str(Path(__file__).with_name('mem-image.py')))['install'](base, S, main=True)
 base[S['v_dosModuleReady']]=1
 rows=[]
 

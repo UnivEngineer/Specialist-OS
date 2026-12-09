@@ -6,7 +6,7 @@ scalar6Draw:
             and 3
             ex de, hl
             ld e, a
-            ld a, (mon2_vars.inverse)
+            ld a, (mx_vars.inverse)
             or a
             jp z, inverseReady
             ld a, 3Fh

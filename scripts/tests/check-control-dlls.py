@@ -16,7 +16,7 @@ base = bios['ctrlArenaBase']
 boot = (BIN/'bootstrap/CtrlMXOS.bin').read_bytes()
 core = (BIN/'BIOS.sys').read_bytes()
 assert 0xc000+len(core) == bios['systemDriverBase']
-assert core+bytes(bios['SYSTEM_DRIVER_CAPACITY'])+boot == (BIN/'BIOS.boot.bin').read_bytes()
+assert core+bytes(base-bios['systemDriverBase'])+boot == (BIN/'BIOS.boot.bin').read_bytes()
 
 def text_bytes(data):
     return b''.join(bytes((0x0e, c)) + call(bios['mon2_printCharOld']) for c in data)
@@ -47,11 +47,11 @@ with tempfile.TemporaryDirectory() as work:
                         for key,start in [('v_topLineHeight',top),('v_screenHeight',bottom)]:
                             at = origin+symbols[key]
                             screen[at:at+2] = bytes((start,start+(10 if key=='v_topLineHeight' else -10)))
-                        cur = rs['v_cursorPos'] if original else bios['mon2_vars.cursorY']
-                        inv = rs['v_inverse'] if original else bios['mon2_vars.inverse']
+                        cur = rs['v_cursorPos'] if original else bios['mx_cursorY']
+                        inv = rs['v_inverse'] if original else bios['mx_vars.inverse']
                         screen[cur:cur+2] = pos
                         if not original:
-                            screen[bios['mon2_vars.keyLocks']] = 0
+                            screen[bios['mx_vars.keyLocks']] = 0
                             screen[bios['ramfos_rusLat']] = native[rs['v_rusLat']]
                         screen[inv] = inverse
                         if not original:
@@ -81,10 +81,10 @@ with tempfile.TemporaryDirectory() as work:
         preset = fmt['decode'](path.read_bytes(),'fnt').data
         for address in (base, 0x3547):
             memory = bytearray(65536)
-            memory[0xc000:base] = core
+            memory[0xc000:0xc000+len(core)] = core
             origin = 0xd800
             if name == 'CtrlRF':
-                origin = ((base+1024+127) & 0xff00)+128
+                origin = ((base+bios['RF_CONTROL_CAPACITY']+127) & 0xff00)+128
                 kernel = fmt['decode'](path.with_suffix('.dll').read_bytes(),'dll')
                 renderer = fmt['relocated_body'](kernel,origin-128)
                 raster = int.from_bytes(preset[15:17],'little')
@@ -93,13 +93,18 @@ with tempfile.TemporaryDirectory() as work:
                 memory[raster:raster+len(data)] = data
             else:
                 renderer = preset
-            memory[origin:origin+len(renderer)] = renderer
             body = fmt['relocated_body'](dll,address)
             assert address+len(body) <= bios['FONT_ENGINE_END']
+            assert address+len(body) <= origin or origin+len(renderer) <= address
+            memory[origin:origin+len(renderer)] = renderer
             pc = bios['printCharBody']
             assert memory[pc] == 0xc3
             memory[pc+1:pc+3] = word(address)
-            cursor = bios['mon2_vars.cursorY']
+            cursor = bios['mx_cursorY']
+            if name == 'CtrlMon2':
+                size = bios['PROFILE_VECTOR_BYTES']
+                memory[0xc800:0xc800+size] = (BIN/'BIOS.vectors.bin').read_bytes()[-size:]
+                cursor = bios['mon2_vars.cursorY']
             memory[cursor:cursor+2] = word(8)
             memory[bios['bios_upper.escMode']] = 255
             initialized = bytearray(run(memory,b'\x11'+word(0)+call(origin)))

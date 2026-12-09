@@ -15,8 +15,8 @@ def images():
     stock = bytearray(65536)
     stock[:len(raw)] = raw
     native = stock.copy()
-    s = symbols(ROOT/"bin","Exolon-mxos2")
-    exe = (ROOT/"bin/Exolon-mxos2.i80").read_bytes()
+    s = symbols(ROOT/"bin","Exolon-mxos2-optimized")
+    exe = (ROOT/"bin/Exolon-mxos2-optimized.i80").read_bytes()
     native[s["zx_noise"]:s["core_end"]] = exe[s["core_blob"]:]
     data = (ROOT/"bin/exolon-hero.bin").read_bytes()
     for i in range(12):

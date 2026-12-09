@@ -10,7 +10,7 @@
 ; При раннем выходе внешний RawLim вычитает реальный сдвиг HL, не квоту.
 tryGroup:
     IFDEF FONT_TALL
-    ld a,(mon2_vars.cursorY)
+    call profile_cursorRow
     cp 7
     jp z,.top
     inc a
@@ -51,7 +51,7 @@ checkEsc:
     ld (scanRoute+1),hl
     ENDIF
 stateReady:
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     and 3
     jp nz,emptyGroup
@@ -59,7 +59,7 @@ stateReady:
     cp 7
     jp c,emptyGroup
     IFDEF FONT_ROTATE_SHARED
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     or a
     ld a,0
     jp z,previousPolarity
@@ -73,14 +73,14 @@ previousPolarity:
 selectInverse:
     ; Обычное ядро не содержит NOP. Инверсное содержит CPL после слияния.
     ; Выбираем вход один раз перед пакетом, без проверки в пиксельном цикле.
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     or a
     jp z,routeReady
     ex de,hl
 routeReady:
     ld (route+1),hl
     ENDIF
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 181
     jp nc,emptyGroup
@@ -241,10 +241,10 @@ startColumn: cp 0
     sub high MX_SCREEN_BASE
     add a,a
     add a,a
-    ld (mon2_vars.cursorX),a
+    call profile_storeColumn
     cp 192
     jp c,groupReturn
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     call fontLineEnd
 groupReturn:
     ld hl,(text)

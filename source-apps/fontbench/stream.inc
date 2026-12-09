@@ -82,7 +82,7 @@ streamBatch:
     cp 3
     jp nc,streamScan
     ; 6x8: голова до границы байта; затем только полные четвёрки.
-    ld a,(mon2_vars.cursorX)
+    ld a,(mx_cursorX)
     and 3
     jp nz,streamTail
 streamScan:
@@ -171,7 +171,7 @@ streamPrepareByte:
     xor a
     ld (de),a
     ld hl,7
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ret
 
 streamReal: DB 0

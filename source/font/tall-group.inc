@@ -45,7 +45,7 @@ tallEdgeGroup:
     pop af
     ret c
     push hl
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 192
     call nc,biosEngineNewLine

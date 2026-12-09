@@ -1,30 +1,22 @@
+    INCLUDE "../io/timer-hardware.inc"
 ;----------------------------------------------------------------------------
 ; MXOS
-; Щелчок клавиатуры и BEL через ВИ53.
-; вход: C64Ch — длительность и младший байт делителя, C64Dh — старший
-; байт делителя, C62Dh — РУС/LAT (как в историческом keySound).
-; выход: сигнал запущен, все регистры и флаги сохранены.
+; Запустить тот же короткий импульс для ввода MAIN, что и при вводе EXEC.
+; вход: параметров нет, исполняется в MAIN в профиле MX.
+; выход: при свободном ВИ53 запущен щелчок. При захвате ВИ53 этот вход
+; возвращается сразу. Все регистры и флаги сохранены.
 ;----------------------------------------------------------------------------
 ramfosKeySound:
-    push af
-    push bc
-    push de
+    ; DOS подменяет PUSH HL на RET на время аренды ВИ53. Прямой C848h
+    ; сохраняет собственную настройку частоты и длительности RAMFOS.
     push hl
-    ld hl,(ramfos_beepConfig)
-    ex de,hl
-    ld a,(ramfos_rusLat)
-    and 1
-    ld a,d
-    jp nz,.pitch
-    rrca
-.pitch:
-    ld d,a
-    ld b,e
-    ld c,e
-    or a
-    call beepTimer
-    pop hl
-    pop de
-    pop bc
+    push af
+    call ioKeyClockInit
+    jp c,.done
+    inc hl
+    inc hl
+    KEY_CLICK_RELOAD
+.done:
     pop af
+    pop hl
     ret

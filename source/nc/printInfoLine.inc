@@ -293,6 +293,7 @@ ncStatusNoPlatform:
 ; MXOS
 ;
 ; Нарисовать только метку платформы в её колонке.
+; В 8×8 четыре знака начинаются через четыре пикселя после поля имени.
 ;
 ; вход:
 ;   A = IMAGE_MODE_MXOS..IMAGE_MODE_MXRF. Статус активной панели уже выведен,
@@ -305,25 +306,27 @@ ncStatusNoPlatform:
 ncStatusDrawPlatform:
         dec a
         add a,a
+        ld c,a
         add a,a
         add a,a
+        add a,c               ; В строке таблицы шесть знаков и четыре знака для 8×8.
         ld c,a
         ld b,0
         ld hl,ncStatusPlatforms
         add hl,bc
-        ld a,(ncStatusChars)
-        cp 21
+        ld a,(ncFontWidth)
+        cp 8
         ld a,FILE_NAME_LENGTH+1+3+2
         ld bc,6
         jp z,ncStatusShortPlatform
+        call ncTextAdvance
         jp ncStatusPlacePlatform
 ncStatusShortPlatform:
         add hl,bc
-        dec a
-        ld c,2
+        ld a,(FILE_NAME_LENGTH+1+3)*4+2 ; Координата X в полупикселях, 96 + 4 px.
+        ld c,4
 ncStatusPlacePlatform:
         push hl
-        call ncTextAdvance
         add a,P_FILE_NAME_X
         ld h,a
         ld l,P_FILE_NAME_Y
@@ -331,14 +334,13 @@ ncStatusPlacePlatform:
         pop hl
         jp FONT_ENGINE_LIM
 ncStatusPlatforms:
-        DB 'MXOS  ','MX'
-        DB 'STD   ','ST'
-        DB 'MON2  ','M2'
-        DB 'RAMFOS','RF'
-        DB 'MXRF  ','MR'
+        DB 'MXOS  ','MXOS'
+        DB 'STD   ','STD '
+        DB 'MON2  ','MON2'
+        DB 'RAMFOS','RF  '
+        DB 'MXRF  ','MXRF'
 ncStatusImageMagic:
         MXOS_IMAGE_SIGNATURE
-ncStatusHeader: DS IMAGE_HEADER_SIZE,0
 
     IF NC_BANKED
 NC_STATUS_QUIET_POLLS = 512
@@ -411,12 +413,12 @@ ncStatusIdle:
         or a
         jp z,ncStatusIdleDone
         ld c,a
-        ld hl,(mon2_vars.cursorY)
+        ld hl,(mx_cursorY)
         push hl
-        ld hl,(mon2_vars.inverse)
+        ld hl,(mx_vars.inverse)
         push hl
         ld hl,0
-        ld (mon2_vars.inverse),hl
+        ld (mx_vars.inverse),hl
         ld a,(ncCurrentColor)
         push af
         call ncSetPanelBorder
@@ -427,9 +429,9 @@ ncStatusIdle:
         call ncSetColor
     ENDIF
         pop hl
-        ld (mon2_vars.inverse),hl
+        ld (mx_vars.inverse),hl
         pop hl
-        ld (mon2_vars.cursorY),hl
+        ld (mx_cursorY),hl
     IF NC_BANKED
         call ncBankFlush
     ENDIF

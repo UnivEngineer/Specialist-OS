@@ -7,7 +7,20 @@ overlayBody:
     jp readPair
     INCLUDE "../dos/fontload-host.inc"
 
+layoutChange: DB 0
 readPair:
+    ; BIOS при возврате меняет логический профиль до восстановления Ctrl.
+    ; Сравниваем запрос с ещё действующей границей раскладки DOS.
+    ASSERT low APP_MEMORY_END == 0 && low MON2_MEMORY_END == 0
+    ld a,e
+    ld b,high APP_MEMORY_END
+    cp FONT_CONFIG_CTRL_MON2
+    jp nz,.layout
+    ld b,high MON2_MEMORY_END
+.layout:
+    ld a,(mrProfileEnd+1)
+    xor b
+    ld (layoutChange),a
     ld hl,CTRL_NORMAL_END
     ld (parserEnd),hl
     ld a,e
@@ -20,7 +33,7 @@ readPair:
     jp imageError
 .profile:
     ld (rfOperation),a
-    ld hl,CTRL_BASE+1024
+    ld hl,CTRL_BASE+RF_CONTROL_CAPACITY
     ld (parserEnd),hl
     ld hl,FONT_PROFILE_RF_LIMIT
     ld (bodyLimit),hl

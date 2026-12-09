@@ -96,11 +96,10 @@ foreach ($variant in $selected) {
         throw "Unexpected Almaz2 payload size: $payloadSize"
     }
     $descriptor = switch ($variant.Name) {
-        "MXOptimized" {
+        { $_ -in 'MX', 'MXOptimized' } {
             # Игра использует собственный стек и рабочую карту до 81FFh.
             New-CpuDescriptor -Load 0 -Flags 4 -Fields ([ordered]@{POLICY='EXCLUSIVE'; MEM_END='8200'})
         }
-        "MX" { New-CpuDescriptor -Load 0 -Monitor 'mxos2.mon' -Fields @{MODE='MX'} }
         { $variant.Ramfos } { New-CpuDescriptor -Load 0 -Monitor 'ramfos.mon' -Fields @{MODE='RF'} }
         default { New-CpuDescriptor -Load 0 }
     }

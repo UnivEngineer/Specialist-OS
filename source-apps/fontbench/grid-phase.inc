@@ -23,7 +23,7 @@ gridPhaseYReady:
     ld b,GRID_PHASE_ROWS
 gridPhaseRow:
     ex de,hl
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ex de,hl
     push bc
     push de

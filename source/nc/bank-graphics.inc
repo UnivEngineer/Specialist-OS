@@ -19,15 +19,7 @@ LABEL:
     NC_GFX_STUB uiRecolorRectBytes,GFX_RECOLOR_BYTES
     NC_GFX_STUB ncTileColumn,GFX_TILE_COLUMN
     NC_GFX_STUB uiBitmapRestoreColors,GFX_BITMAP_RESTORE_COLORS
-uiInputFieldPixels:
-    ld e,a
-    ld a,d
-    sub e
-    ld d,a
-    inc e
-    inc e
-    ld a,0FFh
-    jp uiFillRectPixels
+    INCLUDE "../../sdk/asm/lib/ui-input-field.inc"
 ; uiClearWindow only calculates a rectangle; use the same source as MAIN.
     INCLUDE "../../sdk/asm/lib/ui-clear-window.inc"
 
@@ -120,7 +112,6 @@ ncQColorDone:
     ret
 ncQColorCount:  DB 0
 ncQColorLast:   DB COLOR_FILE
-ncQColorRect:   DS 26,0
 
 ; Palette runs are prepared in EXEC. The final pixels and runs are stored
 ; in NC's MAIN allocation before the window is drawn.
@@ -151,7 +142,7 @@ ncQSnapshotRun:
     call ncDialogColorRun
     push af
     ld a,d
-    cp (ncQSnapshot+1024)>>8
+    cp (ncQSnapshot+NC_DIALOG_RUN_BYTES)>>8
     jp nc,ncQSnapshotFull
     ld a,c
     ld (de),a

@@ -3,6 +3,19 @@ UI_FOCUS_GRID   = 0
 UI_FOCUS_LINEAR = 1
 UI_FOCUS_PAIR   = 2  ; Left selects the first button, Right selects the second.
 
+    IFDEF UI_MODAL_FOCUS_LINEAR_ONLY
+; Запустить навигацию в открытом окне без выделенной кнопки.
+; A=индекс кнопки, C=число кнопок, AF/BC/DE/HL рабочие.
+uiModalFocusLinear:
+    ld (uiModalFocusIndex),a
+    push af
+    ld a,c
+    ld (uiFocusCount),a
+    pop af
+    call uiFocusButtonAt
+    ld a,1
+    jp uiSelectButton
+    ELSE
 ; Configure before drawing. HL=descriptor, A=initial index, B=mode,
 ; C=populated count (0=whole descriptor). AF/BC/DE/HL destroyed.
 uiModalFocusInit:
@@ -69,7 +82,9 @@ uiFocusInitStore:
     dec b
     jp nz,uiFocusInitButton
     ret
+    ENDIF
 
+    IFDEF UI_MODAL_KEYS
 ; Wait for a selection or Escape. A=index, CF=0 on Enter, CF=1 on Escape.
 uiModalChoose:
     call uiModalReadChoice
@@ -92,6 +107,7 @@ uiModalReadChoice:
 uiFocusUnhandled:
     scf
     ret
+    ENDIF
 
 ; Dispatch a single key for a nonblocking client. CF marks consumed navigation.
 ; Other keys stay in A with CF=0.
@@ -118,6 +134,14 @@ uiFocusPass:
     ld a,e
     or a
     ret
+    IFDEF UI_MODAL_FOCUS_LINEAR_ONLY
+uiFocusLeft:
+uiFocusUp:
+    jp uiFocusPrevious
+uiFocusRight:
+uiFocusDown:
+    jp uiFocusNext
+    ELSE
 uiFocusLeft:
     ld a,(uiModalFocusMode)
     cp UI_FOCUS_PAIR
@@ -198,6 +222,7 @@ uiFocusDown:
 uiFocusRowTop:
     call uiFocusColumn
     jp uiFocusSelect
+    ENDIF
 uiFocusPrevious:
     ld a,c
     or a
@@ -236,7 +261,9 @@ uiFocusButtonAt:
     jp uiModalButtonAt
 
 uiModalFocusIndex:  DB 0
-uiModalFocusMode:   DB 0
 uiFocusCount:       DB 0
+    IFNDEF UI_MODAL_FOCUS_LINEAR_ONLY
+uiModalFocusMode:   DB 0
 uiFocusCols:        DB 0
 uiFocusTop:         DB 0
+    ENDIF

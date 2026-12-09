@@ -1,4 +1,5 @@
     INCLUDE "../../sdk/asm/hardware/spec_mx.inc"
+    INCLUDE "../run/adapter-exit.inc"
 
 SP580_HIGH        = 0F800h
 SP580_HIGH_SIZE   = 007E0h
@@ -26,6 +27,7 @@ sp580HighImage:
 ;   Образ установлен в C000h. Включена страница MAIN в режиме MX.
 ; выход:
 ;   Переход на F874h для оболочки или на HL с исходными HL, DE и SP для игры.
+;   В игре C000h и переход на C800h возвращают в MXOS2.
 ;   AF и BC разрушаются. Переключение страницы не требуется.
 ;----------------------------------------------------------------------------
 sp580Enter:
@@ -69,9 +71,28 @@ sp580Enter:
     or a
     jp z,sp580CommandLoop
 sp580Game:
+    ld hl,sp580GameReturn
+    ld (sp580ColdEntry+1),hl
+    ld hl,sp580GameDebugger
+    ld (sp580Debugger+1),hl
     pop de
     pop hl
     jp (hl)
+
+sp580GameDebugger:
+    MON_GAME_C800 LC84B, sp580GameReturn
+
+;----------------------------------------------------------------------------
+; MXOS
+; Запустить ROM с банка 0. Вход: карта MX или STD, регистры и стек произвольные.
+; Выход: начальный вход ROM, возврата нет.
+;----------------------------------------------------------------------------
+sp580GameReturn:
+    di
+    xor a
+    ld (IO_PAGE_RAM-0800h),a
+    ld (IO_PAGE_ROM),a
+    jp 0
 
 ; HL — источник, DE — назначение, BC — ненулевая длина.
 ; AF, BC, DE и HL разрушаются. Источник и назначение не перекрываются.

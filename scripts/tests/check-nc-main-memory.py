@@ -38,4 +38,4 @@ for top in [N['NC_MIN_END']-2,N['NC_MIN_END']-1,0x63ff,0x7bff,0x8bff,N['APP_MEMO
  assert result[table+6:table+12]==b'\0'+W(N['FILE_CACHE_A'])+W(size)+bytes([owner])
  assert result[table:table+6]==m[table:table+6],'static image reservation changed'
  assert result[S['ncMemoryEnd']:S['ncMemoryEnd']+2]==W(N['FILE_CACHE_A']+size)
-print('NC MAIN memory PASS: image BSS, raw file size, minimum heap, two-slot pool boundaries, actual ARENA/ALLOC records')
+print('NC MAIN memory PASS: image BSS, raw file size, minimum heap, pool boundaries, actual ARENA/ALLOC records')

@@ -22,7 +22,7 @@ mon2_printStringOld  = 0C438h
 mon2_keybTable       = 0C4A0h  ; Матрица клавиатуры, 96 байт до C4FFh.
 
 ; Векторы Монитора-2 в MAIN после выбора профиля BIOS_PROFILE_MON2.
-mon2_reboot          = 0C800h
+mon2_reboot          = 0C800h  ; Программный возврат в профиле MON2.
 mon2_getch           = 0C803h
 mon2_tapeRead        = 0C806h
 mon2_printChar       = 0C809h
@@ -40,7 +40,7 @@ mon2_setMemTop       = 0C830h
 mon2_getMemTop       = 0C833h
 
 ; Нативные векторы с историческим ABI RAMFOS в MAIN.
-bios_init            = 0C800h  ; Инициализация клавиатуры, таймера и экрана.
+bios_init            = 0C800h  ; Прямой вызов: инициализация клавиатуры, таймера и экрана в MXOS/RAMFOS.
 bios_getch           = 0C803h
 bios_tapeRead        = 0C806h
 bios_printChar       = 0C809h  ; C = символ.
@@ -112,6 +112,11 @@ readDelay       DB  3Ch     ; 8FFFh - Скорость при чтении с л
 
 ; Блок переменных BIOS начинается с адреса 8FDFh
 mon2_vars   MON2_VARIABLES = 8FDFh
+
+; Состояние MAIN в профилях MXOS2 и RAMFOS. Курсор совпадает с историческим словом RAMFOS.
+mx_cursorY = 0C63Eh
+mx_cursorX = mx_cursorY+1
+mx_vars    MON2_VARIABLES = 0EC80h
 
     ASSERT MON2_VARIABLES == 33
     ASSERT mon2_vars + MON2_VARIABLES == 09000h

@@ -1,11 +1,15 @@
 """RUN из строки NC: единая загрузка тела и подмена ядра без верхнего RUN."""
 from pathlib import Path
+from contextlib import ExitStack
 import json,re,runpy,struct,sys,argparse
 ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'scripts/images'))
+sys.path[:0]=[str(ROOT/'scripts/images'),str(ROOT/'scripts/games')]
 from executable import Image,encode
+from campaign_guest import game_monitor_image
+from campaign_media import SYSTEM
+from mcp_pool import lease
 h=runpy.run_path(str(ROOT/'scripts/emu80/benchmark-disks.py'))
-parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--defaults-only','--menu-only',dest='defaults_only',action='store_true');parser.add_argument('--high-only',action='store_true');parser.add_argument('--upper-only',action='store_true');parser.add_argument('--runtime',type=Path,default=ROOT/'.local/rom-pio-19782');parser.add_argument('--port',type=int,default=19782);parser.add_argument('--report',type=Path,default=ROOT/'docs/run-body-041');args=parser.parse_args()
+parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--defaults-only','--menu-only',dest='defaults_only',action='store_true');parser.add_argument('--high-only',action='store_true');parser.add_argument('--upper-only',action='store_true');parser.add_argument('--runtime',type=Path,default=ROOT/'.local/rom-pio-19782');parser.add_argument('--port',type=int,default=19782);parser.add_argument('--report',type=Path,default=ROOT/'docs/run-body-041');parser.add_argument('--hidden',action='store_true');args=parser.parse_args()
 OUT=args.report.resolve();OUT.mkdir(parents=True,exist_ok=True)
 g=h['Matrix'].__init__.__globals__;g['RUNTIME']=args.runtime.resolve();g['OUT']=OUT
 def symbols(name):
@@ -90,7 +94,20 @@ def command(text, staged=True, worker=False):
  m.stop_at(r['start']);tap('enter');m.until(r['start'],120,page=0)
  assert m.read(0,32)==(ROOT/'bin/RUN.i80').read_bytes()[:32]
  target=symbols('MonLoad')['MON_LOAD_STAGE'] if worker else r['RUN_LOAD_STAGE'] if staged else r['nativeForward']
- m.stop_at(target);m.until(target,120,page=0)
+ m.stop_at(target)
+ m.call('bp_set',addr=r['error'],type='exec')
+ for _ in range(120):
+  state=m.call('emu_run_for',ms=1000)['registers']
+  pc=state['pc']['dec']
+  if pc==target and (worker or m.read(x.pageAddress,1)==b'\0'):break
+  if pc==r['error'] and m.read(0,32)==(ROOT/'bin/RUN.i80').read_bytes()[:32]:
+   addr=state['hl']['dec']
+   raise AssertionError((text,m.read(addr,60).split(b'\0')[0],state['af'],state['sp']))
+  if pc in (target,r['error']):m.call('debug_step',mode='into')
+ else:raise AssertionError((text,hex(target),state))
+ if worker:
+  name='Monitor2X' if text.endswith('-MON') else 'RamfosX'
+  assert m.read(0xc000,32)==(ROOT/'bin'/f'{name}.mon').read_bytes()[:32]
  if staged and not worker:
   assert 0xc000<=r['RUN_BODY_HANDLE']<r['RUN_STAGE_SP']<=target<0xf000
   assert m.call('cpu_state')['registers']['sp']['dec']==r['RUN_FILE_SP']
@@ -118,8 +135,23 @@ def cli_main():
 def console():
  m.call('bp_clear');m.call('emu_run_for',ms=500)
  x.console()
+owned=ExitStack()
 try:
- x.start('run-body',disk=image)
+ if args.hidden:
+  slot=owned.enter_context(lease(size=16,disk=image,system=SYSTEM,
+      floppy=ROOT/'images/A-Floppy-720k-Programs.img',artifact_root=OUT/'slots',hidden=True))
+  m.url=slot.url
+  m.call('debug_break')
+  m.call('emu_speed',factor=32)
+  m.call('emu_reset')
+  returned()
+  # Тот же исходный шрифт, что при запуске Matrix.start в оконном режиме.
+  console()
+  keyboard('FONT 6X8/ROTATE',cli['CMD_LINE'])
+  m.stop_at(cli['cliInput']);tap('enter');m.until(cli['cliInput'],120,page=0)
+  cli_main()
+ else:
+  x.start('run-body',disk=image)
  font_before=m.read(s['FONT_ADDR'],s['FONT_BYTES'])
  cases=[('UEXE.EXE','MX'),('URKS.RKS','STD'),('RUNTEST/DEEP.EXE','MX')] if args.defaults_only else [('UCOM.COM','MX'),('UEXE.EXE','MX'),('UEXE.EXE','STD'),('URKS.RKS','MX'),('URKS.RKS','MON'),('UEXE.EXE','RF'),('UHIGH.EXE','MX')]
  if args.high_only:cases=[('URFH.EXE','RF')]
@@ -147,7 +179,9 @@ try:
   if mode=='RF' and not worker:
    rf_entry=r['RAMFOS_BRIDGE']+r['rfAfterCopy']-r['foreignBridge']
    m.stop_at(rf_entry);m.until(rf_entry,120)
-   ramfos=(ROOT/'bin/RAMFOS.mon').read_bytes();assert m.read(0xc000,0x1300)==ramfos[:0x1300];assert m.read(0xf800,0x7e0)==ramfos[0x1300:]
+   ramfos=(ROOT/'bin/RamfosX.mon').read_bytes()
+   assert m.read(0xc000,0x1300)==ramfos[:0x1300]
+   assert m.read(0xf800,0x7e0)==ramfos[0x1300:0x1ae0]
   m.stop_at(load);m.until(load,120)
   assert m.read(load,len(payload))==payload,(name,mode,'payload',m.call('cpu_state'))
   if name=='UHIGH.EXE':
@@ -158,16 +192,21 @@ try:
    else:assert m.read(s['FONT_ADDR'],len(font_before))==font_before
   if mode=='STD':
    assert m.read(s['bios_upper.koi7'],1)==b'\xff'
-  if mode=='MON':assert m.read(0xc000,4096)==(ROOT/'bin/Monitor2.mon').read_bytes()
+  if mode=='MON':
+   monitor=game_monitor_image(ROOT/'bin',(ROOT/'bin/Monitor2X.mon').read_bytes())
+   assert m.read(0xc000,4096)==monitor[:4096]
   m.screenshot(OUT/(name.replace('/','-')+'-'+mode+'.png'))
-  if mode in ('MON','RF'):
-   foreign_shell=(symbols('RamfosX')['compatReturn'] if worker else r['RAMFOS_MONITOR']) if mode=='RF' else 0xc800
-   # В сменном ядре адрес переменной bankPage уже принадлежит монитору.
-   m.stop_at(foreign_shell);m.until(foreign_shell,120)
-   if mode!='RF' or not worker:m.call('emu_reset')
   profile=returned()
   if mode=='STD':
    assert m.read(s['FONT_ADDR'],len(font_before))==font_before,'font not restored after STD'
+   kernel=symbols('banked/KERNEL')
+   m.write(0xfffd,b'\0')
+   try:
+    for boundary in ('mrProfileEnd','memorySystemEnd'):
+     restored=int.from_bytes(m.read(kernel[boundary],2),'little')
+     assert restored==r['APP_MEMORY_END'],(boundary,hex(restored))
+   finally:
+    m.write(0xfffc,b'\0')
   if name=='UHIGH.EXE':
    assert int.from_bytes(m.read(s['GLYPH_CACHE_LIMIT'],2),'little')==high_limit,'cache not restored'
   row=dict(file=name,mode=mode,payloadBytes=len(payload),entryReached=True,returnedNC=True,returnProfile=profile)
@@ -185,6 +224,10 @@ try:
    if entry:
     assert m.read(target,len(fixtures['UNATIVE.EXE'][0]))==fixtures['UNATIVE.EXE'][0]
     assert int.from_bytes(m.read(s['GLYPH_CACHE_LIMIT'],2),'little')==high_load
+   elif target==r['badImage']:
+    waiting=r['errorCacheReady.key']
+    m.stop_at(waiting);m.until(waiting,120,page=0)
+    m.call('bp_clear');tap('enter')
    profile=returned()
    assert m.read(0x8800,1)==bytes([fixtures['UNATIVE.EXE'][2] if entry else 0]),line
    assert m.read(high_limit,1024)==resident_font,line
@@ -196,4 +239,6 @@ try:
   m.write(0x8800,b'\0');profile=returned();assert m.read(0x8800,1)!=bytes([fixtures['UBAD.RKS'][2]])
   rows.append(dict(file='UBAD.RKS',badChecksumRejected=True,returnedNC=True,returnProfile=profile))
  (OUT/('defaults-results.json' if args.defaults_only else 'high-results.json' if args.high_only else 'upper-results.json' if args.upper_only else 'results.json')).write_text(json.dumps(rows,indent=2)+'\n',encoding='utf-8')
-finally:x.stop()
+finally:
+ x.stop()
+ owned.close()

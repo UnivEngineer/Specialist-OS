@@ -1,0 +1,13 @@
+; Общие размеры центрированного модального окна и его ряда кнопок, в пикселях.
+    IFNDEF UI_MODAL_METRICS
+    DEFINE UI_MODAL_METRICS
+UI_MODAL_TITLE_BASELINE = 16
+UI_MODAL_TITLE_RULE     = 21
+UI_MODAL_BODY_TOP       = 26
+UI_MODAL_BODY_GAP       = 9
+UI_MODAL_BUTTON_GAP     = 16
+UI_MODAL_BUTTON_HEIGHT  = 14
+UI_MODAL_BUTTON_STEP    = 18
+UI_MODAL_RULE_GAP       = 5
+UI_MODAL_BOTTOM_GAP     = 9
+    ENDIF

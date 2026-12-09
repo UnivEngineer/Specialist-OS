@@ -1,9 +1,9 @@
 ; Only software mirrors are visible in EXEC; MAIN owns BIOS and VRAM.
-    DEFINE mon2_vars.cursorY ebCursor
-    DEFINE mon2_vars.cursorX ebCursor+1
-    DEFINE mon2_vars.inverse ebInverse
+    DEFINE mx_cursorY ebCursor
+    DEFINE mx_cursorX ebCursor+1
+    DEFINE mx_vars.inverse ebInverse
     DEFINE bios_upper.cursorCfg ebCursorCfg
-    DEFINE mon2_vars.keyLocks ebKeyLocks
+    DEFINE mx_vars.keyLocks ebKeyLocks
     DEFINE FONT_ENGINE_HEADER ebFont
     DEFINE IO_COLOR ebColor
     DEFINE FONT_ENGINE_RAWZ ebPrintRaw

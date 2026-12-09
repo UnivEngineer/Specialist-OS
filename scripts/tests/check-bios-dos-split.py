@@ -11,7 +11,7 @@ runpy.run_path(str(Path(__file__).with_name('mem-image.py')))['install'](base,S,
 for name,start in [('DOS.native.sys',0x4000),('bootstrap/CtrlMXOS.bin',S['ctrlArenaBase']),
                    ('bootstrap/RomMMX.bin',S['systemDriverBase']),('fonts/Rotate.i80',S['FONT_ENGINE_BASE'])]:
  data=(ROOT/'bin'/name).read_bytes();base[start:start+len(data)]=data
-base[S['mon2_vars']:S['mon2_vars']+S['MON2_VARIABLES']]=(ROOT/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
+base[S['mx_vars']:S['mx_vars']+S['MON2_VARIABLES']]=(ROOT/'bin/BIOS.defaults.bin').read_bytes()[:S['MON2_VARIABLES']]
 text_vars=(ROOT/'bin/BIOS.defaults.bin').read_bytes()[S['MON2_VARIABLES']:]
 base[S['bios_upper.charGen']:S['bios_upper.charGen']+len(text_vars)]=text_vars
 base[S['v_dosModuleReady']]=1

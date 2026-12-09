@@ -23,7 +23,9 @@ def main():
     assert work < dos['dosDefaultsEnd'] < dos['dosZeroEnd'] == dos['memoryRamFresh'] == dos['mxBootCookie']-1 == end-7
     assert end <= dos['DOS_ARENA_START']
     assert dos['kernelEnd'] <= dos['DOS_BANK_DATA_ADDR'] == dos['cliIoBuffer'] == dos['cliAssociationBuffer']
-    assert dos['dosDefaultsEnd']-work == dos['kernelEnd']-dos['dosColdDefaults']
+    assert dos['dosColdDefaults']==dos['kernelEnd']
+    assert dos['dosDefaultsEnd']-work == (ROOT/'bin/DOS.defaults.bin').stat().st_size
+    assert dos['DOS_LAUNCH_FONT_ADDR']+dos['DOS_LAUNCH_FONT_SIZE']==dos['kernelEnd']
     assert work <= dos['v_cacheCount'] < end
     assert dos['DOS_BANK_DRIVER_END'] == dos['DOS_FONT_ORIGINAL'] == dos['DOS_ARENA_WORK']-14
     assert end <= dos['v_cliPath'] and dos['v_cliPath'] + dos['MAX_PATH'] == dos['DOS_ARENA_START']
@@ -42,19 +44,19 @@ def main():
     assert io[layout['io']['bytes']-15:layout['io']['bytes']]==io[-15:]
     assert bios['io_pitRead']==dos['io_pitRead']==layout['io']['end']-15
     assert bios['io_pitGetPort']==dos['io_pitGetPort']==layout['io']['end']-5
-    assert layout['io']['start'] <= bios['beep'] < bios['ioKeyReadCtrl'] < bios['ioKeyScan2']
-    assert bios['ioKeyScan2'] < bios['beepTimer'] < bios['ioKeyClockInit'] < bios['io_pitRead']
-    assert layout['bios']['start'] <= bios['ioStd.ioKeyScan2'] < layout['io']['start']
+    assert layout['bios']['start'] <= bios['ramfosOldBeep'] < bios['ioKeyReadCtrl'] < bios['ioKeyScan2'] < layout['bios']['end']
+    assert layout['io']['start'] <= bios['sysBIOSTable'] < bios['biosKeymap'] < bios['beepTimer'] < bios['ioKeyClockInit'] < bios['io_pitRead']
     clock_gate = dos['BIOS_BANK_KEY_CLOCK_INIT']
     relative = clock_gate-layout['io']['start']
     assert io[relative:relative+3] == b'\xC3'+bios['ioKeyClockInit'].to_bytes(2,'little')
     assert 'ioKeyClockInit' not in dos and 'IO_TIMER_MODE' not in dos
     timer_service = image[dos['timerService']-layout['dos']['start']:dos['timerRelease']-layout['dos']['start']]
-    assert b'\xaf\x21'+clock_gate.to_bytes(2,'little')+b'\xcd'+dos['bankCall'].to_bytes(2,'little') in timer_service
+    clock_entry = b'\x21'+clock_gate.to_bytes(2,'little')+b'\xcd'+dos['bankCall'].to_bytes(2,'little')
+    assert clock_entry in timer_service
+    assert dos['BIOS_LEGACY_KEY_SOUND'] == bios['ramfosKeySound']
+    assert binary[bios['ramfosKeySound']-layout['bios']['start']] == 0xE5
     for mode in (82,91):
         legacy = bios[f'mon2_setKeybMode{mode}']-layout['bios']['start']
-        io_mode = bios[f'ioKeyMode{mode}']
-        assert bios['ioKeyReadCtrl'] < io_mode < bios['ioKeyScan2']
         assert binary[legacy:legacy+6] == bytes([0x3e,int(str(mode),16),0x32])+bios['IO_KEYB_MODE'].to_bytes(2,'little')+b'\xc9'
     for abi, name in [('BYTE', 'printHexByte'), ('WORD', 'printHexWord')]:
         relative=bios[f'BIOS_BANK_PRINT_HEX_{abi}']-layout['io']['start']

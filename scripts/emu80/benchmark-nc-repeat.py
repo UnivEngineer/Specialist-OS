@@ -102,9 +102,20 @@ def main():
 
 
 def configure_exec_repeat(campaign, mode):
-    """Изменить только два операнда в RAM загруженного NC, сохранив такты его обработчика."""
+    """Подменить пороги в RAM загруженного NC, сохранив такты обработчика."""
     n, m = campaign.n, campaign.m
     standard = [n['KEY_REPEAT_FIRST'], n['KEY_REPEAT_NEXT']]
+    if 'uiKeyWatchArm' in n:
+        assert campaign.page_now() == campaign.page
+        # LD A,(repeatCount); CP first; JP Z,pack; LD A,arrow; LD (repeatCount),A.
+        address = n['uiKeyWatchArm'] + 8
+        arrow = n['KEY_REPEAT_ARROW']
+        assert m.read(address, 2) == bytes((0x3e, arrow))
+        if mode == 'standard':
+            m.write(address+1, bytes([standard[1]]))
+            return dict(driver='KEYBANK', mode=mode, firstNext=standard, patched=[
+                dict(address=address+1, before=arrow, after=standard[1])])
+        return dict(driver='KEYBANK', mode=mode, firstNext=[standard[0], arrow], patched=[])
     if 'ncBankSetRepeat' not in n:
         return dict(driver='KEYBANK', mode=mode, firstNext=standard, patched=[])
     assert campaign.page_now() == campaign.page

@@ -15,7 +15,8 @@ DRIVER_ORIGIN = 0
 ;
 ; вход:
 ;   Запуск из DOS. Диск из командной строки определяет, где искать NC_CORE.DLL. Ключ
-;   NC_BANK_KEY идентифицирует уже зарегистрированную оболочку.
+;   NC_BANK_KEY идентифицирует уже зарегистрированную оболочку. С ключом -AUTO
+;   выбирается MAIN, если после DOS и RAM-диска осталось меньше двух банков.
 ;
 ; выход:
 ;   При успехе a = 0, cf = 0. Ядро оболочки загружено и зарегистрировано либо выбран
@@ -24,6 +25,36 @@ DRIVER_ORIGIN = 0
 ;----------------------------------------------------------------------------
 
 entry:
+    ex de,hl                    ; DE при запуске DRIVER указывает на аргументы.
+    call argNext
+    jp c,bankShell
+    ld a,b
+    cp autoOptionEnd-autoOption
+    jp nz,bankShell
+    ld hl,autoOption
+.compare:
+    ld a,(de)
+    and 0DFh
+    cp (hl)
+    jp nz,bankShell
+    inc hl
+    inc de
+    dec b
+    jp nz,.compare
+    ld c,MEM_RAMDISK_STATUS
+    ld a,MEM_OP_RAMDISK
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
+    ret c
+    push bc
+    call mx_memInfo
+    ld a,b
+    pop bc
+    sub b                       ; В остаток входит сам банк DOS.
+    cp 3
+    jp nc,bankShell
+    ld de,0                     ; BIOS запустит NC_MN.COM после AUTOEXEC.
+    jp setShellKey
+bankShell:
     ld hl,copyright
     MXOS_CALL_REGS MXOS_BIOS_PRINT_STRING
     ld c,10
@@ -59,6 +90,7 @@ entry:
     jp launcherDone
 selectCore:
     ld de,NC_BANK_KEY
+setShellKey:
     ld a,RESIDENT_SHELL_SET
     MXOS_CALL_REGS MXOS_DOS_RESIDENT
     jp c,failed
@@ -85,14 +117,17 @@ copyright:      DB 'Commander ',NC_VERSION,'.',NC_REVISION,'.',VERSION_BUILD,' B
 corePath:       DB 'C:',05Ch,'DOS',05Ch,'NC_CORE.DLL',0
 message:        DB 'NC BANK: load/call error ',0
 coreHandle:     DW 0
-registers:      DS MX_REGS,0
+autoOption:     DB '-' & 0DFh,"AUTO"
+autoOptionEnd:
+    INCLUDE "../common/argNext.inc"
     DEFINE APP_COMMAND_ADDR DOS_BANK_CMD_ADDR
     INCLUDE "../../sdk/asm/lib/app-drive.inc"
+registers = $
     RELOCATE_END
 IMAGE_FONT_OPTION = IMAGE_OPTION_FONT_FAST
 IMAGE_BODY_SIZE  = $-entry
-IMAGE_MEM_END    = IMAGE_BODY_SIZE
-IMAGE_BSS_SIZE   = 0
+IMAGE_MEM_END    = IMAGE_BODY_SIZE+MX_REGS
+IMAGE_BSS_SIZE   = MX_REGS
 IMAGE_RELOC_KIND = IMAGE_RELOC_WORD16
 IMAGE_ALIGN_LOG2 = 0
     RELOCATE_TABLE entry

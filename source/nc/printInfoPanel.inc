@@ -352,12 +352,6 @@ pipFontComma:           DB ', ',0
 pipFontUnit:            DB ' bytes',0
 pipFontUnit8:           DB ' B',0
 pipFontBytes:           DW 0
-pipFontText:            DS 28,0
-    IF NC_BANKED
-pipFontName: DS 8,0
-    ENDIF
-pipGeometry:            DS DISK_INFO.clusterBytes+2-DISK_INFO.volumeLabel
-pipGeometryEnd:
 pipHasVolume:           DB 0
 pipDiskState:           DB 0
 pipMainFree:            DW 0
@@ -377,7 +371,7 @@ ncInfoFreeDeferred:     DB 0
 ; Preserve the original string pointer in HL and the value pointer in DE.
 pip_nextInfoRow:
             push hl
-            ld hl,(mon2_vars.cursorY)
+            ld hl,(mx_cursorY)
             ld a,l
             add a,10
             ld l,a
@@ -497,7 +491,7 @@ pip_unitsDivide:
 pip_printDetail:
             push de
             push hl
-            ld hl,(mon2_vars.cursorY)
+            ld hl,(mx_cursorY)
             ld e,l
             pop hl
             COLOR COLOR_INFOTEXT
@@ -512,7 +506,7 @@ pip_detailAlign:
             call ncPrintPanelAligned
             pop hl
             push hl
-            ld hl,(mon2_vars.cursorY)
+            ld hl,(mx_cursorY)
             ld a,(pipDetailX)
             ld h,a
             call setCursorPosPanel

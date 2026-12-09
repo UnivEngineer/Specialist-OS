@@ -20,13 +20,13 @@ editorNewName:
         LD (v_documentDirty),A
         JP scanDocument
 editorCopyMarked:
-        XOR A
-        LD (editorMarkActive),A
+        CALL editorRequireSelection
+        RET Z
         CALL editorCopySelection
         JP editorToolbar
 editorMoveMarked:
-        XOR A
-        LD (editorMarkActive),A
+        CALL editorRequireSelection
+        RET Z
         CALL editorMoveSelection
         JP editorToolbar
 editorDeleteMarked:
@@ -39,8 +39,24 @@ editorDeleteMarked:
         CALL editorDeleteSelection
         JP editorToolbar
 
+;----------------------------------------------------------------------------
+; MXOS. Проверить непустое выделение перед F5/F6 и снять режим маркировки.
+; вход: параметры отсутствуют; текущие границы в v_selectionBegin/v_selectionEnd.
+; выход: Z=1 для пустого выделения, состояние сохранено. При NZ режим
+; маркировки снят. AF и HL рабочие, BC и DE сохранены.
+;----------------------------------------------------------------------------
+editorRequireSelection:
+        LD HL,(v_selectionBegin)
+        LD A,H
+        OR L
+        RET Z
+        LD HL,editorMarkActive
+        LD (HL),0
+        RET
+
 editorLoadDocument:
-        CALL inputFileName
+        XOR A
+        CALL editorPickDocument
         LD A,(editorFileCancelled)
         OR A
         RET NZ
@@ -48,11 +64,19 @@ editorLoadDocument:
         CALL openFile
         JP scanDocument
 
-editorAppendDocument:
-        CALL inputAppendName
+editorInsertDocument:
+        LD A,FILEPICK_INSERT
+        CALL editorPickDocument
         LD A,(editorFileCancelled)
         OR A
         RET NZ
-        CALL gapFlatten
+        ; Файловый дескриптор выбирает диск вставки. Вернуть диск документа,
+        ; чтобы относительное имя, переданное при старте EDIT, осталось верным.
+        LD E,0
+        MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
+        PUSH AF
         CALL insertFile
-        JP scanDocument
+        POP AF
+        LD E,1
+        MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
+        RET

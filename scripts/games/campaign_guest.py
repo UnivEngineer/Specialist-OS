@@ -1,5 +1,6 @@
 """Наблюдения через MCP без подмены RAM, PC, SP или кода возврата игры."""
 import base64
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import re
@@ -9,6 +10,8 @@ import urllib.request
 import wave
 
 from campaign_media import ROOT, sha
+from campaign_abi_trace import GameTrace
+from campaign_evidence import frame_color, initialize, measured, milestone
 
 sys.path.insert(0, str(ROOT / ".local/game-campaign-python"))
 from PIL import Image
@@ -19,6 +22,35 @@ Bench = runpy.run_path(str(ROOT / "source-apps/diskbench/check-emulator.py"))["B
 def symbols(build, name):
     source = (build / (name + ".sym")).read_text(encoding="utf-8")
     return {k: int(v, 16) for k, v in re.findall(r"^([\w.]+): EQU 0x([0-9A-Fa-f]+)", source, re.M)}
+
+
+def game_monitor_image(build, image, *, ramfos=False):
+    """Эталон установленных игровых векторов адаптера из того же комплекта сборки."""
+    profiles = {
+        1: ("Monitor2X", "monitor2_mxosReturn", "monitor2_mxosReturn"),
+        2: ("RamfosX", "compatReturn", "ramfosGameInit"),
+        3: ("SP580", "sp580GameReturn", "sp580GameDebugger"),
+    }
+    if image[-8:-4] == b"MXM\x01" and image[-3] == 0xc3 and image[-4] in profiles:
+        name, restart, dispatch = profiles[image[-4]]
+    elif ramfos and (build / "RAMFOS.mon").is_file() and image == (build / "RAMFOS.mon").read_bytes():
+        name, restart, dispatch = "RAMFOS", "compatReturn", "ramfosGameInit"
+    else:
+        return image
+    if not (build / (name + ".sym")).is_file():
+        return image  # Ранние снимки кампании сохраняли образ без карты адаптера.
+    raw = (build / (name + ".mon")).read_bytes()
+    if raw != image:
+        packed = build / "mx" / (name + ".mon")
+        if not packed.exists() or packed.read_bytes() != image:
+            raise ValueError(f"Файл {name}.mon в сборке отличается от проверяемого адаптера")
+    layout = symbols(build, name)
+    if dispatch not in layout:  # Прежний адаптер без игровых векторов выхода.
+        return raw
+    installed = bytearray(raw)
+    for offset, target in ((0, restart), (0x800, dispatch)):
+        installed[offset:offset+3] = b"\xc3" + layout[target].to_bytes(2, "little")
+    return bytes(installed)
 
 
 class Observation(Exception):
@@ -37,6 +69,7 @@ class Guest(Bench):
         self.build = build
         self.system = system_files
         self.result = result
+        initialize(result)
         self.k = symbols(build, "banked/KERNEL")
         self.nc = symbols(build, "NC_CORE")
         self.main = symbols(build, "NC")
@@ -46,9 +79,12 @@ class Guest(Bench):
         self.core_code = (build / "NC_CORE.i80").read_bytes()
         self.keys = result.setdefault("events", [])
         self.return_points = {}
+        self.return_bytes = {}
         self.exit_seen = None
+        self.abi_trace = None
         self.mx_vectors = None
         self.game_font_vectors = {}
+        self.monitor_name = "DOS/MONITOR2.MON"
         request = urllib.request.Request(self.url, json.dumps(dict(jsonrpc="2.0", id=0,
             method="tools/list", params={})).encode(), {"Content-Type":"application/json"})
         with urllib.request.urlopen(request, timeout=12) as response:
@@ -111,6 +147,8 @@ class Guest(Bench):
                         rgb_sha256=sha(rgb.tobytes()), palette=[
                             ["#%02x%02x%02x" % color, n] for n, color in colors[:16]])
         self.result.setdefault("frames", {})[name] = meta
+        if self.result.get("hardware") and self.abi_trace:
+            frame_color(self.result)
         return meta
 
     def key(self, key, duration=100, settle=120):
@@ -171,7 +209,7 @@ class Guest(Bench):
         end = self.bios["biosCompatVectorsEnd"]
         vectors = self.read(addr, end-addr)
         if vectors != firmware[addr-0xc000:end-0xc000]:
-            raise RuntimeError("Таблица RAMFOS после загрузки отличается от штатной")
+            raise RuntimeError("Таблица MXOS после загрузки отличается от штатной")
         self.mx_vectors = {addr: vectors}
         redirects = {}
         for name in ("mon2_printCharOld", "mon2_printStringOld"):
@@ -209,6 +247,22 @@ class Guest(Bench):
         if not (self.regs()["pc"] == run_start and in_run()) and not self.seek(run_start,10000,in_run):
             raise Observation("Оболочка не передала управление штатному RUN.COM")
         self.snapshot_mx_vectors()
+        self.system_copy_snapshot("before_run")
+        if self.profile == "MON":
+            name = None
+            if route["kind"].lower() in ("com", "exe") and packed[:6] == b"\xcd\x20MX\x02\x00" and packed[29]:
+                body_end = 32 + int.from_bytes(packed[10:12], "little")
+                name = packed[body_end:body_end+packed[29]].decode("ascii", errors="replace").upper()
+            for token in command.upper().split():
+                if token.startswith("-MON:"):
+                    name = token[5:]
+            if name:
+                if ":" not in name:
+                    name = "DOS/" + name
+                elif name.startswith("C:"):
+                    name = name[2:].lstrip("\\/").replace("\\", "/")
+                self.monitor_name = name if name.endswith(".MON") else name + ".MON"
+                self.result["monitor"] = self.monitor_name
         run_body = (self.build/"RUN.i80").read_bytes()
         bad = self.run_syms["badImage"]
         error = stage + self.run_syms["loadStageError"] - self.run_syms["loadStage"]
@@ -220,17 +274,20 @@ class Guest(Bench):
         )
         if "nativeDispatch" in self.run_syms:
             uses_stage = self.profile != "NATIVE"
-        if uses_stage:
-            stop = self.loader_stop({stage:stage_matches, bad:lambda:in_run() and self.read(bad,4)==run_body[bad:bad+4]},12000)
-            if stop == bad:
-                self.result.update(launch="rejected_header_or_range", loader_pc=bad)
-                raise Observation("RUN отклонил заголовок или диапазон до загрузки тела")
-            if stop != stage:
-                raise Observation("RUN не достиг процедуры окончательной загрузки тела")
         entry, load = record["entry"], record["load"]
         def matches():
             data = self.read(load, record["payload_bytes"])
             return sha(data) == record["payload_sha256"]
+        if uses_stage:
+            targets = {stage:stage_matches, bad:lambda:in_run() and self.read(bad,4)==run_body[bad:bad+4]}
+            if self.profile in ("MON", "RF"):
+                targets[entry] = matches
+            stop = self.loader_stop(targets,12000)
+            if stop == bad:
+                self.result.update(launch="rejected_header_or_range", loader_pc=bad)
+                raise Observation("RUN отклонил заголовок или диапазон до загрузки тела")
+            if stop is None:
+                raise Observation("RUN не достиг процедуры окончательной загрузки тела")
         if not (self.regs()["pc"] == entry and matches()):
             targets = {entry:matches}
             if uses_stage and error!=entry:
@@ -243,10 +300,11 @@ class Guest(Bench):
             if stop != entry:
                 raise Observation("RUN не передал управление побайтно сверенной нагрузке")
         regs = self.regs()
-        if self.profile in ("STD", "MXRF"):
+        if self.profile in ("STD", "MXRF", "MXOS"):
             profile = self.read(self.bios["biosProfile"], 1)[0]
             self.result["resident_profile"] = profile
-            if profile != {"STD": 2, "MXRF": 1}[self.profile]:
+            expected = {"STD": "BIOS_PROFILE_MON2", "MXRF": "BIOS_PROFILE_RAMFOS", "MXOS": "BIOS_PROFILE_MXOS"}
+            if profile != self.bios[expected[self.profile]]:
                 self.result["launch"] = "unexpected_profile"
                 raise Observation(f"При входе BIOS активировал профиль {profile} вместо {self.profile}")
             self.result["resident_ppi_vectors"] = self.read(self.bios["biosPpiVectors"], 9).hex()
@@ -264,25 +322,48 @@ class Guest(Bench):
             self.return_points = {0xc800:"vector_C800", 0xc000:"vector_C000"}
         elif self.profile == "RF":
             self.return_points = {0xf800:"vector_F800", 0xf854:"vector_F854"}
-        elif self.profile == "MXRF":
-            self.return_points = {0xc000:"vector_C000"}
+            if self.system["DOS/RAMFOS.MON"][-8:-3] == b"MXM\x01\x02":
+                self.return_points[0xc000] = "vector_C000"
+        if self.profile == "MON" and self.system.get(self.monitor_name, b"")[-8:-3] == b"MXM\x01\x03":
+            # C800h может быть вызовом отладчика. Фиксируем уже распознанный выход.
+            if (self.build/"SP580.sym").is_file():
+                sp580 = symbols(self.build, "SP580")
+                if "sp580GameReturn" in sp580:
+                    self.return_points.pop(0xc800, None)
+                    self.return_points[sp580["sp580GameReturn"]] = "adapter_exit"
         if ret >= 0x8000 and ret not in self.return_points:
             self.return_points[ret] = "return_address"
+        self.return_bytes = {pc: self.read(pc, 4) for pc in self.return_points if 0xc000 <= pc < 0xd000}
         self.integrity("entry")
 
+    def system_copy_snapshot(self, phase):
+        data = self.read(0xc000, 0x1000)
+        path = self.out / f"system-copy-{phase}.bin"
+        path.write_bytes(data)
+        self.result["system_copy"]["snapshots"][phase] = dict(file=path.name, sha256=sha(data),
+                                                              address=0xc000, size=len(data))
+
     def integrity(self, phase, shell=False):
+        if phase in ("entry", "playing", "last_observation", "recovered"):
+            self.system_copy_snapshot(phase)
         profile = "MX" if shell else self.profile
         expected_vectors = {}
         if profile == "MON":
-            raw = self.system["DOS/MONITOR2.MON"]
+            monitor = self.system.get(self.monitor_name)
+            if monitor is None:
+                self.result.setdefault("integrity_unavailable", {})[phase] = self.monitor_name
+                return False
+            raw = game_monitor_image(self.build, monitor)
             ranges = [(0xc000, 0xc500), (0xc800, 0xd000)]
             vectors = [(0xc000, 4), (0xc037, 3), (0xc800, 0x36)]
             reference = lambda addr,n: raw[addr-0xc000:addr-0xc000+n]
         elif profile == "RF":
-            rf = symbols(self.build, "RAMFOS")
-            raw = self.system["DOS/RAMFOS.MON"]
+            monitor = self.system["DOS/RAMFOS.MON"]
+            adapted = monitor[-8:-3] == b"MXM\x01\x02" and (self.build/"RamfosX.sym").is_file()
+            rf = symbols(self.build, "RamfosX" if adapted else "RAMFOS")
+            raw = game_monitor_image(self.build, monitor, ramfos=True)
             # Рабочие байты и самомодификацию не считаем порчей ядра.
-            ranges = [(rf["tapeReadPilot"],rf["compatRomStubEnd"]), (0xf800,rf["a_defHeader"])]
+            ranges = [(rf["tapeReadPilot"],rf.get("compatRomStubEnd", rf["compatReadFailure"])), (0xf800,rf["a_defHeader"])]
             mutable = set()
             for symbol, offset, width in (("v_inverse2",0,1), ("printChar_pol",1,2),
                 ("disableARAM1",1,1),("disableARAM2",1,1),("p_pageNum",0,1),("v_dlgOffset",0,2),
@@ -291,7 +372,7 @@ class Guest(Bench):
                     start = rf[symbol] + offset
                     mutable.update(range(start,start+width))
             ranges = split_ranges(ranges, mutable)
-            vectors = [(0xc800, 0x60), (0xf800, 0x60)]
+            vectors = [(0xc000, 3), (0xc800, 0x60), (0xf800, 0x60)]
             reference = lambda addr,n: raw[addr-0xc000:addr-0xc000+n] if addr<0xf800 else raw[addr-0xf800+0x1300:addr-0xf800+0x1300+n]
         else:
             raw = self.system["DOS/BIOS.SYS"]
@@ -310,7 +391,8 @@ class Guest(Bench):
                 start = self.bios[name]+offset
                 mutable.update(range(start,start+size))
             for name, offset, width in (("biosMove.compact223Partial",1,1), ("biosMove.compact223RestoreSP",1,2),
-                                        ("biosMoveBack.moveBackRestore",1,2), ("biosProfileEncodingByte",0,1)):
+                                        ("biosMoveBack.moveBackRestore",1,2), ("biosProfileEncodingByte",0,1),
+                                        ("clearScreenRestore",1,2)):
                 if name in self.bios:
                     start = self.bios[name]+offset
                     mutable.update(range(start,start+width))
@@ -320,8 +402,8 @@ class Guest(Bench):
             if profile == "STD":
                 addr = self.bios["biosCompatVectors"]
                 extent = self.bios["biosCompatVectorsEnd"]-addr
-                table = (self.build/"BIOS.vectors.bin").read_bytes()[-0x36:]
-                expected_vectors[addr] = table.ljust(extent,b"\xc9")
+                table = (self.build/"BIOS.vectors.bin").read_bytes()[-extent:]
+                expected_vectors[addr] = table
             vectors = [(address,len(vector)) for address,vector in sorted(expected_vectors.items())]
             mutable.update(i for addr,size in vectors for i in range(addr,addr+size))
             ranges = split_ranges(ranges,mutable)
@@ -349,18 +431,41 @@ class Guest(Bench):
         self.result.setdefault("integrity", {})[phase] = observations
         return all(x["sha256"] == x["expected_sha256"] for x in observations)
 
+    @contextmanager
+    def trace_game(self, record, *, required=False):
+        """Остановленный CPU находится на побайтно проверенном входе игры."""
+        self.abi_trace = GameTrace(self, record)
+        try:
+            self.abi_trace.start(required)
+            yield
+        finally:
+            try:
+                self.abi_trace.finish("end_of_game_observation")
+            finally:
+                self.abi_trace = None
+
     def watch_exit(self, pc):
         if pc not in self.return_points:
+            return False
+        expected = getattr(self, "return_bytes", {}).get(pc)
+        if expected is not None and self.read(pc, len(expected)) != expected:
+            self.result.setdefault("overwritten_return_points", []).append(pc)
+            self.return_points.pop(pc)
+            self.call("bp_remove", addr=pc, type="exec")
             return False
         self.exit_seen = self.return_points[pc]
         if self.exit_seen == "return_address":
             self.exit_seen = ("stack_return" if self.regs()["sp"] == (self.result["entry_sp"]+2)&65535
                               else "return_address_other_sp")
         self.result["exit_pc"] = pc
+        milestone(self.result, "exit", pc=pc, mechanism=self.exit_seen)
+        if getattr(self, "abi_trace", None):
+            self.abi_trace.finish(self.exit_seen)
         return True
 
     def sample_audio(self, phase, ms):
         if "mx_audio" not in self.tools:
+            self.result.setdefault("audio", {})[phase] = dict(status="not_measured", reason="missing_mx_audio")
             return self.advance(ms)
         self.speed(1)
         try:
@@ -379,7 +484,8 @@ class Guest(Bench):
                 stream.writeframes(pcm)
             import array
             values = array.array("h", pcm)
-            self.result.setdefault("audio", {})[phase] = dict(file=path.name, rate=rate,
+            self.result.setdefault("audio", {})[phase] = dict(status="captured" if values else "not_measured",
+                file=path.name, rate=rate,
                 samples=len(values), varied=len(set(values))>1, truncated=capture.get("truncated"), speed=1)
             return pc
         finally:
@@ -420,15 +526,17 @@ class Guest(Bench):
         self.frame("check-output")
         return True
 
-    def recovery(self, marker, *, check_path="H:CHECK.TXT"):
+    def recovery(self, marker, *, check_path="H:CHECK.TXT", allow_reset=True):
         self.points()
         shell = self.shell()
-        if shell is None:
+        if shell is None and allow_reset:
             self.frame("pre-reset")
             shell = self.shell(reset=True)
             self.result["recovery"] = "reset" if shell else "reset_failed"
-        else:
+        elif shell:
             self.result["recovery"] = "game_exit"
+        else:
+            self.result["recovery"] = "no_shell"
         self.result["exit"] = self.exit_seen or "unobserved"
         if shell:
             self.result["returned_shell"] = shell
@@ -444,7 +552,9 @@ class Guest(Bench):
                 return self.read(self.k["bankPage"],1) == b"\0" and self.read(prompt,8) == (self.build/"CLI.i80").read_bytes()[prompt:prompt+8]
             if not (self.regs()["pc"] == prompt and in_cli()) and not self.seek(prompt,8000,in_cli):
                 raise RuntimeError("После восстановления NC клавиша F10 не открыла CLI в MAIN")
-            self.integrity("recovered", shell=True)
+            restored = self.integrity("recovered", shell=True)
+            self.result["system_copy"]["recovery"] = measured(restored, phase="recovered",
+                                                              method=self.result["recovery"])
             self.result["control_file"] = self.read_check(marker, check_path)
 
 

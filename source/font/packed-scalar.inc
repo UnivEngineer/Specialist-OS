@@ -30,7 +30,7 @@ page0_1: ld d,0
 page1_1: ld d,0
     ld b,0F0h
 column:
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     or a
     jp nz,columnInverse
     MACRO PACKED_PIXEL inverse

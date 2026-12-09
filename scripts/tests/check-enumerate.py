@@ -9,7 +9,7 @@ s=sy(R/'bin/banked/KERNEL.sym')
 base=bytearray(65536);a=(R/'bin/banked/KERNEL.bin').read_bytes();base[256:256+len(a)]=a
 initialize_dos_state(base, s)
 origin=s['DOS_ARENA_START']
-a,e=load_at(R/'source/enumerate/ENUM.asm','ENUM','OVERLAY_ORIGIN',origin)
+a,e=load_at(R/'source/enum/ENUM.asm','ENUM','OVERLAY_ORIGIN',origin)
 base[origin:origin+len(a)]=a
 word=lambda n:struct.pack('<H',n)
 names=['','A','ABC','A.TXT','ALPHA.TXT','BETA.BAT','NOEXT','AAB','ABAB','FOO.BAR','SHORT.X']

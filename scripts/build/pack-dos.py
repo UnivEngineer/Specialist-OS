@@ -48,6 +48,8 @@ def emit_fixed(item):
     if item.get('target'):
         main_io = int(item.get('target_main_io', False))
         lines.append(f'    DOS_ABI_GATE {number(start)}, {item["target"]}, {main_io}')
+    elif 'reserve' in item:
+        lines += [f'{item["reserve"]}:', f'    DS {size},0']
     else:
         lines.extend(include(SOURCE / name) for name in item['files'])
     lines.append(f'    ASSERT $ == {number(start + size)}')

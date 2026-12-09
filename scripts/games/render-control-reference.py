@@ -42,7 +42,9 @@ def file_line(path, record, disk_entries, profiles, explicit_flags):
     for route in routes(record, disk_entries):
         for disk in route["disk_names"]:
             manifest, name = disk["manifest"], disk["name"]
-            choices.append(f"{command(name, profiles, explicit_flags)} на [{manifest}](../{manifest})")
+            invocation = (f"`RUN H:{name}`" if route.get("manifest_mode", "").startswith("MON:")
+                          else command(name, profiles, explicit_flags))
+            choices.append(f"{invocation} на [{manifest}](../{manifest})")
         if route["recipe"] == "archive_as_named":
             name = "ARCHIVE." + route["kind"].upper()
             choices.append(f"{command(name, profiles, explicit_flags)} для проверки исходного архива")

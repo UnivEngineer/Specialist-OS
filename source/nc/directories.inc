@@ -26,6 +26,8 @@ savePanelDirectory:
             ld hl,state.panelA_dirHigh
             jp writeBytePanel
 resetPanelDirectory:
+            call ncPanelViewHistory
+            ld (hl),0
             xor a
             ld hl,state.panelA_dirLow
             call writeBytePanel
@@ -75,59 +77,43 @@ directoryErrorPath:
             pop af
             jp copyFileErrorCode
 
-; The old prompt path still identifies the directory we just left. Only an
-; immediate parent transition selects its leaf; entering children / other drives
-; keeps the usual initial selection. No saved ordinal can survive re-sorting.
+    INCLUDE "../common/panel-parent.inc"
+
 ncParentPrepare:
             xor a
             ld (ncParentPending),a
             call getPanelPath
             ret c
+            push hl
+            call ncPanelViewHistory
+            ld b,h
+            ld c,l
+            ld hl,state.panelA_firstFile
+            call readBytePanel
+            pop hl
             ld de,vars.path
-ncParentPrefix:
-            ld a,(hl)
-            or a
-            jp z,ncParentPrefixEnd
-            call ncStrings.upperCase
-            ld b,a
-            ld a,(de)
-            call ncStrings.upperCase
-            cp b
-            ret nz
-            inc hl
-            inc de
-            jp ncParentPrefix
-ncParentPrefixEnd:
-            dec hl
-            ld a,(hl)
-            cp 05Ch ; Root already includes its separator.
-            jp z,ncParentLeaf
-            ld a,(de)
-            cp 05Ch
-            ret nz
-            inc de
-ncParentLeaf:
+            call panelDirectoryChange
+            ret nc
+            ld (ncParentTop),a
             ld hl,ncParentName
-            ld b,13 ; Maximum 8.3 leaf plus NUL.
-ncParentCopy:
+.copy:
             ld a,(de)
-            cp 05Ch ; CD ../.. is not an immediate parent transition.
-            ret z
             call ncStrings.upperCase
             ld (hl),a
             inc hl
             inc de
             or a
-            jp z,ncParentCopied
-            dec b
-            jp nz,ncParentCopy
-            ret
-ncParentCopied:
-            ld a,(ncParentName)
-            or a
-            ret z
-            ld a,1
+            jp nz,.copy
+            inc a
             ld (ncParentPending),a
+            ret
+
+ncPanelViewHistory:
+            ld a,(state.activePanel)
+            or a
+            ld hl,ncBuffers.ncViewHistoryA
+            ret z
+            ld hl,ncBuffers.ncViewHistoryB
             ret
 
 ; Called once after acquiring the parent's current index. Find the directory,
@@ -138,6 +124,9 @@ ncParentSelect:
             ret z
             xor a
             ld (ncParentPending),a
+            ld hl,state.panelA_firstFile
+            ld a,(ncParentTop)
+            call writeBytePanel
             ld hl,ncParentName
             ld a,10h
 ; HL=uppercase leaf, A=required attributes (0 means any file/directory).
@@ -152,37 +141,16 @@ ncParentFind:
             ret z
             push hl
             call indexedFile
-            push hl
-            ld de,FILE_INFO.attrib
-            add hl,de
-            ld a,(ncSelectAttrib)
-            or a
-            jp z,ncSelectAny
-            and (hl)
-            pop hl
-            jp z,ncParentNext
-            jp ncSelectCompareName
-ncSelectAny:
-            pop hl
-ncSelectCompareName:
-            ld de,vars.pathArg
-            call compactName
-            ld hl,vars.pathArg
+            push bc
             push hl
             ld hl,(ncSelectName)
             ex de,hl
             pop hl
-ncParentCompare:
-            ld a,(hl)
-            call ncStrings.upperCase
-            ld b,a
-            ld a,(de)
-            cp b
+            ld bc,vars.pathArg
+            ld a,(ncSelectAttrib)
+            call panelEntryMatches
+            pop bc
             jp nz,ncParentNext
-            inc hl
-            inc de
-            or a
-            jp nz,ncParentCompare
             pop hl
             ld a,c
             ld hl,state.panelA_curFile
@@ -192,8 +160,8 @@ ncParentNext:
             inc hl
             inc c
             jp ncParentFind
+ncParentTop:        DB     0
 ncParentPending:    DB     0
-ncParentName:       BLOCK  13,0
 ncSelectName:       DW     0
 ncSelectAttrib:     DB     0
 
@@ -315,7 +283,7 @@ redrawCommandLine:
 commandPathReady:
             COLOR COLOR_CMDLINE
             ld hl,000F3h
-            ld (mon2_vars.cursorY),hl
+            ld (mx_cursorY),hl
             ld hl,vars.path
             ld b,24
             call compactPath
@@ -337,7 +305,7 @@ commandPathPrint:
             push bc
             call FONT_ENGINE_RAWZ
             pop bc
-            ld hl,(mon2_vars.cursorY)
+            ld hl,(mx_cursorY)
             ld (vars.cmdTextPos),hl
             ld a,(ncCommandChars)
             dec a
@@ -349,7 +317,7 @@ commandPathPrint:
 redrawCommandText:
             COLOR COLOR_CMDLINE ; This entry also follows a colored file cursor.
             ld hl,(vars.cmdTextPos)
-            ld (mon2_vars.cursorY),hl
+            ld (mx_cursorY),hl
             ld a,(vars.cmdCapacity)
             ld c,a
             ld hl,(vars.cmdLineEnd)
@@ -382,7 +350,7 @@ commandText:
             ld hl,(vars.cmdTextPos)
             add a,h
             ld h,a
-            ld (mon2_vars.cursorY),hl
+            ld (mx_cursorY),hl
             ld (vars.cmdLinePos),hl
             ret
 

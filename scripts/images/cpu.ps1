@@ -32,11 +32,20 @@ function New-CpuDescriptor {
 }
 function Get-CpuFieldsFromSymbols {
     param([string]$Symbols)
-    $names=[ordered]@{IMAGE_BSS_SIZE='BSS';IMAGE_MEM_BEGIN='MEM_BEGIN';IMAGE_MEM_END='MEM_END';IMAGE_MIN_HEAP_SIZE='MIN_HEAP';IMAGE_STACK_SIZE='STACK';IMAGE_MEMORY_POLICY='POLICY';IMAGE_API='API';IMAGE_COMPAT_MODE='MODE';IMAGE_CACHEABLE='CACHEABLE';IMAGE_FONT_OPTION='FONT_OPTION';IMAGE_BODY_SIZE='BODY_SIZE';IMAGE_RELOC_KIND='RELOC_KIND';IMAGE_ALIGN_LOG2='ALIGN_LOG2'}
+    $names=[ordered]@{IMAGE_BSS_SIZE='BSS';IMAGE_MEM_BEGIN='MEM_BEGIN';IMAGE_MEM_END='MEM_END';IMAGE_MIN_HEAP_SIZE='MIN_HEAP';IMAGE_STACK_SIZE='STACK';IMAGE_MEMORY_POLICY='POLICY';IMAGE_API='API';IMAGE_COMPAT_MODE='MODE';IMAGE_CACHEABLE='CACHEABLE';IMAGE_REUSABLE='REUSABLE';IMAGE_FONT_OPTION='FONT_OPTION';IMAGE_BODY_SIZE='BODY_SIZE';IMAGE_RELOC_KIND='RELOC_KIND';IMAGE_ALIGN_LOG2='ALIGN_LOG2'}
     $fields=[ordered]@{}
     foreach($key in $names.Keys) {
         $match=[regex]::Match($Symbols,'(?m)^'+$key+': EQU 0x([0-9A-Fa-f]+)')
         if($match.Success) { $fields[$names[$key]]=$match.Groups[1].Value.TrimStart('0');if(-not $fields[$names[$key]]){$fields[$names[$key]]='0'} }
+    }
+    $match=[regex]::Match($Symbols,'(?m)^IMAGE_HARDWARE: EQU 0x([0-9A-Fa-f]+)')
+    if($match.Success) {
+        switch ([Convert]::ToInt32($match.Groups[1].Value,16)) {
+            0 { }
+            0x10 { $fields.HW='MX' }
+            0x20 { $fields.HW='STD' }
+            default { throw 'IMAGE_HARDWARE must be IMAGE_OPTION_HW_MX or IMAGE_OPTION_HW_STD' }
+        }
     }
     return $fields
 }

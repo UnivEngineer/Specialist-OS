@@ -130,6 +130,32 @@ def monitor_cases(folder, add):
             path = folder/f'monitor-bad-{index}.exe'
             path.write_bytes(broken)
             add(path, 'exe')
+    for index, (monitor, fields) in enumerate((
+        ('RAMFOS.MON', {'MODE': 'RF', 'HW': 'MX'}),
+        ('C:/DOS/SP580.MON', {'MODE': 'MON', 'HW': 'STD'}),
+        ('C:\\DOS\\CUSTOM.MON', {'MODE': 'MON', 'HW': 'MX'}),
+        ('MXOS2.MON', {'MODE': 'MX', 'HW': 'STD'}),
+        ('C:/DOS/SP580.MON', {'MODE': 'MON', 'HW': 'other'}),
+        ('MXOS2.MON', {'CACHEABLE': '1', 'REUSABLE': '1'}),
+        ('MXOS2.MON', {'CACHEABLE': '3', 'REUSABLE': '0'}),
+    )):
+        cpu = folder/f'hardware-{index}.cpu'
+        cpu.write_text(format_cpu(0x1000, monitor=monitor, fields=fields), 'ascii')
+        cpu.with_suffix('.i80').write_bytes(b'\xc9')
+        for target in ('com', 'exe', 'rks', 'dll', 'fnt'):
+            add(cpu, target)
+        if index < 3:
+            packed, _ = convert(cpu, 'exe')
+            assert packed[28] == {'MX': 0x10, 'STD': 0x20}[fields['HW']]
+            path = cpu.with_suffix('.exe')
+            path.write_bytes(packed)
+            add(path, 'com')
+            broken = bytearray(packed)
+            broken[28] = 0x30
+            struct.pack_into('<H', broken, 30, checksum(broken[:30]))
+            path = folder/f'hardware-bad-{index}.exe'
+            path.write_bytes(broken)
+            add(path, 'exe')
 
 
 def main():

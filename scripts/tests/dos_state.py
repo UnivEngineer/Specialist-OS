@@ -20,7 +20,12 @@ def initialize_dos_state(memory, symbols, bundle=Path(__file__).resolve().parent
     defaults_end = symbols['dosDefaultsEnd']
     source = symbols['dosColdDefaults']
     end = symbols['dosZeroEnd']
-    memory[start:defaults_end] = memory[source:source + defaults_end - start]
+    if source == symbols.get('kernelEnd'):
+        initial = (bundle/'DOS.defaults.bin').read_bytes()
+        assert len(initial) == defaults_end - start
+    else:
+        initial = memory[source:source + defaults_end - start]
+    memory[start:defaults_end] = initial
     if "DOS_CLI_ENV_PATH" in symbols:
         address = symbols["DOS_CLI_ENV_PATH"]
         initial = symbols["dosInitialPath"]

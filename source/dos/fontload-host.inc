@@ -23,6 +23,11 @@
     DW kdFetch
     DW kdPage
     DW kdStore
+    DW memorySystemEnd
+    DW mrProfileEnd
+    DW memoryPublishTop
+    DW relocHolePass
+    DW rhCheckMain
     DW memoryResident
     DW moveBytesForward
     DW sub_hl_de

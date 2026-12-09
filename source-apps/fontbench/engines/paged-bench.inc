@@ -30,7 +30,7 @@ pagedEntry:
     push de
     push hl
     ld (pagedMode),a
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     ld a,c
     add a,a
     add a,a
@@ -42,7 +42,7 @@ pagedEntry:
     sub c
 pagedWidth:
     add a,h
-    ld (mon2_vars.cursorX),a
+    ld (mx_cursorX),a
     ld a,h
     rrca
     rrca

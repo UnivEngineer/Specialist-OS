@@ -1,10 +1,10 @@
 ; This alternative reads the codes eight times but keeps H on a single font
 ; page and E on a single scanline throughout the horizontal inner loop.
-    ld a,(mon2_vars.cursorY)
+    call profile_cursorRow
     sub 7
     ld e,a
     ld h,FONT_ADDR/256
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     or a
     jp nz,alignedRowsInverse
 

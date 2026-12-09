@@ -49,8 +49,6 @@ ncPrintChar:
         pop hl
         pop af
         ret
-ncCharText:     DB     0,0
-ncTextBuffer:   BLOCK  97,0
 
 ; HL=ASCIIZ, B=maximum characters (1..96). Never wraps or pads the field.
 ; AF/BC/DE preserved; HL points after the printed prefix (NUL or truncation).
@@ -85,7 +83,7 @@ ncPrintPanelText:
         push bc
         push de
         push hl
-        ld a,(mon2_vars.cursorX)
+        ld a,(mx_cursorX)
         cp 96
         jp c,ncPanelTextLeft
         sub 96
@@ -271,4 +269,3 @@ ncFileSizeShift:
         jp ncDecimalStore
 
 ncDecimalCount:     DB     0
-ncDecimalText:      BLOCK  6,0

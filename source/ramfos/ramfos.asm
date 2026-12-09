@@ -143,36 +143,12 @@ charGen:
 
     INCLUDE "chargen.inc"
 
-keybMap:        DB 81h, 0ch, 19h, 1ah, 20h, 20h, 20h, 08h, 09h, 18h, 0ah, 0dh   ; Нижний ряд клавиатуры
-v_charGenPtr:   DW charGen
-v_keybMap:      DW keybMap
-					DB 51h, 5Eh, 53h, 4Dh,	49h, 54h, 58h, 42h, 40h, 2Ch, 2Fh, 5Fh ; Q^SMITXB@,/_
-v_aramPageEnd:      DW ARAM_PAGE_END
-v_aramPageStart:    DW 0
-					DB 46h, 59h, 57h, 41h,	50h, 52h, 4Fh, 4Ch, 44h, 56h, 5Ch, 2Eh ; FYWAPROLDV\.
-v_koi8:         DB 0    ; KOI-7=FF / KOI-8=00
-v_rusLat:       DB 0    ; RUS=FF / LAT=00
-v_capsLock:     DB 0    ; BP=00 / HP=02
-v_printerEcho:  DB 0
-					DB 4Ah, 43h, 55h, 4Bh, 45h, 4Eh, 47h, 5Bh, 5Dh, 5Ah, 48h, 3Ah ; JCUKENG[]ZH:
-v_selColor:     DB 0B1h
-v_aramMaxPage:  DB 0    ; Номер последней страницы RAM-диска
-v_cursorPos:    DW 0    ; Координаты курсора в пикселях
-					DB 3Bh, 31h, 32h, 33h,	34h, 35h, 36h, 37h, 38h, 39h, 30h, 2Dh ; ;1234567890-
-v_beepConfig:   DW 0A05h
-v_oldBeep:      DW 0
-					DB 1Bh, 8Ah, 0, 1, 2, 3, 4, 5,	6, 8Bh,	8Ch, 1Fh ; Верхний ряд клавиатуры
-v_inverse:	DB 0
-					DB 0
-v_aramMaxPageI: DB ARAM_MAX_PAGE
-v_tapeMode:     DB '0'
-v_tapePulseB:   DW 322Ch    ; 1200 бод
-v_tapePulseA:   DW 1812h
-v_tapePulseB2:  DW 211Bh    ; 1800 бод
-v_tapePulseA2:  DW 0F09h
-v_tapePulseB3:  DW 1812h    ; 2400 бод
-v_tapePulseA3:  DW 0B05h
-v_tapePresets:
+RAMFOS_INITIAL_FONT     = charGen
+RAMFOS_INITIAL_PAGE_END = ARAM_PAGE_END
+RAMFOS_INITIAL_MAX_PAGE = ARAM_MAX_PAGE
+RAMFOS_INITIAL_CURSOR   = 0
+RAMFOS_INITIAL_MEM_TOP  = 0
+    INCLUDE "keyboard-state.inc"
 
 ; ===========================================================================
 ; Код
@@ -204,10 +180,12 @@ v_tapePresets:
     INCLUDE "biosInit.inc"
     INCLUDE "printString.inc"
     INCLUDE "parseDate.inc"
+    IF MXOS_KERNEL == 0
     IF TRUE_CHECK_ARAM
     INCLUDE "checkARAM_v2.inc"
     ELSE
     INCLUDE "checkARAM.inc"
+    ENDIF
     ENDIF
     INCLUDE "inputDate.inc"
     INCLUDE "topLine.inc" ; Продолжение в inverse
@@ -297,80 +275,15 @@ a_inputFileName:	DB 11h, 0C6h, 0C1h, 0CAh, 0CCh, 3Ah, C_PUSHCURSORL, C_BEEP, 0 ;
     ENDIF
     ORG_PAD0 0D1F0h
 
-v_tape:	DW 0
+    INCLUDE "work-area.inc"
 
-; Второй заголовок файла
-
-v_header2:          DB 0D3h, 0D3h, 0D3h     ; Сигнатура 0D3h, 0D3h, 0D3h обязательна; переменные отдельно не инициализируются
-v_header2_name:     DB ' ',' ',' ',' ',' ',' ',' ',' ',' '
-v_header2_ext:      DB ' ',' ',' '
-v_header2_saved:    DB 8Bh                  ; Признак сохранения файла (8Bh, 8Ch)
-v_header2_date:     DB 01h, 11h, 13h        ; Дата
-					DB 0, 0, 0, 0, 0 ; Резерв MXDOS
-v_header2_start:    DW 0
-v_header2_end:      DW 0
-v_header2_crc:      DW 0
-
-; Конец заголовка файла
-
-v_dblClear:	DB 0
-					DB 0,0,0,0,0,0,0,0,0
-unk_D21A:           DB 0,0,0,0,0,0
-v_pushCursorLn:     DW 0
-v_pushCursor:       DW 0
-v_escMode:          DB 0
-v_key2:             DB 0
-v_printerCrLf:      DB 0
-v_memTop:           DW 0
-v_key0:             DW 0
-v_key1:             DW 0
-v_oldSP:            DW 0
-					DB 0
-v_topLineHeight:    DW 0
-v_screenHeight:     DB 0    ; Высота экрана
-v_screenHeight1:    DB 0    ; Высота экрана минус 10
-v_bottomLineId:     DB 0
-v_color:            DB 0    ; Текущий цвет фона и символов
-v_pushColor:        DW 0
-					DB 0,0,0,0
-v_aramPageEnd2: DW 0
-v_escRow:       DB 0
-					DB 0
-v_lastKey:	DB 0
-					DB 0
-					DB 0
-v_pageStart:    DW 0    ; Начало текущей страницы
-v_page:         DB 0    ; Текущая страница
-
-					DB 0,0,0,0, 0,0,0,0, 0,0,0,0
-
-; Заголовок файла
-; Первые 15 байтов читает fileFromTapeCom
-; Первые 30 байтов читает fileLoadHeader
-
-
-v_header:           DB 0D3h, 0D3h, 0D3h     ; Сигнатура файла 0D3h, 0D3h, 0D3h
-v_header_name:      DB ' ', ' ', ' ', ' ', ' ', ' ', ' ', ' '
-v_header_spc:       DB ' '
-v_header_ext:       DB ' ', ' ', ' '
-v_header_saved:     DB 0
-v_header_date:      DB 0, 0, 0
-v_header_unused:    DB 0, 0, 0, 0, 0
-v_header_start:     DW 0
-v_header_stop:      DW 0
-v_header_crc:       DW 0
-
-; Конец заголовка файла
-
-v_curFile:          DW 0
-v_printedFile:      DW 0
-f_nextFile:         DW 0
-f_fileBodySize:     DW 0
-f_fileSize:         DW 0
-v_pageFreeTotal:    DW 0
-v_pageFreePtr:      DW 0
-
+    IF MXOS_KERNEL
+    ; На месте остаточных байтов исторического загрузчика, ниже стека RAMFOS.
+    INCLUDE "game-exit.inc"
+    ORG_PAD0 0D295h
+    ELSE
 					DB 0F0h, 77h, 23h, 1Bh, 7Ah, 0B3h, 0CAh, 95h, 0D2h, 0Ch, 0C2h, 78h, 0D2h, 22h, 0, 8Fh, 0EBh, 22h, 2, 8Fh, 0C3h, 52h, 0D2h
+    ENDIF
 
 buffer:	DB 0,0,0,0,0,0,0,0,0 ; До 9 символов даты, последний контролирует переполнение
 

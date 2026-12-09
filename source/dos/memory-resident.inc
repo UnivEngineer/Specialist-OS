@@ -12,7 +12,6 @@ memoryResident:
     ld a,b
     cp 2
     jp nc,memoryBad
-    ld (mrOperation),a
     ld (mrSize),hl
     ex de,hl
     ld (mrFloor),hl
@@ -24,7 +23,7 @@ memoryResident:
     ld de,mrSlots
     add hl,de
     ld (mrSlot),hl
-    ld a,(mrOperation)
+    ld a,b
     or a
     jp z,mrResult
     ld hl,(mrSize)
@@ -32,13 +31,12 @@ memoryResident:
     or a
     jp nz,memoryBad
     ; Exclude the replaced slot when finding the next available top.
-    ld hl,(mrSize)
     ld a,h
-    or l
+    or a
     ld hl,APP_MEMORY_END
+mrProfileEnd = $-2
     jp z,mrInitialCeiling
-    ; Таблицы живут и при запуске старых программ с временной областью RUN.
-    ld hl,LEGACY_APP_MEMORY_END
+    ld hl,MON2_MEMORY_END
 mrInitialCeiling:
     ld (mrCeiling),hl
     ld hl,mrSlots
@@ -174,8 +172,7 @@ memoryPublishTop:
     call memoryMainCeiling
     dec hl
     xor a
-    call mx_setMemTop
-    ret
+    jp mx_setMemTop
 ; HL=system ceiling -> conservative contiguous MAIN end below loaded DLLs.
 ; Explicit FAR arenas can still use free gaps, checked against allocations.
 ; BC/DE preserved. MAIN applications respecting memTop cannot hit DLL BSS.
@@ -207,20 +204,7 @@ memoryCeilingModule:
     inc hl
     ld h,(hl)
     ld l,a
-    push de
-    push hl
-    ld hl,(memoryMainStart)
-    ex de,hl
-    pop hl
-    call cmp_hl_de
-    pop de
-    jp c,memoryCeilingPop
-    jp z,memoryCeilingPop
-    ld hl,(memoryPublishedEnd)
-    call cmp_hl_de
-    jp c,memoryCeilingPop
-    ex de,hl
-    ld (memoryPublishedEnd),hl
+    call memoryClampObject
 memoryCeilingPop:
     pop hl
 memoryCeilingNext:
@@ -255,20 +239,7 @@ memoryCeilingBlockUse:
     ld h,(hl)
     ld l,a
     add hl,de
-    push de
-    push hl
-    ld hl,(memoryMainStart)
-    ex de,hl
-    pop hl
-    call cmp_hl_de
-    pop de
-    jp c,memoryCeilingBlockPop
-    jp z,memoryCeilingBlockPop
-    ld hl,(memoryPublishedEnd)
-    call cmp_hl_de
-    jp c,memoryCeilingBlockPop
-    ex de,hl
-    ld (memoryPublishedEnd),hl
+    call memoryClampObject
 memoryCeilingBlockPop:
     pop hl
 memoryCeilingBlockNext:
@@ -279,6 +250,23 @@ memoryCeilingBlockNext:
     ld hl,(memoryPublishedEnd)
     pop de
     pop bc
+    ret
+; DE — начало объекта, HL — конец. Учитываем объекты выше начала арены.
+memoryClampObject:
+    push de
+    push hl
+    ld hl,(memoryMainStart)
+    ex de,hl
+    pop hl
+    call cmp_hl_de
+    pop de
+    ret c
+    ret z
+    ld hl,(memoryPublishedEnd)
+    call cmp_hl_de
+    ret c
+    ex de,hl
+    ld (memoryPublishedEnd),hl
     ret
 ; Cold DOS start or Bootstrap restoration of the default upper engine only.
 ; Ordinary shell/app returns must never call this reset.
@@ -292,5 +280,6 @@ mrResetLoop:
     dec b
     jp nz,mrResetLoop
     ld hl,APP_MEMORY_END
+    ld (mrProfileEnd),hl
     ld (memorySystemEnd),hl
     ret

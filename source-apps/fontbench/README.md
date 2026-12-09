@@ -133,7 +133,7 @@ FontBen.com -E=ALL -N -Q
 
 ## FontLab.com: коллекция standalone-движков
 
-Прежняя коллекция собирается из LEGACY.asm и legacy-main.inc в bin/FONTLAB.i80. Для отдельного запуска соберите FontLab.com вместе с его помощником FontBank.com из bin/FONTBANK.cpu. Параметры и исторические результаты ниже относятся к этой сборке.
+Прежняя коллекция собирается из LEGACY.asm и legacy-main.inc в bin/FONTLAB.i80. Для отдельного запуска соберите FontLab.com вместе с его помощником FontBank.com из bin/fontlab/FontBank.cpu. Параметры и исторические результаты ниже относятся к этой сборке.
 
 ### Параметры FontLab
 
@@ -243,7 +243,7 @@ Lookup занимает **768 байт**, по одной странице на 
 
 ## Сборка и проверки
 
-Текущие входы программ — `STANDALONE.asm` в fontbench и textbench. `bank-loop.asm`, `native-entry.inc`, `module-timing.inc` и общая оболочка находятся в textbench и используются обоими тестами; `stream.inc` подключает standalone-фронтенд к BIOS на время этапа. Движки FONTBEN находятся только в `engines/`. Старые отдельные стенды с частными GATE/BUFFERGATE и их сборщики удалены; исторические результаты остаются в локальных отчётах `docs/bench/`.
+Текущие входы программ — `FontBen.asm` в fontbench и `TextBen.asm` в textbench. `FontBank_dll.asm` собирает FontBank.dll. Файлы `bank-loop.inc`, `native-entry.inc`, `module-timing.inc` и общая оболочка находятся в textbench и используются обоими тестами; `stream.inc` подключает standalone-фронтенд к BIOS на время этапа. Движки FONTBEN находятся только в `engines/`. Старые отдельные стенды с частными GATE/BUFFERGATE и их сборщики удалены; исторические результаты остаются в локальных отчётах `docs/bench/`.
 
 Сборка обоих тестов: `powershell.exe -NoProfile -File scripts/build/build-project.ps1 OS`. Образ: `powershell.exe -NoProfile -File scripts/images/build-image.ps1 SystemEmuWritable`.
 

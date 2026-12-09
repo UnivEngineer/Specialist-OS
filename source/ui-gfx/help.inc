@@ -6,7 +6,7 @@ ngHelpReset:
     ret z
     xor a
     ld (ngHelpActive),a
-    jp flClose
+    jp uiHelpRelease
 
 ngHelpOpen:
     ld a,(ngHelpActive)
@@ -23,34 +23,68 @@ ngHelpOpen:
     pop hl
     dec hl
     ld a,b
-    ld (ngTransfer),a
-    ld (ngTransfer+1),hl
+    ld (ngHelpTransfer+MEM_COPY_REQUEST.sourceBank),a
+    ld (ngHelpTransfer+MEM_COPY_REQUEST.sourceOffset),hl
     xor a
-    ld (ngTransfer+3),a
+    ld (ngHelpTransfer+MEM_COPY_REQUEST.destinationBank),a
     ld h,0
     ld l,c
     inc hl
-    ld (ngTransfer+6),hl
+    ld (ngHelpTransfer+MEM_COPY_REQUEST.count),hl
     ld hl,ngHelpPalette
-    ld (ngTransfer+4),hl
-    ld hl,ngTransfer
+    ld (ngHelpTransfer+MEM_COPY_REQUEST.destinationOffset),hl
+    ld hl,ngHelpTransfer
     call mx_memcpyFar
     ret c
-    ld hl,(ngTransfer+6)
+    ld hl,(ngHelpTransfer+MEM_COPY_REQUEST.count)
     ld de,ngHelpPalette-1
     add hl,de
     ld a,(hl)
     or a
     jp nz,ngBad
-    call ngHelpSaveCursor
+    call ngHelpBeginDraw
     ld hl,ngHelpBuffer
     call uiShowHelp
     jp ngHelpResult
+
+; B:HL = банк и адрес полного текста с префиксом размера, C = палитра,
+; DE = подложка в MAIN или 0. Результат как у GFX_HELP_OPEN.
+ngHelpOpenMemory:
+    ld a,(ngHelpActive)
+    or a
+    jp nz,ngBad
+    ex de,hl
+    ld (ngHelpPixels),hl
+    ex de,hl
+    ld a,c
+    ld (ngHelpPalette),a
+    ld a,b
+    ld (ngHelpTransfer+MEM_COPY_REQUEST.sourceBank),a
+    push hl
+    call ngHelpBeginDraw
+    pop hl
+    call uiShowHelpMemory
+    jp ngHelpResult
+
+; HL = смещение в банке клиента, DE = адрес MAIN, BC = число байт.
+; CF/A = результат FAR-копирования, остальные регистры рабочие.
+ngHelpCopyMemory:
+    ld (ngHelpTransfer+MEM_COPY_REQUEST.sourceOffset),hl
+    xor a
+    ld (ngHelpTransfer+MEM_COPY_REQUEST.destinationBank),a
+    ex de,hl
+    ld (ngHelpTransfer+MEM_COPY_REQUEST.destinationOffset),hl
+    ld h,b
+    ld l,c
+    ld (ngHelpTransfer+MEM_COPY_REQUEST.count),hl
+    ld hl,ngHelpTransfer
+    jp mx_memcpyFar
+
 ngHelpKey:
     ld a,(ngHelpActive)
     or a
     jp z,ngBad
-    call ngHelpSaveCursor
+    call ngHelpBeginDraw
     ld a,b
     rrca
     ld a,c
@@ -65,36 +99,35 @@ ngHelpInactive:
 ngHelpSetActive:
     ld (ngHelpActive),a
     ld hl,(ngHelpCursor)
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ld hl,(ngHelpInverse)
-    ld (mon2_vars.inverse),hl
+    ld (mx_vars.inverse),hl
     pop af
     ret
 
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Снять координаты курсора и атрибуты вывода перед работой со справкой.
+; Сохранить курсор и включить прямой вывод текста для отрисовки справки.
 ;
 ; вход:
-;   В MAIN доступны слова mon2_vars.cursorY и mon2_vars.inverse.
+;   В MAIN доступны слова mx_cursorY и mx_vars.inverse.
 ;
 ; выход:
 ;   Слова скопированы в ngHelpCursor и ngHelpInverse соответственно. af, bc и de
-;   сохранены, hl содержит последнее считанное слово.
+;   сохранены, hl = 0, инверсия вывода в MAIN выключена.
 ;----------------------------------------------------------------------------
 
-ngHelpSaveCursor:
-    ld hl,(mon2_vars.cursorY)
+ngHelpBeginDraw:
+    ld hl,(mx_cursorY)
     ld (ngHelpCursor),hl
-    ld hl,(mon2_vars.inverse)
+    ld hl,(mx_vars.inverse)
     ld (ngHelpInverse),hl
+    ld hl,0
+    ld (mx_vars.inverse),hl
     ret
 ngHelpFrame:
     call ngHelpColor
-    xor a
-    ld (mon2_vars.inverse),a
-    ld (mon2_vars.inverse+1),a
     ld a,(FONT_ENGINE_HEADER+5)
     jp uiModalOpen
 
@@ -176,4 +209,5 @@ ngHelpBuffer:   DS MAX_PATH,0
     DEFINE UI_HELP_CLOSE ngHelpClose
     DEFINE UI_HELP_COLOR ngHelpColor
     DEFINE UI_HELP_BUFFER ngHelpBuffer
+    DEFINE UI_HELP_MEMORY_COPY ngHelpCopyMemory
     INCLUDE "../../sdk/asm/lib/ui-help.inc"

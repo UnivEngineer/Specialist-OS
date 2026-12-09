@@ -14,18 +14,24 @@
 
     INCLUDE "../common/system.inc"
     INCLUDE "../common/version.inc"
+    INCLUDE "../common/panel-view-abi.inc"
 
     IFNDEF NC_BANKED
 NC_BANKED = 0
     ENDIF
     IF NC_BANKED
-NC_CATALOG_SLOTS = 4
+NC_CATALOG_SLOTS = 24
+NC_TOOLBAR_SNAPSHOTS = 2
 IMAGE_FLAGS      = IMAGE_FLAG_BANK
     INCLUDE "bank-api.inc"
     INCLUDE "bank-bindings.inc"
     ELSE
-NC_CATALOG_SLOTS = 2
+NC_CATALOG_SLOTS = 12
 IMAGE_FLAGS      = IMAGE_FLAG_MAIN
+    IFNDEF NC_TOOLBAR_SNAPSHOTS
+NC_TOOLBAR_SNAPSHOTS = 1
+    ENDIF
+    ASSERT NC_TOOLBAR_SNAPSHOTS >= 0 && NC_TOOLBAR_SNAPSHOTS <= 2
     ENDIF
 
     INCLUDE "../../sdk/asm/lib/ui.inc"
@@ -35,6 +41,8 @@ IMAGE_FLAGS      = IMAGE_FLAG_MAIN
     IF NC_BANKED
     ORG 00100h
     jp ncBankEntry
+    ASSERT $ == NC_PICK_SERVICE
+    jp ncPickService
     ELSE
     ORG NC_LOAD_ADDR
     ENDIF
@@ -112,6 +120,8 @@ NC_FILE_COLORS = ENABLE_COLOR
     INCLUDE "copyFileInt.inc"
 
     INCLUDE "fileops.inc"
+
+    INCLUDE "directorySize.inc"
 
     INCLUDE "overwrite.inc"
 
@@ -204,6 +214,7 @@ inverseRect = uiInverseRect
     INCLUDE "loadFiles.inc"
 
     INCLUDE "catalogCache.inc"
+    INCLUDE "catalog-arena.inc"
 
     INCLUDE "sort.inc"
 
@@ -233,7 +244,7 @@ inverseRect = uiInverseRect
 
 
 
-    INCLUDE "compactName.inc"
+    INCLUDE "../common/compactName.inc"
 
     INCLUDE "input.inc"
 
@@ -285,16 +296,32 @@ ncDiskDriver:
 
     INCLUDE "../../sdk/asm/lib/ui-text-align.inc"
     INCLUDE "align.inc"
+    IF NC_BANKED
+    DEFINE UI_BUTTON_COLOR ncWidgetColor
+    DEFINE UI_BUTTON_CURSOR ncWidgetCursor
+    DEFINE UI_BUTTON_PRINT ncWidgetPrint
+    DEFINE UI_BUTTON_FILL ncWidgetFill
+    DEFINE UI_BUTTON_FRAME ncWidgetFrame
+    DEFINE UI_BUTTON_AFTER_DRAW ncWidgetAfterDraw
+    DEFINE UI_MODAL_SNAPSHOT ncWidgetSnapshot
+    DEFINE UI_MODAL_BUTTON_DRAW ncWidgetButton
+    DEFINE UI_MODAL_DRAW ncWidgetDraw
+    DEFINE UI_MODAL_CURSOR ncWidgetCursor
+    DEFINE UI_MODAL_PRINT ncWidgetPrint
+    ELSE
     IF ENABLE_COLOR
     DEFINE UI_BUTTON_COLOR ncSetColor
     ENDIF
-    INCLUDE "../../sdk/asm/lib/ui-button.inc"
     DEFINE UI_MODAL_SNAPSHOT ncModalSnapshot
     DEFINE UI_MODAL_BUTTON_DRAW ncDrawButton
+    ENDIF
+    INCLUDE "../../sdk/asm/lib/ui-button.inc"
     DEFINE UI_MODAL_KEYS
     INCLUDE "../../sdk/asm/lib/ui-modal.inc"
     INCLUDE "modal.inc"
+    DEFINE FILE_IO_EXTERNAL_HANDLE
     INCLUDE "../../sdk/asm/lib/file-io.inc"
+    UNDEFINE FILE_IO_EXTERNAL_HANDLE
     IF !NC_BANKED
     INCLUDE "../../sdk/asm/lib/ui-scrollbar.inc"
     ENDIF
@@ -311,11 +338,21 @@ ncDiskDriver:
     DEFINE UI_HELP_CLOSE ncDialogClose
     DEFINE UI_HELP_COLOR ncHelpColor
     DEFINE UI_HELP_BUFFER vars.pathArg
+    DEFINE UI_HELP_EXTERNAL_BUFFERS
     INCLUDE "../../sdk/asm/lib/ui-help.inc"
+    UNDEFINE UI_HELP_EXTERNAL_BUFFERS
     ASSERT MAX_PATH >= UI_HELP_BLOCK
     ENDIF
+    INCLUDE "../../sdk/asm/lib/ui-help-load.inc"
     INCLUDE "help.inc"
     INCLUDE "layout.inc"
+    IF NC_BITMAP_SCROLL || NC_BANKED
+    DEFINE PANEL_VIEW_SCROLL
+    ENDIF
+    INCLUDE "../common/panel-view.inc"
+    IF NC_BITMAP_SCROLL || NC_BANKED
+    UNDEFINE PANEL_VIEW_SCROLL
+    ENDIF
     INCLUDE "toolbar-text.inc"
 
     IF NC_BANKED
@@ -743,9 +780,13 @@ input               BLOCK              MAX_PATH, 0
 
 
 
-vars    NC_VARIABLES = $        ; адрес начала блока переменнных
+    IF NC_BANKED
+vars    NC_VARIABLES = ncBodyEnd
+    ELSE
+vars    NC_VARIABLES = $
+    ENDIF
 
-varsEnd = vars + NC_VARIABLES
+    INCLUDE "bss.inc"
 
 state.panelA_filesCnt = vars.panelA_filesCnt
 
@@ -753,6 +794,11 @@ state.panelB_filesCnt = vars.panelB_filesCnt
 
 vars.tempFileDescr = vars.copyRequest.destination
 
+; Подсчёт и FILEOPS используют общую рабочую память по очереди.
+ncDirSizeRequest = vars.copyRequest
+ncDirSizeEntry   = ncDirSizeRequest + ENUM_REQUEST
+ncDirSizeTotal   = ncDirSizeEntry + ENUM_ENTRY
+    ASSERT ncDirSizeTotal+4 <= vars.fileJob+FILEOPS_JOB
 
 
 ; Все рабочие буферы принадлежат NC и находятся после его кода.
@@ -769,23 +815,30 @@ vars.cmdLine = CMD_LINE
 
 vars.cmdLineCtrl = CMD_LINE + 127
 
-NC_TOOLBAR_CACHE = varsEnd
-
 NC_TOOLBAR_CACHE_BYTES = 48*9
 
-    IF NC_BANKED
-FILE_INDEX_A = (varsEnd + 255) & 0FF00h ; Toolbar bitmaps use client-owned MAIN memory.
+    IF NC_BANKED || NC_TOOLBAR_SNAPSHOTS == 1
+FILE_INDEX_A = (varsEnd + 255) & 0FF00h ; Выделенного снимка перед индексами нет.
     ELSE
-FILE_INDEX_A = (NC_TOOLBAR_CACHE + 2*NC_TOOLBAR_CACHE_BYTES + 255) & 0FF00h
+FILE_INDEX_A = (varsEnd + NC_TOOLBAR_SNAPSHOTS*NC_TOOLBAR_CACHE_BYTES + 255) & 0FF00h
     ENDIF
 
 FILE_INDEX_B = FILE_INDEX_A + 256
 
-CATALOG_INDEX_A = FILE_INDEX_B + 256
-
-NC_SORT_KEYS = CATALOG_INDEX_A + NC_CATALOG_SLOTS * 256
     IF NC_BANKED
-ncQSnapshot = NC_SORT_KEYS ; Palette runs reuse idle radix scratch; no DLL BSS.
+ncPickIndex = FILE_INDEX_B + 256
+NC_SORT_KEYS = ncPickIndex + 256
+ncQSnapshot = NC_SORT_KEYS ; Снимок палитры использует свободный буфер сортировки.
+    ASSERT (ncQSnapshot & 0FFh) == 0
+    ASSERT ncQSnapshot+NC_DIALOG_RUN_BYTES <= FILE_CACHE_A
+ncCatalogStage = NC_SORT_KEYS
+ncPickRows = ncCatalogStage
+ncPickColors = ncBankQueue       ; Очередь NC пуста, пока работает FilePick.
+    ASSERT (ncPickColors & 0FFh) == 0
+    ASSERT NC_GFX_QUEUE_BYTES >= 255
+    ELSE
+NC_SORT_KEYS = FILE_INDEX_B + 256
+ncCatalogStage = NC_SORT_KEYS
     ENDIF
 
 NC_SORT_RANKS = NC_SORT_KEYS + 11 * 256
@@ -803,16 +856,25 @@ NC_DIALOG_COLORS = NC_SORT_KEYS+3072
 NC_DIALOG_COLOR_BYTES = FILE_CACHE_A-NC_DIALOG_COLORS
 
     ASSERT NC_DIALOG_COLOR_BYTES >= 1024
+    IF NC_TOOLBAR_SNAPSHOTS == 1
+NC_TOOLBAR_CACHE = FILE_CACHE_A-NC_TOOLBAR_CACHE_BYTES
+    ASSERT NC_TOOLBAR_CACHE >= NC_SORT_SCRATCH+256
+    ASSERT NC_TOOLBAR_CACHE >= NC_DIALOG_COLORS
+    ELSE
+NC_TOOLBAR_CACHE = varsEnd
+    ENDIF
 
 FILE_CACHE_B = FILE_CACHE_A + FILE_CACHE_BYTES
 
-FILE_CACHE_C = FILE_CACHE_B + FILE_CACHE_BYTES
-
-NC_END = FILE_CACHE_A + NC_CATALOG_SLOTS * FILE_CACHE_BYTES
+    IF NC_BANKED
+NC_END = FILE_CACHE_A + 12*1024
+    ELSE
+NC_END = FILE_CACHE_A + 2 * FILE_CACHE_BYTES
+    ENDIF
 
 NC_MIN_CATALOG_CAPACITY = P_FILE_LIST_H ; One full column per catalog at minimum.
 
-NC_MIN_END = FILE_CACHE_A + NC_CATALOG_SLOTS * (NC_MIN_CATALOG_CAPACITY + 1) * FILE_INFO_SIZE
+NC_MIN_END = FILE_CACHE_A + 2 * (NC_MIN_CATALOG_CAPACITY + 1) * FILE_INFO_SIZE
 
     IF !NC_BANKED
 ; Fixed state, toolbar, indices and shared sort/dialog scratch are ordinary
@@ -834,7 +896,7 @@ IMAGE_MIN_HEAP_SIZE = NC_MIN_END-FILE_CACHE_A
 
 
     IF NC_BANKED
-NC_END_MAX = 0D000h
+NC_END_MAX = ncBankQueue
     ELSE
 NC_END_MAX = APP_MEMORY_END
     ENDIF
@@ -842,16 +904,61 @@ NC_END_MAX = APP_MEMORY_END
     ; Catalog capacity is selected at startup for the actual memTop.
 
     ASSERT NC_MIN_END <= NC_END_MAX
+    ASSERT NC_CATALOG_SLOTS*8 <= 255
+    ASSERT ncCatalogStage+255*FILE_INFO+1 <= FILE_CACHE_A
 
     IF NC_BANKED
-    ASSERT NC_END < ncBankQueue
+    ASSERT NC_END <= ncBankQueue
+    ASSERT NC_END-FILE_CACHE_A >= 2*(255*(FILE_INFO+1)+5)
+    ASSERT ncPickRows+FILEPICK_ROWS*FILE_INFO <= FILE_CACHE_A
     ELSE
-    ASSERT NC_END_MAX <= mon2_vars
+    ASSERT NC_END_MAX <= 09000h
     ENDIF
 
 
 
     IF !NC_BANKED
 IMAGE_FONT_OPTION = IMAGE_OPTION_FONT_FREE
+    ENDIF
+    IF NC_BANKED
+; Код формы продолжает код NC_CORE. За телом образа начинаются BSS NC,
+; пул каталогов и рабочие буферы формы.
+    UNDEFINE mx_cursorY
+    UNDEFINE mx_cursorX
+    UNDEFINE mx_vars.inverse
+    UNDEFINE bios_upper.cursorCfg
+    UNDEFINE bios_upper.ramPageCount
+    UNDEFINE FONT_ENGINE_HEADER
+    UNDEFINE FONT_ENGINE_RAWZ
+    UNDEFINE FONT_ENGINE_LIM
+    UNDEFINE mon2_printStringOld
+    UNDEFINE mon2_printCharOld
+    UNDEFINE mx_printHexWord
+    UNDEFINE mx_setCursorPos
+    UNDEFINE mon2_getchOld
+    UNDEFINE mon2_cmp_hl_de
+    UNDEFINE mon2_memcpy_bc_hl
+    UNDEFINE FONT_ENGINE_ENCODING
+    UNDEFINE ncKeyScan
+    UNDEFINE ncDiskDriver
+    UNDEFINE mon2_init
+    UNDEFINE UI_BUTTON_RECOLOR
+    UNDEFINE UI_BUTTON_COLOR
+    UNDEFINE UI_BUTTON_CURSOR
+    UNDEFINE UI_BUTTON_PRINT
+    UNDEFINE UI_MODAL_SNAPSHOT
+    UNDEFINE UI_MODAL_BUTTON_DRAW
+    UNDEFINE UI_MODAL_KEYS
+    UNDEFINE UI_MODAL_FOCUS
+    DEFINE PICK_RESIDENT
+    DEFINE PICK_GFX
+    MODULE NcFilePick
+    INCLUDE "../filepick/FilePick.asm"
+    ENDMODULE
+ncBodyEnd:
+    ASSERT NcFilePick.bodyEnd == vars
+    ASSERT NcFilePick.pageRows == NC_END
+    ASSERT NcFilePick.workEnd <= ncBankQueue
+IMAGE_BSS_SIZE = NC_BANK_BSS_END-ncBodyEnd
     ENDIF
     END

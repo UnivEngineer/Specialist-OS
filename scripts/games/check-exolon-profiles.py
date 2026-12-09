@@ -15,6 +15,7 @@ from executable import decode
 from mcp_pool import lease
 
 family = ROOT/"assets/games/families/exolon/builds"
+play = runpy.run_path(str(Path(__file__).with_name("profile-exolon.py")))["play"]
 
 
 def key(machine, name, action):
@@ -76,7 +77,7 @@ def next_room(machine, out, result):
                                      data_sha256=sha(expected), injected={str(a):b.hex() for a,b in changes.items()})
 
 
-def fill_explosion_queue(g, syms):
+def fill_explosion_queue(g, syms, *, after_turret=False):
     """Переполнить кольцо, выпустить шесть частиц и добавить вторую порцию."""
     area = 0x8500
     hold = area+32
@@ -89,6 +90,12 @@ def fill_explosion_queue(g, syms):
     pool = syms["EXPLOSION_POOL"]
     assert (capacity,pool) == (50,50)
     assert g.read(syms["EXPLOSION_POOL_END"],1) == b"\xff"
+    if after_turret:
+        # Убрать выпущенные в предыдущей пробе частицы штатным сбросом.
+        reset = syms["explosion_reset"].to_bytes(2,"little")
+        g.write(area,b"\xcd"+reset+b"\xc3"+hold.to_bytes(2,"little"))
+        g.call("regs_set",pc=area)
+        assert g.seek(hold)
     assert g.read(state,3) == bytes((0,first,first))
     def enqueue(count,x,y,color):
         # B заявок через настоящий вход 1DF1h. Для каждой следующей
@@ -138,6 +145,17 @@ def fill_explosion_queue(g, syms):
     g.write(area,saved)
     g.write(0x01a5,ink)
     g.call("regs_set",**{k:regs[k] for k in ("pc","sp","af","bc","de","hl")})
+    return dict(capacity=capacity, dropped=1, emitted=[2,6], full_pool_emitted=0,
+                freed_slot_emitted=1, wrapped=True)
+
+
+def check_room_queue(g, out, result, syms, *, after_turret=False):
+    result["full_explosion_queue"] = fill_explosion_queue(g,syms,after_turret=after_turret)
+    next_room(g, out, result)
+    first = syms["EXPLOSION_FIRST"]
+    assert g.read(syms["explosion_pending"],4) == bytes((0,first,first,0))
+    assert g.read(syms["EXPLOSION_POOL_END"],1) == b"\xff"
+    result["room_transition"]["cleared_explosion_queue"] = True
 
 
 def mxos(out, disk, file, profile, result, stem=None, *, hidden=False, short_grant=False):
@@ -180,7 +198,13 @@ def mxos(out, disk, file, profile, result, stem=None, *, hidden=False, short_gra
         else:
             command = "H:/"+control if profile == "RF" else "run H:/"+name+" -"+profile.lower()
             g.launch(dict(route=dict(kind=kind), record=record), packed, command=command)
-        move(g, out, result, music_entry)
+        if file == "EXMXPIT.EXE":
+            stem_mx = "Exolon-mx-optimized"
+            assert image.data == (ROOT/"bin"/(stem_mx+".i80")).read_bytes()
+            play(g, True, capture=False, frames=81)
+            check_room_queue(g, out, result, symbols(ROOT/"bin", stem_mx), after_turret=True)
+        else:
+            move(g, out, result, music_entry)
         if stem:
             raw = runpy.run_path(str(ROOT/"scripts/games/exolon-maps.py"))["unpack"]()
             tables = (ROOT/"bin/exolon-hero.bin").read_bytes()
@@ -198,11 +222,7 @@ def mxos(out, disk, file, profile, result, stem=None, *, hidden=False, short_gra
             result["phase_cache"] = dict(medium_frames=45,hero_frames=25,phases=4)
             result["boot_grant"]["hero_cache"] = received >= 0x3FC0
             particles = g.read(syms["particle_test"],0x9000-syms["particle_test"])
-            fill_explosion_queue(g,syms)
-            next_room(g, out, result)
-            first = syms["EXPLOSION_FIRST"]
-            assert g.read(syms["explosion_pending"],3) == bytes((0,first,first))
-            result["room_transition"]["cleared_explosion_queue"] = True
+            check_room_queue(g, out, result, syms)
             assert g.read(syms["particle_test"],len(particles)) == particles
             g.call("kbd_send", keys=["1","2"], action="press")
             assert g.seek(syms["native_reboot"])
@@ -230,7 +250,7 @@ def ramfos(out, probe, result, *, hidden=False):
         body = prefix.with_suffix(".i80").read_bytes()
         addr, name = 0x6000, "XFSTEST"
     else:
-        body = decode((family/"Exolon-ramfos.rks").read_bytes(), "rks").data
+        body = decode((family/"Exolon-ramfos-optimized.rks").read_bytes(), "rks").data
         addr, name = 0, "EXOLON"
     record = runpy.run_path(str(ROOT/"scripts/images/build-ramfos.py"))["record"]
     private = record(name, "EXE", addr, body, 0).ljust(65536,b"\0")+seed[:-65536]
@@ -296,9 +316,9 @@ def main():
     parser.add_argument("--disk", type=Path, default=DISK)
     parser.add_argument("cases", nargs="*", default=["reference","mx","native","rf","bw","8color","ramfos","files"])
     args = parser.parse_args()
-    files = {"reference":("EXREF.EXE","MX"), "mx":("EXMX.EXE","MX"), "rf":("EXMX.EXE","RF"),
+    files = {"reference":("EXMXREF.EXE","MX"), "mx":("EXMXPIT.EXE","MX"), "rf":("EXMXPIT.EXE","RF"),
              "native":("EXMXOS2.EXE","NATIVE"), "native-12k":("EXMXOS2.EXE","NATIVE"), "native-soft":("EXMXOS2.EXE","NATIVE"),
-             "bw":("EXBW.RKS","STD"), "8color":("EX8.RKS","STD")}
+             "bw":("EXSTDBW.RKS","STD"), "8color":("EXSTD8.RKS","STD")}
     failed = False
     for name in args.cases:
         out = args.out.resolve()/name
@@ -306,7 +326,7 @@ def main():
         result = {}
         try:
             if name in files:
-                stem = {"native":"Exolon-mxos2", "native-12k":"Exolon-mxos2", "native-soft":"Exolon-mxos2-soft"}.get(name)
+                stem = {"native":"Exolon-mxos2-optimized", "native-12k":"Exolon-mxos2-optimized", "native-soft":"Exolon-mxos2-optimized-soft"}.get(name)
                 mxos(out, args.disk, *files[name], result, stem, hidden=args.hidden, short_grant=name=="native-12k")
             elif name in ("ramfos","files"):
                 ramfos(out, name == "files", result, hidden=args.hidden)

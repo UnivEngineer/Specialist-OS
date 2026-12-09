@@ -7,7 +7,7 @@ BIOS.SYS          ../bin/BIOS.sys            0       R
 ROTATE.FNT        ../bin/fonts/Graph8x4.cpu  0       R
 IO.SYS            ../bin/IO.sys              0       R
 MEM.SYS           ../bin/MEM.sys             0       R
-TEST-MX.COM       ../bin/TESTMX.cpu
+TEST-MX.COM       ../bin/TEST-MX.cpu
 TEST-SCR.COM      ../bin/test-scr.cpu
 DOSTEST.BAT       system-rom/dostest.bat
 DOSTEST.TXT       system-rom/dostest.txt

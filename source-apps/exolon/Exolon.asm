@@ -2,6 +2,9 @@
     IFNDEF EXOLON_PIT
         DEFINE EXOLON_PIT 0
     ENDIF
+    IFNDEF EXOLON_LOW_QUEUE
+        DEFINE EXOLON_LOW_QUEUE 0
+    ENDIF
     ORG 0
 exolon_entry:
 ;----------------------------------------------------------------------------
@@ -83,7 +86,7 @@ copy_back:
         ld hl,native_install
         push hl
         ld hl,0
-    ELSEIF EXOLON_PIT
+    ELSEIF EXOLON_LOW_QUEUE
         ld hl,after_unpack
         push hl
         ld hl,0
@@ -157,8 +160,8 @@ native_copy:
         or c
         jp nz,native_copy
         ret
-    ELSEIF EXOLON_PIT
-STREAM_BASE EQU 03400h
+    ELSEIF EXOLON_LOW_QUEUE
+STREAM_BASE EQU 03300h
     ELSE
 STREAM_BASE EQU 03800h
     ENDIF
@@ -175,11 +178,35 @@ stream:
     ASSERT $ == STREAM_BASE+056FAh
     IFDEF EXOLON_NATIVE
         INCLUDE "native-install.inc"
-    ENDIF
-    IFDEF EXOLON_NATIVE
         ENT
-    ELSEIF EXOLON_PIT
-        INCLUDE "audio.inc"
+    ELSEIF EXOLON_LOW_QUEUE
+after_unpack:
+        ld hl,explosion_enqueue_source
+        ld de,explosion_enqueue
+        ld bc,explosion_tail_source-explosion_enqueue_source
+        call copy_bytes
+        ld hl,explosion_tail_source
+        ld de,explosion_next
+        ld bc,explosion_code_end-explosion_next
+        call copy_bytes
+        INCLUDE "explosion-install.inc"
+        IF EXOLON_PIT
+            ld hl,install_audio
+            ld (00041h),hl
+        ENDIF
+        jp 0
+explosion_enqueue_source:
+        ENT
+        DISP 01DFCh
+        INCLUDE "explosion-queue.inc"
+        INCLUDE "explosion-frame.inc"
+explosion_code_end:
+        ASSERT explosion_code_end <= 0094Fh
+        ENT
+        IF EXOLON_PIT
+            DISP STREAM_BASE+$-stream
+            INCLUDE "audio.inc"
+        ENDIF
     ELSE
         ENT
     ENDIF
@@ -209,7 +236,7 @@ core_blob:
         DISP MED_ROWS+720
         INCLUDE "native-zx48.inc"
         INCLUDE "native-hero.inc"
-        INCLUDE "native-explosion.inc"
+        INCLUDE "explosion-frame.inc"
 core_end:
         ASSERT core_end <= HERO_FIRST
         ENT

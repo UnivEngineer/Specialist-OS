@@ -31,9 +31,9 @@ name:
     ld (BANK_IO_MAIN),a
 .mapped:
     IF read_cursor
-        ld hl,(mon2_vars.cursorY)
+        ld hl,(mx_cursorY)
     ELSE
-        ld (mon2_vars.cursorY),hl
+        ld (mx_cursorY),hl
     ENDIF
     jp memFixedWordReturn
     ENDM

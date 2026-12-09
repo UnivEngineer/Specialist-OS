@@ -17,7 +17,7 @@ dosBoot:    ; Инициализация стека; BIOS уже загрузи�
 
             ; Обновляем переменные
             ld      hl, j_reboot3
-            ld      (mon2_vars.tapeError), hl
+            ld      (mx_vars.tapeError), hl
 
 reboot3_0:
             jp      reboot3_1
@@ -53,7 +53,7 @@ reboot3_1:
 
 skipFormat:
             ; Если нажата клавиша, пропустить запуск A:AUTOEX.BAT
-            call    ioKeyReadRows
+            call    biosKeyRows
             and     2
             jp z,   reboot3_2
 

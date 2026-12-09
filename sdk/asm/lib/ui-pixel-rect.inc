@@ -12,18 +12,7 @@
 ; separators/buttons, preserving both border lines and modal outer padding.
 ; Color is set by caller; AF/BC/DE/HL destroyed. Requires a valid window.
     INCLUDE "ui-clear-window.inc"
-; Input background: HL=X, D=glyph baseline, BC=field width, A=glyph height.
-; Solid inverse field with one extra pixel above and below the glyph rows.
-; Text/cursor baseline stays unchanged. Color is set by caller; all destroyed.
-uiInputFieldPixels:
-    ld e,a
-    ld a,d
-    sub e
-    ld d,a
-    inc e
-    inc e
-    ld a,0FFh
-    jp uiFillRectPixels
+    INCLUDE "ui-input-field.inc"
 uiFillRectPixels:
     ld (uiRectPattern),a
     xor a
@@ -77,6 +66,10 @@ uiRectColumn:
     ld d,a
 uiRectMaskReady:
     push hl
+    IFDEF UI_FAR_COLUMN
+    ld a,(uiRectHeight)
+    call uiMapReadColumn
+    ENDIF
     ld a,(uiRectHeight)
     ld c,a
     ld a,(uiRectInverse)
@@ -93,7 +86,11 @@ uiRectFillRows:
     and b
     or e
     ld (hl),a
+    IFDEF UI_FAR_COLUMN
+    inc hl
+    ELSE
     inc l
+    ENDIF
     dec c
     jp nz,uiRectFillRows
     jp uiRectNextColumn
@@ -101,10 +98,17 @@ uiRectInverseRows:
     ld a,(hl)
     xor d
     ld (hl),a
+    IFDEF UI_FAR_COLUMN
+    inc hl
+    ELSE
     inc l
+    ENDIF
     dec c
     jp nz,uiRectInverseRows
 uiRectNextColumn:
+    IFDEF UI_FAR_COLUMN
+    call uiUnmapColumn
+    ENDIF
     pop hl
     inc h
     ld d,0FFh

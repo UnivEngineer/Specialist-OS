@@ -241,12 +241,58 @@ hexRefresh:
     ld a,1
     ld (hexDirtyScreen),a
     ret
-; A moving mark only changes bytes between the old and new carets. Update
-; those rows on the old bitmap before the scroll copies its retained portion.
+; MXOS. Обновить один изменившийся байт выделения на старом растре.
+; Вход: v_selectionBegin/End — разность диапазонов, editorMarkAnchor — якорь.
+; Выход: для более длинного диапазона выставлен hexMarkDirty. AF/BC/DE/HL рабочие.
 hexMarkMoved:
+    ld a,(hexDirtyScreen)
+    dec a
+    ret z
+    ld hl,(v_selectionBegin)
+    inc hl
+    ex de,hl
+    ld hl,(v_selectionEnd)
+    call compareHLDE
+    jp z,hexMarkOne
     ld a,1
     ld (hexMarkDirty),a
     ret
+hexMarkOne:
+    ld hl,(v_selectionBegin)
+    ex de,hl
+    ld hl,(v_textBeginLo)
+    ex de,hl
+    call nativeMath.sub_hl_de
+    call hexDataRow
+    push hl
+    ex de,hl
+    ld hl,(hexPaintedTop)
+    ex de,hl
+    call nativeMath.sub_hl_de
+    ld a,h
+    or a
+    ld a,l
+    jp nz,.outside
+    ld hl,hexBar.visible
+    cp (hl)
+    jp nc,.outside
+    call hexScreenY
+    ld (hexY),a
+    pop hl
+    call hexDecodeRow
+    call hexSetCount
+    COLOR COLOR_TEXT
+    ld a,1
+    ld (hexMarkSingle),a
+    call hexPaintMark
+    xor a
+    ld (hexMarkSingle),a
+    ret
+.outside:
+    pop hl
+    ret
+
+; Длинное перемещение обновляет затронутые ряды до копирования при прокрутке.
 hexPaintChangedMark:
     xor a
     ld (hexMarkDirty),a
@@ -1014,12 +1060,12 @@ hexClearVacatedRows:
 ;   hexY = экранная координата Y.
 ;
 ; выход:
-;   mon2_vars.cursorY и a = hexY. bc, de, hl и флаги сохранены.
+;   mx_cursorY и a = hexY. bc, de, hl и флаги сохранены.
 ;----------------------------------------------------------------------------
 
 hexSetRowY:
     ld a,(hexY)
-    ld (mon2_vars.cursorY),a
+    ld (mx_cursorY),a
     ret
 hexPrintRow:
     IF EDIT_BANKED
@@ -1029,7 +1075,7 @@ hexPrintRow:
     ENDIF
     call hexSetRowY
     xor a
-    ld (mon2_vars.cursorX),a
+    ld (mx_cursorX),a
     ld a,(hexLineLen)
     ld c,a
     ld b,0
@@ -1039,7 +1085,7 @@ hexPrintSpan:
     push bc
     push af
     ld a,(hexY)
-    ld (mon2_vars.cursorY),a
+    ld (mx_cursorY),a
     pop af
     ld l,a
     push af
@@ -1439,9 +1485,53 @@ hexMarkBytes:
     call hexAddLead
     call hexColumn
     ld l,a
-    pop af
+    ld a,(hexMarkSingle)
+    or a
+    pop bc                     ; B — правый край, флаги проверки остаются.
+    ld a,b
+    call nz,hexJoinMark
     call hexInvert
     jp hexMarkChars
+; Вход: L/A — левая/правая колонки одного байта. В маске выделения
+; промежуток между числами закрашен, если соседний байт тоже выбран.
+; Выход: L/A включают этот промежуток, если он изменился. BC/DE/H рабочие.
+hexJoinMark:
+    push af
+    push hl
+    ld hl,(editorMarkAnchor)
+    ex de,hl
+    ld hl,(v_selectionBegin)
+    call compareHLDE
+    jp z,.unchanged
+    jp c,.right
+    ld a,(hexMarkFirst)
+    or a
+    jp z,.unchanged
+    dec a
+    call hexAddLead
+    call hexColumn
+    add a,2
+    pop hl
+    ld l,a
+    pop af
+    ret
+.right:
+    ld hl,(v_selectionEnd)
+    call compareHLDE
+    jp nc,.unchanged
+    ld hl,hexCount
+    ld a,(hexMarkEnd)
+    cp (hl)
+    jp nc,.unchanged
+    call hexAddLead
+    call hexColumn
+    pop hl
+    pop bc
+    ret
+.unchanged:
+    pop hl
+    pop af
+    ret
 hexMarkChars:
     ld a,(hexDamageCol)
     inc a
@@ -1760,7 +1850,7 @@ hexAddressX:
 hexAddressY:
     ld hl,hexHeaderY
     add a,(hl)
-    ld (mon2_vars.cursorY),a
+    ld (mx_cursorY),a
     ld hl,hexRow
     ld bc,4
     call hexPrintAt
@@ -1773,7 +1863,7 @@ hexPlaceCursor:
     call nativeMath.sub_hl_de
     ld a,l
     call hexScreenY
-    ld (mon2_vars.cursorY),a
+    ld (mx_cursorY),a
 hexPlaceByteX:
     ld hl,(hexCaret)
     call hexGrid
@@ -1792,7 +1882,7 @@ hexPlaceNibble:
     ld a,(v_charStep)
     add a,b
 hexStoreCaretX:
-    ld (mon2_vars.cursorX),a
+    ld (mx_cursorX),a
     ret
 
 ; The same byte-column table positions digits and ruler labels. Place each
@@ -1824,10 +1914,10 @@ hexRulerAddress:
     ld (hl),'S'
 hexHeaderPrint:
     xor a
-    ld (mon2_vars.cursorY+1),a
+    ld (mx_cursorY+1),a
     ld a,(hexHeaderY)
     add a,8
-    ld (mon2_vars.cursorY),a
+    ld (mx_cursorY),a
     ld a,(hexLineLen)
     ld c,a
     ld b,0
@@ -1840,10 +1930,10 @@ hexHeaderPrint:
     ld c,8
     call hexRulerDigits
     xor a
-    ld (mon2_vars.cursorY+1),a
+    ld (mx_cursorY+1),a
     ld a,(hexHeaderY)
     add a,18
-    ld (mon2_vars.cursorY),a
+    ld (mx_cursorY),a
     ld hl,hexRow
     ld bc,30
     call hexPrintAt
@@ -1869,7 +1959,7 @@ hexHeaderCharset:
 hexHeaderLabel:
     ld a,(hexHeaderY)
     add a,8
-    ld (mon2_vars.cursorY),a
+    ld (mx_cursorY),a
     ld bc,10
     call hexPrintAt
 hexRulerDone:
@@ -1950,6 +2040,7 @@ hexRules: DW 0
     ENDIF
 hexShiftRows:       DB 0
 hexMarkDirty:       DB 0
+hexMarkSingle:      DB 0
 hexGoal:            DB 0
 hexCaretRow:        DW 0
 hexCachedLine:      DW 0

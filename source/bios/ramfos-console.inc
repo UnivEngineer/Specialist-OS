@@ -1,11 +1,3 @@
-ramfosInput:
-    call ramfosCursorIn
-    call input
-    jp ramfosCursorOut
-ramfosPrintHex:
-    call ramfosCursorIn
-    call printHexByte
-    jp ramfosCursorOut
 ramfosKeyWait:
     ld a,(ramfosPendingCode)
     cp 0FFh
@@ -17,15 +9,14 @@ ramfosKeyWait:
     or a
     ret
 .wait:
-    call ramfosCursorIn
     call getch
     or a
-    jp ramfosCursorOut
+    ret
 
 ; C800h: начать сеанс RAMFOS с исходным состоянием ввода и звука.
 ; Параметров нет. Экран очищается, AF/BC/DE/HL и флаги могут измениться.
 ramfosInit:
-    call ioKeyMode82
+    call setKeybMode82
     ld de,01510h
     ld bc,01010h
     xor a
@@ -34,7 +25,7 @@ ramfosInit:
     xor a
     ld h,a
     ld l,a
-    ld (mon2_vars.inverse),hl
+    ld (mx_vars.inverse),hl
     dec a
     ld (ramfosPendingCode),a
 
@@ -47,8 +38,7 @@ ramfosClear:
     call ramfosSetColor
     call clearScreen
     ld hl,8
-    ld (mon2_vars.cursorY),hl
-    ld (ramfos_cursorPos),hl
+    ld (mx_cursorY),hl
     pop hl
     pop af
     ret
@@ -72,7 +62,7 @@ ramfosKeyScan:
 .event:
     push af
     ld a,e
-    ld (mon2_vars.keyLocks),a
+    ld (mx_vars.keyLocks),a
     pop af
     pop de
     pop bc

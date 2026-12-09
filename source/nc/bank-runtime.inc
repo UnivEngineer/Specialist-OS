@@ -14,6 +14,18 @@
 ;----------------------------------------------------------------------------
 
 ncBankEntry:
+    cp NC_PICK_DEFAULT
+    jp z,ncPickDefault
+    cp NC_PICK_PAGE
+    jp z,ncPickPage
+    cp NC_PICK_FORM_RESUME
+    jp z,ncPickFormResume
+    call ncPickFormTest
+    jp z,ncPickFormStart
+    push af
+    xor a
+    ld (ncPickParked),a        ; В том числе после тёплого рестарта.
+    pop af
     cp 2 ; Shared resident convention: RESTORE=1, CLOSE=2.
     jp z,ncBankClose
     cp RESIDENT_RELOAD
@@ -53,7 +65,17 @@ ncBankEntryDriveReady:
     ld a,RESIDENT_RETAIN
     MXOS_CALL_REGS MXOS_DOS_RESIDENT
     ret c
-    ld a,1
+    ; DOS резервирует BSS. Обнуляем рабочее состояние нового резидента.
+    ld hl,vars
+    ld bc,varsEnd-vars
+.clearWork:
+    ld (hl),0
+    inc hl
+    dec bc
+    ld a,b
+    or c
+    jp nz,.clearWork
+    inc a
     ld (ncBankRegistered),a
     ld bc,RESIDENT_PRIORITY_NC*256+RESIDENT_AUTO_RESTORE
     ld hl,ncCorePath
@@ -147,7 +169,7 @@ ncBankExec:
 ;   vars.pathArg = путь ASCIIZ; ncBankNumber = страница NC.
 ;
 ; выход:
-;   После синхронного вызова и попытки выгрузки EDITCORE устанавливаются ncEditorReturn
+;   После синхронного вызова и освобождения ссылки на EDITCORE устанавливаются ncEditorReturn
 ;   = 1 и ncEditorError = код ошибки или 0. Управление передаётся ncBankEnterUI.
 ;----------------------------------------------------------------------------
 
@@ -155,8 +177,7 @@ ncBankEdit:
     call ncBankReleaseGraphics
     ld hl,ncEditorPath
     ld (ncEditorErrorContext),hl
-    ld a,MODULE_TARGET_BANK
-    MXOS_CALL_REGS MXOS_DOS_MODULE_LOAD
+    call loadEditorCore
     jp c,ncBankEditResult
     ld (ncEditorHandle),hl
     ld hl,ncEditorCallLabel
@@ -169,6 +190,9 @@ ncBankEdit:
     ld (ncEditorRegs+4),a
     ld a,(ncEditorPath)
     ld (ncEditorRegs+5),a
+    ; Редактор может вызвать форму или запросить каталог, пока панели остановлены.
+    ld a,1
+    ld (ncPickParked),a
     ld hl,(ncEditorHandle)
     ld de,ncEditorRegs
     MXOS_CALL_REGS MXOS_DOS_MODULE_CALL
@@ -178,8 +202,10 @@ ncBankEdit:
     pop af
 ncBankEditUnload:
     push af
-    ld hl,(ncEditorHandle)
     xor a
+    ld (ncPickParked),a
+    ld hl,(ncEditorHandle)
+    ld a,1                     ; Оставить зарегистрированный EDITCORE в EXEC.
     MXOS_CALL_REGS MXOS_DOS_MODULE_UNLOAD
     pop af
 ncBankEditResult:
@@ -190,6 +216,7 @@ ncBankEditStatus:
     ld a,1
     ld (ncEditorReturn),a
     jp ncBankEnterUI
+    INCLUDE "../common/edit-core.inc"
 ncBankFinishExit:
     call ncBankClose
     ld a,RESIDENT_RELEASE
@@ -207,6 +234,7 @@ ncBankController:
     ld de,NC_GFX_NORMAL_RECORD
     call commandQueueInit
     jp c,ncQAbort
+    call uiKeyWatchReset
     ld hl,(ncGfxHandle)
     ld a,MX_QUEUE_DLL
     call commandQueueSelect
@@ -833,7 +861,7 @@ ncBankGetch:
     push hl
     call ncBankFlush
     ld hl,ncInputState
-    call io_bankKeyTicks
+    call uiKeyWatchTicks
     ld c,a
     ld b,2                 ; Show after a short idle interval.
     ld e,0                 ; Cursor is currently hidden.
@@ -874,31 +902,32 @@ ncBankInputKey:
     pop de
     pop bc
     ret
-; CF=Ctrl, A=код клавиши. Длительность тика ВИ53 — 32,768 мс.
-; Стрелки в файловой панели используют штатный порог первого повтора.
-; Последующие повторы ограничены примерно десятью шагами в секунду.
-NC_PANEL_REPEAT_FIRST = KEY_REPEAT_FIRST
-NC_PANEL_REPEAT_NEXT  = 3
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Настроить повтор стрелок и наблюдение за контактом при отрисовке панели.
+;
+; вход:
+;   A = код доставленной клавиши, CF = Ctrl/ПС. Счётчик ncInputState.repeatCount
+;   уже установлен банковым опросом. Текущая страница — EXEC NC.
+;
+; выход:
+;   Для стрелки без Ctrl/ПС вне диалога и перекрытий записан порог панели
+;   и контакт в DE пакета UI_GFX. Для прочих событий опрос в MAIN отключён.
+;   BC и DE сохранены, AF и HL разрушены.
+;----------------------------------------------------------------------------
 ncBankPanelRepeat:
-    ret c
-    cp 008h               ; Left
-    jp z,ncBankPanelArrow
-    sub 018h              ; Right, Up, Down
-    cp 3
-    ret nc
-ncBankPanelArrow:
+    jp c,uiKeyWatchReset
+    push af
     ld a,(ncDialogActive)
     ld hl,ncDamageMask
     or (hl)               ; Large overlays such as help use the redraw path.
-    ret nz
-    ld a,(ncInputState.repeatCount)
-    cp KEY_REPEAT_FIRST
-    ld a,NC_PANEL_REPEAT_FIRST
-    jp z,ncBankSetRepeat
-    ld a,NC_PANEL_REPEAT_NEXT
-ncBankSetRepeat:
-    ld (ncInputState.repeatCount),a
-    ret
+    jp z,ncBankPanelEvent
+    pop af
+    jp uiKeyWatchReset
+ncBankPanelEvent:
+    pop af
+    jp uiKeyWatchArrow
 ncBankInputShift:
     call ncBankDrawToolbarState
     jp ncBankFlush
@@ -945,7 +974,6 @@ ncBankDiskInfo:
     ld hl,ncBankDiskInfoBuffer
     MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret
-ncBankDiskInfoBuffer: DS 64,0
 ncBankCompare EQU cqCompare
     MODULE ncBankCopy
     INCLUDE "../common/memcpy_bc_hl.inc"
@@ -981,12 +1009,6 @@ ncQHexPrint:
     ld c,a
     jp ncBankPrintChar
 ncMemoryInit:
-    ld a,FILE_CACHE_CAPACITY
-    ld (ncCatalogCapacity),a
-    ld hl,FILE_CACHE_A
-    ld (ncCatalogBases),hl
-    ld hl,FILE_CACHE_B
-    ld (ncCatalogBases+2),hl
     xor a
     ret
 ncMemoryError:
@@ -1000,20 +1022,15 @@ ncBankRegistered:       DB 0
 ncBankInitOnly:         DB 0
 ncBankChildActive:      DB 0
 ncBankResumedChild:     DB 0
-ncBankEpoch:            DS 32,0
-ncBankNewEpoch:         DS 32,0
 ncBankEpochDiff:        DB 0
 ncBankReturnSP:         DW 0
 ncCorePath:             DB 'C:',05Ch,'DOS',05Ch,'NC_CORE.DLL',0
 ncGfxHandle:            DW 0
 ncGfxResultPtr:         DW 0
 ncGfxBase:              DW 0
-ncGfxRegisters:         DS MX_REGS,0
-ncGfxResult:            DS GFX_RESULT_BYTES,0
 ncEditorHandle:         DW 0
 ncEditorErrorContext:   DW ncEditorPath
 ncEditorCallLabel:      DB "EDIT",0
-ncEditorRegs:           DS MX_REGS,0
 ncEditorReturn:         DB 0
 ncEditorError:          DB 0
 ncEditorPath:           DB 'C:',05Ch,'DOS',05Ch,'EDITCORE.DLL',0
@@ -1023,8 +1040,9 @@ ncBankScopeError:       DB 0
 ncQPayloadSize:         DW 0
 ncQTextStart:           DW 0
 ncQOperation:           DB 0
-ncQRegisters:           DS MX_REGS,0
-ncQTransfer:            DS MEM_COPY_REQUEST,0
 ncInputState:           IO_KEY_STATE
 
+    DEFINE UI_KEY_WATCH_STATE ncInputState
+    INCLUDE "../../sdk/asm/lib/ui-key-watch.inc"
     INCLUDE "../../sdk/asm/lib/command-queue.inc"
+    INCLUDE "pick-page.inc"

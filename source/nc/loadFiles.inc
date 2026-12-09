@@ -2,7 +2,7 @@
 ; Вход A=диск, активная панель выбирает слот общего кэша. AF/BC/DE/HL разрушены.
 ; При отказе сохраняет код DOS для панели и публикует пустой список.
 ; На попадании кэша дисковый список не читается; выбирается окно индексов.
-; Готовый индекс возвращается вместе с каталогом, сортировка — только при miss режима.
+; Рабочие индексы панелей действуют до смены каталога или режима сортировки.
 loadFiles:
             ld      c, a
             ld      e, 1
@@ -34,7 +34,10 @@ lf_ReadCatalog:
             jp nz,lf_EmptyCatalog
             ld a,1
             ld (ncCatalogReadOk),a
-            call    fileCacheBase
+    IF !NC_BANKED
+            call ncDialogClose          ; Буфер растра и буфер чтения общие.
+    ENDIF
+            ld hl,ncCatalogStage
             push hl
             ld hl,state.panelA_dirLow
             call readBytePanel
@@ -48,6 +51,11 @@ lf_ReadCatalog:
 lf_ListFirstReady:
             pop hl
             ld a,(ncCatalogCapacity)
+    IF NC_TOOLBAR_SNAPSHOTS == 1
+            ; DIR_OP_LIST пишет ещё и FFh за последней записью.
+            cp (NC_TOOLBAR_CACHE-ncCatalogStage)/FILE_INFO
+            call nc,ncToolbarInvalidate
+    ENDIF
             ld e,a
             ld d,0
             ld      a, DIR_OP_LIST
@@ -66,8 +74,6 @@ lf_EmptyCatalog:
             xor a
             ld (ncCatalogReadOk),a
             ld de,0
-            call fileCacheBase
-            ld (hl),0FFh
 lf_ListReady:
             ; Future optional "Go to drive root" entry: request BC=0 above
             ; and re-enable this conversion of FAT "." to the UI-only "\".
@@ -197,6 +203,21 @@ lf_ViewportReady:
 fileCacheBase:
             ld hl,vars.cacheSlotA
             call readBytePanel
+            cp NC_CATALOG_SLOTS
+            jp nc,lf_EmptyBase
+            push af
+            push de
+            call ncCatalogEntry
+            ld a,(hl)
+            or a
+            pop de
+            jp nz,lf_ValidBase
+            pop af
+lf_EmptyBase:
+            ld hl,ncEmptyRecord
+            ret
+lf_ValidBase:
+            pop af
             jp ncCatalogBase
 
 ; Явное обновление отменяет и общий каталог, и связанные панельные индексы.

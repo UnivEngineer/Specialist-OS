@@ -11,11 +11,11 @@ fontPseudoLine:
     jp z,fontPseudoDone
     push bc
     push hl
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp PSEUDO_WRAP
     call nc,biosEngineNewLine
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     IFDEF PSEUDO_ROUND
     ld a,h
     and PSEUDO_ROUND
@@ -85,7 +85,7 @@ fontPseudoLimit:
     dec b
 fontPseudoMaybeWrap:
     push hl
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 192
     call nc,biosEngineNewLine
@@ -101,10 +101,10 @@ fontLineEnd:
 fontPseudoHold:
     ; Some packet renderers reach the edge without storing their final X.
     ld a,192
-    ld (mon2_vars.cursorX),a
+    call profile_storeColumn
     ret
 fontPseudoMargins:
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     add a,0FFh
     sbc a,a
     ld (fontPseudoFill+1),a

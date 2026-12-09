@@ -162,18 +162,23 @@ editorDocumentEndNext:
         JP NZ,editorDocumentEndNext
         CALL editorLineLength
         LD (v_column),HL
+;----------------------------------------------------------------------------
+; MXOS. Заполнить окно строками над кареткой до верхнего края документа.
+; вход: v_currentLine = начало строки каретки.
+; выход: v_topLine и mx_cursorY задают новое окно. Регистры рабочие.
+;----------------------------------------------------------------------------
+editorBottomViewport:
+        CALL editorPlaceAtBottom
+        JP redrawPreservingCursor
+editorPlaceAtBottom:
         LD HL,(v_currentLine)
         LD B,0
 editorDocumentEndTop:
         LD A,B
         CP EDITOR_ROWS-1
         JP Z,editorDocumentEndDraw
-        EX DE,HL
-        LD HL,(v_textBeginLo)
-        EX DE,HL
-        CALL compareHLDE
-        JP Z,editorDocumentEndDraw
         CALL previousLine
+        JP Z,editorDocumentEndDraw
         INC B
         JP editorDocumentEndTop
 editorDocumentEndDraw:
@@ -185,8 +190,8 @@ editorDocumentEndY:
         ADD A,10
         JP editorDocumentEndY
 editorDocumentEndReady:
-        LD (mon2_vars.cursorY),A
-        JP redrawPreservingCursor
+        LD (mx_cursorY),A
+        RET
 
 editorMarkActive: DB 0
 editorMarkAnchor: DW 0
@@ -216,58 +221,68 @@ editorMarkBeginOrClear:
         LD (editorMarkAnchor),HL
         LD A,1
         LD (editorMarkActive),A
-        CALL editorUpdateMark
+        LD (editorMarkEnd),HL
         JP editorToolbar
+
+; MXOS. Перенести свободную границу выделения к каретке.
+; вход: editorMarkAnchor неподвижен. Выход: диапазон байтов и видимая маска
+; соответствуют каретке. При переходе через якорь меняется та же полоса между концами.
 editorUpdateMark:
         LD A,(editorMarkActive)
         OR A
         RET Z
         CALL editorMarkPointer
         EX DE,HL
+        LD HL,(editorMarkEnd)
+        CALL compareHLDE
+        RET Z
+        PUSH DE
+        JP C,.delta
+        EX DE,HL
+.delta:
+        LD (v_selectionBegin),HL
+        EX DE,HL
+        LD (v_selectionEnd),HL
+        LD A,(hexActive)
+        OR A
+        JP NZ,.hex
+        CALL editorInvertMarkDelta
+        JP .commit
+.hex:
+        CALL hexMarkMoved
+.commit:
+        POP DE
+        EX DE,HL
+        LD (editorMarkEnd),HL
+        EX DE,HL
         LD HL,(editorMarkAnchor)
         CALL compareHLDE
-        JP NC,editorMarkOrdered
-        EX DE,HL
-editorMarkOrdered:
-        CALL compareHLDE
-        JP NZ,editorMarkNonempty
+        JP C,.store
+        JP NZ,.reverse
         LD HL,0
         LD D,H
         LD E,L
-editorMarkNonempty:
-        PUSH HL
-        LD HL,(v_selectionBegin)
-        CALL compareHLDE
-        JP NZ,editorMarkChanged
-        POP HL
-        PUSH HL
-        PUSH DE
+        JP .store
+.reverse:
         EX DE,HL
-        LD HL,(v_selectionEnd)
-        CALL compareHLDE
-        POP DE
-        JP Z,editorMarkUnchanged
-editorMarkChanged:
-        EX DE,HL
+.store:
         LD (v_selectionBegin),HL
-        POP HL
+        EX DE,HL
         LD (v_selectionEnd),HL
-        JP editorRedrawMark
-editorMarkUnchanged:
-        POP HL
         RET
+editorMarkEnd: DW 0
 
 editorDeleteSelection:
         LD HL,(v_selectionBegin)
         LD A,H
         OR L
-        JP Z,Beep4
+        RET Z
         LD (editorBlockResult),HL
         CALL commitLineEdit
         ; Make the selected bytes contiguous just to the right of the gap.
         CALL gapMove
         CALL editorRemoveCountedSelection
-        JP editorBlockReposition
+        JP editorRevealBlockResult
 ; Remove the current byte interval. The caller saved its desired caret.
 editorRemoveCountedSelection:
         LD HL,(v_selectionEnd)
@@ -275,9 +290,50 @@ editorRemoveCountedSelection:
         LD HL,(v_selectionBegin)
         CALL editorRangeBreaks
         PUSH BC
+        CALL editorAdjustRemovalTop
         CALL editorSelectionRemove
         POP BC
         JP editorSubtractLines
+
+;----------------------------------------------------------------------------
+; MXOS. Перенести верх окна при удалении диапазона перед ним.
+; вход: границы в v_selectionBegin/v_selectionEnd, BC = число удалённых
+; переводов строк. Текст пока цел. Выход: верх указывает на прежнее
+; содержимое или на границу удаления, AF/BC/DE/HL рабочие.
+;----------------------------------------------------------------------------
+editorAdjustRemovalTop:
+        LD HL,(v_selectionEnd)
+        EX DE,HL
+        LD A,(editorWrap)
+        OR A
+        JP NZ,editorAdjustWrappedTop
+        LD HL,(v_topLine)
+        CALL compareHLDE
+        JP C,editorRemovalTopInside
+        CALL nativeMath.sub_hl_de
+        EX DE,HL
+        LD HL,(v_selectionBegin)
+        ADD HL,DE
+        JP editorRemovalTopReady
+editorRemovalTopInside:
+        EX DE,HL
+        LD HL,(v_selectionBegin)
+        CALL compareHLDE
+        RET NC
+editorRemovalTopReady:
+        LD (v_topLine),HL
+        RET
+editorAdjustWrappedTop:
+        LD HL,(editorWrapTop)
+        CALL compareHLDE
+        RET C
+        LD HL,(editorWrapTopLine)
+        LD D,B
+        LD E,C
+        CALL nativeMath.sub_hl_de
+        LD (editorWrapTopLine),HL
+        RET
+
 editorSelectionRemove:
         LD HL,(v_selectionBegin)
         EX DE,HL

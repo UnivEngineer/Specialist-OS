@@ -17,7 +17,7 @@ def symbols(name):
 
 
 def run(memory, entry, a=0, bc=0, de=0, hl=0):
-    code = b'\x31'+W(0x8f00)+b'\x3e'+bytes([a])+b'\x01'+W(bc)
+    code = b'\x31'+W(0xf800)+b'\x3e'+bytes([a])+b'\x01'+W(bc)
     code += b'\x11'+W(de)+b'\x21'+W(hl)+b'\xcd'+W(entry)+b'\xc3'+W(0x08ff)
     memory = bytearray(memory)
     memory[0x0800:0x0800+len(code)] = code
@@ -28,7 +28,7 @@ def run(memory, entry, a=0, bc=0, de=0, hl=0):
                    check=True, capture_output=True, timeout=20)
     result = (OUT / 'output.bin').read_bytes()
     assert result[65542:65544] == W(0x08ff), (hex(entry), 'PC')
-    assert result[65544:65546] == W(0x8f00), (hex(entry), 'SP')
+    assert result[65544:65546] == W(0xf800), (hex(entry), 'SP')
     return bytearray(result[:65536])
 
 
@@ -45,7 +45,10 @@ def main():
             ext = {'BIOS': '.boot.bin', 'IO': '.main.bin'}.get(name, '.i80')
             data = body if name == image and body is not None else (ROOT / 'bin' / (name+ext)).read_bytes()
             memory[base:base+len(data)] = data
-        memory[bios['mon2_vars']:bios['mon2_vars']+bios['MON2_VARIABLES']] = (ROOT/'bin/BIOS.defaults.bin').read_bytes()[:bios['MON2_VARIABLES']]
+        start = bios['FONT_VECTOR_TABLE']
+        end = bios['FONT_ENGINE_TEXT_LIM']
+        memory[start:end] = memory[0xd800:0xd800+end-start]
+        memory[bios['mx_vars']:bios['mx_vars']+bios['MON2_VARIABLES']] = (ROOT/'bin/BIOS.defaults.bin').read_bytes()[:bios['MON2_VARIABLES']]
         memory[bios['bios_upper.charGen']:bios['bios_upper.charGen']+2] = W(bios['FONT_ADDR'])
         memory[bios['bios_upper.escMode']] = 255
         return memory
@@ -58,18 +61,20 @@ def main():
         value_x = 28 if width == 8 else 32
         value_chars = (184-2*value_x)//width
         label_end = 26 if width == 8 else 28
-        native = seed('NC', 0, font)
+        lower_bytes = {'Packed6K': 4096, 'Fast12K': 10240}.get(font, 0)
+        # Нижние таблицы обоих движков перекрывают рабочие буферы NC_MN.
+        # Эталон рисует те же глифы через Rotate без нижней таблицы.
+        native = seed('NC', 0, 'Rotate' if lower_bytes else font)
         target = seed('UI_GFX', base, font, body)
         packet = 0x550d if width == 8 else core['NC_MAIN_PACKET']
-        lower_base = 0x6400 if font == 'Fast12K' else 0x7c00
-        if font in ('Fast12K', 'Packed6K'):
-            # Place the lower tables above the graphics DLL, as FONT does.
+        lower_base = bios['MON2_MEMORY_END'] - lower_bytes if lower_bytes else 0
+        if lower_bytes:
             lower = (ROOT / f'bin/fonts/{font}.pre').read_bytes()
-            for memory in (native, target):
-                memory[lower_base:lower_base+len(lower)] = lower
+            assert len(lower) == lower_bytes
+            target[lower_base:lower_base + lower_bytes] = lower
 
-        native = run(native, bios['FONT_ENGINE_INIT'], de=lower_base if font in ('Fast12K', 'Packed6K') else 0)
-        target = run(target, bios['FONT_ENGINE_INIT'], de=lower_base if font in ('Fast12K', 'Packed6K') else 0)
+        native = run(native, bios['FONT_ENGINE_INIT'])
+        target = run(target, bios['FONT_ENGINE_INIT'], de=lower_base)
         target = run(target, gfx['ngBind'], hl=packet, bc=core['NC_GFX_QUEUE_BYTES'])
         if font == 'Rotate':
             screen = bytes((i*37+i//256*13)&255 for i in range(0x3000))
@@ -118,10 +123,6 @@ def main():
         for panel in (0, 1):
             for label in ('drawPanelHeader', 'ncUpdateCatalogFrame', 'drawCursor', 'ncClearCell', 'ncPrintField',
                           'drawToolbar', 'shift_toolbar', 'toolbar_replay', 'ncCopyColoredText', 'colored_back', 'printPanelFile', 'drawWindow1', 'dialog_roundtrip', 'pip_printFont', 'redrawCommandText', 'ncPrintPanelCentered', 'pip_printDescription'):
-                # The old full NC cannot coexist with Fast12K's lower tables;
-                # its dialog scratch overlaps them. Compare its primitives only.
-                if font == 'Fast12K' and label in ('drawWindow1', 'dialog_roundtrip'):
-                    continue
                 left = bytearray(native); right = bytearray(bank); display = bytearray(target)
                 screen = bytes((index*17+index//256*29)&255 for index in range(0x3000))
                 left[0x9000:0xc000] = display[0x9000:0xc000] = screen
@@ -132,10 +133,11 @@ def main():
                     memory[sy['state.panelA_filesCnt']+panel] = 250
                     memory[sy['pipDetailX']] = value_x
                     memory[sy['pipDetailChars']] = value_chars
-                    memory[sy['vars.cmdTextPos']:sy['vars.cmdTextPos']+2] = W(0x10f3)
-                    memory[sy['vars.cmdCapacity']] = 12
-                    memory[sy['vars.cmdLine']:sy['vars.cmdLine']+9] = b'FILE.EXE\0'
-                    memory[sy['vars.cmdLineEnd']:sy['vars.cmdLineEnd']+2] = W(sy['vars.cmdLine']+8)
+                    if label == 'redrawCommandText':
+                        memory[sy['vars.cmdTextPos']:sy['vars.cmdTextPos']+2] = W(0x10f3)
+                        memory[sy['vars.cmdCapacity']] = 12
+                        memory[sy['vars.cmdLine']:sy['vars.cmdLine']+9] = b'FILE.EXE\0'
+                        memory[sy['vars.cmdLineEnd']:sy['vars.cmdLineEnd']+2] = W(sy['vars.cmdLine']+8)
                     memory[sy['ncCurrentColor']] = 0x31
                     memory[sy['IO_COLOR']] = 0x31
                     if label == 'ncUpdateCatalogFrame':
@@ -143,26 +145,27 @@ def main():
                         memory[sy['ncCatalogs']] = 1
                         memory[sy['ncCatalogs']+sy['CATALOG_OVERFLOW']] = 2
                     memory[sy['vars.rowColors']:sy['vars.rowColors']+120] = bytes([0xa1, 0xa1, 0xb1, 0xf1]*30)
-                    memory[sy['mon2_vars.cursorY'] if sy is main else sy['ncBankCursor']:
-                           (sy['mon2_vars.cursorY'] if sy is main else sy['ncBankCursor'])+2] = bytes([27, 4])
+                    memory[sy['mx_cursorY'] if sy is main else sy['ncBankCursor']:
+                           (sy['mx_cursorY'] if sy is main else sy['ncBankCursor'])+2] = bytes([27, 4])
                 params = {}
                 if label in ('ncPrintPanelCentered', 'pip_printDescription'):
-                    for memory in (left, right): memory[0x8d00:0x8d51] = b'ABCDEFGHIJ'*8+b'\0'
-                    params = dict(hl=0x8d00, de=120)
+                    for memory in (left, right): memory[0x8f00:0x8f51] = b'ABCDEFGHIJ'*8+b'\0'
+                    params = dict(hl=0x8f00, de=120)
                 if label == 'ncPrintField':
-                    for memory in (left, right): memory[0x8d00:0x8d05] = b'Test\0'
-                    params = dict(hl=0x8d00, bc=12 << 8)
+                    for memory in (left, right): memory[0x8f00:0x8f05] = b'Test\0'
+                    params = dict(hl=0x8f00, bc=12 << 8)
                 if label == 'ncCopyColoredText':
                     params = dict(hl=0x910a, bc=0x9100, de=(6 << 8)+190)
                 if label == 'colored_back':
                     params = dict(hl=0x9100, bc=0x910a, de=(6 << 8)+190)
                 if label == 'printPanelFile':
                     for memory, sy in ((left, main), (right, core)):
-                        memory[sy['ncCatalogBases']:sy['ncCatalogBases']+2] = W(0x8d00)
+                        memory[sy['ncCatalogs']] = 1  # Слот каталога загружен.
+                        memory[sy['ncCatalogBases']:sy['ncCatalogBases']+2] = W(0x8f00)
                         memory[sy['vars.cacheSlotA']+panel] = 0
-                        memory[0x8d00:0x8d10] = b'EXAMPLE TXT'+bytes(5)
-                        memory[0x8d20] = 0
-                    params = dict(hl=0x8d20, de=(4 << 8)+22)
+                        memory[0x8f00:0x8f10] = b'EXAMPLE TXT'+bytes(5)
+                        memory[0x8f20] = 0
+                    params = dict(hl=0x8f20, de=(4 << 8)+22)
                 action = 'drawWindow1' if label == 'dialog_roundtrip' else label
                 if label == 'colored_back': action = 'ncCopyColoredText'
                 if label in ('drawToolbar', 'shift_toolbar', 'toolbar_replay'):
@@ -179,10 +182,9 @@ def main():
                     address = core['pipFontName']
                     right[address:address+8] = name
                     right[core['ncGfxReadBytes8']] = 0xc9  # MAIN read supplied above.
-                    font_bytes = {'Fast12K': 10240, 'Packed6K': 4096}.get(font, 0)
                     for memory, sy in ((left, main), (right, core)):
                         address = sy['pipFontBytes']
-                        memory[address:address+2] = W(font_bytes)
+                        memory[address:address+2] = W(lower_bytes)
                 left = run(left, main[action], **params)
                 right = run(right, core[action], **params)
                 if label == 'toolbar_replay':
@@ -196,8 +198,8 @@ def main():
                 source = core['ncBankQueue']
                 if action in ('pip_printFont', 'pip_printDescription'):
                     if action == 'pip_printFont':
-                        units = 'B' if width == 8 or 16+len(str(font_bytes)) > value_chars else 'bytes'
-                        title, value, baseline = b'Font', name+f', {font_bytes} {units}'.encode(), 219
+                        units = 'B' if width == 8 or 16+len(str(lower_bytes)) > value_chars else 'bytes'
+                        title, value, baseline = b'Font', name+f', {lower_bytes} {units}'.encode(), 219
                     else:
                         title, value, baseline = b'Info', (b'ABCDEFGHIJ'*8)[:value_chars], 37
                     pos = source
@@ -219,7 +221,7 @@ def main():
                 # Command painting pads the field, then moves the logical cursor
                 # back to the text end. MAIN receives that position at KEY entry.
                 cursor_source = left if action == 'redrawCommandText' else display
-                assert cursor_source[bios['mon2_vars.cursorY']:bios['mon2_vars.cursorY']+2] == right[
+                assert cursor_source[bios['mx_cursorY']:bios['mx_cursorY']+2] == right[
                     core['ncBankCursor']:core['ncBankCursor']+2], (font, panel, label, 'cursor')
                 if action == 'ncPrintPanelCentered':
                     assert right[core['ncBankCursor']] == 120, (font, panel, action, 'wrapped')

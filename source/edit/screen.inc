@@ -66,17 +66,6 @@ subtractHLFromDE:  LD    A,E           ; [9]
         LD    D,A
         RET
 
-        ; Звуковой сигнал 4 раза через п/п печати символа 07h
-Beep4:
-        LD    BC,0407H      ; b = счетчик цикла, c = код символа
-
-        ; Печать b раз символа с кодом c
-TypeCharCtimesB:
-        CALL  mon2_printCharOld
-        DEC   B
-        JP    NZ,TypeCharCtimesB
-        RET
-
 ; HL logical -> next logical line. A=separator width, or zero at EOF.
 ; Ordinary printable bytes use one physical scan, crossing the gap on demand.
 nextLine:
@@ -111,7 +100,7 @@ editorScanEnd:
 ; Запомнить координаты курсора для restoreCursor.
 ;
 ; вход:
-;   В mon2_vars.cursorY и следующем байте хранятся текущие Y и X. Операнд
+;   В mx_cursorY и следующем байте хранятся текущие Y и X. Операнд
 ;   восстановления доступен для записи.
 ;
 ; выход:
@@ -119,14 +108,14 @@ editorScanEnd:
 ;----------------------------------------------------------------------------
 
 saveCursor:  PUSH  HL            ; [7]
-        LD    HL,(mon2_vars.cursorY)
+        LD    HL,(mx_cursorY)
         ; САМОМОДИФИКАЦИЯ: сохранение курсора в операнде LD HL,nn.
         LD    (smc_restoreCursor+1),HL
         POP   HL
         RET
 restoreCursor:  PUSH  HL            ; [7]
 smc_restoreCursor:   LD    HL,0000H
-        LD    (mon2_vars.cursorY),HL
+        LD    (mx_cursorY),HL
         POP   HL
         RET
 resumeAtTextPointer:
@@ -173,7 +162,7 @@ drawStatusBar:
         PUSH HL
         PUSH DE
         PUSH BC
-        LD HL,(mon2_vars.cursorY)
+        LD HL,(mx_cursorY)
         PUSH HL
         CALL editorLayoutStatus
         COLOR COLOR_STATUSBAR
@@ -256,7 +245,7 @@ updateStatusBar:
         PUSH HL
         PUSH DE
         PUSH BC
-        LD HL,(mon2_vars.cursorY)
+        LD HL,(mx_cursorY)
         PUSH HL
         LD HL,(editorLastLine)
         EX DE,HL
@@ -361,7 +350,7 @@ editorStatusLanguageCheck:
         CALL editorStatusLanguage
 editorStatusRestore:
         POP HL
-        LD (mon2_vars.cursorY),HL
+        LD (mx_cursorY),HL
         POP BC
         POP DE
         POP HL
@@ -422,14 +411,14 @@ editorStatusEncodingDigit:
 ; Получить бит раскладки клавиатуры из состояния BIOS.
 ;
 ; вход:
-;   mon2_vars.keyLocks содержит выбранные переключатели клавиатуры.
+;   mx_vars.keyLocks содержит выбранные переключатели клавиатуры.
 ;
 ; выход:
 ;   a = значение бита 0, z = 1 если он сброшен, cf = 0. bc, de и hl сохранены.
 ;----------------------------------------------------------------------------
 
 editorReadLanguage:
-        LD A,(mon2_vars.keyLocks)
+        LD A,(mx_vars.keyLocks)
         AND 1
         RET
 editorStatusNumber:
@@ -481,7 +470,7 @@ editorStatusField:
         LD A,UI_ALIGN_CENTER
         CALL uiAlignText
         EX DE,HL
-        LD (mon2_vars.cursorY),HL
+        LD (mx_cursorY),HL
         EX DE,HL
         JP FONT_ENGINE_RAWZ
 editorFormatFour:
@@ -514,7 +503,7 @@ editorStatusMultiply:
 editorStatusXY:
         LD H,A
         LD L,8
-        LD (mon2_vars.cursorY),HL
+        LD (mx_cursorY),HL
         RET
 editorStatusLnText:     DB 'Ln',0
 editorStatusColText:    DB 'Col',0
@@ -531,7 +520,7 @@ editorStatusNoWrap:     DB '    ',0
 ;                          Col TAB Wrap Mode KOI Lang
 editorStatusLayout4:    DB  16, 33,  49,  62, 76,  93
 editorStatusLayout6:    DB  12, 24,  35,  44, 53,  61
-editorStatusLayout8:    DB  10, 20,  27,  31, 37,  45
+editorStatusLayout8:    DB  10, 20,  27,  32, 37,  45
 editorStatusColPos:     DB  12
 editorStatusTabPos:     DB  24
 editorStatusWrapPos:    DB  35
@@ -584,18 +573,18 @@ editorKeyboardIdle:
         PUSH BC
         PUSH DE
         PUSH HL
-        LD HL,(mon2_vars.cursorY)
+        LD HL,(mx_cursorY)
         PUSH HL
-        LD HL,(mon2_vars.inverse)
+        LD HL,(mx_vars.inverse)
         PUSH HL
         CALL editorUpdateToolbarKeys
         LD A,(hexActive)
         OR A
         CALL Z,editorStatusLanguage
         POP HL
-        LD (mon2_vars.inverse),HL
+        LD (mx_vars.inverse),HL
         POP HL
-        LD (mon2_vars.cursorY),HL
+        LD (mx_cursorY),HL
         COLOR COLOR_TEXT
         POP HL
         POP DE
@@ -727,7 +716,7 @@ editorCursorMultiply:
         ADD A,B
         JP editorCursorMultiply
 editorCursorReady:
-        LD (mon2_vars.cursorY+1),A
+        LD (mx_cursorY+1),A
         RET
 
 ; HL = new left column - old left column. Large jumps render the full page.
@@ -809,16 +798,16 @@ editorShiftGapReady:
         LD A,8
         LD (editorSliceWidth),A
         LD A,EDITOR_FIRST_Y
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         LD HL,(v_topLine)
         LD B,EDITOR_ROWS
 editorShiftDraw:
         CALL drawTextSlice
         OR A
         JP Z,restoreCursor
-        LD A,(mon2_vars.cursorY)
+        LD A,(mx_cursorY)
         ADD A,10
-        LD (mon2_vars.cursorY),A
+        LD (mx_cursorY),A
         DEC B
         JP NZ,editorShiftDraw
         JP restoreCursor
@@ -962,7 +951,7 @@ clearTextViewport:
         RET
 enableInverse:  PUSH  HL            ; [5]
         LD    HL,0FFFFH   ; 65535
-setVideoInverse: LD    (mon2_vars.inverse),HL
+setVideoInverse: LD    (mx_vars.inverse),HL
         POP   HL
         RET
 disableInverse:  PUSH  HL            ; [6]

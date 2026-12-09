@@ -94,32 +94,38 @@ sysLoadRegs:
     pop af
     ret
 sysReturned:
-    push af
-    push bc
-    push de
+    ; На вершине стека адрес MX_REGS, под ним адрес возврата.
+    ; Пишем DE и BC прямо из регистров, результат HL пока лежит в стеке.
+    ex (sp),hl
     push hl
-    ld hl,8
-    add hl,sp
-    ld e,(hl)
     inc hl
-    ld d,(hl)
-    ld hl,0
-    add hl,sp
-    ; Фиксированные восемь байт: нет счётчика и перехода на каждый байт.
-    REPT 7
-    ld a,(hl)
-    ld (de),a
     inc hl
-    inc de
-    ENDR
-    ld a,(hl)
-    ld (de),a
-    pop hl
-    pop de
+    ld (hl),e
+    inc hl
+    ld (hl),d
+    inc hl
+    ld (hl),c
+    inc hl
+    ld (hl),b
+    inc hl
+    push bc
+    push af
     pop bc
+    ld (hl),c
+    inc hl
+    ld (hl),b
+    pop bc
+    ex de,hl
+    pop de                      ; DE = начало пакета, HL = результат DE.
+    ex (sp),hl                  ; HL = результат HL, в стеке остался DE.
+    push af
+    ld a,l
+    ld (de),a
+    inc de
+    ld a,h
+    ld (de),a
     pop af
-    inc sp
-    inc sp
+    pop de
     ret
 sysUnsupported:
     ld a,DOS_ERR_UNSUPPORTED

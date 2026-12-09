@@ -69,7 +69,7 @@ editorToolbarFiles:
         E_KEY 'F3','New'
         E_KEY 'F4','Load'
         E_KEY 'F5','Save'
-        E_KEY 'F6','App'
+        E_KEY 'F6','FIns'
         E_KEY 'F8','Wrap'
         UI_TOOLBAR_FIELD 2,0,'F9'
         UI_TOOLBAR_FIELD 3,080h,'Hex'
@@ -80,9 +80,44 @@ editorToolbarEnd:       DB 'End '
 editorToolbarUnmark:    DB 'Unmk'
 
 editorHelp:
+        ; Первый байт gap — сторожевой. Снимок Undo остаётся в конце.
+        LD DE,1
+    IF !EDIT_BANKED
+        LD A,(hexActive)
+        OR A
+        JP Z,editorHelpSpace
+        LD DE,1+UI_HELP_PIXELS_BYTES
+editorHelpSpace:
+    ENDIF
+        PUSH DE
+        CALL gapFree
+        POP DE
+        CALL nativeMath.sub_hl_de
+        JP C,editorHelpReadFile
+        LD B,H
+        LD C,L
+        LD A,B
+        OR A
+        JP NZ,editorHelpCache
+        LD A,C
+        CP 2
+        JP C,editorHelpReadFile
+editorHelpCache:
+        LD HL,(v_gapLo)
+        ADD HL,DE
+        EX DE,HL
+        LD HL,editorHelpPath
+        CALL uiHelpLoad
+        JP C,editorHelpReadFile
+        LD C,COLOR_TEXT
+        CALL uiShowHelpMemory
+        JP NC,editorHelpReturn
+        JP editorHelpFailed
+editorHelpReadFile:
         LD HL,editorHelpPath
         CALL uiShowHelp
         JP NC,editorHelpReturn
+editorHelpFailed:
         LD HL,editorHelpError
         CALL editorInfoModal
         CALL editorCloseModal
@@ -118,17 +153,13 @@ editorInfoWait:
         RET
 
 ; Show the original author's credit before file I/O and document rendering.
+    IF !EDIT_BANKED
 editorLoadingBanner:
         COLOR COLOR_BIOS
         CALL disableInverse
         LD HL,editorCopyright
         JP mon2_printStringOld
-    MACRO EDIT_STARTUP_CREDIT
-editorCopyright:
-        DB "EDIT ",EDIT_VERSION,'.',EDIT_REVISION,'.',VERSION_BUILD," (C) 2026 SPb SpaceEngineer",13,10
-        DB "Based on E 4.1 (C) 1992 Omsk KSOFT",13,10,0
-    ENDM
-
+    ENDIF
 ; HL = notice text. The size was checked by the file operation.
 ; Preserve HL/DE/BC for the pending read. The modal takes no input.
 editorShowFileProgress:
@@ -176,20 +207,37 @@ editorBusySaving:       DB 'Saving...',0
 ; SDK owns the frame, separators, button geometry and text alignment.
 editorModalBegin:
         PUSH HL
-        LD HL,(mon2_vars.cursorY)
+        LD HL,(mx_cursorY)
         LD (editorModalCursor),HL
         POP HL
         CALL disableInverse
         COLOR 007h
         LD A,(FONT_ENGINE_HEADER+5)
         JP uiModalOpen
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Показать ошибку открытия или редактирования и дождаться подтверждения.
+;
+; вход:
+;   hl = текст ASCIIZ. editorErrorModal подставляет заголовок Error,
+;   editorErrorWithTitle принимает заголовок ASCIIZ в de.
+;
+; выход:
+;   До открытия документа в консоли Enter завершает текстовое сообщение.
+;   При вызове из NC и в открытом редакторе Enter или Esc закрывает ожидание
+;   в диалоге. Экран восстанавливает вызывающий код. Регистры и флаги рабочие.
+;----------------------------------------------------------------------------
 editorErrorModal:
         LD DE,editorErrorTitle
-; HL = explanation, DE = title.
 editorErrorWithTitle:
+        LD A,(editorLaunchedFromNC)
+        OR A
+        JP NZ,editorDrawError
         LD A,(editorInterfaceReady)
         OR A
         JP Z,editorStartupError
+editorDrawError:
         PUSH HL
         PUSH DE
         LD HL,editorErrorDescriptor
@@ -206,7 +254,6 @@ editorErrorWait:
         CP 27
         JP NZ,editorErrorWait
         RET
-; Startup errors precede the editor UI and use the console's normal text.
 editorStartupError:
         CALL disableInverse
         COLOR COLOR_BIOS
@@ -222,7 +269,7 @@ editorStartupWaitText: DB 13,10,'Press Enter to return.',13,10,0
 editorCloseModal:
         CALL disableInverse
         LD HL,(editorModalCursor)
-        LD (mon2_vars.cursorY),HL
+        LD (mx_cursorY),HL
     IF EDIT_BANKED
         JP ebRestoreModal
     ELSE
@@ -232,10 +279,6 @@ editorCloseModal:
         CALL clearTextViewport
         JP redrawPreservingCursor
     ENDIF
-editorOpenFileModal:
-        LD HL,(editorFilePrompt)
-        EX DE,HL
-        LD HL,editorFileDescriptor
 editorOpenInputModal:
         PUSH HL
         EX DE,HL
@@ -248,7 +291,7 @@ editorOpenInputModal:
         CALL uiModalBodyY
         LD H,36
         LD L,E
-        LD (mon2_vars.cursorY),HL
+        LD (mx_cursorY),HL
         CALL enableInverse
         ; Input occupies 240 pixels inside the SDK's centered 256px window.
         LD A,(FONT_ENGINE_HEADER+5)
@@ -316,7 +359,7 @@ editorDiscardFile:
         JP editorRunPendingAction
 editorSaveFile:
         CALL editorCloseModal
-        CALL editorWriteDocument
+        CALL editorSaveCurrentDocument
         LD A,(v_documentDirty)
         OR A
         RET NZ

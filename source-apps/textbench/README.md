@@ -12,7 +12,7 @@ TextBen загружает TextBank.dll в EXEC через MODULE_LOAD, вызы
 
 ## Исходники и сборка
 
-`STANDALONE.asm` содержит MAIN-программу, `bank-loop.asm` собирает банковый модуль, `bank-runtime.inc` вызывает его, `module-timing.inc` измеряет время, а `standalone.inc` содержит общую оболочку. `native-entry.inc` используется при сборке отдельного FontBank.com для FontLab.
+`TextBen.asm` содержит MAIN-программу, `TextBank_dll.asm` собирает TextBank.dll, `bank-runtime.inc` вызывает его, `module-timing.inc` измеряет время, а `standalone.inc` содержит общую оболочку. `FontBank_com.asm` собирает FontBank.com для FontLab. Оба банковых компонента подключают `bank-loop.inc`.
 
 Компоненты собирает `powershell.exe -NoProfile -File scripts/build/build-project.ps1 OS`. Образ создаёт `powershell.exe -NoProfile -File scripts/images/build-image.ps1 Games2M`.
 

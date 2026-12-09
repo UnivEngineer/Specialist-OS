@@ -97,7 +97,7 @@ with lease(port=args.port, system=system, disk=disk, artifact_root=artifacts) as
         def check_rf_glyph():
             # Напечатать A, вернуть курсор в ту же фазу, прочитать через C821h.
             stub = 0x4800
-            pos = b'\x21\x30\x03\x22'+word(b['mon2_vars.cursorY'])
+            pos = b'\x21\x30\x03\x22'+word(b['mx_cursorY'])
             payload = pos+b'\x3eA\xcd'+word(b['FONT_ENGINE_RAW'])+b'\x21\x30\x03\x22'+word(b['ramfos_cursorPos'])+b'\xcd\x21\xc8'
             g.write(stub,payload)
             g.points(stub+len(payload))
@@ -132,6 +132,7 @@ with lease(port=args.port, system=system, disk=disk, artifact_root=artifacts) as
                 if engine in ('Fast','Packed') and install.opens:
                     prepared = (build/'fonts'/('Fast12K.pre' if engine=='Fast' else 'Packed6K.pre')).read_bytes()
                     base = int.from_bytes(g.read(font['lowerBase'],2),'little')
+                    assert base + len(prepared) == b["MON2_MEMORY_END"], (engine, hex(base))
                     assert g.read(base,len(prepared)) == prepared
                 print(engine, 'files',install.opens,'upper reused',bool(upper) if install.opens else 'unchanged',
                       'ms',ms,flush=True)
@@ -222,13 +223,34 @@ with lease(port=args.port, system=system, disk=disk, artifact_root=artifacts) as
             assert g.read(b['biosProfile'],1) == bytes([3])
             assert g.shell()
             install('6x8/Fast')
+            # Отдельная загрузка Ctrl не должна менять адреса переменных, векторы и memTop.
+            vectors = g.read(0xc800,b['PROFILE_VECTOR_BYTES'])
+            ceiling = g.read(b['v_memTop'],2)
+            prepared = (build/'fonts/Fast12K.pre').read_bytes()
+            base = b['MON2_MEMORY_END']-len(prepared)
+            assert api(b['MXOS_DOS_FONT_CONFIG'],4)[1] == 0
+            assert g.read(0xc800,len(vectors)) == vectors and g.read(b['v_memTop'],2) == ceiling
             assert api(b['MXOS_BIOS_PROFILE'],2) == (3,0)
+            assert g.read(base,len(prepared)) == prepared
             assert g.read(b['bios_upper.koi7'],1) == bytes(1)
             assert g.read(b['io_vars.fontName'],8).strip().upper() == b'FAST'
             assert api(b['MXOS_BIOS_PROFILE'],1) == (2,0)
             active()
             assert api(b['MXOS_BIOS_PROFILE'],3) == (1,0)
             assert g.read(b['bios_upper.koi7'],1) == b'\xff'
+            # Защищённое выделение в последней странице должно отклонить переход без побочных записей.
+            def memory_page(op):
+                stub = 0x4800
+                g.write(stub,b'\xcd'+word(b['mx_callRegs'])+word(b['MXOS_DOS_MEMORY']))
+                g.points(stub+5)
+                g.call('regs_set',pc=stub,sp=0x5600,af=op<<8,bc=0,hl=0x8ff0,de=16)
+                assert g.advance(15000) == stub+5 and not g.regs()['af'] & 1
+            memory_page(b['MEM_OP_MAINREGISTER'])
+            page = g.read(0x8f00,256)
+            assert api(b['MXOS_BIOS_PROFILE'],2) == (b['MEM_ERROR_NOMEM'],1)
+            assert g.read(0x8f00,256) == page and api(b['MXOS_BIOS_PROFILE'],255) == (3,0)
+            memory_page(b['MEM_OP_FREE'])
+            assert api(b['MXOS_BIOS_PROFILE'],2) == (3,0)
             print('ProfileSTD -KOI8; ProfileRAMFOS without -KeepRF selects SmallRF PASS')
             sys.exit(0)
         if args.keep:

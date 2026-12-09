@@ -2,7 +2,7 @@
 
 Run check-engines.py's complete ENGINEQ pixel/ABI tests first, then execute
 the actual FontBen MAIN loops on identical README bytes, 46 + CRLF x 24.
-Build ENGINEP, ENGINES, ENGINEQ and STANDALONE (output FONTCOM) beforehand.
+Build ENGINEP, ENGINES, ENGINEQ and FontBen beforehand.
 """
 from pathlib import Path
 import hashlib
@@ -35,12 +35,12 @@ packed = bytes(mem[0x3000:0x4800])
 for x in range(4):
     for code in range(256):
         m = bytearray(mem)
-        m[bs['mon2_vars.cursorY']:bs['mon2_vars.cursorY']+2] = bytes([7, x])
+        m[bs['mx_cursorY']:bs['mx_cursorY']+2] = bytes([7, x])
         m[0x9000:0xC000] = bytes([0xA5])*12288
         out, _, _ = q['run'](m, s['FONT_ENGINE_RAW'], af=code<<8)
         expected, cursor = q['oracle'](bytes([code]), True, 6, x, 0xA5)
         assert out[0x9000:0xC000] == expected, (code, x, 'scalar pixels')
-        assert out[bs['mon2_vars.cursorY']:bs['mon2_vars.cursorY']+2] == cursor
+        assert out[bs['mx_cursorY']:bs['mx_cursorY']+2] == cursor
         assert out[0x3000:0x4800] == packed, 'table modified'
 print('TRIPACK all 256 scalar codes x 4 phases PASS', flush=True)
 apis = ('printChar', 'printCharRaw', 'printStringZ', 'printStringRawZ', 'printStringRawLim')
@@ -54,16 +54,16 @@ for name, module, variant, pre in (('ROW6 OFF', 'ENGINEP', 0, 0),
         s, bs = q['s'], q['bs']
         m[s['gridText']:s['gridText']+len(text)+1] = text+b'\0'
         m[s['gridKind']] = kind
-        m[bs['mon2_vars.cursorY']:bs['mon2_vars.cursorY']+2] = bytes([7, 0])
+        m[bs['mx_cursorY']:bs['mx_cursorY']+2] = bytes([7, 0])
         m[0x9000:0xC000] = bytes(12288)
         out, regs, cycles = q['run'](m, s['gridMainRun'])
         expected, cursor = q['oracle'](text, kind in (1, 3, 4), 6)
         assert out[0x9000:0xC000] == expected, (name, api, 'pixels')
-        assert out[bs['mon2_vars.cursorY']:bs['mon2_vars.cursorY']+2] == cursor
+        assert out[bs['mx_cursorY']:bs['mx_cursorY']+2] == cursor
         results.append(dict(engine=name, api=api, cycles=cycles, ms=cycles/2000))
         print(name, api, cycles/2000, 'ms', flush=True)
 paths = ['bin/'+f+ext for f, ext in (('ENGINEP','.i80'), ('ENGINES','.i80'),
-         ('ENGINEQ','.i80'), ('FONTCOM','.i80'), ('BIOS','.sys'), ('IO','.sys'))]
+         ('ENGINEQ','.i80'), ('FontBen','.i80'), ('BIOS','.sys'), ('IO','.sys'))]
 report = dict(method='z88dk-ticks -m8080, actual FontBen gridMainRun + public hooks',
               cpuHz=2000000, bankTested=False, emulatorTested=False,
               checks=q['checks']+1024+len(results), results=results,

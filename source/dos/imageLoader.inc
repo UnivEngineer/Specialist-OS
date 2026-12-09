@@ -134,7 +134,9 @@ imageLegacy:
     ret c
     ; Политика памяти, версия API и допустимые опции остаются контрактом DOS.
     ; Сумму заголовка v2 проверит RUN перед исполнением совместимого тела.
-    call imageCommonHeader
+    ; RUN читает исходный заголовок и проверяет комбинацию HW / MODE / FLAGS.
+    ld a,0FFh-IMAGE_OPTION_HW_MASK
+    call imageCommonOptions
     ret c
     ld a,1
     ret
@@ -390,6 +392,9 @@ imageFixedHeader:
     cp IMAGE_HEADER_SIZE
     jp nz,imageError
 imageCommonHeader:
+    ld a,0FFh
+imageCommonOptions:
+    ld c,a
     ld a,(v_imageHeader+IMAGE_POLICY)
     cp IMAGE_POLICY_TRANSIENT+1
     jp nc,imageError
@@ -409,6 +414,7 @@ imageMemoryPolicyReady:
     jp nz,imageError
 imageApiReady:
     ld a,(v_imageHeader+IMAGE_OPTIONS)
+    and c
     cp IMAGE_OPTION_FONT_FREE
     jp z,.optionsReady
     cp IMAGE_OPTION_REUSABLE

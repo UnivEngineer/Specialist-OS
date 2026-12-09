@@ -228,7 +228,7 @@ hexLocateRow:
     jp nc,hexRowOutside
     call hexScreenY
     ld (hexY),a
-    ld (mon2_vars.cursorY),a
+    ld (mx_cursorY),a
     or a
     ret
 hexRowOutside:

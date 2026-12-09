@@ -1,49 +1,98 @@
 ; Дисковые операции, ввод имени и дескриптор файла
 ; Порядок включения задан главным .asm; см. README.md.
 
-; Вход: прежнее имя в FILE_NAME_HISTORY. Выход: inputBuf с именем; Enter принимает его.
-; Esc уходит в цикл редактора. Разрушает AF, BC, DE, HL, флаги.
-; Буфер и история имеют MAX_PATH байт, включая завершающий нуль.
-inputFileName:
-        LD HL,txtFile
-        JP inputFilePrompt
-inputAppendName:
-        LD HL,txtAppendFile
-inputFilePrompt:
+;----------------------------------------------------------------------------
+; MXOS. Открытие, вставка или сохранение через FILEPICK. При отмене документ и история
+; сохраняются. Банковый EDIT использует рабочую подложку в MAIN.
+; вход: A=FILEPICK_OPEN, FILEPICK_INSERT или FILEPICK_SAVE. выход: editorFileCancelled, при успехе inputBuf.
+; AF/BC/DE/HL рабочие.
+;----------------------------------------------------------------------------
+editorPickDocument:
+        PUSH AF
         XOR A
         LD (editorFileCancelled),A
-        LD (editorFilePrompt),HL
-        CALL prepareFilePrompt
+        CALL editorRecallDocumentPath
+    IF EDIT_BANKED
+        CALL ebFlush
+        LD DE,EDIT_MAIN_PIXELS
+        ASSERT FILEPICK_PIXELS <= EDIT_MAIN_END-EDIT_MAIN_PIXELS
+        LD A,(ebNumber)
+        LD B,A
+    ELSE
+        ; В MAIN свободный зазор документа может принять временный растр.
+        CALL gapFree
+        LD DE,FILEPICK_PIXELS+1
+        CALL mon2_cmp_hl_de
+        LD DE,0
+        JP C,.buffer
+        LD HL,(v_gapLo)
+        INC HL
+        EX DE,HL
+.buffer:
+        LD B,0
+    ENDIF
+        LD C,COLOR_TEXT
+        LD HL,inputBuf
+        EX DE,HL
+        LD (editorPickerBitmap),HL
+        EX DE,HL
+        POP AF
+        OR FILEPICK_GRAY
+        CALL filePick
+        PUSH AF
+        LD HL,(editorPickerBitmap)
+        LD A,H
+        OR L
+        JP NZ,.restored
+        LD A,(hexActive)
+        OR A
+        JP NZ,.hex
+        CALL clearTextViewport
+        CALL redrawPreservingCursor
+        JP .restored
+.hex:
+        CALL hexRefresh
+.restored:
+    IF EDIT_BANKED
+        CALL ebFlush
+    ENDIF
+        POP AF
+        JP C,.failed
+        OR A
+        RET NZ
+        JP cancelFilePrompt
+.failed:
+        PUSH AF
+        CALL cancelFilePrompt
+        POP AF
+        JP fileOperationError
+
+editorPickerBitmap: DW 0
+    IF EDIT_BANKED
+        DEFINE FILEPICK_GFX_HANDLE ebGfxHandle
+        DEFINE FILEPICK_GFX_KEYS ebKeyState
+    ENDIF
+    INCLUDE "../../sdk/asm/lib/filepick.inc"
+; MXOS. Сохранить правки по текущему имени, при пустом имени запросить путь.
+; Вход: FILE_NAME_HISTORY текущего документа. Выход: v_documentDirty сброшен
+; только после успешной записи. AF/BC/DE/HL рабочие.
+editorSaveCurrentDocument:
+        LD A,(FILE_NAME_HISTORY)
+        OR A
+        JP Z,editorWriteDocument
+        CALL editorRecallDocumentPath
+        JP saveFile
+editorRecallDocumentPath:
+        LD HL,FILE_NAME_HISTORY
         LD DE,FILE_NAME_RECALL_END
         LD BC,inputBuf
-        CALL mon2_memcpy_bc_hl
-        CALL editorOpenFileModal
-        LD HL,inputBuf
-        LD D,H
-        LD E,L
-editorFileEnd:
-        LD A,(DE)
-        OR A
-        JP Z,editorFileInput
-        INC DE
-        JP editorFileEnd
-editorFileInput:
-        LD A,(editorInputWidth)
-        LD C,A
-        LD B,11h               ; Escape returns, first printable replaces recall
-        CALL lineEdit
-        PUSH AF
-        CALL editorCloseModal
-        POP AF
-        CP 13
-        RET Z
-        JP cancelFilePrompt
+        JP mon2_memcpy_bc_hl
 finishFilePrompt: LD    HL,inputBuf
         LD    DE,inputBuf+MAX_PATH
         LD    BC,FILE_NAME_HISTORY
         CALL  mon2_memcpy_bc_hl
         LD    HL,0000H
-        LD    (mon2_vars.inverse),HL
+        LD    (mx_vars.inverse),HL
         RET
 
 ;----------------------------------------------------------------------
@@ -162,48 +211,87 @@ editorOpenErrorTitle:   DB 'Cannot open file',0
 editorInvalidPath:      DB 'Invalid file name or path',0
 ;----------------------------------------------------------------------
 
-; Вход: inputBuf. Выход: файл добавлен по логическому концу либо сигнал ошибки.
-; Разрушает AF, BC, DE, HL, флаги.
-; Размер проверяется до чтения; исключительная граница оставляет место для NUL.
+; MXOS. Вставить выбранный файл перед байтом под текстовым курсором.
+; Вход: inputBuf — полный путь, документ и зазор инициализированы.
+; Выход: курсор за вставленным блоком. При отказе документ и снимок F8 целы.
+; Пустой файл оставляет курсор и признак изменения на месте. Регистры рабочие.
+;----------------------------------------------------------------------
 insertFile:
-        CALL  prepareFileName
-        JP    C,filePathError
-        LD    HL,fileDescName
-
-        ; Запрашиваем дескриптор файла
-        MXOS_CALL_REGS MXOS_DOS_FILE_LOAD_INFO
-        JP    C,fileOperationError
-        CALL  editorCheckFileSize
-        JP    C,editorFileTooLarge
-        LD    HL,(fileDescSize)
-        EX    DE,HL         ; de = размер файла
-        LD    HL,(v_textEnd)
-        PUSH  HL    ; hl = адрес конца буфера
-        ADD   HL,DE
-        JP    C,editorAppendTooLarge
-        EX    DE,HL
-        LD    HL,(v_textLimitLo)
-        LD    A,H
-        CP    D
-        JP    C,editorAppendTooLarge
-        JP    NZ,loadAppendFile
-        LD    A,L
-        CP    E
-        JP    C,editorAppendTooLarge
-        JP    Z,editorAppendTooLarge
-        JP loadAppendFile
-
-        ; загрузка файла по адресу de
-editorAppendTooLarge:
-        POP HL
+        CALL flClear
+        LD HL,inputBuf
+        LD (flHandle+FH_BUFFER),HL
+        LD A,FILE_MODE_READ
+        LD (flHandle+FH_MODE),A
+        LD A,FILE_OP_OPEN_PATH
+        CALL flCall
+        JP C,filePathError
+        LD HL,(flHandle+FILE_DESCRIPTOR.size+2)
+        LD A,H
+        OR L
+        JP NZ,.tooLarge
+        LD HL,(flHandle+FILE_DESCRIPTOR.size)
+        LD (fileDescSize),HL
+        LD A,H
+        OR L
+        JP Z,.empty
+        EX DE,HL
+        PUSH DE
+        CALL gapFree
+        POP DE
+        CALL compareHLDE
+        JP C,.tooLarge
+        LD HL,editorBusyLoading
+        CALL editorShowFileProgress
+        CALL getLineBufferCursor
+    IF EDIT_BANKED
+        CALL ebInvalidateRows
+    ENDIF
+        CALL gapMove
+        LD HL,(v_gapLo)
+        LD (flHandle+FH_BUFFER),HL
+        LD HL,(fileDescSize)
+        LD (flHandle+FH_COUNT),HL
+        LD A,FILE_OP_READ
+        CALL flCall
+        JP C,.close
+        LD HL,(flHandle+FH_COUNT)
+        EX DE,HL
+        LD HL,(fileDescSize)
+        CALL compareHLDE
+        JP Z,.close
+        LD A,DOS_ERR_IO
+        SCF
+.close:
+        CALL flClose
+        JP C,.failed
+        CALL commitLineEdit
+        CALL editorFreezeMark
+        LD HL,(fileDescSize)
+        CALL gapAcceptInsert
+        CALL editorDiscardFileProgress
+        LD HL,(v_gapLo)
+        EX DE,HL
+        LD HL,(gapOld)
+        CALL editorRangeBreaks
+        CALL editorAddLines
+        LD HL,(v_gapLo)
+        JP editorRevealEditResult
+.failed:
+        PUSH AF
+        CALL gapSentinel
+        CALL editorFinishFileProgress
+        POP AF
+        JP fileOperationError
+.tooLarge:
+        XOR A
+        CALL flClose
+        JP C,fileOperationError
         JP editorFileTooLarge
-loadAppendFile: POP   DE
-        LD    HL,fileDescName
-        CALL  editorLoadWithProgress
-        JP    C,fileOperationError
-        LD A,1
-        LD (v_documentDirty),A
-        JP    finishFilePrompt
+.empty:
+        XOR A
+        CALL flClose
+        RET NC
+        JP fileOperationError
 
 ;----------------------------------------------------------------------
 
@@ -214,6 +302,7 @@ editorLoadWithProgress:
         POP HL
         CALL loadTextFile
         JP C,editorLoadProgressError
+editorDiscardFileProgress:
         ; The complete redraw replaces the notice after a successful read.
         LD A,(editorProgressVisible)
         OR A
@@ -254,9 +343,6 @@ cancelFilePrompt:
 
 ;----------------------------------------------------------------------
 
-txtFile:                DB  "File name",0
-txtAppendFile:          DB  "Append file",0
-editorFilePrompt:       DW  txtFile
 editorFileCancelled:    DB  0
 
     IF STANDARD_EDITOR

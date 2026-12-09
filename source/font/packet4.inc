@@ -6,7 +6,7 @@
     MODULE fast6
 tryGroup:
     ld (text),hl
-    ld a,(mon2_vars.cursorX)
+    call profile_cursorColumn
     cp 192
     jp nc,empty
     and 3
@@ -18,7 +18,7 @@ tryGroup:
     inc a
     jp nz,empty
 escReady:
-    ld a,(mon2_vars.cursorX)
+    call profile_cursorColumn
     rrca
     rrca
     ld d,a
@@ -77,7 +77,7 @@ rawBound:
     ld (inverseReverseLimit+1),a
 limitReady:
     ENDIF
-    ld a,(mon2_vars.cursorY)
+    call profile_cursorRow
     sub 7
     ld e,a
     IFDEF FONT4_COMPACT
@@ -88,7 +88,7 @@ limitReady:
     ld l,a
     ld h,0
     ld bc,normalRoutes
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     or a
     jp z,routeReady
     ld bc,inverseRoutes
@@ -206,10 +206,10 @@ startColumn: cp 0
     sub high MX_SCREEN_BASE
     add a,a
     add a,a
-    ld (mon2_vars.cursorX),a
+    call profile_storeColumn
     cp 192
     jp c,done
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     call fontLineEnd
 done:
     ld hl,(text)

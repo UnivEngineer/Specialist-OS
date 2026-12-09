@@ -130,6 +130,17 @@ editorSelectionPaintWidth:
         SUB B
         JP C,editorSelectionPaintDone
         JP Z,editorSelectionPaintDone
+        CALL editorInvertColumns
+editorSelectionPaintDone:
+        POP HL
+        POP DE
+        POP BC
+        POP AF
+        RET
+
+; MXOS. Инвертировать A знакомест от столбца B в текущем экранном ряду.
+; Выход: изменён только растр восьми строк глифа. Регистры рабочие.
+editorInvertColumns:
         LD L,A
         LD H,0
         LD A,B
@@ -143,17 +154,11 @@ editorSelectionPaintWidth:
         LD H,0
         CALL editorSelectionPixels
         POP BC
-        LD A,(mon2_vars.cursorY)
+        LD A,(mx_cursorY)
         SUB 7
         LD D,A
         LD E,8
-        CALL uiInverseRectPixels
-editorSelectionPaintDone:
-        POP HL
-        POP DE
-        POP BC
-        POP AF
-        RET
+        JP uiInverseRectPixels
 editorSelectionPixels:
         EX DE,HL
         LD HL,0
@@ -170,3 +175,119 @@ editorSelectionLimit:   DW 0
 editorSelectionTerm:    DB 0
 editorSelectionLeft:    DB 0
 editorSelectionRight:   DB 0
+
+; MXOS. Инвертировать видимую часть изменившегося диапазона байтов.
+; вход: v_selectionBegin/End описывают разность масок. Выход: битмап обновлён,
+; курсор и горизонтальное окно сохранены. AF/BC/DE/HL рабочие.
+editorInvertMarkDelta:
+        LD A,(editorWrap)
+        OR A
+        JP Z,.plain
+        LD A,(editorWrapDirty)
+        OR A
+        RET NZ                      ; Отложенная отрисовка выведет новую маску.
+.plain:
+        LD HL,(mx_cursorY)
+        PUSH HL
+        LD HL,(v_leftColumn)
+        PUSH HL
+        LD A,(v_leftColumnHi)
+        PUSH AF
+        LD HL,(v_topLine)
+        LD BC,0
+        LD A,(editorWrap)
+        OR A
+        JP NZ,.first
+        LD HL,(v_currentLine)
+        EX DE,HL
+        LD HL,(v_selectionBegin)
+        CALL compareHLDE
+        EX DE,HL
+        JP NC,.row
+        LD HL,(v_topLine)
+.first:
+        LD A,EDITOR_FIRST_Y
+        LD (mx_cursorY),A
+.row:
+        LD A,(editorWrap)
+        OR A
+        JP Z,.bounds
+        LD A,C
+        CALL editorWrapSlot
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        LD A,D
+        OR A
+        JP Z,.done
+        INC HL
+        INC HL
+        INC HL
+        PUSH DE
+        LD E,(HL)
+        INC HL
+        LD D,(HL)
+        INC HL
+        LD A,(HL)
+        LD (v_leftColumnHi),A
+        EX DE,HL
+        LD (v_leftColumn),HL
+        POP HL
+.bounds:
+        PUSH HL
+        EX DE,HL
+        LD HL,(v_selectionEnd)
+        CALL compareHLDE
+        POP HL
+        JP C,.done
+        JP Z,.done
+        PUSH BC
+        CALL editorRowSelection
+        LD A,(editorSelectionLeft)
+        LD B,A
+        LD A,(editorSelectionRight)
+        SUB B
+        JP C,.next
+        JP Z,.next
+        PUSH HL
+        PUSH AF
+        PUSH BC
+        CALL editorRowLengthAddress
+        LD A,(editorSelectionRight)
+        CP (HL)
+        JP C,.length
+        LD (HL),A
+.length:
+        POP BC
+        POP AF
+        PUSH AF
+        COLOR COLOR_TEXT
+        POP AF
+        CALL editorInvertColumns
+        POP HL
+.next:
+        POP BC
+        INC C
+        LD A,C
+        CP EDITOR_ROWS
+        JP Z,.done
+        LD A,(mx_cursorY)
+        CP EDITOR_LAST_Y
+        JP Z,.done
+        ADD A,10
+        LD (mx_cursorY),A
+        LD A,(editorWrap)
+        OR A
+        JP NZ,.row
+        LD HL,(editorSelectionLimit)
+        LD A,(editorSelectionTerm)
+        OR A
+        JP NZ,.row
+.done:
+        POP AF
+        LD (v_leftColumnHi),A
+        POP HL
+        LD (v_leftColumn),HL
+        POP HL
+        LD (mx_cursorY),HL
+        RET

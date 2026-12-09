@@ -12,7 +12,7 @@
 ; 2013-12-12 Дизассемблировано vinxru
 ;----------------------------------------------------------------------------
 
-setCursorPos:     ld    (mon2_vars.cursorY), hl
+setCursorPos:     call profile_storeCursor
 
 ;----------------------------------------------------------------------------
 ; Получить положение курсора
@@ -23,6 +23,6 @@ setCursorPos:     ld    (mon2_vars.cursorY), hl
 ;  l - координата Y в пикселях
 ;----------------------------------------------------------------------------
 
-getCursorPos:     ld    hl, (mon2_vars.cursorY)
+getCursorPos:     call profile_cursorWord
             ret
 

@@ -173,7 +173,7 @@ def main():
                 cursor_command = k.get('MXOS_COMMAND_BIOS_SET_CURSOR_POS', 10)
                 m.write(STRING, bytes([cursor_command, 5, 1, 11, 15]))
             page(0)
-            m.write(b['mon2_vars.cursorY'], WORD(0x100a))
+            m.write(b['mx_cursorY'], WORD(0x100a))
             page(1)
             m.write(dos['v_dosError'], b'\0')
             page(n)
@@ -243,7 +243,7 @@ def main():
             elif operation == 'BIOS_SET_CURSOR_POS':
                 assert (r['af'],r['bc'],r['de'],r['hl']) == (af,bc,de,hl), r
                 page(0)
-                assert m.read(b['mon2_vars.cursorY'], 2) == WORD(hl)
+                assert m.read(b['mx_cursorY'], 2) == WORD(hl)
                 page(n)
             elif operation == 'BIOS_SUB_HL_DE':
                 assert (r['bc'], r['de'], r['hl'], r['af'] & 1) == (bc, de, (hl-de)&65535, int(hl<de)), r
@@ -254,7 +254,7 @@ def main():
             elif operation == 'BIOS_COMMAND_BATCH':
                 assert not r['af'] & 1, r
                 page(0)
-                assert m.read(b['mon2_vars.cursorY'], 2) == WORD(0x0f0b), r
+                assert m.read(b['mx_cursorY'], 2) == WORD(0x0f0b), r
                 page(n)
             if operation != 'NESTED' and not inline and 'MXOS_'+operation in k:
                 assert m.read(PACKET,8) == REGS.pack(*(r[v] for v in ('hl','de','bc','af'))), (operation,r)

@@ -3,6 +3,7 @@
 ; fileReadDescriptor: HL=short-name descriptor, DE=destination; BC/DE/HL saved.
 ; Paths, requests, handle and buffers are NEAR in the caller's memory.
 ; Non-reentrant. No private kernel addresses or shared-window manipulation.
+; FILE_IO_EXTERNAL_HANDLE places flHandle (FILE_HANDLE bytes) in caller BSS.
 ; Define FILE_IO_DESCRIPTOR_ONLY to omit whole-path helpers, or
 ; FILE_IO_HANDLE_ONLY to include only the handle primitives.
     IFNDEF FILE_IO_HANDLE_ONLY
@@ -306,7 +307,9 @@ flCall:
     ld hl,flHandle
     MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
     ret
+    IFNDEF FILE_IO_EXTERNAL_HANDLE
 flHandle: DS FILE_HANDLE,0
+    ENDIF
     IFNDEF FILE_IO_HANDLE_ONLY
     IFNDEF FILE_IO_DESCRIPTOR_ONLY
 flRequest: DW 0

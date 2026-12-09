@@ -30,7 +30,7 @@ def loaded_nc():
 with lease(port=args.port,disk=R/'bin/nested-Games2M.bin',artifact_root=O/'slots',hidden=args.hidden) as slot:
  assert slot.verify_owner()
  m=h['Bench'](slot.url);m.call('emu_speed',factor=32)
- for guest,asset,warn in [('BldrDash/Almaz-2/Almaz2MN.rks','families/almaz-2/builds/Almaz2-8color.rks',True),('BldrDash/Dash2.rks','std/Dash2.rks',False)]:
+ for guest,asset,warn in [('Dash/Almaz-2/Almaz2MN.rks','families/almaz-2/builds/Almaz2-8color.rks',True),('Dash/Dash2.rks','std/Dash2.rks',False)]:
   name=Path(guest).name
   h['enter_command'](m,'C:/DOS/RUN.COM -STD H:/'+guest,O,name)
   m.stop_at(r['RUN_LOAD_STAGE']);m.tap('enter');m.until(r['RUN_LOAD_STAGE'],120,page=0)

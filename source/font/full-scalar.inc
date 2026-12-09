@@ -26,7 +26,7 @@ split:
 phase0: ld h,0
     ld b,3
 column:
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     or a
     jp nz,columnInverse
 columnNormal:

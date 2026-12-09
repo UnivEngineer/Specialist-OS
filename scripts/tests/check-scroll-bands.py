@@ -14,7 +14,7 @@ for down in (False,True):
  for fill in (0,255):
   m=bytearray(65536);bios=(R/'bin/BIOS.sys').read_bytes();m[0xC000:0xC000+len(bios)]=bios
   screen=bytes((x*31+y*7+1)&255 for x in range(48) for y in range(256));m[0x9000:0xC000]=screen
-  at=S['mon2_vars.inverse'];m[at:at+2]=bytes([fill,fill])
+  at=S['mx_vars.inverse'];m[at:at+2]=bytes([fill,fill])
   entry=S['dos_piece_scrollDown_1_start' if down else 'dos_piece_scroll_1_start']
   code=b'\x31'+W(S['STACK_ADDR'])+b'\xCD'+W(entry)+b'\xC3'+W(0x6100);m[0x6000:0x6000+len(code)]=code
   pre=run(m,S['mon2_memcpy_bc_hl']);out=run(m,0x6100)

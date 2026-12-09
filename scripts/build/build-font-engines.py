@@ -199,7 +199,9 @@ def build():
         'ctrlPrintHex': 'printHexByte', 'ramfos_rusLat': 'ramfos_rusLat',
         'ctrlCopyRect': 'uiCopyRect', 'ctrlFillTen': 'scrollFillAll',
         'ctrlSetPixels': 'setCursorPos', 'ctrlSetCells': 'ramfosSetCursor',
-        'ctrlSetColor': 'ramfosSetColor'}.items()})
+        'ctrlSetColor': 'ramfosSetColor', 'ctrlMove': 'moveBytesForward',
+        'ctrlRunWorkspace': 'runWorkspace', 'ctrlPageState': 'RAMFOS_PAGE_STATE',
+        'ctrlBankWindow': 'BANK_WINDOW', 'ctrlSystemStack': 'STACK_ADDR'}.items()})
     imports['ctrlScrollDown'] = sy['dos_piece_scrollDown_1_start']
     (ROOT/'bin/ctrl-imports.inc').write_text(''.join(f'{k} = 0{v:04X}h\n' for k,v in imports.items()), 'utf8')
     for name, profile in [('CtrlMXOS','MXOS'), ('CtrlMon2','MON2'), ('CtrlRF','RF')]:

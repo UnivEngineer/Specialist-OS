@@ -160,7 +160,7 @@ def build(root, out, profiles):
             assert (len(raw)+255)//256*256+size <= 0x1300
         if rule == 10:
             assert (len(raw)+255)//256*256+size <= 0xa00
-            rf_origin = ((int(arena['CTRL_BASE'],16)+1024+127) & 0xff00)+128
+            rf_origin = ((int(arena['CTRL_BASE'],16)+int(arena['CTRL_RF_BYTES'],16)+127) & 0xff00)+128
             assert rf_origin+len(raw) <= floor
         assembled[dest] = address, anchor, rule
         dest.write_bytes(fmt['encode'](core,'dll'))

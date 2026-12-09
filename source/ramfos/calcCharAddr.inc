@@ -18,7 +18,11 @@ calcCharAddr3:	ld (v_dblClear), a
 		 add hl, hl
 		 add hl, hl
 		 add hl, hl
+    IF MXOS_KERNEL
+         call ramfosSelectGlyph
+    ELSE
 		 add hl, de
+    ENDIF
 		pop de
 
 ; Получить адрес и смещение символа на экране по координатам

@@ -37,7 +37,8 @@ def load_graphics():
         r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)', (ROOT / 'bin/UI_GFX.sym').read_text('utf8'), re.M)}
     assert packed[4] == 2 and image.reloc_kind is None
     assert image.load == image.entry == image.memory_begin == symbols['entry'] == 0x1B00
-    assert image.load + len(image.data) == image.memory_end == symbols['ngFileEnd']
+    assert image.load + len(image.data) == symbols['ngFileEnd']
+    assert image.memory_end == symbols['ngFileEnd'] + symbols['IMAGE_BSS_SIZE']
     assert image.options == symbols['IMAGE_OPTION_CACHEABLE'] | symbols['IMAGE_OPTION_REUSABLE']
     return image.data, symbols
 
@@ -45,5 +46,5 @@ def load_graphics():
 if __name__ == '__main__':
     load_graphics()
     for origin in (0x3200, 0xA500):
-        load_at(ROOT / 'source-apps/fontbench/FONTGRID.asm', 'FONTGRID', 'FONTGRID_ORIGIN', origin)
-    print('UI_GFX matches its fixed v2 layout; FONTGRID HIGH8 matches direct assembly at two bases')
+        load_at(ROOT / 'source-apps/fontbench/FontBank_dll.asm', 'FontBank', 'FONTGRID_ORIGIN', origin)
+    print('UI_GFX matches its fixed v2 layout; FontBank HIGH8 matches direct assembly at two bases')

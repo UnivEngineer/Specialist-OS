@@ -26,15 +26,7 @@ drawCursor: ; Цвет устаналвиается перед выводом
             call  readBytePanel
             sub   c
 
-            call ncSlotPosition
-            ld a,d
-            rrca
-            rrca
-            add a,90h
-            ld h,a
-            ld a,e
-            sub 8
-            ld l,a
+            call ncSlotVideoAddress
             ld a,(ncCellBytes)
             ld b,a
             ld a,(ncFontWidth)
@@ -44,9 +36,6 @@ drawCursor: ; Цвет устаналвиается перед выводом
 drawCursorWidth:
             ld c,10
 
-            ; Если правая панель, сдвигаем курсор на пол экрана
-drawCursor_2:
-            call  activePanelPos
     IF NC_FILE_COLORS
             push hl
             push bc
@@ -75,15 +64,8 @@ drawCursorColorReady:
             ld a,(ncFontWidth)
             cp 6
             ret nz
-            ld a,d
+            ld l,d
             ld h,0
-            ld l,a
-            ld a,(state.activePanel)
-            or a
-            jp z,drawCursorPixelX
-            ld bc,96
-            add hl,bc
-drawCursorPixelX:
             add hl,hl
             ld bc,72
             add hl,bc

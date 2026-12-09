@@ -50,4 +50,5 @@ sysBIOSTable:
     DW biosSetProfile
     DW drawCursor3
     DW biosPrintLaunchFont
+    DW biosKeymap
 sysBIOSCount = ($-sysBIOSTable)/2

@@ -372,7 +372,8 @@ PREPARE = {
 
 def game_probe(job, scenario):
     payload = job["record"]["payload_sha256"]
-    profile = job["profile"]
+    # Адрес игрового объекта привязан к телу. ROM и резидент с тем же ABI проверяем одинаково.
+    profile = {"STD":"MON", "MXRF":"RF"}.get(job["profile"], job["profile"])
     if profile == "MON" and payload == BURAN:
         return "buran_rocket"
     if profile in ("MON", "RF") and payload == BURAN_KOSM:

@@ -7,7 +7,7 @@ bootBiosStart:
     call bios_reset_sound
     ld hl,bootBiosVars
     ld de,bootTextVars
-    ld bc,mon2_vars
+    ld bc,mx_vars
     call memcpy_bc_hl
     ld hl,bootTextVars
     ld de,bootTextVarsEnd
@@ -15,15 +15,21 @@ bootBiosStart:
     call memcpy_bc_hl
     ld a,COLOR_BIOS
     ld (IO_COLOR),a
-    ; Оставляем логотип BOOT.SYS и начинаем диагностику сверху экрана.
     ld hl,8
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ld a,BIOS_PROFILE_DEFAULT
     call biosApplyProfile
     ld de,0
     call FONT_ENGINE_BASE
     ld a,3
     call glyphCacheService
+    IFDEF ORIGINAL_MX
+    ld a,(mxBootDisplayFlags)
+    rrca
+    call nc,clearScreen
+    ELSE
+    call clearScreen
+    ENDIF
     ld hl,biosVersion
     call printString
     ld a,(biosBootPages)

@@ -35,10 +35,16 @@ def format_cpu(load,entry=None,flags=0,monitor=None,fields=None):
 def fields_from_symbols(symbols):
     names={'IMAGE_BSS_SIZE':'BSS','IMAGE_MEM_BEGIN':'MEM_BEGIN','IMAGE_MEM_END':'MEM_END',
            'IMAGE_MIN_HEAP_SIZE':'MIN_HEAP','IMAGE_STACK_SIZE':'STACK','IMAGE_MEMORY_POLICY':'POLICY',
-           'IMAGE_API':'API','IMAGE_COMPAT_MODE':'MODE','IMAGE_CACHEABLE':'CACHEABLE','IMAGE_FONT_OPTION':'FONT_OPTION',
+           'IMAGE_API':'API','IMAGE_COMPAT_MODE':'MODE','IMAGE_CACHEABLE':'CACHEABLE','IMAGE_REUSABLE':'REUSABLE','IMAGE_FONT_OPTION':'FONT_OPTION',
            'IMAGE_BODY_SIZE':'BODY_SIZE','IMAGE_RELOC_KIND':'RELOC_KIND','IMAGE_ALIGN_LOG2':'ALIGN_LOG2'}
     values={name:int(value,16) for name,value in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',symbols,re.M)}
-    return {field:f'{values[name]:X}' for name,field in names.items() if name in values}
+    fields = {field:f'{values[name]:X}' for name,field in names.items() if name in values}
+    hardware = values.get('IMAGE_HARDWARE', 0)
+    if hardware:
+        if hardware not in (0x10, 0x20):
+            raise ValueError('IMAGE_HARDWARE must be IMAGE_OPTION_HW_MX or IMAGE_OPTION_HW_STD')
+        fields['HW'] = {0x10:'MX', 0x20:'STD'}[hardware]
+    return fields
 
 def fields_from_c_map(text,load,body_bytes):
     values={name:int(value,16) for name,value in re.findall(r'^([\w.]+)\s*=\s*\$([0-9A-Fa-f]+)',text,re.M)}

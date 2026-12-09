@@ -22,7 +22,7 @@
     ld a,c
     COMPACT4_POINTER h,l,FONT_ADDR
     ex de,hl
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     sub 1
     sbc a,a
     cpl

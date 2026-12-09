@@ -217,7 +217,7 @@ def prepare(runtime, artifacts, disk, system, floppy):
     settings = runtime / "_settings"
     settings.mkdir(exist_ok=True)
     (settings / "emu80.ini").write_text(
-        "[system]\nshowHelp=no\n[specialist-os]\nkbdLayout.layout=smart\n", encoding="ascii")
+        "[system]\nshowHelp=no\n[specialist-os]\nkbdLayout.layout=jcuken\n", encoding="ascii")
     executable = ["powershell.exe", "-NoProfile", "-File", ROOT / "scripts/emu80/run.ps1",
                   "-EmulatorDirectory", runtime, "-Flash", "-Mcp", "-PrepareOnly",
                   "-ResetFlash", "-FreshFloppy"]
@@ -244,7 +244,7 @@ def prepare_mx(runtime, artifacts, rom, floppy):
     settings = runtime / "_settings"
     settings.mkdir(exist_ok=True)
     (settings / "emu80.ini").write_text(
-        "[system]\nshowHelp=no\n[specialist-mx]\nkbdLayout.layout=smart\n", encoding="ascii")
+        "[system]\nshowHelp=no\n[specialist-mx]\nkbdLayout.layout=jcuken\n", encoding="ascii")
     argv = ["powershell.exe", "-NoProfile", "-File", ROOT / "scripts/emu80/run-mx.ps1",
             "-EmulatorDirectory", runtime, "-RomKiB", str(kib), "-PrepareOnly", "-Mute"]
     with (artifacts / "prepare.log").open("wb") as log:

@@ -9,7 +9,7 @@
 installBiosVectors:
     ld de,bootBiosVectors
     ld hl,BOOT_BIOS_VECTORS_DOS
-    ld bc,bootBiosVectorsEnd-bootBiosVectors
+    ld bc,060h+PROFILE_VECTOR_BYTES
     xor a
     call install
     ; В MAIN устанавливается только публичная таблица RAMFOS F800h–F85Fh.
@@ -26,5 +26,5 @@ installBiosVectors:
     ret
 
 bootBiosVectors:
-    INCBIN "BIOS.vectors.bin"
+    INCBIN "BIOS.vectors.bin",0,060h+PROFILE_VECTOR_BYTES
 bootBiosVectorsEnd:

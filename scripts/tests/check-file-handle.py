@@ -133,6 +133,8 @@ open_file(mode=1);io(2,1,b'R',error=6);assert int.from_bytes(memory[0x2000+51:0x
 open_file(mode=15,name=b'EMPTY   BIN');call(5)
 open_file(mode=1,name=b'EMPTY   BIN');assert io(1,1)==b'';assert memory[0x2000+44]==1;call(5)
 # Локальные объекты C находятся выше SP вызывающего, а не в рабочих кадрах DOS.
+memory[S['v_dosModuleReady']]=1
+memory[S['v_memTop']:S['v_memTop']+2]=W(S['APP_MEMORY_END']-1)
 test_sp=0x8F50
 open_file(mode=15,name=b'STACK   BIN',f=0x8F60)
 memory[0x8FC0:0x8FC3]=b'ABC';memory[0x8F60+49:0x8F60+53]=W(0x8FC0)+W(3);call(2,0x8F60)

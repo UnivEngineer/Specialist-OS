@@ -63,16 +63,22 @@ def read_tree(image, file_entries=None, *, fat12=False):
 
 
 if __name__=='__main__':
-    image=(ROOT/'bin/nested-Games2M.bin').read_bytes();files,dirs=read_tree(image)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifest', nargs='?', type=Path, default=ROOT / 'assets/H-Flash-2M-Games.txt')
     manifest = parser.parse_args().manifest
+    image = (ROOT / 'images' / manifest.with_suffix('.bin').name).read_bytes()
+    files,dirs=read_tree(image)
     expected=[line.split()[0].replace('\\','/') for line in manifest.read_text(encoding='utf-8-sig').splitlines() if line.strip() and not line.lstrip().startswith(('#','@'))]
     assert set(files)==set(expected),(set(files)-set(expected),set(expected)-set(files))
     expected_dirs = {str(parent) for name in expected for parent in PurePosixPath(name).parents
                      if parent != PurePosixPath('.')}
+    for line in manifest.read_text(encoding='utf-8-sig').splitlines():
+        if line.strip().startswith('@dir '):
+            folder = PurePosixPath(line.split()[1])
+            expected_dirs.update(str(p) for p in (folder, *folder.parents) if p != PurePosixPath('.'))
     assert set(dirs) == expected_dirs, (set(dirs) - expected_dirs, expected_dirs - set(dirs))
     report=dict(files={p:dict(bytes=len(b),sha256=hashlib.sha256(b).hexdigest()) for p,b in files.items()},directories=dirs)
     out=ROOT/'docs/fat/directories-001';out.mkdir(parents=True,exist_ok=True)
-    (out/'image.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+    filename = 'image.json' if manifest.stem == 'H-Flash-2M-Games' else manifest.stem + '.json'
+    (out/filename).write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     print('NESTED IMAGE PASS',len(files),'files;',len(dirs),'directories')

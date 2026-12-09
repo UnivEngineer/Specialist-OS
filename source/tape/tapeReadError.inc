@@ -7,6 +7,6 @@
 
 tapeReadError:    pop   de
             pop   bc
-            ld    hl, (mon2_vars.tapeError)
+            ld    hl, (mx_vars.tapeError)
             jp    (hl)
 

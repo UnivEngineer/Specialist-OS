@@ -9,6 +9,15 @@
     IFNDEF UI_MODAL_BUTTON_DRAW
     DEFINE UI_MODAL_BUTTON_DRAW uiDrawButton
     ENDIF
+    IFNDEF UI_MODAL_DRAW
+    DEFINE UI_MODAL_DRAW uiDraw
+    ENDIF
+    IFNDEF UI_MODAL_CURSOR
+    DEFINE UI_MODAL_CURSOR mx_setCursorPos
+    ENDIF
+    IFNDEF UI_MODAL_PRINT
+    DEFINE UI_MODAL_PRINT FONT_ENGINE_RAWZ
+    ENDIF
 uiModalOpen:
     ld (uiModalFont),a
     xor a
@@ -91,7 +100,7 @@ uiModalClear:
     ld de,7
     add hl,de
     xor a
-    call uiDraw
+    call UI_MODAL_DRAW
     ld hl,(uiModalCurrent)
     ld de,4
     add hl,de
@@ -170,9 +179,9 @@ uiModalText:
     ret c
     push hl
     ex de,hl
-    call mx_setCursorPos
+    call UI_MODAL_CURSOR
     pop hl
-    jp FONT_ENGINE_RAWZ
+    jp UI_MODAL_PRINT
 ; Body-relative baseline: A=offset, returns E=absolute baseline. HL preserved.
 
 ;----------------------------------------------------------------------------
@@ -234,9 +243,13 @@ uiModalGetch:
     pop af
     pop bc
     ret
+    DEFINE UI_MODAL_FOCUS
+    ENDIF
+    IFDEF UI_MODAL_FOCUS
     INCLUDE "ui-modal-focus.inc"
     ENDIF
 uiModalCurrent:     DW 0
 uiModalFont:        DB 6
 uiModalCount:       DB 0
 uiModalDelta:       DB 0
+uiModalStateEnd:

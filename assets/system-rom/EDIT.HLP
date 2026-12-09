@@ -25,7 +25,7 @@ Shift+F2	Display KOI8-R / KOI7-R
 Shift+F3	New document
 Shift+F4	Load file
 Shift+F5	Save file
-Shift+F6	Append file
+Shift+F6	Insert file at cursor
 Shift+F8	Toggle line wrap
 Shift+F9	Text / HEX view
 F10 / STR	Exit editor

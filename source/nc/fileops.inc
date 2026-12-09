@@ -34,7 +34,7 @@ ncFileopsMode:
     ld (ncProgressVisible),a
     ld (ncProgressTimer),a
     ld (ncProgressChoice),a
-    ld hl,ncProgressPath
+    ld hl,vars.pathArg
     ld (vars.fileJob.path),hl
     IF NC_BANKED
     ld a,(ncInputState.timed)
@@ -79,21 +79,6 @@ ncFileopsConfirm:
     ld hl,vars.fileJob.request.destination
     call ncOverwriteBody
     ld (vars.fileJob.answer),a
-    IF !NC_BANKED
-    ; Щелчок блокирующего ввода BIOS перенастраивает ВИ53. После ответа
-    ; восстановить тот же режим часов через службу владельца таймера.
-    ld a,(ncProgressTimer)
-    or a
-    jp z,ncFileopsAnswerReady
-    ld a,TIMER_RELEASE
-    MXOS_CALL_REGS MXOS_DOS_TIMER
-    ld a,TIMER_CLOCK
-    MXOS_CALL_REGS MXOS_DOS_TIMER
-    sbc a,a
-    inc a
-    ld (ncProgressTimer),a
-ncFileopsAnswerReady:
-    ENDIF
     xor a
     ld (ncProgressVisible),a
     call ncRateReset
@@ -361,7 +346,7 @@ ncProgressFilesReady:
     call mx_setCursorPos
     ld hl,96
     call ncProgressFieldWidth
-    ld hl,ncProgressText
+    ld hl,vars.displayPath
     call ncPrintField
     call ncProgressTextBegin
     ld hl,ncProgressSizeLabel
@@ -382,7 +367,7 @@ ncProgressSizeReady:
     call mx_setCursorPos
     ld hl,144
     call ncProgressFieldWidth
-    ld hl,ncProgressText
+    ld hl,vars.displayPath
     call ncPrintRightField
     ld a,(vars.fileJob.phase)
     cp FILEOPS_PHASE_PREPARE
@@ -433,7 +418,7 @@ ncProgressPathLine:
     call ncRateDraw
     ld a,(ncProgressPathChars)
     ld b,a
-    ld hl,ncProgressPath
+    ld hl,vars.pathArg
     call compactPath
     push hl
     ld de,ncProgressLastPath
@@ -571,7 +556,7 @@ ncProgressBarFrameReady:
     ld l,(hl)
     ld h,140
     call mx_setCursorPos
-    ld hl,ncProgressText
+    ld hl,vars.displayPath
     ld b,4
     call ncPrintRightField
     ld a,(ncProgressPercent)
@@ -735,14 +720,14 @@ ncProgressCountShift: DB 0
 ; Начать новую строку состояния файловой операции.
 ;
 ; вход:
-;   ncProgressText доступен для записи. Регистровых параметров нет.
+;   vars.displayPath доступен для записи. Регистровых параметров нет.
 ;
 ; выход:
 ;   hl и ncProgressOut указывают на начало пустой ASCIIZ-строки. af, bc и de сохранены.
 ;----------------------------------------------------------------------------
 
 ncProgressTextBegin:
-    ld hl,ncProgressText
+    ld hl,vars.displayPath
     ld (ncProgressOut),hl
     ld (hl),0
     ret
@@ -855,14 +840,7 @@ ncProgressPercent:      DB 0
 ncProgressStart:        DW 0
 ncProgressOut:          DW 0
 ncProgressBarWidth:     DB 0
-ncProgressLastPath:     DS 61,0FFh
 ncProgressUnits:        DW 0
-ncProgressDenom:        DS 4,0
-ncProgressNumer:        DS 4,0
-ncProgressNumber:       DS 4,0
-ncProgressRemainder:    DS 4,0
-ncProgressText EQU vars.displayPath
-ncProgressPath EQU vars.pathArg  ; Reuse the existing modal path buffer.
     IF NC_BANKED
 ncProgressReadClock = io_bankClockRead
     ELSE

@@ -14,21 +14,38 @@
     IFNDEF UI_BUTTON_COLOR
     DEFINE UI_BUTTON_COLOR uiButtonSetColor
     ENDIF
+    IFNDEF UI_BUTTON_FILL
+    DEFINE UI_BUTTON_FILL uiFillRectPixels
+    ENDIF
+    IFNDEF UI_BUTTON_FRAME
+    DEFINE UI_BUTTON_FRAME uiFrameRectPixels
+    ENDIF
 uiDrawButton:
     ld (uiButtonObject),hl
     push hl
+    IFDEF UI_BUTTON_FULL_PAINT
+    ld de,UI_BUTTON.selected
+    add hl,de
+    ld a,(hl)
+    inc hl
+    or a
+    jp z,uiButtonDrawColor
+    inc hl
+uiButtonDrawColor:
+    ELSE
     ld de,UI_BUTTON.normal
     add hl,de
+    ENDIF
     ld a,(hl)
     call UI_BUTTON_COLOR
     pop hl
     call uiButtonRect
     xor a
-    call uiFillRectPixels
+    call UI_BUTTON_FILL
     ld hl,(uiButtonObject)
     call uiButtonRect
     ld a,0FFh
-    call uiFrameRectPixels
+    call UI_BUTTON_FRAME
     ld hl,(uiButtonObject)
     inc hl
     inc hl
@@ -58,8 +75,16 @@ uiDrawButton:
     ex de,hl
     call UI_BUTTON_CURSOR
     pop hl
+    IFDEF UI_BUTTON_FULL_PAINT
+    jp UI_BUTTON_PRINT
+    ELSE
     call UI_BUTTON_PRINT
+    IFDEF UI_BUTTON_AFTER_DRAW
+    jp UI_BUTTON_AFTER_DRAW
+    ELSE
     jp uiButtonPaint
+    ENDIF
+    ENDIF
 uiSelectButton:
     and 1
     ld (uiButtonObject),hl
@@ -68,6 +93,10 @@ uiSelectButton:
     cp (hl)
     ret z
     ld (hl),a
+    IFDEF UI_BUTTON_FULL_PAINT
+    ld hl,(uiButtonObject)
+    jp uiDrawButton
+    ELSE
 uiButtonPaint:
     ld hl,(uiButtonObject)
     ld de,UI_BUTTON.selected
@@ -133,6 +162,7 @@ uiButtonColorRow:
     add hl,de
     ld a,(hl)
     jp UI_BUTTON_COLOR
+    ENDIF
 uiButtonSetColor:
     ld (IO_COLOR),a
     ret

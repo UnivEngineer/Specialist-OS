@@ -12,10 +12,30 @@ RELOC_HEADER_SIZE = 40
 MONITOR_MAX_BYTES = 63
 WORD16, HIGH8 = range(2)
 POLICY_EXCLUSIVE, POLICY_PRESERVE, POLICY_MANAGED, POLICY_TRANSIENT = range(4)
+HARDWARE_OPTIONS = {'MX': 0x10, 'STD': 0x20}
+
+
+def hardware_option(name):
+    if name is None:
+        return 0
+    try:
+        return HARDWARE_OPTIONS[name.upper()]
+    except KeyError:
+        raise ValueError('HW must be MX or STD') from None
+
+
+def cpu_options(fields):
+    cacheable = int(fields.get('CACHEABLE', '0'), 16)
+    if 'REUSABLE' in fields:
+        reusable = int(fields['REUSABLE'], 16)
+        if reusable not in (0, 1) or not reusable and cacheable & 2:
+            raise ValueError('Conflicting or invalid CPU REUSABLE')
+        cacheable |= reusable << 1
+    return cacheable | int(fields.get('FONT_OPTION', '0'), 16) | hardware_option(fields.get('HW'))
 
 
 def checked_monitor(name):
-    if len(name) > MONITOR_MAX_BYTES or not re.fullmatch(r'(?:[a-zA-Z]:)?[a-zA-Z0-9_.~\\-]+', name):
+    if len(name) > MONITOR_MAX_BYTES or not re.fullmatch(r'(?:[a-zA-Z]:)?[a-zA-Z0-9_.~\\/-]+', name):
         raise ValueError('Invalid DOS monitor name')
     return name.encode('ascii')
 
@@ -69,7 +89,7 @@ class Image:
             raise ValueError('BSS exceeds image memory interval')
         if policy not in (0,1,2,3) or bss==0xffff and policy!=POLICY_EXCLUSIVE:
             raise ValueError('Invalid image memory policy')
-        if not (0<=self.min_heap<=65535 and 0<=self.stack<=65535 and api in (0,2) and self.mode in range(6) and self.options in (0,1,3,4,8)):
+        if not (0<=self.min_heap<=65535 and 0<=self.stack<=65535 and api in (0,2) and self.mode in range(6) and self.options in (0,1,3,4,8,0x10,0x20)):
             raise ValueError('Invalid image requirements')
         return bss,begin,end,policy,api
 
@@ -82,6 +102,11 @@ class Image:
             raise ValueError('TRANSIENT requires a fixed MAIN image without minimum heap or cache flags')
         if self.flags not in (0, 1, 2, 4):
             raise ValueError("Unknown COM/EXE flags")
+        if self.options & 0x30 and (
+            self.options not in (0x10, 0x20) or self.mode not in (3, 4)
+            or self.flags not in (0, 4) or self.reloc_kind is not None
+        ):
+            raise ValueError('HW requires a fixed compatible COM/EXE with MODE=MON or RF')
         if self.monitor:
             checked_monitor(self.monitor)
             if self.mode != 3 or self.flags not in (0, 4) or self.reloc_kind is not None:
@@ -168,6 +193,8 @@ def decode(data, kind, load=None, entry=None, path=None):
             stack=struct.unpack_from('<H',data,24)[0]
             if data[27] != header or version == 3 and data[29]: raise ValueError('Invalid image header size/reserve')
             image=Image(body,start,run,data[5],bss,begin,end,heap,stack,data[22],data[23],data[26],data[28],monitor=monitor)
+            if image.options & 0x30 and (kind not in ('com','exe') or version != 2):
+                raise ValueError('HW requires COM/EXE v2')
             if image.policy == POLICY_TRANSIENT and kind not in ('com', 'exe'):
                 raise ValueError('TRANSIENT requires COM or EXE')
             image.memory()
@@ -192,7 +219,8 @@ def decode(data, kind, load=None, entry=None, path=None):
         image=Image(Path(path).with_suffix('.i80').read_bytes(),descriptor['load'],descriptor['entry'],descriptor['flags'],
                     number('BSS'),number('MEM_BEGIN'),number('MEM_END'),number('MIN_HEAP',0),number('STACK',0),
                     choice('POLICY',{'EXCLUSIVE':0,'PRESERVE':1,'MANAGED':2,'TRANSIENT':3}),number('API'),
-                    choice('MODE',{'AUTO':0,'MXOS':1,'MX':1,'STD':2,'MON':3,'RF':4,'MXRF':5},0),number('CACHEABLE',0) | number('FONT_OPTION',0))
+                    choice('MODE',{'AUTO':0,'MXOS':1,'MX':1,'STD':2,'MON':3,'RF':4,'MXRF':5},0),
+                    cpu_options(fields))
         if descriptor['flags'] in (0, 4) and 'RELOC_KIND' not in fields:
             monitor = cpu_monitor(descriptor['monitor'], image.mode)
             if monitor:
@@ -219,6 +247,8 @@ def encode(image, kind):
     if image.policy == POLICY_TRANSIENT and kind not in ('com', 'exe'):
         raise ValueError('TRANSIENT requires COM or EXE')
     kind = kind.lower().lstrip('.')
+    if image.options & 0x30 and kind not in ('com','exe'):
+        raise ValueError('HW requires COM/EXE v2')
     if image.monitor and kind in ('dll', 'fnt'):
         raise ValueError('Named monitor requires COM or EXE')
     if image.reloc_kind is not None:

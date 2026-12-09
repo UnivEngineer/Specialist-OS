@@ -1,6 +1,11 @@
 # Игровой flash-диск H: объёмом 2 МиБ.
 # Метка тома (1–11 символов ASCII).
 @label GAMES
+@dir Games/MXRF
+@dir Games/MXMON2
+@dir Games/RAMFOS
+@dir Games/MON2
+@dir Games/SP580
 
 # Формат строки: имя_на_диске источник [адрес_RAW [атрибуты]] [MODE=режим].
 # Имя на диске                 Источник относительно assets/ | адрес RAW, атрибуты (если нужны) | режим запуска
@@ -30,13 +35,13 @@
 # Имя на диске                 Источник относительно assets/ | адрес RAW, атрибуты (если нужны) | режим запуска
 
 # Boulder Dash, клоны и игры с подобной механикой
-BldrDash/Dash1.rks            games/std/Dash1.rks                                        MODE=STD
-BldrDash/Dash2.rks            games/std/Dash2.rks                                        MODE=STD
-BldrDash/Almaz.RKS            games/std/Almaz.rks                                        MODE=STD
-BldrDash/Almaz-2/Almaz2MX.exe games/families/almaz-2/builds/Almaz2-mx-optimized.exe      MODE=NATIVE
-BldrDash/Almaz-2/Almaz2RF.exe games/families/almaz-2/builds/Almaz2-ramfos-optimized.exe  MODE=MXRF
-BldrDash/Almaz-2/Almaz2MN.rks games/families/almaz-2/builds/Almaz2-8color.rks            MODE=STD
-BldrDash/DwnEarth.rks         games/std/DwnEarth.rks                                     MODE=STD
+Dash/Dash1.rks                games/std/Dash1.rks                                        MODE=STD
+Dash/Dash2.rks                games/std/Dash2.rks                                        MODE=STD
+Dash/Almaz.RKS                games/std/Almaz.rks                                        MODE=STD
+Dash/Almaz-2/Almaz2MX.exe     games/families/almaz-2/builds/Almaz2-mx-optimized.exe      MODE=NATIVE
+Dash/Almaz-2/Almaz2RF.exe     games/families/almaz-2/builds/Almaz2-ramfos-optimized.exe  MODE=MXRF
+Dash/Almaz-2/Almaz2MN.rks     games/families/almaz-2/builds/Almaz2-8color.rks            MODE=STD
+Dash/DwnEarth.rks             games/std/DwnEarth.rks                                     MODE=STD
 
 # Lode Runner, клоны и игры с подобной механикой
 LodeRun/BUDI/BUDI-STD.RKS     games/families/budi/patched/Budi-std.exe                   MODE=STD
@@ -51,10 +56,10 @@ LodeRun/Land/LAND_C.RKS       games/std/Land_c.rks                              
 LodeRun/Land/LAND_S.RKS       games/families/land/patched/Land_s.rks                     MODE=STD
 LodeRun/Klad.rks              games/std/Klad.rks                                         MODE=STD
 
-# Elite, StarWars и подобные космические 3D симуляторы
+# Elite, StarWars и другие космические 3D симуляторы
 Space3D/StarWars/StarWars.rks games/families/starwars/originals/StarWars-std.rks         MODE=STD
 Space3D/StarWars/StarWar2.rks games/families/starwars/repacked/StarWars2-std.rks         MODE=STD
-Space3D/StarWars/StarWar2.exe games/families/starwars/originals/StarWars2-mx.cpu         MODE=MXOS
+Space3D/StarWars/StarWar2.exe games/families/starwars/originals/StarWars2-mx.cpu         MODE=STD
 Space3D/StarWars/SW2-RF.exe   games/families/starwars/repacked/StarWars2-ramfos.exe      MODE=MXRF
 Space3D/Elite/Elite.rks       games/families/elite/originals/Elite-jcuken.rks            MODE=STD
 Space3D/Elite/Elite.txt       games/families/elite/manuals/Elite.txt
@@ -66,11 +71,12 @@ Buran/Buran-RF.exe            games/families/buran/repacked/Buran-ramfos.exe    
 Buran/Buran-RF.bat            games/families/buran/repacked/Buran-ramfos.bat
 
 # Exolon и его вариации
-Exolon/EXREF.EXE              games/families/exolon/builds/Exolon-reference.exe          MODE=MXOS
-Exolon/EXMX.EXE               games/families/exolon/builds/Exolon-mx.exe                 MODE=MXOS
-Exolon/EXMXOS2.EXE            games/families/exolon/builds/Exolon-mxos2.exe              MODE=NATIVE
-Exolon/EXBW.RKS               games/families/exolon/builds/Exolon-bw.rks                 MODE=STD
-Exolon/EX8.RKS                games/families/exolon/builds/Exolon-8color.rks             MODE=STD
+Exolon/EXMXREF.EXE            games/families/exolon/builds/Exolon-mx-reference.exe        MODE=MXOS
+Exolon/EXMXPIT.EXE            games/families/exolon/builds/Exolon-mx-optimized.exe        MODE=MXOS
+Exolon/EXMXOS2.EXE            games/families/exolon/builds/Exolon-mxos2-optimized.exe     MODE=NATIVE
+Exolon/EXSTDBW.RKS            games/families/exolon/builds/Exolon-std-bw.rks              MODE=STD
+Exolon/EXSTD8.RKS             games/families/exolon/builds/Exolon-std-8color.rks          MODE=STD
+Exolon/EXRF.BAT               games/families/exolon/Exolon-ramfos.bat
 
 # Шашки и шахматы
 Chess/CHECKERS.RKS            games/std/Checkers.rks                                     MODE=STD
@@ -78,102 +84,8 @@ Chess/CHESS.RKS               games/std/Chess.rks                               
 Chess/CHESS2.RKS              games/std/Chess2.rks                                       MODE=STD
 Chess/CHESS3.RKS              games/std/Chess3.rks                                       MODE=STD
 
-# Игры для MXOS BIOS в режиме ABI RAMFOS и аппаратного режима MX
-MX/BARBAR.EXE                 games/mx/barbar.cpu                                        MODE=AUTO
-MX/BEAT.EXE                   games/mx/beat.cpu                                          MODE=MXRF
-MX/DESTROY.EXE                games/mx/destroy.cpu                                       MODE=MXRF
-MX/DIGGER.EXE                 games/mx/digger.cpu                                        MODE=MXRF
-MX/DUNGEON.EXE                games/mx/dungeon.cpu                                       MODE=MXRF
-MX/FARMER.EXE                 games/mx/farmer.cpu                                        MODE=MXRF
-MX/GOLD.EXE                   games/mx/gold.cpu                                          MODE=MXRF
-MX/JET-SET.EXE                games/mx/jet-set.cpu                                       MODE=MXRF
-MX/LODKA.EXE                  games/mx/lodka.cpu                                         MODE=MXRF
-MX/MAGIE_.EXE                 games/mx/magie_.cpu                                        MODE=MXRF
-MX/MOLE.EXE                   games/mx/mole.cpu                                          MODE=MXRF
-MX/MOUSES.EXE                 games/mx/mouses.cpu                                        MODE=MXRF
-MX/PACMAN2.EXE                games/families/pacman2/patched/pacman2.cpu                 MODE=MXRF
-MX/PIKFAMA.EXE                games/mx/pikfama.cpu                                       MODE=MXRF
-MX/POKER.EXE                  games/mx/poker.cpu                                         MODE=MXRF
-MX/STENA2.EXE                 games/mx/stena2.cpu                                        MODE=MXRF
-MX/SUP_TAN_.EXE               games/mx/sup_tan_.cpu                                      MODE=MXRF
-MX/TUTANK.EXE                 games/mx/tutank.cpu                                        MODE=MXRF
-MX/UDAV.EXE                   games/mx/udav.cpu                                          MODE=MXRF
-MX/VAVILON.EXE                games/mx/vavilon.cpu                                       MODE=MXRF
-MX/VOZD_BOY.EXE               games/mx/vozd_boy.cpu                                      MODE=MXRF
-MX/WAR.EXE                    games/mx/war.cpu                                           MODE=MXRF
-MX/XONIX_.EXE                 games/mx/xonix_.cpu                                        MODE=MXRF
-MX/ZOO_.EXE                   games/mx/zoo_.cpu                                          MODE=MXRF
-
-# Игры для MXOS BIOS в режиме ABI Монитор-2 и аппаратного режима STD
-STD/ARCANOID.EXE              games/std/Arcanoid.rks                                     MODE=STD
-STD/Ball.EXE                  games/std/Ball.rks                                         MODE=STD
-STD/BKT.EXE                   games/std/BKT.rks                                          MODE=STD
-STD/ADSKOK.EXE                games/families/adskok/repaired/Adskok.rks                  MODE=STD
-STD/ADVENTUR.EXE              games/mx/ADVENTUR.CPU                                      MODE=STD
-STD/canball.EXE               games/std/Canball.rks                                      MODE=STD
-STD/CIRCUS.EXE                games/std/Circus.rks                                       MODE=STD
-STD/COOKY.EXE                 games/std/Cooky.rks                                        MODE=STD
-STD/COPTER.EXE                games/std/Copter.rks                                       MODE=STD
-STD/COSMAN.EXE                games/std/Cosman.rks                                       MODE=STD
-STD/DEFENCE.EXE               games/std/Defence.rks                                      MODE=STD
-STD/DRILLER.EXE               games/std/Driller.rks                                      MODE=STD
-STD/DUSHMAN.EXE               games/std/Dushman.rks                                      MODE=STD
-STD/FOOTBALL.EXE              games/std/Football.rks                                     MODE=STD
-STD/FISH_CAT.EXE              games/mx/FISH_CAT.CPU                                      MODE=STD
-STD/GR_DEMO.EXE               games/std/Gr_demo.rks                                      MODE=STD
-STD/HARRIER.EXE               games/std/Harrier.rks                                      MODE=STD
-STD/HELICOPT.EXE              games/std/Helicopt.rks                                     MODE=STD
-STD/JET-SET.EXE               games/families/jet-set/repaired/Jet-set.rks                MODE=STD
-STD/Kamikaze.EXE              games/std/Kamikaze.rks                                     MODE=STD
-STD/KOLOBKI.EXE               games/std/Kolobki.rks                                      MODE=STD
-STD/KOM13_1.EXE               games/families/kom13/repaired/Komanda13-part1.rks          MODE=STD
-STD/KOM13_2.EXE               games/families/kom13/originals/Komanda13-part2.rks         MODE=STD
-STD/KRESTNO.EXE               games/std/KrestNo.rks                                      MODE=STD
-STD/KROT.EXE                  games/std/Krot.rks                                         MODE=STD
-STD/LADDER.EXE                games/std/Ladder.rks                                       MODE=STD
-STD/LAMP.EXE                  games/std/Lamp.rks                                         MODE=STD
-STD/LINES.EXE                 games/families/lines/repaired/Lines.rks                    MODE=STD
-STD/MARS.EXE                  games/std/Mars.rks                                         MODE=STD
-STD/MARS2.EXE                 games/std/Mars2.rks                                        MODE=STD
-STD/MUSIC.EXE                 games/std/Music.rks                                        MODE=STD
-STD/NARDY.EXE                 games/std/Nardy.rks                                        MODE=STD
-STD/OCHKO.EXE                 games/std/Ochko.rks                                        MODE=STD
-STD/PACMAN.EXE                games/std/Pacman.rks                                       MODE=STD
-STD/PAKET.EXE                 games/std/Paket.rks                                        MODE=STD
-STD/PANGO.EXE                 games/std/Pango.rks                                        MODE=STD
-STD/PATROL.EXE                games/std/Patrol.rks                                       MODE=STD
-STD/PENTAX.EXE                games/std/Pentax.rks                                       MODE=STD
-STD/PEREGON.EXE               games/std/Peregon.rks                                      MODE=STD
-STD/PILOT.EXE                 games/std/Pilot.rks                                        MODE=STD
-STD/POGONYA.EXE               games/std/Pogonya.rks                                      MODE=STD
-STD/POOL.EXE                  games/std/Pool.rks                                         MODE=STD
-STD/POPCORN.EXE               games/std/Popcorn.rks                                      MODE=STD
-STD/PSST.EXE                  games/std/PSST.rks                                         MODE=STD
-STD/PUSHER.EXE                games/std/Pusher.rks                                       MODE=STD
-STD/Python1.EXE               games/std/Python1.rks                                      MODE=STD
-STD/RAIN.EXE                  games/std/Rain.rks                                         MODE=STD
-STD/RALLY.EXE                 games/std/Rally.rks                                        MODE=STD
-STD/REVERSI.EXE               games/std/Reversi.rks                                      MODE=STD
-STD/RISEOUT.EXE               games/std/Riseout.rks                                      MODE=STD
-STD/SABOTEUR.EXE              games/std/Saboteur.rks                                     MODE=STD
-STD/SCRAPPER.EXE              games/std/Scrapper.rks                                     MODE=STD
-STD/SKACHKI.EXE               games/std/Skachki.rks                                      MODE=STD
-STD/SONATA.EXE                games/std/Sonata.rks                                       MODE=STD
-STD/spatrol.EXE               games/std/SPatrol.rks                                      MODE=STD
-STD/SpKing.EXE                games/std/SpKing.rks                                       MODE=STD
-STD/SQUARE.EXE                games/std/Square.rks                                       MODE=STD
-STD/StarTrek.EXE              games/families/startrek/originals/StarTrek-std.rks         MODE=STD
-STD/STENA.EXE                 games/std/Stena.rks                                        MODE=STD
-STD/SUPPITON.EXE              games/std/Suppiton.rks                                     MODE=STD
-STD/TENNIS.EXE                games/std/Tennis.rks                                       MODE=STD
-STD/TETRIS1.EXE               games/std/Tetris1.rks                                      MODE=STD
-STD/TETRIS-M.EXE              games/std/Tetris-m.rks                                     MODE=STD
-STD/TIP-TOP.EXE               games/std/Tip-top.rks                                      MODE=STD
-STD/TITAN.EXE                 games/std/Titan.rks                                        MODE=STD
-STD/TREASURE.EXE              games/std/Treasure.rks                                     MODE=STD
-STD/VAMPIR.EXE                games/std/Vampir.rks                                       MODE=STD
-STD/V-PEREHV.EXE              games/std/V-perehv.rks                                     MODE=STD
-STD/WWAR.EXE                  games/std/WWAR.rks                                         MODE=STD
+# Прикладные программы
+Programs/EDRAM_MX.EXE         programs/mx/EdRAM_MX.COM                 0x0000    MODE=MXRF
 
 # Бенчмарки (без System/Read-only).
 BENCH/FontBen/README.TXT      benchmarks/fontben/Readme.txt
@@ -183,10 +95,10 @@ BENCH/DiskBen/DiskBen.com     ../bin/DISKBEN.cpu                       0
 BENCH/DiskBen/DiskBank.dll    ../bin/DISKBANK.cpu                      0
 BENCH/DiskBen/DiskDos.dll     ../bin/DISKDOS.cpu                       0
 BENCH/DiskBen/DiskMain.dll    ../bin/DISKMAIN.cpu                      0
-BENCH/FontBen/FontBen.com     ../bin/FONTCOM.cpu                       0
-BENCH/FontBen/TextBen.com     ../bin/TEXTCOM.cpu                       0
-BENCH/FontBen/FontBank.dll    ../bin/FONTGRID.cpu                      0
-BENCH/FontBen/TextBank.dll    ../bin/TEXTBANK.cpu                      0
+BENCH/FontBen/FontBen.com     ../bin/FontBen.cpu                       0
+BENCH/FontBen/TextBen.com     ../bin/TextBen.cpu                       0
+BENCH/FontBen/FontBank.dll    ../bin/FontBank.cpu                      0
+BENCH/FontBen/TextBank.dll    ../bin/TextBank.cpu                      0
 BENCH/FontBen/Engine6.dll     ../bin/ENGINE6.cpu                       0x6000
 BENCH/FontBen/EngineP.dll     ../bin/ENGINEP.cpu                       0x6000
 BENCH/FontBen/EngineW.dll     ../bin/ENGINEW.cpu                       0x2000
@@ -209,3 +121,107 @@ BENCH/FontBen/FontKoi.dll     ../bin/fonts/FontKoi.cpu                 0x2000
 BENCH/FontBen/Font8.dll       ../bin/fonts/Font8.cpu                   0x2000
 BENCH/FontBen/Font4.dll       ../bin/fonts/Font4.cpu                   0x2000
 BENCH/FontBen/Font4Fst.dll    ../bin/fonts/Font4Fst.cpu                0x2000
+
+# Игры по результатам проверки на сменном и резидентном ядре.
+
+Games/MXRF/DESTROY.EXE      games/mx/destroy.cpu                                        MODE=MXRF
+
+Games/MXMON2/canball.EXE    games/std/Canball.rks                                       MODE=STD
+Games/MXMON2/FOOTBALL.EXE   games/std/Football.rks                                      MODE=STD
+Games/MXMON2/KROT.EXE       games/std/Krot.rks                                          MODE=STD
+Games/MXMON2/MARS.EXE       games/std/Mars.rks                                          MODE=STD
+Games/MXMON2/MARS2.EXE      games/std/Mars2.rks                                         MODE=STD
+Games/MXMON2/NARDY.EXE      games/std/Nardy.rks                                         MODE=STD
+Games/MXMON2/PEREGON.EXE    games/std/Peregon.rks                                       MODE=STD
+Games/MXMON2/RALLY.EXE      games/std/Rally.rks                                         MODE=STD
+Games/MXMON2/SABOTEUR.EXE   games/std/Saboteur.rks                                      MODE=STD
+Games/MXMON2/VAMPIR.EXE     games/std/Vampir.rks                                        MODE=STD
+
+Games/RAMFOS/PIKFAMA.EXE    games/mx/pikfama.cpu                                        MODE=RF
+Games/RAMFOS/POKER.EXE      games/mx/poker.cpu                                          MODE=RF
+
+Games/MON2/BKT.EXE          games/std/BKT.rks                                           MODE=MON
+Games/MON2/PACMAN.EXE       games/std/Pacman.rks                                        MODE=MON
+Games/MON2/POPCORN.EXE      games/std/Popcorn.rks                                       MODE=MON
+Games/MON2/StarTrek.EXE     games/families/startrek/originals/StarTrek-std.rks          MODE=MON
+
+# Предполагаемые платформы по реестру, архивным дескрипторам и игровым пробам.
+
+Games2/M2_D400/BARBAR.EXE   games/mx/barbar.cpu                                         MODE=MXOS
+
+Games2/MON2/ADSKOK.EXE      games/families/adskok/repaired/Adskok.rks                   MODE=STD
+Games2/MON2/ADVENTUR.EXE    games/mx/ADVENTUR.CPU                                       MODE=STD
+Games2/MON2/ARCANOID.EXE    games/std/Arcanoid.rks                                      MODE=STD
+Games2/MON2/Ball.EXE        games/std/Ball.rks                                          MODE=STD
+Games2/MON2/CIRCUS.EXE      games/std/Circus.rks                                        MODE=STD
+Games2/MON2/COOKY.EXE       games/std/Cooky.rks                                         MODE=STD
+Games2/MON2/COPTER.EXE      games/std/Copter.rks                                        MODE=STD
+Games2/MON2/COSMAN.EXE      games/std/Cosman.rks                                        MODE=STD
+Games2/MON2/DEFENCE.EXE     games/std/Defence.rks                                       MODE=STD
+Games2/MON2/DRILLER.EXE     games/std/Driller.rks                                       MODE=STD
+Games2/MON2/DUSHMAN.EXE     games/std/Dushman.rks                                       MODE=STD
+Games2/MON2/FISH_CAT.EXE    games/mx/FISH_CAT.CPU                                       MODE=STD
+Games2/MON2/GR_DEMO.EXE     games/std/Gr_demo.rks                                       MODE=STD
+Games2/MON2/HARRIER.EXE     games/std/Harrier.rks                                       MODE=STD
+Games2/MON2/HELICOPT.EXE    games/std/Helicopt.rks                                      MODE=STD
+Games2/MON2/JET-SE_2.EXE    games/families/jet-set/repaired/Jet-set.rks                 MODE=STD
+Games2/MON2/Kamikaze.EXE    games/std/Kamikaze.rks                                      MODE=STD
+Games2/MON2/KOLOBKI.EXE     games/std/Kolobki.rks                                       MODE=STD
+Games2/MON2/KOM13_1.EXE     games/families/kom13/repaired/Komanda13-part1.rks           MODE=STD
+Games2/MON2/KOM13_2.EXE     games/families/kom13/originals/Komanda13-part2.rks          MODE=STD
+Games2/MON2/KRESTNO.EXE     games/std/KrestNo.rks                                       MODE=STD
+Games2/MON2/LADDER.EXE      games/std/Ladder.rks                                        MODE=STD
+Games2/MON2/LAMP.EXE        games/std/Lamp.rks                                          MODE=STD
+Games2/MON2/LINES.EXE       games/families/lines/repaired/Lines.rks                     MODE=STD
+Games2/MON2/MUSIC.EXE       games/std/Music.rks                                         MODE=STD
+Games2/MON2/OCHKO.EXE       games/std/Ochko.rks                                         MODE=STD
+Games2/MON2/PAKET.EXE       games/std/Paket.rks                                         MODE=STD
+Games2/MON2/PANGO.EXE       games/std/Pango.rks                                         MODE=STD
+Games2/MON2/PATROL.EXE      games/std/Patrol.rks                                        MODE=STD
+Games2/MON2/PENTAX.EXE      games/std/Pentax.rks                                        MODE=STD
+Games2/MON2/PILOT.EXE       games/std/Pilot.rks                                         MODE=STD
+Games2/MON2/POGONYA.EXE     games/std/Pogonya.rks                                       MODE=STD
+Games2/MON2/POOL.EXE        games/std/Pool.rks                                          MODE=STD
+Games2/MON2/PSST.EXE        games/std/PSST.rks                                          MODE=STD
+Games2/MON2/PUSHER.EXE      games/std/Pusher.rks                                        MODE=STD
+Games2/MON2/Python1.EXE     games/std/Python1.rks                                       MODE=STD
+Games2/MON2/RAIN.EXE        games/std/Rain.rks                                          MODE=STD
+Games2/MON2/REVERSI.EXE     games/std/Reversi.rks                                       MODE=STD
+Games2/MON2/RISEOUT.EXE     games/std/Riseout.rks                                       MODE=STD
+Games2/MON2/SCRAPPER.EXE    games/std/Scrapper.rks                                      MODE=STD
+Games2/MON2/SKACHKI.EXE     games/std/Skachki.rks                                       MODE=STD
+Games2/MON2/SONATA.EXE      games/std/Sonata.rks                                        MODE=STD
+Games2/MON2/spatrol.EXE     games/std/SPatrol.rks                                       MODE=STD
+Games2/MON2/SpKing.EXE      games/std/SpKing.rks                                        MODE=STD
+Games2/MON2/SQUARE.EXE      games/std/Square.rks                                        MODE=STD
+Games2/MON2/STENA.EXE       games/std/Stena.rks                                         MODE=STD
+Games2/MON2/SUPPITON.EXE    games/std/Suppiton.rks                                      MODE=STD
+Games2/MON2/TENNIS.EXE      games/std/Tennis.rks                                        MODE=STD
+Games2/MON2/TETRIS-M.EXE    games/std/Tetris-m.rks                                      MODE=STD
+Games2/MON2/TETRIS1.EXE     games/std/Tetris1.rks                                       MODE=STD
+Games2/MON2/TIP-TOP.EXE     games/std/Tip-top.rks                                       MODE=STD
+Games2/MON2/TITAN.EXE       games/std/Titan.rks                                         MODE=STD
+Games2/MON2/TREASURE.EXE    games/std/Treasure.rks                                      MODE=STD
+Games2/MON2/V-PEREHV.EXE    games/std/V-perehv.rks                                      MODE=STD
+Games2/MON2/WWAR.EXE        games/std/WWAR.rks                                          MODE=STD
+
+Games2/RAMFOS/BEAT.EXE      games/mx/beat.cpu                                           MODE=MXRF
+Games2/RAMFOS/DIGGER.EXE    games/mx/digger.cpu                                         MODE=MXRF
+Games2/RAMFOS/DUNGEON.EXE   games/mx/dungeon.cpu                                        MODE=MXRF
+Games2/RAMFOS/FARMER.EXE    games/mx/farmer.cpu                                         MODE=MXRF
+Games2/RAMFOS/GOLD.EXE      games/mx/gold.cpu                                           MODE=MXRF
+Games2/RAMFOS/JET-SET.EXE   games/mx/jet-set.cpu                                        MODE=MXRF
+Games2/RAMFOS/LODKA.EXE     games/mx/lodka.cpu                                          MODE=MXRF
+Games2/RAMFOS/MAGIE_.EXE    games/mx/magie_.cpu                                         MODE=MXRF
+Games2/RAMFOS/MOLE.EXE      games/mx/mole.cpu                                           MODE=MXRF
+Games2/RAMFOS/MOUSES.EXE    games/mx/mouses.cpu                                         MODE=MXRF
+Games2/RAMFOS/PACMAN2.EXE   games/families/pacman2/patched/pacman2.cpu                  MODE=MXRF
+Games2/RAMFOS/STENA2.EXE    games/mx/stena2.cpu                                         MODE=MXRF
+Games2/RAMFOS/SUP_TAN_.EXE  games/mx/sup_tan_.cpu                                       MODE=MXRF
+Games2/RAMFOS/TUTANK.EXE    games/mx/tutank.cpu                                         MODE=MXRF
+Games2/RAMFOS/UDAV.EXE      games/mx/udav.cpu                                           MODE=MXRF
+Games2/RAMFOS/VAVILON.EXE   games/mx/vavilon.cpu                                        MODE=MXRF
+Games2/RAMFOS/VOZD_BOY.EXE  games/mx/vozd_boy.cpu                                       MODE=MXRF
+Games2/RAMFOS/WAR.EXE       games/mx/war.cpu                                            MODE=MXRF
+Games2/RAMFOS/XONIX_.EXE    games/mx/xonix_.cpu                                         MODE=MXRF
+Games2/RAMFOS/ZOO_.EXE      games/mx/zoo_.cpu                                           MODE=MXRF

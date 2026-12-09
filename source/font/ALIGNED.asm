@@ -73,13 +73,13 @@ printCharBody = biosEngineControl
     INCLUDE "char.inc"
 printCharRawHelper:
     call scalar
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 192
     ret c
     jp fontLineEnd
 scalar:
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     ld a,h
     cp 192
     jp nc,scalarWrap
@@ -90,7 +90,7 @@ scalarPosition:
     ld h,a
     ENDIF
     add a,CELL_WIDTH/2
-    ld (mon2_vars.cursorX),a
+    call profile_storeColumn
     ld a,l
     sub 7
     ld e,a
@@ -115,7 +115,7 @@ scalarPosition:
     jp nz,graphicScalar
     ENDIF
     ld h,FONT_ADDR/256
-    ld a,(mon2_vars.inverse)
+    call profile_inverseByte
     or a
     jp nz,scalarInverse
     IF CELL_WIDTH == 4
@@ -205,7 +205,7 @@ scalarWrap:
     push bc
     call biosEngineNewLine
     pop bc
-    ld hl,(mon2_vars.cursorY)
+    call profile_cursorWord
     jp scalarPosition
 printChar_real2 = printCharRawHelper
     IF CELL_WIDTH == 8

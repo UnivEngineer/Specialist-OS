@@ -98,25 +98,38 @@
       "files": ["font-vectors.inc"]
     },
     {
-      "address": 50732,
-      "size": 2,
-      "files": [
-        "ramfos-language.inc"
-      ]
-    },
-    {
-      "address": 50750,
-      "size": 18,
+      "address": 50688,
+      "size": 108,
       "files": [
         "ramfos-state.inc"
       ]
     },
     {
       "address": 51200,
-      "size": 93,
+      "size": 153,
       "files": [
         "jmps_c800.inc"
       ]
+    },
+    {
+      "address": 52407,
+      "size": 1,
+      "reserve": "ramfos_inverse2"
+    },
+    {
+      "address": 52765,
+      "size": 3,
+      "target": "printStringZ"
+    },
+    {
+      "address": 53744,
+      "size": 142,
+      "files": ["ramfos-work-area.inc"]
+    },
+    {
+      "address": 53909,
+      "size": 10,
+      "reserve": "ramfos_dateBuffer"
     },
     {
       "address": 54272,
@@ -200,6 +213,10 @@
         "scrollUp.inc"
       ],
       "chain": true
+    },
+    {
+      "name": "keyLayout",
+      "files": ["key-layout.inc"]
     },
     {
       "name": "keyScan",

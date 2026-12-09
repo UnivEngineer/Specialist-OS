@@ -81,8 +81,8 @@ if (-not $RunBuild) {
             $cacheArgs += @('--exclude', (Join-Path $repositoryRoot $path))
         }
         $cacheArgs += @('--scan-output', $outputDirectory)
-        $outputs += @('bin/BIOS.sys', 'bin/BIOS.sym', 'bin/BIOS.boot.bin', 'bin/BIOS.defaults.bin', 'bin/BIOS.vectors.bin', 'bin/BIOS.recovery.bin', 'bin/BIOS.main-profile.bin', 'bin/DOS.sys', 'bin/IO.sys', 'bin/MEM.sys', 'bin/MEM.sym',
-            'bin/System.layout.json', 'bin/banked/KERNEL.sym', 'bin/banked/TRANSPORT.sym',
+        $outputs += @('bin/BIOS.sys', 'bin/BIOS.sym', 'bin/BIOS.boot.bin', 'bin/BIOS.defaults.bin', 'bin/BIOS.vectors.bin', 'bin/BIOS.recovery.bin', 'bin/BIOS.main-profile.bin', 'bin/DOS.sys', 'bin/DOS.defaults.bin', 'bin/IO.sys', 'bin/MEM.sys', 'bin/MEM.sym',
+            'bin/System.layout.json', 'bin/banked/KERNEL.sym', 'bin/banked/TRANSPORT.sym', 'bin/banked/timer-imports.inc',
             'bin/fonts/Compact.pf', 'sdk/asm/abi/syscall-ids.inc', 'source/bios/syscall-tables.inc', 'source/dos/native-syscalls.inc',
             'bin/bios-imports.inc', 'sdk/include/mxos_syscall_ids.h', 'sdk/src/mxos_syscall_ids.inc')
     } elseif ($editor -or $commander) {

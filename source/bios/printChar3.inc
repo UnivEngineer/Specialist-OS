@@ -44,7 +44,7 @@ printChar3: ; Код 7
 ; Обработка кода 0Ch. Курсор в левый верхний угол экрана
 
 printChar_c0C:
-            ; mon2_vars.cursorY = 8
+            ; mx_cursorY = 8
             ld    l, 8
 
             ; Продолжение в printChar_c0D
@@ -53,12 +53,12 @@ printChar_c0C:
 ; Обработка кода 0Dh. Курсор в начало строки
 
 printChar_c0D:
-            ; mon2_vars.cursorX = 0
+            ; mx_cursorX = 0
             xor   a
 saveVCursorHA:
             ld    h, a
 saveVCursor:
-            ld    (mon2_vars.cursorY), hl
+            ld    (mx_cursorY), hl
             ret
 
 ; ---------------------------------------------------------------------------
@@ -79,7 +79,7 @@ printChar_c08:    ; cursorX -= 3
             ld    a,192
             sub   b
             ld    h,a
-            ld    (mon2_vars.cursorY), hl
+            ld    (mx_cursorY), hl
 
             ; Продолжение в printChar_c19
 

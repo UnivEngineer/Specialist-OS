@@ -10,9 +10,9 @@
     INCLUDE "adapter-request.inc"
     INCLUDE "bios-imports.inc"
 IMAGE_FLAGS      = IMAGE_FLAG_MAIN
-RUN_BODY_HANDLE  = biosRunWorkspace
+RUN_BODY_HANDLE  = BIOS_TEMP_BUFFER
 RUN_LOAD_STAGE   = MAIN_COMMAND_ADDR
-RUN_STAGE_SP     = RUN_BODY_HANDLE+RUN_WORKSPACE_SIZE
+RUN_STAGE_SP     = BIOS_TEMP_BUFFER_END
 RUN_FILE_SP      = 0F800h          ; Стек файловых вызовов только в MAIN/MX.
 RUN_MODE_MXBOOT  = 5
     MACRO GET_DE address
@@ -30,8 +30,6 @@ RUN_MODE_MXBOOT  = 5
 start:
     ld hl,0
     ld (cacheToken),hl
-    add hl,sp
-    ld (callerSP),hl
     ld a,(bios_upper.koi7)
     ld (callerKoi),a
     push de
@@ -44,6 +42,7 @@ start:
     ex de,hl
     xor a
     ld (appName),a
+    ld (gameHardware),a
     ld de,appArgs
     ld b,127
     ld a,0FFh
@@ -264,6 +263,10 @@ nativeOpen:
     ld a,(mode)
     inc a
     jp nz,nativeModeReady
+    ; Явный ключ RUN целиком выбирает профиль, включая его штатную карту.
+    ld a,(rksHeader+IMAGE_OPTIONS)
+    and IMAGE_OPTION_HW_MASK
+    ld (gameHardware),a
     ld a,(rksHeader+IMAGE_MODE)
     cp IMAGE_MODE_STD
     jp nc,nativeModeFromHeader
@@ -432,8 +435,22 @@ ready:
     ld a,(mode)
     cp RUN_MODE_MXBOOT
     call nz,announceMode
-    ld hl,(appLoad)
-    GET_DE appSize
+    ld hl,(appSize)
+    ld a,(runHandle+FILE_DESCRIPTOR.ext)
+    and 0DFh
+    cp 'R'
+    jp z,.imageSize
+    ; Неизвестная BSS (FFFFh) не входит в известный размер программы.
+    GET_DE rksHeader+IMAGE_BSS
+    ld a,d
+    and e
+    inc a
+    jp z,.imageSize
+    add hl,de
+    jp c,badImage
+.imageSize:
+    ld (imageBytes),hl
+    GET_DE appLoad
     add hl,de
     jp c,badImage
     ld a,(runHandle+FILE_DESCRIPTOR.ext)
@@ -480,7 +497,7 @@ runMemoryRange:
     ld hl,0
     ld a,MEM_OP_RUN_CLAIM
     MXOS_CALL_REGS MXOS_DOS_MEMORY
-    jp c,badImage
+    jp c,claimError
     ld a,(mode)
     cp RUN_MODE_MXBOOT
     jp z,mxBootPrepare
@@ -510,7 +527,7 @@ rangeEnd:
 cacheRangeReady:
     ; DOS сохранила в курсоре том, каталог и позицию первого байта тела.
     ld hl,runHandle
-    ld de,RUN_BODY_HANDLE
+    ld de,bodyHandle
     ld bc,FILE_HANDLE
     call copyBytes
     xor a
@@ -519,7 +536,7 @@ cacheRangeReady:
     inc a
     ld (bodyHandleLive),a
     ld hl,(appLoad)
-    ld (RUN_BODY_HANDLE+FH_BUFFER),hl
+    ld (bodyHandle+FH_BUFFER),hl
     ; Верхняя программа RF может затереть ещё выполняемый BIOS.
     ; Проверенное тело сначала читается в 0000h, затем переносится без BIOS.
     ld a,(mode)
@@ -531,12 +548,12 @@ cacheRangeReady:
     ld a,1
     ld (staged),a
     ld hl,0
-    ld (RUN_BODY_HANDLE+FH_BUFFER),hl
+    ld (bodyHandle+FH_BUFFER),hl
 bodyDestinationReady:
     ld hl,(appSize)
-    ld (RUN_BODY_HANDLE+FH_COUNT),hl
+    ld (bodyHandle+FH_COUNT),hl
     ld (loadStageCount+1),hl
-    ld hl,(RUN_BODY_HANDLE+FH_BUFFER)
+    ld hl,(bodyHandle+FH_BUFFER)
     ld (loadStageBegin+1),hl
     GET_DE appSize
     add hl,de
@@ -656,6 +673,9 @@ monitorOld:
     jp c,badImage
     jp install
 validateClassicRF:
+    ld a,(gameHardware)
+    cp IMAGE_OPTION_HW_STD
+    jp z,badImage
     ld a,(RAMFOS_TEMP+0800h)
     cp 0C3h
     jp nz,badImage
@@ -690,6 +710,14 @@ bridgeNoBodyCopy:
     ld (rfAfterInitEntry+1),hl
     ld hl,(monSP)
     ld (monAfterInitSP+1),hl
+    ld a,(gameHardware)
+    ld (monAfterInitHardware+1),a
+    cp IMAGE_OPTION_HW_MX
+    ld a,0
+    jp nz,bridgeColorReady
+    ld a,COLOR_BIOS
+bridgeColorReady:
+    ld (bridgeMxColor+1-bridge+bridgeImage),a
     ld hl,(monInit)
     ld (bridgeInit+1-bridge+bridgeImage),hl
     ld a,(mode)
@@ -747,6 +775,12 @@ bridgeRelocate:
     ld bc,loadStageEnd-loadStage
     call copyBytes
 runBodyReady:
+    ; Публикация последнего курсора после всех вызовов подготовки.
+    ; DOS забирает курсор перед дисковым обменом и возвращает его после.
+    ld hl,bodyHandle
+    ld de,RUN_BODY_HANDLE
+    ld bc,FILE_HANDLE
+    call copyBytes
     ld sp,RUN_FILE_SP
     jp RUN_LOAD_STAGE
 
@@ -937,6 +971,32 @@ runHeaderMode:
     ld a,(rksHeader+IMAGE_MODE)
     cp IMAGE_MODE_MXRF+1
     jp nc,runHeaderBad
+    ld a,(rksHeader+IMAGE_OPTIONS)
+    and IMAGE_OPTION_HW_MASK
+    jp z,runHeaderChecksum
+    ld hl,runHandle+FILE_DESCRIPTOR.ext
+    ld de,exeExtension
+    ld c,3
+    call option
+    jp z,runHeaderHardware
+    ld de,comExtension
+    ld c,3
+    call option
+    jp nz,runHeaderBad
+runHeaderHardware:
+    ld a,(rksHeader+5)
+    and IMAGE_FLAG_BANK
+    jp nz,runHeaderBad
+    ld a,(rksHeader+IMAGE_MODE)
+    sub IMAGE_MODE_MON
+    cp 2
+    jp nc,runHeaderBad
+    ld a,(rksHeader+IMAGE_OPTIONS)
+    cp IMAGE_OPTION_HW_MX
+    jp z,runHeaderChecksum
+    cp IMAGE_OPTION_HW_STD
+    jp nz,runHeaderBad
+runHeaderChecksum:
     ld hl,rksHeader
     ld de,rksHeader+IMAGE_HEADER_CHECKSUM-1
     call bios_calcCS
@@ -1059,6 +1119,7 @@ namedMonitorChar:
 runImageMagic:
     MXOS_IMAGE_SIGNATURE
 runHandle: DS FILE_HANDLE,0
+bodyHandle: DS FILE_HANDLE,0
 ; BC=вычисленная сумма, HL=два байта суммы из RKS; CF=несовпадение.
 rksChecksum:
     ld e,(hl)
@@ -1075,27 +1136,42 @@ foreignBridge:
 ; После его инициализации продолжаем из 8C00h, затем ставим стек игры.
 monAfterInitSP:
     ld sp,0
+monAfterInitHardware:
+    ld a,0
+    or a
     ld hl,0C800h
+    jp z,RAMFOS_BRIDGE+monAfterInitGo-foreignBridge
+    cp IMAGE_OPTION_HW_MX
+    jp nz,RAMFOS_BRIDGE+monAfterInitReturn-foreignBridge
+    xor a
+    ld (IO_PAGE_RAM-0800h),a
+monAfterInitReturn:
+    ld hl,RAMFOS_BRIDGE+monClassicReturn-foreignBridge
+    ld a,0C3h
+    ld (0C000h),a
+    ld (0C001h),hl
+    ld (0C801h),hl
+monAfterInitGo:
     push hl
 monAfterInitArgs:
     ld de,0
 monAfterInitEntry:
     ld hl,0
     jp (hl)
+monClassicReturn:
+    xor a
+    ld (IO_PAGE_RAM-0800h),a
+    ld (IO_PAGE_ROM),a
+    jp 0
 
-; Инициализация RAMFOS очищает экран. Продолжение и стек вне экрана.
+; Верхняя программа уже на месте. Вход RAMFOS принимает HL/DE,
+; устанавливает свой стек и адрес возврата в MXOS2.
 rfAfterCopy:
-    ld sp,RAMFOS_CORE_ADDR+RAMFOS_CORE_SIZE-1
-    call 0C800h
-    ld hl,08FFFh
-    call 0C833h
-    ld hl,RAMFOS_MONITOR
-    push hl
 rfAfterInitArgs:
     ld de,0
 rfAfterInitEntry:
     ld hl,0
-    jp (hl)
+    jp RAMFOS_START
 foreignBridgeEnd:
     ASSERT foreignBridgeEnd-foreignBridge <= RAMFOS_ARGS-RAMFOS_BRIDGE
 
@@ -1225,6 +1301,26 @@ notFound:
 badImage:
     ld hl,txtBad
     jp error
+;----------------------------------------------------------------------------
+; MXOS. Объяснить отказ заявки нижней MAIN до переключения профиля.
+; вход: claimError — A = ошибка DOS, BC = запрошено байт от нуля.
+;   mainMemoryError — HL = требуемая исключающая граница нижней MAIN.
+; выход: через error, CF=1, регистры рабочие.
+;----------------------------------------------------------------------------
+claimError:
+    ld h,b
+    ld l,c
+    cp MEM_ERROR_NOMEM
+    jp z,mainMemoryError
+    ld hl,txtMainBusy
+    cp MEM_ERROR_ACTIVE
+    jp z,error
+    ld hl,txtClaimError
+    jp reportError
+mainMemoryError:
+    ld (mainClaimEnd),hl
+    ld hl,txtMainMemory
+    jp error
 profileError:
     ld hl,txtProfile
     jp reportError
@@ -1234,7 +1330,7 @@ upperRamfos:
 ; MXOS. Закрыть ресурсы RUN и показать причину отказа до возврата в оболочку.
 ; вход: HL = сообщение ASCIIZ, управление и аппаратура ещё в MAIN/MX.
 ; reportError дополнительно принимает A = код для печати в hex, 0 без кода.
-; выход: CF=1 после нового нажатия Enter. Восстановлены диск и кодировка
+; выход: CF=1 после нового нажатия клавиши. Восстановлены диск и кодировка
 ; вызывающего, регистры рабочие. Матрица MX доступна и при выбранном CtrlMon2.
 ;----------------------------------------------------------------------------
 error:
@@ -1255,7 +1351,7 @@ reportError:
     ld a,(bodyHandleLive)
     or a
     jp z,.drive
-    ld hl,RUN_BODY_HANDLE
+    ld hl,bodyHandle
     ld a,FILE_OP_CLOSE
     MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
 .drive:
@@ -1269,25 +1365,52 @@ reportError:
     ld a,1
     MXOS_CALL_REGS MXOS_BIOS_GLYPH_CACHE
 errorCacheReady:
+    xor a
+    call FONT_ENGINE_ENCODING
     pop hl
     ld a,COLOR_BIOS
     ld (IO_COLOR),a
     call mon2_printStringOld
     pop af
     or a
-    jp z,.prompt
+    jp z,.sizes
     MXOS_CALL_REGS MXOS_BIOS_PRINT_HEX_BYTE
+.sizes:
+    ld hl,(mainClaimEnd)
+    ld a,h
+    or l
+    jp z,.prompt
+    ld hl,txtAvailable
+    call mon2_printStringOld
+    call mx_getMemTop
+    inc hl
+    ex de,hl
+    ld b,0
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_DEC_WORD
+    ld hl,txtRequired
+    call mon2_printStringOld
+    GET_DE imageBytes
+    ld b,0
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_DEC_WORD
+    ld hl,(mainClaimEnd)
+    call mon2_cmp_hl_de
+    jp z,.prompt
+    ld hl,txtMainClaim
+    call mon2_printStringOld
+    GET_DE mainClaimEnd
+    ld b,0
+    MXOS_CALL_REGS MXOS_BIOS_PRINT_DEC_WORD
 .prompt:
-    ld hl,txtEnter
+    ld hl,txtAnyKey
     call mon2_printStringOld
 .release:
     call ioMxKeyScan
     inc a
     jp nz,.release
-.enter:
+.key:
     call ioMxKeyScan
-    cp 0Dh
-    jp nz,.enter
+    inc a
+    jp z,.key
     ld a,(callerKoi)
     call FONT_ENGINE_ENCODING
     scf
@@ -1337,6 +1460,9 @@ bridgeSTD:
     ld (IO_TIMER_MODE),a
     ld a,00Ah
     ld (IO_KEYB_MODE),a
+bridgeMxColor:
+    ld a,0
+    ld (IO_COLOR),a
     ld a,3
     ld (IO_PAGE_STD),a
     ld (IO_COLOR-07FEh),a
@@ -1345,7 +1471,7 @@ bridgeSTD:
     xor a
     ld (0F802h),a
 bridgeMonSP:
-    ld sp,STACK_ADDR
+    ld sp,MON2_STACK
     ld hl,RAMFOS_BRIDGE+monAfterInitSP-foreignBridge
     push hl
 bridgeInit:
@@ -1444,6 +1570,8 @@ announceMode:
     jp z,.mon
     ld hl,launchRf
     call mon2_printStringOld
+    ld hl,hardwareMx
+    call announceHardware
     ld hl,rfFontText
     jp mon2_printStringOld
 .mon:
@@ -1451,12 +1579,25 @@ announceMode:
     or a
     jp nz,.named
     call mon2_printStringOld
+    ld hl,hardwareStd
+    call announceHardware
     ld hl,monitorFontText
     jp mon2_printStringOld
 .named:
     ld hl,launchNamed
     call mon2_printStringOld
+    ld hl,hardwareProfile
+    call announceHardware
     ld hl,foreignFontText
+    jp mon2_printStringOld
+announceHardware:
+    ld a,(gameHardware)
+    or a
+    jp z,mon2_printStringOld
+    cp IMAGE_OPTION_HW_MX
+    ld hl,hardwareMx
+    jp z,mon2_printStringOld
+    ld hl,hardwareStd
     jp mon2_printStringOld
 
 ; Режим 4 (MODE=5) допускает только нижние программы. CF=1 требует -RF.
@@ -1488,6 +1629,8 @@ monSystemDirectory: DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch
 monSystemDirectoryEnd:
 monSuffix:      DB ".MON"
 monExtension:   DB "MON"
+exeExtension:   DB "EXE"
+comExtension:   DB "COM"
 rfPath:         DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"RAMFOS.MON",0
 coreDefaultPath: DB BOOT_VOLUME_LETTER,':',05Ch,"DOS",05Ch,"MONITOR2.MON",0
 coreImplicitDrive: DB 0
@@ -1495,11 +1638,13 @@ corePath:        BLOCK MAX_PATH,0
 monitorGiven:    DB 0
 appArgs:        BLOCK  128,0
 mode:           DB     0FFh
-callerSP:       DW     0
+gameHardware:   DB     0
 appLoad:        DW     0
 appEntry:       DW     0
 appSize:        DW     0
+imageBytes:     DW     0
 appMemoryEnd:   DW     0
+mainClaimEnd:   DW     0
 
 rksHeader:      BLOCK  FILE_EXEC_PREFIX,0
 bridgeBase:     DW     0
@@ -1514,18 +1659,27 @@ monSP:          DW     07FFFh
 monInit:        DW     0C444h
 launchMx:  DB "BIOS: RAMFOS core",10,"Hardware: MX",10,0
 launchStd: DB "BIOS: Monitor-2 core",10,"Hardware: STD",10,0
-launchMon: DB "BIOS: Monitor-2 replace",10,"Hardware: STD",10,0
-launchNamed: DB "BIOS: named monitor",10,"Hardware: monitor profile",10,0
-launchRf:  DB "BIOS: RAMFOS replace",10,"Hardware: MX",10,0
+launchMon: DB "BIOS: Monitor-2 replace",10,0
+launchNamed: DB "BIOS: named monitor",10,0
+launchRf:  DB "BIOS: RAMFOS replace",10,0
+hardwareMx: DB "Hardware: MX",10,0
+hardwareStd: DB "Hardware: STD",10,0
+hardwareProfile: DB "Hardware: monitor profile",10,0
 monitorFontText: DB "FONT: Monitor-2  KOI-7",10,0
 rfFontText:      DB "FONT: RAMFOS  KOI-8",10,0
 foreignFontText: DB "FONT/KOI: supplied by core",10,0
-txtUsage:       DB     0Ah,"RUN 3: FILE [-MXOS|-MXRF|-STD|-MON[:FILE]|-RF|-MXBOOT] [-KOI7] [-EXCLUSIVE]",0
-txtNotFound:    DB     0Ah,"FILE NOT FOUND",0
-txtBad:         DB     0Ah,"BAD IMAGE OR ADDRESS RANGE",0
-txtProfile:     DB     0Ah,"BIOS profile error ",0
-txtEnter:       DB     0Ah,"Press Enter",0
-txtUpperRamfos: DB     0Ah,"UPPER RAMFOS: USE -RF",0
+txtUsage:       DB     "RUN 3: FILE [-MXOS|-MXRF|-STD|-MON[:FILE]|-RF|-MXBOOT] [-KOI7] [-EXCLUSIVE]",0
+txtNotFound:    DB     "File not found",0
+txtBad:         DB     "Bad image or address range",0
+txtProfile:     DB     "BIOS profile error ",0
+txtMainBusy:    DB     "MAIN memory in use",0
+txtClaimError:  DB     "MAIN memory claim error ",0
+txtMainMemory:  DB     "Not enough MAIN memory",0
+txtAvailable:   DB     0Ah,"Bytes available: ",0
+txtRequired:    DB     0Ah,"Bytes required: ",0
+txtMainClaim:   DB     0Ah,"MAIN requested by RUN: ",0
+txtAnyKey:      DB     0Ah,"Press any key to continue",0
+txtUpperRamfos: DB     "Upper RAMFOS: use -RF",0
     MODULE runMath
     DEFINE MATH_SUB
     INCLUDE "../../sdk/asm/lib/math.inc"
@@ -1591,6 +1745,7 @@ loadStageError:
 loadStageEnd:
     ASSERT RAMFOS_ARGS+128 <= RAMFOS_CONTEXT_END
     ASSERT loadStageEnd-loadStage <= CMD_LINE_SIZE
+    ASSERT RUN_BODY_HANDLE+FILE_HANDLE <= BIOS_TEMP_BUFFER_END
     ASSERT RUN_STAGE_SP <= 0F000h
     ASSERT RUN_FILE_SP-MEM_IO_SYSTEM == 0140h
     ASSERT $ < RAMFOS_BRIDGE

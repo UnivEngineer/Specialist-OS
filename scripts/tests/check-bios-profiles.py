@@ -14,6 +14,23 @@ BUILD = ROOT / "bin"
 def main():
     symbols = {name: int(value, 16) for name, value in re.findall(
         r"^([\w.]+): EQU 0x([0-9a-fA-F]+)", (BUILD / "BIOS.sym").read_text(), re.M)}
+    # Имена полей берём из отдельной сборки RAMFOS. Проверяем всю область
+    # переменных, включая байты клавиатурных строк, заголовков и даты.
+    rf_map = {name: int(value, 16) for name, value in re.findall(
+        r"^([\w.]+): EQU 0x([0-9a-fA-F]+)", (BUILD / "RamfosX.sym").read_text(), re.M)}
+    ramfos_ram = ((0xc600, 0xc66c), (0xccb7, 0xccb8),
+                  (0xd1f0, 0xd27e), (0xd295, 0xd29f))
+    for name, address in rf_map.items():
+        if 0xc600 <= address < 0xc66c or 0xd1f0 <= address < 0xd27e:
+            if name.startswith(("v_", "f_")) or name in ("keybMap", "unk_D21A"):
+                assert symbols["rfWork." + name] == address, name
+    assert symbols["ramfos_inverse"] == rf_map["v_inverse"] == 0xc65c
+    assert symbols["ramfos_inverse2"] == rf_map["v_inverse2"] == 0xccb7
+    assert symbols["ramfos_dateBuffer"] == rf_map["buffer"] == 0xd295
+    for name, start in symbols.items():
+        if name.startswith("dos_piece_") and name.endswith("_start"):
+            end = symbols[name[:-5] + "end"]
+            assert all(end <= lo or start >= hi or start == end for lo, hi in ramfos_ram), name
     ticks = (os.getenv("Z88DK_TICKS") or shutil.which("z88dk-ticks")
              or "D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe")
     memory = bytearray(65536)
@@ -33,9 +50,14 @@ def main():
     # в ней и направляем исходную сторону двух FAR-дескрипторов на эту страницу.
     packet = (BUILD / "BIOS.vectors.bin").read_bytes()
     memory[:len(packet)] = packet
-    for name in ("biosMon2Copy", "biosRamfosCopy"):
-        memory[symbols[name]] = 0
-    for name in ("ramfosGetCursor", "ramfosSetCursor", "ramfosCursorIn", "ramfosCursorOut"):
+    memory[symbols["biosRamfosCopy"]] = 0
+    c800_entry = symbols["ramfosCompatEntry"]
+    c800_size = symbols["MAIN_RAMFOS_ENTRY_BYTES"]
+    c800_template = symbols["MAIN_RAMFOS_ENTRY_DOS"]
+    resident_code = bytes(memory[c800_entry:c800_entry+c800_size])
+    memory[c800_template:c800_template+c800_size] = resident_code
+    memory[symbols["biosRamfosEntryCopy"]] = 0
+    for name in ("ramfosGetCursor", "ramfosSetCursor"):
         assert 0xc000 <= symbols[name] < symbols["FONT_ENGINE_BASE"], name
     state = symbols["biosProfile"]
     low = symbols["biosCompatVectors"]
@@ -72,6 +94,9 @@ def main():
             return int(result.stdout)
 
         def switch(profile):
+            if profile == monitor:
+                size = symbols["PROFILE_VECTOR_BYTES"]
+                memory[low:low+size] = packet[-size:]
             execute(prefix + bytes([profile]) + call(symbols["mx_callRegs"]) +
                     word(symbols["MXOS_BIOS_PROFILE"]) + suffix)
 
@@ -84,6 +109,10 @@ def main():
             assert memory[0x7ff9] == (previous if valid else symbols["DOS_ERR_ARGUMENT"]), requested
             expected = requested if requested in (default, rf, monitor) else previous
             assert memory[state] == expected, requested
+            entry = "reboot3" if expected == monitor else "ramfosCompatEntry"
+            assert memory[low:low+3] == b"\xc3" + word(symbols[entry]), (requested, entry)
+            if expected != monitor:
+                assert memory[c800_entry:c800_entry+c800_size] == resident_code
             if expected == default:
                 assert memory[0xf803:0xf824] == memory[low+3:low+0x24]
                 high = bytes(memory[0xf800:0xf860])
@@ -92,6 +121,35 @@ def main():
                 assert memory[0xf800:0xf860] == high
             table = bytes(memory[low:symbols["biosCompatVectorsEnd"]])
             assert tables.setdefault(expected, table) == table, expected
+
+        # Настоящий STA игры POKER. После записи JZ декодера раскладки
+        # сохраняет назначение независимо от установленного профиля.
+        branch = symbols["keyDecode"] + 3
+        # ZOO_2 вызывает 0890h: CALL 037Ah → JMP CE1Dh и продолжает с 0893h.
+        # Перехват штатного посимвольного вывода считает и управляющий байт.
+        zoo = (ROOT / "assets/games/unknown/lafan/zoo.exi").read_bytes()
+        assert zoo[0x890:0x893] == bytes.fromhex("CD 7A 03")
+        assert zoo[0x37a:0x37d] == bytes.fromhex("C3 1D CE")
+        memory[0x890:0x894] = zoo[0x890:0x893] + b"\xc9"
+        memory[0x37a:0x37d] = zoo[0x37a:0x37d]
+        memory[0x950:0x954] = b"A\nB\0"
+        char_entry = symbols["mon2_printCharOld"]
+        # PUSH H / ... / POP H сохраняет адрес строки, как штатный printChar.
+        char_probe = bytes.fromhex("E5 21 10 70 34 79 32 11 70 E1 C9")
+        memory[0x7100:0x7100+len(char_probe)] = char_probe
+        for requested in (monitor, rf, default):
+            switch(requested)
+            assert memory[0xce1d:0xce20] == b"\xc3" + word(symbols["printStringZ"])
+            original = memory[char_entry:char_entry+3]
+            memory[char_entry:char_entry+3] = bytes.fromhex("C3 00 71")
+            memory[0x7010:0x7012] = bytes(2)
+            execute(bytes.fromhex("21 50 09") + call(0x890) + bytes.fromhex("22 12 70"))
+            assert memory[0x7010:0x7014] == bytes.fromhex("03 42 53 09"), requested
+            memory[char_entry:char_entry+3] = original
+            for value in (0x14, 0x10, 0x16, 0):
+                execute(bytes((0x3e, value, 0x32, 0x5c, 0xc6)))
+                assert memory[0xc65c] == value
+                assert memory[branch:branch+3] == b"\xca" + word(symbols["keyToggle"])
 
         for profile in (monitor, rf):
             switch(profile)
@@ -117,16 +175,30 @@ def main():
         assert memory[0xf85f] == marker
         memory[0xf85f] ^= 1
 
-        # Перехватываем программирование таймера после чтения переменных BIOS.
+        # Штатный щелчок MX загружает один и тот же отсчёт в CH2.
+        click = symbols["ramfosKeySound"]
+        prepare = symbols["ioKeyClockInit"]
+        counter = symbols["IO_PIT_CH2"]
+        memory[prepare:prepare+5] = b'\x21' + word(symbols["IO_PIT_CH0"]) + b'\xAF\xC9'
+        original_screen = memory[0x9000:0xc000]
+        execute(prefix + b'\x01' + call(symbols["biosBeep"]) + suffix)
+        assert memory[0x7ffa:0x8000] == bytes.fromhex("BC 9A 78 56 34 12")
+        # ticks хранит последнюю запись в регистре. Второй байт счёта равен нулю.
+        assert memory[counter] == 0
+        assert memory[0x9000:0xc000] == original_screen
+        memory[click] = 0xc9
+        memory[counter] = 0xa5
+        execute(call(symbols["biosBeep"]))
+        assert memory[counter] == 0xa5
+        memory[click] = 0xe5
+
+        # У прямого исторического C848h сохраняется передача частоты и длительности.
         timer = symbols["beepTimer"]
         probe = bytes.fromhex("EB 22 00 70 60 69 22 02 70 C9")
         saved = memory[timer:timer+len(probe)]
         memory[timer:timer+len(probe)] = probe
-        for language, pitch in ((0, 0x10), (0xff, 0x20)):
-            memory[0xc62d] = language
-            memory[0xc64c:0xc64e] = bytes([7, 0x20])
-            execute(call(symbols["biosBeep"]))
-            assert memory[0x7000:0x7004] == bytes([7, pitch, 7, 7])
+        execute(prefix + b'\x01' + call(symbols["bios_beepTimer"]))
+        assert memory[0x7000:0x7004] == bytes.fromhex("78 56 34 12")
         memory[timer:timer+len(probe)] = saved
 
         font = (BUILD / "fonts" / "Rotate.i80").read_bytes()
@@ -148,7 +220,7 @@ def main():
         memory[limit:limit+2] = word(top)
         execute(bytes.fromhex("21 FF 8F") + call(symbols["bios_setMemTop"]) +
                 call(symbols["bios_getMemTop"]) + bytes.fromhex("22 00 70"))
-        assert memory[0x7000:0x7002] == word(top) == bytes.fromhex("FF 8D")
+        assert memory[0x7000:0x7002] == word(top) == bytes.fromhex("FF 8F")
         # Однобанковая модель исполняет настоящий BIOS и драйвер окна.
         # Вместо DOS выдаём физическую страницу 6 и считаем запросы.
         gate = symbols["mx_callRegs"]
@@ -195,6 +267,10 @@ def main():
         assert memory[0xff03] == 0x82 and memory[0xffe3] == 0x76
         execute(call(symbols["mon2_beep_Old"]))
         assert memory[0xff03] == 0x0a and memory[0xffe3] == 0x76
+        old_sp = symbols["mon2_vars.oldSP"]
+        memory[old_sp:old_sp+2] = bytes(2)
+        execute(call(symbols["mon2_clearScreenOld"]))
+        assert memory[old_sp:old_sp+2] == word(0x8000-6)
         cursor = symbols["mon2_vars.cursorY"]
         memory[cursor:cursor+2] = b"\x08\x00"
         memory[symbols["bios_upper.escMode"]] = 0xff

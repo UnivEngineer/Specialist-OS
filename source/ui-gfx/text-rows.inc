@@ -23,7 +23,7 @@ ngRowsSelectPrint:
     jp z,ngRowsBad
     ld (ngRowsWidth),a
     ld (ngRowsStep),a
-    ld hl,(mon2_vars.cursorY)
+    ld hl,(mx_cursorY)
     ld (ngRowsCursor),hl
     ld hl,(ngPayload)
     push hl
@@ -80,7 +80,7 @@ ngRowsNext:
     ld (ngRowsDestination),hl
 ngRowsPrint:
     ld hl,(ngRowsCursor)
-    ld (mon2_vars.cursorY),hl
+    ld (mx_cursorY),hl
     ld a,l
     add a,10
     ld l,a

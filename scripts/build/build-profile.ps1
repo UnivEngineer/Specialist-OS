@@ -19,24 +19,24 @@ try {
                 & (Join-Path $PSScriptRoot 'build-project.ps1') OS -Force:$Force
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
-            & $buildImage SystemHardware 512 -FontsReady -Force:$Force
+            & $buildImage Games2M -Force:$Force
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            foreach ($target in 'SystemEmuWritable', 'Games2M', 'Floppy720') {
-                & $buildImage $target -FontsReady -Force:$Force
-                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            }
         }
         'MX ROM + floppy' {
-            & (Join-Path $PSScriptRoot 'build-project.ps1') MX -ComponentsReady:$ComponentsReady -Force:$Force
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if (-not $ComponentsReady) {
+                & (Join-Path $PSScriptRoot 'build-project.ps1') MX -Force:$Force
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
             & $buildImage Games64k -Force:$Force
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }
         'RAMFOS' {
             & python -X utf8 (Join-Path $PSScriptRoot '../images/build-ramfos.py') @($(if ($Force) { '--force' }))
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            & $buildImage MxRamfos32 -Force:$Force
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if (-not $ComponentsReady) {
+                & $buildImage MxRamfos32 -Force:$Force
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
         }
     }
     exit 0

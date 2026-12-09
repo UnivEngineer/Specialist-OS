@@ -140,7 +140,7 @@ try:
   page(0)
   if installer=='AT2MXF.COM':
    # Корень Games2M заполнен. Подкаталог допускает расширение.
-   probe_file='BLDRDASH/FOCHECK.BIN'
+   probe_file='DASH/FOCHECK.BIN'
    probe=bytes((i*73+19)&255 for i in range(513));save(probe_file,probe,'H');assert read(probe_file,len(probe),'H')==probe
   else:assert read(probe_file,len(probe),'H')==probe
  cli('DEL H:/'+probe_file)

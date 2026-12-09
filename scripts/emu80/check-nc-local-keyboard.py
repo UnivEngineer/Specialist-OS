@@ -111,7 +111,7 @@ def main():
                 bank = c.page_now()
                 assert bank not in (0, 1, c.page)
                 assert c.read(bank, editor['ebKeyState.timed'], 1) == bytes([1])
-                assert c.read(bank, editor['ebQuiet'], 1) == bytes([1])
+                assert c.read(bank, editor['editorLaunchedFromNC'], 1) == bytes([1])
                 actual_path = c.read(bank, editor['FILE_NAME_HISTORY'], 64).split(bytes(1))[0].upper()
                 assert actual_path == path, (actual_path, path)
                 start = int.from_bytes(c.read(bank, editor['v_textBeginLo'], 2), 'little')
@@ -439,7 +439,7 @@ def main():
                 c.tap('enter')
                 c.wait(cli['cliPrompt'], 0)
                 # Имя CLI и сообщение об ошибке занимают две верхние строки.
-                assert m.read(c.b['mon2_vars.cursorY'],2) == bytes([28,0])
+                assert m.read(c.b['mx_cursorY'],2) == bytes([28,0])
                 video = m.read(0x9000,0x3000)
                 assert any(any(video[y::256]) for y in range(1,8))
                 assert not any(any(video[y::256]) for y in range(28,256))

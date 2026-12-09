@@ -25,8 +25,8 @@ variants = (
 font_dir = ROOT / 'bin/fonts'
 start = 0xD800
 screen = 0x9000
-cursor = bios['mon2_vars.cursorY']
-inverse_flag = bios['mon2_vars.inverse']
+cursor = bios['mx_cursorY']
+inverse_flag = bios['mx_vars.inverse']
 
 
 def put_pixel(memory, x, y, value):
