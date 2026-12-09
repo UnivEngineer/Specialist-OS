@@ -79,21 +79,6 @@ ncFileopsConfirm:
     ld hl,vars.fileJob.request.destination
     call ncOverwriteBody
     ld (vars.fileJob.answer),a
-    IF !NC_BANKED
-    ; Щелчок блокирующего ввода BIOS перенастраивает ВИ53. После ответа
-    ; восстановить тот же режим часов через службу владельца таймера.
-    ld a,(ncProgressTimer)
-    or a
-    jp z,ncFileopsAnswerReady
-    ld a,TIMER_RELEASE
-    MXOS_CALL_REGS MXOS_DOS_TIMER
-    ld a,TIMER_CLOCK
-    MXOS_CALL_REGS MXOS_DOS_TIMER
-    sbc a,a
-    inc a
-    ld (ncProgressTimer),a
-ncFileopsAnswerReady:
-    ENDIF
     xor a
     ld (ncProgressVisible),a
     call ncRateReset

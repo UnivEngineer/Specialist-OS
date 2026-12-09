@@ -6,7 +6,8 @@
 
     INCLUDE "calls.inc"
 
-; RAW/CLOCK захватывают таймер, RELEASE доступен владельцу.
+; RAW/CLOCK захватывают таймер и блокируют автоматические аппаратные BEL
+; и щелчок BIOS в MAIN. RELEASE доступен владельцу и восстанавливает звук.
 TIMER_RAW         = 0
 TIMER_CLOCK       = 1
 TIMER_RELEASE     = 2

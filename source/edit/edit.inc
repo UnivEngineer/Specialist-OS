@@ -455,7 +455,7 @@ keyHandler_Enter:
         CALL editorResetGoal
         CALL getLineBufferCursor
         CALL testPositionSelected
-        JP C,Beep4
+        RET C
         CALL editorFreezeMark
         CALL commitLineEdit
         CALL editorClampToText
@@ -637,10 +637,10 @@ keyHandler_Space:
         CALL editorResetGoal
         CALL getLineBufferCursor
         CALL testPositionSelected
-        JP C,Beep4
+        RET C
         CALL editorFreezeMark
         CALL beginLineEdit
-        JP C,Beep4
+        RET C
         CALL editorRememberEditStart
         PUSH BC
         CALL getLineBufferCursor
@@ -717,7 +717,7 @@ keyHandler_Del:
         CALL editorResetGoal
         CALL getLineBufferCursor
         CALL testPositionSelected
-        JP C,Beep4
+        RET C
         CALL getLineBufferCursor
         CALL gapTextRead
         OR A
@@ -725,7 +725,7 @@ keyHandler_Del:
         CP 13
         JP Z,editorDeleteSeparator
         CALL beginLineEdit
-        JP C,Beep4
+        RET C
         CALL editorRememberEditStart
         CALL getLineBufferCursor
         LD D,H
@@ -740,7 +740,7 @@ editorDeleteSeparator:
         CALL editorSkipSeparator
         CALL testPositionSelected
         POP HL
-        JP C,Beep4
+        RET C
         CALL commitLineEdit
         LD D,H
         LD E,L

@@ -1,4 +1,28 @@
 ;----------------------------------------------------------------------------
+; MXOS. Очистить прямоугольник списка RAMFOS перед возвратом вызывающему.
+; Вход: IO_COLOR уже содержит исходную палитру, буфер column находится в DOS.
+; Выход: CF/A от FAR при ошибке, иначе CF=0. AF/BC/DE/HL рабочие.
+;----------------------------------------------------------------------------
+rfClearFrame:
+    ld hl,column
+    ld c,PICK_HEIGHT
+    xor a
+    call pickFillTrack
+    ld hl,PICK_VIDEO
+    ld (brush+MEM_COPY_REQUEST.destinationOffset),hl
+    ld b,PICK_BYTES
+.column:
+    ld hl,brush
+    call mx_memcpyFar
+    ret c
+    ld hl,brush+MEM_COPY_REQUEST.destinationOffset+1
+    inc (hl)
+    dec b
+    jp nz,.column
+    xor a
+    ret
+
+;----------------------------------------------------------------------------
 ; MXOS. Компактная форма переходника RAMFOS. Каждая вертикальная полоса
 ; собирается в batch и передаётся в MAIN целиком до вывода текста.
 ; вход: framePalette уже установлен, fontStep=2..4. Выход: AF/BC/DE/HL рабочие.

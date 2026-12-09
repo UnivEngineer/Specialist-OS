@@ -31,15 +31,23 @@ memoryInitLoop:
     ld (memoryMainEnd),hl
     jp memoryResidentReset
 
-; One machine-wide lease. Store owner+1 so the anonymous MAIN owner is valid.
-timerReleaseOwner:       ; C = allocation owner, preserved
+;----------------------------------------------------------------------------
+; MXOS. Освободить таймер при уничтожении владельца.
+; вход: C = владелец, MEM и IO установлены. Выход: при совпадении снят захват
+; DOS и восстановлен исторический звук в MAIN. C сохранён, AF/B/DE/HL рабочие.
+;----------------------------------------------------------------------------
+timerReleaseOwner:
     ld a,(timerOwner)
     dec a
     cp c
-    ret nz
-    xor a
-    ld (timerOwner),a
+    jp z,timerFree
     ret
+;----------------------------------------------------------------------------
+; MXOS. Захватить ВИ53 для RAW или часов, освободить или запросить владельца.
+; вход: A = TIMER_*. Выход: CF = 1 и A = код ошибки при отказе. При успехе
+; CF = 0, A = 0 или результат QUERY. Захват блокирует исторические BEL и
+; щелчок, которые меняют режим ВИ53. AF/BC/DE/HL рабочие.
+;----------------------------------------------------------------------------
 timerService:
     ld b,a
     call memoryOwnerCurrent
@@ -55,28 +63,37 @@ timerService:
     ld a,(hl)
     or a
     jp nz,memoryDenied
-    ld (hl),c
     ld a,b
-    or a
-    ret z               ; exclusive raw access, no PIT writes
+    rra                  ; RAW=0, CLOCK=1. A=0 в обоих случаях.
+    jp nc,timerClaim     ; RAW не пишет в регистры ВИ53.
     IFDEF BANKED_DOS_BUILD
-    xor a
     ld hl,BIOS_BANK_KEY_CLOCK_INIT
     call bankCall
     ELSE
     call ioKeyClockInit
     ENDIF
-    ret nc
-    xor a
-    ld (timerOwner),a
-    jp memoryUnsupported
+    jp c,memoryUnsupported
+timerClaim:
+    ld a,c
+    ld e,0C9h             ; RET на входе аппаратного щелчка и BEL.
+    jp timerPublish
 timerRelease:
     ld a,(hl)
     cp c
     jp nz,memoryDenied
+timerFree:
     xor a
-    ld (hl),a
-    ret
+    ld e,0E5h             ; Исходный PUSH HL.
+timerPublish:
+    ld (timerOwner),a
+    IFDEF BANKED_DOS_BUILD
+    ld hl,BIOS_LEGACY_KEY_SOUND
+    ELSE
+    ld hl,ramfosKeySound
+    ENDIF
+    ld b,0
+    ld a,MEM_OP_PUT8
+    jp mx_memory
 timerQuery:
     ld a,(hl)
     or a
@@ -84,8 +101,7 @@ timerQuery:
     cp c
     ld a,1
     ret z
-    inc a
-    or a
+    add a,a
     ret
 
 dosMemoryService:

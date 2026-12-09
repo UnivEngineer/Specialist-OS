@@ -175,16 +175,30 @@ def main():
         assert memory[0xf85f] == marker
         memory[0xf85f] ^= 1
 
-        # Перехватываем программирование таймера после чтения переменных BIOS.
+        # Штатный щелчок MX загружает один и тот же отсчёт в CH2.
+        click = symbols["ramfosKeySound"]
+        prepare = symbols["ioKeyClockInit"]
+        counter = symbols["IO_PIT_CH2"]
+        memory[prepare:prepare+5] = b'\x21' + word(symbols["IO_PIT_CH0"]) + b'\xAF\xC9'
+        original_screen = memory[0x9000:0xc000]
+        execute(prefix + b'\x01' + call(symbols["biosBeep"]) + suffix)
+        assert memory[0x7ffa:0x8000] == bytes.fromhex("BC 9A 78 56 34 12")
+        # ticks хранит последнюю запись в регистре. Второй байт счёта равен нулю.
+        assert memory[counter] == 0
+        assert memory[0x9000:0xc000] == original_screen
+        memory[click] = 0xc9
+        memory[counter] = 0xa5
+        execute(call(symbols["biosBeep"]))
+        assert memory[counter] == 0xa5
+        memory[click] = 0xe5
+
+        # У прямого исторического C848h сохраняется передача частоты и длительности.
         timer = symbols["beepTimer"]
         probe = bytes.fromhex("EB 22 00 70 60 69 22 02 70 C9")
         saved = memory[timer:timer+len(probe)]
         memory[timer:timer+len(probe)] = probe
-        for language, pitch in ((0, 0x10), (0xff, 0x20)):
-            memory[0xc62d] = language
-            memory[0xc64c:0xc64e] = bytes([7, 0x20])
-            execute(call(symbols["biosBeep"]))
-            assert memory[0x7000:0x7004] == bytes([7, pitch, 7, 7])
+        execute(prefix + b'\x01' + call(symbols["bios_beepTimer"]))
+        assert memory[0x7000:0x7004] == bytes.fromhex("78 56 34 12")
         memory[timer:timer+len(probe)] = saved
 
         font = (BUILD / "fonts" / "Rotate.i80").read_bytes()

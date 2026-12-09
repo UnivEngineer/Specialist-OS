@@ -46,6 +46,10 @@ start:
 .apply:
     MXOS_CALL_REGS MXOS_BIOS_KEYMAP
     jp c,.failed
+    push af
+    ld hl,installed
+    call mon2_printStringOld
+    pop af
     or a
     ld hl,jcukenName
     jp z,.print
@@ -69,6 +73,7 @@ start:
     pop af
     ret
 
+installed:  DB "KEY MAP INSTALLED: ",0
 jcukenName: DB "JCUKEN",10,0
 qwertyName: DB "QWERTY",10,0
 usage:      DB "Usage: KEYMAP [JCUKEN|QWERTY]",10,0

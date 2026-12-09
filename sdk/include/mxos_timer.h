@@ -8,7 +8,8 @@
 #define MXOS_TIMER_RELEASE 2
 #define MXOS_TIMER_QUERY   3
 
-/* Результат AF, бит 0 — CF. RAW передаёт настройку счётчиков владельцу. */
+/* Результат AF, бит 0 — CF. RAW/CLOCK отключают аппаратный BEL и щелчок BIOS.
+   RELEASE возвращает их. RAW передаёт настройку счётчиков владельцу. */
 mxos_u16 mxos_timer_request(mxos_u8 operation);
 /* Возвращает 0 для MMIO, 1 для IN/OUT. Записывает базовый адрес или порт. */
 mxos_u8 mxos_pit_get_port(mxos_u16 *base) MXOS_FASTCALL;

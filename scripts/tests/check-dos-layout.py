@@ -51,7 +51,10 @@ def main():
     assert io[relative:relative+3] == b'\xC3'+bios['ioKeyClockInit'].to_bytes(2,'little')
     assert 'ioKeyClockInit' not in dos and 'IO_TIMER_MODE' not in dos
     timer_service = image[dos['timerService']-layout['dos']['start']:dos['timerRelease']-layout['dos']['start']]
-    assert b'\xaf\x21'+clock_gate.to_bytes(2,'little')+b'\xcd'+dos['bankCall'].to_bytes(2,'little') in timer_service
+    clock_entry = b'\x21'+clock_gate.to_bytes(2,'little')+b'\xcd'+dos['bankCall'].to_bytes(2,'little')
+    assert clock_entry in timer_service
+    assert dos['BIOS_LEGACY_KEY_SOUND'] == bios['ramfosKeySound']
+    assert binary[bios['ramfosKeySound']-layout['bios']['start']] == 0xE5
     for mode in (82,91):
         legacy = bios[f'mon2_setKeybMode{mode}']-layout['bios']['start']
         assert binary[legacy:legacy+6] == bytes([0x3e,int(str(mode),16),0x32])+bios['IO_KEYB_MODE'].to_bytes(2,'little')+b'\xc9'

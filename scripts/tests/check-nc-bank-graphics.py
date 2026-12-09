@@ -61,19 +61,20 @@ def main():
         value_x = 28 if width == 8 else 32
         value_chars = (184-2*value_x)//width
         label_end = 26 if width == 8 else 28
-        # Таблица Fast12K перекрывает переменные NC_MN. Эталон 6×8 рисует те же глифы через Rotate.
-        native = seed('NC', 0, 'Rotate' if font == 'Fast12K' else font)
+        lower_bytes = {'Packed6K': 4096, 'Fast12K': 10240}.get(font, 0)
+        # Нижние таблицы обоих движков перекрывают рабочие буферы NC_MN.
+        # Эталон рисует те же глифы через Rotate без нижней таблицы.
+        native = seed('NC', 0, 'Rotate' if lower_bytes else font)
         target = seed('UI_GFX', base, font, body)
         packet = 0x550d if width == 8 else core['NC_MAIN_PACKET']
-        lower_base = bios['MON2_MEMORY_END'] - (10240 if font == 'Fast12K' else 4096)
-        if font in ('Fast12K', 'Packed6K'):
-            # Place the lower tables above the graphics DLL, as FONT does.
+        lower_base = bios['MON2_MEMORY_END'] - lower_bytes if lower_bytes else 0
+        if lower_bytes:
             lower = (ROOT / f'bin/fonts/{font}.pre').read_bytes()
-            for memory in ((target,) if font == 'Fast12K' else (native, target)):
-                memory[lower_base:lower_base+len(lower)] = lower
+            assert len(lower) == lower_bytes
+            target[lower_base:lower_base + lower_bytes] = lower
 
-        native = run(native, bios['FONT_ENGINE_INIT'], de=lower_base if font == 'Packed6K' else 0)
-        target = run(target, bios['FONT_ENGINE_INIT'], de=lower_base if font in ('Fast12K', 'Packed6K') else 0)
+        native = run(native, bios['FONT_ENGINE_INIT'])
+        target = run(target, bios['FONT_ENGINE_INIT'], de=lower_base)
         target = run(target, gfx['ngBind'], hl=packet, bc=core['NC_GFX_QUEUE_BYTES'])
         if font == 'Rotate':
             screen = bytes((i*37+i//256*13)&255 for i in range(0x3000))
@@ -159,6 +160,7 @@ def main():
                     params = dict(hl=0x9100, bc=0x910a, de=(6 << 8)+190)
                 if label == 'printPanelFile':
                     for memory, sy in ((left, main), (right, core)):
+                        memory[sy['ncCatalogs']] = 1  # Слот каталога загружен.
                         memory[sy['ncCatalogBases']:sy['ncCatalogBases']+2] = W(0x8f00)
                         memory[sy['vars.cacheSlotA']+panel] = 0
                         memory[0x8f00:0x8f10] = b'EXAMPLE TXT'+bytes(5)
@@ -180,10 +182,9 @@ def main():
                     address = core['pipFontName']
                     right[address:address+8] = name
                     right[core['ncGfxReadBytes8']] = 0xc9  # MAIN read supplied above.
-                    font_bytes = {'Fast12K': 10240, 'Packed6K': 4096}.get(font, 0)
                     for memory, sy in ((left, main), (right, core)):
                         address = sy['pipFontBytes']
-                        memory[address:address+2] = W(font_bytes)
+                        memory[address:address+2] = W(lower_bytes)
                 left = run(left, main[action], **params)
                 right = run(right, core[action], **params)
                 if label == 'toolbar_replay':
@@ -197,8 +198,8 @@ def main():
                 source = core['ncBankQueue']
                 if action in ('pip_printFont', 'pip_printDescription'):
                     if action == 'pip_printFont':
-                        units = 'B' if width == 8 or 16+len(str(font_bytes)) > value_chars else 'bytes'
-                        title, value, baseline = b'Font', name+f', {font_bytes} {units}'.encode(), 219
+                        units = 'B' if width == 8 or 16+len(str(lower_bytes)) > value_chars else 'bytes'
+                        title, value, baseline = b'Font', name+f', {lower_bytes} {units}'.encode(), 219
                     else:
                         title, value, baseline = b'Info', (b'ABCDEFGHIJ'*8)[:value_chars], 37
                     pos = source

@@ -22,9 +22,15 @@ for top in [0x5FFF,0x6FFF,0x7FFF,0x8BFF]:
  getter=e['mx_getMemTop']
  m[getter:getter+4]=b'\x21'+word(top)+b'\xc9'
  code=b'\x31'+word(d['STACK_ADDR'])+b'\x11\x00\x60\xCD'+word(e['editorLoadingDone'])
- got=run(m,code,e['mx_callRegs'])
+ expected_limit=min(top+1,e['APP_MEMORY_END'])
+ can_open=expected_limit>=e['EDITOR_TEXT_BEGIN']+2
+ got=run(m,code,e['mx_callRegs'] if can_open else e['editorMemoryTooSmall'])
  limit=int.from_bytes(got[e['v_textLimitLo']:e['v_textLimitLo']+2],'little')
- assert limit==min(top+1,e['APP_MEMORY_END'])
+ assert limit==expected_limit
+ if not can_open:
+  assert got[e['EDITOR_TEXT_BEGIN']]==m[e['EDITOR_TEXT_BEGIN']]
+  rows.append(dict(memtop=top,textLimit=limit,rejected=True))
+  continue
  # A full document can contain zero bytes right up to its exclusive end.
  m=bytearray(base)
  begin=e['EDITOR_TEXT_BEGIN']

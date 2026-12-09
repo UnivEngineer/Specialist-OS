@@ -98,6 +98,7 @@ ebController:
     ld de,16
     call commandQueueInit
     jp c,ebFailed
+    call uiKeyWatchReset
     ld hl,(ebGfxHandle)
     ld a,MX_QUEUE_DLL
     call commandQueueSelect
@@ -688,7 +689,7 @@ ebWaitReady:
     ld (ebCaretVisible),a
     call ebToggleCaret
     ld hl,ebKeyState
-    call io_bankKeyTicks
+    call uiKeyWatchTicks
     ld d,a
 ebPollKey:
     ld hl,ebKeyState
@@ -757,6 +758,7 @@ ebPrepareRow:
     jp ebPrepareCachedRow
 ebInputReady:
     push af
+    call uiKeyWatchArrow
     ld a,(ebCaretVisible)
     or a
     call nz,ebToggleCaret
@@ -834,6 +836,8 @@ ebMemTop:
     INCLUDE "../common/move8080.inc"
     ENDMODULE
     INCLUDE "bank-cache.inc"
+    DEFINE UI_KEY_WATCH_STATE ebKeyState
+    INCLUDE "../../sdk/asm/lib/ui-key-watch.inc"
     INCLUDE "../../sdk/asm/lib/command-queue.inc"
 ebNumber:           DB 0
 ebRetained:         DB 0

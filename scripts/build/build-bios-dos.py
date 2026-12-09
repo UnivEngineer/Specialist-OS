@@ -120,6 +120,10 @@ def main():
     raw=(out/'System.linked.bin').read_bytes()
     assert raw[:len(dos)]==dos, 'РљРѕРЅС‚СЂРѕР»СЊРЅР°СЏ СЃСѓРјРјР° РЅРµ РґРѕР»Р¶РЅР° РјРµРЅСЏС‚СЊ DOS'
     bios=raw[0xC000-dos_start:sy['biosLowEnd']-dos_start]
+    legacy_sound = sy['ramfosKeySound']
+    assert bios[legacy_sound - 0xC000] == 0xE5  # PUSH HL, который заменяет захват ВИ53.
+    (out/'banked/timer-imports.inc').write_text(
+        f'BIOS_LEGACY_KEY_SOUND = 0{legacy_sound:04X}h\n', encoding='ascii')
     (out/'BIOS.boot.bin').write_bytes(raw[0xC000-dos_start:sy['ctrlBootEnd']-dos_start])
     io=raw[sy['BIOS_IO_ADDR']-dos_start:sy['ioImageEnd']-dos_start]
     key_imports = ('bankKeyEvent', 'bankCursorSet')

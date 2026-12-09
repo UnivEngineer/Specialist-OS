@@ -111,7 +111,7 @@ screenClose:
 
 screenRegions:
     ld (restoring),a
-    ld hl,(screenPtr)
+    ld hl,screenBuf
     ld (backPos),hl
     ld hl,MX_SCREEN_BASE
     ld bc,48*256+BAR_HEIGHT

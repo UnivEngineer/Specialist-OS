@@ -6,25 +6,23 @@
 ; Запустить каскад клавиатурных часов и подготовить несущую щелчка.
 ;
 ; вход:
-;   DOS зарезервировал владельца. Процедура исполняется в MAIN.
+;   DOS проверила, что таймер свободен. Процедура исполняется в MAIN.
 ;
 ; выход:
 ;   CF=0, ZF=0 при рабочем каскаде. CF=1, ZF=1 при неправильной частоте.
-;   BC и DE сохранены. A, HL и остальные флаги меняются.
+;   При успехе HL = CH0. BC и DE сохранены. A, HL и остальные флаги меняются.
 ;----------------------------------------------------------------------------
 
 ioKeyClockInit:
     ld hl,IO_TIMER_MODE
     ld (hl),036h
     ld (hl),074h
+    ld (hl),0B0h
     dec hl
     dec hl
     ld (hl),0
     ld (hl),1
     inc hl
-    inc hl
-    ld (hl),0B0h
-    dec hl
     ld (hl),1              ; OUT2 переходит в тихое состояние на первом отсчёте.
     ld (hl),0
     push bc
@@ -47,14 +45,14 @@ ioKeyClockInit:
     sub 8
     cp 17                  ; Допустимо 8..24, включая переход через 0000h.
     jp nc,.badClock
-    ld hl,IO_TIMER_CH0
+    ld hl,IO_TIMER_CH0      ; Несущая разрешается только на рабочем каскаде.
     ld (hl),low KEY_CLICK_DIVISOR
     ld (hl),high KEY_CLICK_DIVISOR
     ccf                     ; CP установил CF при допустимом отсчёте.
-    jp .done
+    pop bc
+    ret
 .badClock:
     xor a
     scf
-.done:
     pop bc
     ret

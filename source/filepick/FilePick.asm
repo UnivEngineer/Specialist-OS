@@ -105,22 +105,18 @@ pickEntry:
     ld a,b
     ld (seedCopy),a
     ENDIF
+    IFNDEF PICK_RF_ONLY
     ex de,hl
     ld (underlay),hl
     ld a,h
     or l
     jp z,.buffersReady
-    IFDEF PICK_RF_ONLY
-    ld de,MEM_DATA_LIMIT-FILEPICK_RF_PIXELS
-    ELSE
     ld de,APP_MEMORY_END-FILEPICK_WIDTH*PICK_HEIGHT
-    ENDIF
     ex de,hl
     call compare16
     ld a,DOS_ERR_ARGUMENT
     ret c
 .buffersReady:
-    IFNDEF PICK_RF_ONLY
     xor a
     ld (editing),a
     ld (typed),a
@@ -185,11 +181,6 @@ pickEntry:
     add a,4                     ; Один байт между внешней рамкой и именами.
     ENDIF
     ld (textX),a
-    IFNDEF PICK_RF_ONLY
-    ld a,(pickFocus)
-    or a
-    call nz,initPathEditor
-    ENDIF
     ld a,PICK_LINES
     ld (visibleLines),a
     IFDEF PICK_RF_ONLY
@@ -204,6 +195,14 @@ pickEntry:
     ret c
     ex de,hl
     ld (originalDir),hl
+    IFNDEF PICK_RF_ONLY
+    ld a,(pickFocus)
+    or a
+    jp z,.sortContext
+    call pickSeedDirectory
+    call initPathEditor
+.sortContext:
+    ENDIF
     IFNDEF PICK_RESIDENT
     ld de,NC_BANK_KEY
     ld a,RESIDENT_FIND
@@ -226,10 +225,12 @@ pickEntry:
     ld (sortMode),a
     call resetPage
     call loadPage
-    ret c
+    jp c,pickOpenFailed
+    IFNDEF PICK_RF_ONLY
     xor a
     call copyScreen
-    ret c
+    jp c,pickOpenFailed
+    ENDIF
     ld b,0
     ld de,0080h                  ; Скрыть мигающий курсор BIOS на время диалога.
     ld hl,bios_upper.cursorCfg
@@ -239,19 +240,11 @@ pickEntry:
     ld hl,mx_vars.inverse
     ld a,MEM_OP_PUT16
     call mx_memory
-    IFNDEF PICK_GFX
-    ; Исторический GETCH запускает BIOS beep и меняет режим каналов ВИ53.
-    ld a,TIMER_QUERY
-    MXOS_CALL_REGS MXOS_DOS_TIMER
-    ld (timerBusy),a
-    ENDIF
     call drawFrame
     call drawPage
     call keys
     push af
-    call restoreDirectory
-    ld a,(oldDrive)
-    call selectDrive
+    call pickRestoreContext
     ld a,(oldColor)
     ld (IO_COLOR),a
     IFDEF PICK_GFX
@@ -260,8 +253,12 @@ pickEntry:
     ld (gfxUsed),a
     ld (gfxError),a
     ENDIF
+    IFDEF PICK_RF_ONLY
+    call rfClearFrame
+    ELSE
     ld a,1
     call copyScreen
+    ENDIF
     jp nc,.restoreCursor
     pop hl
     push af
@@ -283,11 +280,21 @@ pickEntry:
     ld c,a
     pop af
     ret
+pickOpenFailed:
+    push af
+    call pickRestoreContext
+    pop af
+    ret
+pickRestoreContext:
+    call restoreDirectory
+    ld a,(oldDrive)
+    jp selectDrive
+
 geometry:
     IFDEF PICK_RF_ONLY
     ld hl,PICK_VIDEO
     ld bc,PICK_BYTES*256+PICK_HEIGHT
-    ld de,PICK_BYTES*PICK_HEIGHT
+    ld de,0
     ELSE
     IFDEF PICK_LITE
     ld hl,09000h+FILEPICK_X_BYTE*256+(256-PICK_HEIGHT)/2
@@ -315,19 +322,9 @@ pickReadKey:
     ld a,FILEPICK_GFX_KEY
     jp gfxSuspend
     ELSE
-    ld a,(timerBusy)
-    or a
-    jp nz,.private
     MXOS_CALL_REGS MXOS_BIOS_GETCH
     or a
     ret
-.private:
-    ld hl,pickKeyState
-    call io_bankGetCh
-    or a
-    ret
-timerBusy: DB 0
-pickKeyState: IO_KEY_STATE
     ENDIF
 
 keys:
@@ -745,13 +742,11 @@ seedCopy:    MEM_COPY_REQUEST 0,0,1,typed,MAX_PATH
     ENDIF
     IFNDEF PICK_GFX
     IFDEF PICK_RF_ONLY
-BACKUP_BANK = 1
 brush:       MEM_COPY_REQUEST 1,column,0,0,PICK_HEIGHT
     ELSE
-BACKUP_BANK = 0
+capture:     MEM_COPY_REQUEST 0,0,0,0,PICK_HEIGHT
+restore:     MEM_COPY_REQUEST 0,0,0,0,PICK_HEIGHT
     ENDIF
-capture:     MEM_COPY_REQUEST 0,0,BACKUP_BANK,0,PICK_HEIGHT
-restore:     MEM_COPY_REQUEST BACKUP_BANK,0,0,0,PICK_HEIGHT
     ENDIF
     IFNDEF PICK_RESIDENT
 ncHandle:    DW 0
@@ -762,7 +757,9 @@ directoryDirty: DB 0
 cacheRequest: DB 0             ; Новый каталог, готовый слот (0) или потоковый обход (FFh).
 oldCursor:   DW 0
 oldInverse:  DW 0
+    IFNDEF PICK_RF_ONLY
 underlay:    DW 0
+    ENDIF
 originalDir: DW 0
 offset:      DW 0
 total:       DW 0

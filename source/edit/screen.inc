@@ -66,17 +66,6 @@ subtractHLFromDE:  LD    A,E           ; [9]
         LD    D,A
         RET
 
-        ; Звуковой сигнал 4 раза через п/п печати символа 07h
-Beep4:
-        LD    BC,0407H      ; b = счетчик цикла, c = код символа
-
-        ; Печать b раз символа с кодом c
-TypeCharCtimesB:
-        CALL  mon2_printCharOld
-        DEC   B
-        JP    NZ,TypeCharCtimesB
-        RET
-
 ; HL logical -> next logical line. A=separator width, or zero at EOF.
 ; Ordinary printable bytes use one physical scan, crossing the gap on demand.
 nextLine:

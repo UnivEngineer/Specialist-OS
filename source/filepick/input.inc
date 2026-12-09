@@ -274,6 +274,68 @@ acceptTyped:
     jp keys.reload
 
 ;----------------------------------------------------------------------------
+; MXOS. Открыть каталог исходного имени в форме Save.
+; Вход: typed содержит непустое исходное имя, drive/originalDir уже заданы.
+; Выход: каталог формы изменён при успехе. Относительный путь с каталогом
+; сокращён до имени, чтобы его можно было принять в открытом каталоге.
+; Если исходный каталог недоступен, форма открывается в текущем. Регистры рабочие.
+;----------------------------------------------------------------------------
+pickSeedDirectory:
+    ld hl,typed
+    ld de,typed
+.scan:
+    ld a,(hl)
+    or a
+    jp z,.end
+    inc hl
+    cp ':'
+    jp z,.separator
+    cp '/'
+    jp z,.separator
+    cp 05Ch
+    jp nz,.scan
+.separator:
+    ld d,h
+    ld e,l
+    jp .scan
+.end:
+    ex de,hl
+    ld de,typed
+    call compare16
+    ret z
+    ld b,(hl)
+    push bc
+    push hl
+    ld (hl),0
+    call enterTypedDirectory
+    pop hl
+    pop bc
+    ld (hl),b
+    ret c
+    ld a,b
+    or a
+    ret z
+    ld a,(typed+1)
+    cp ':'
+    ld a,(typed)
+    jp nz,.rooted
+    ld a,(typed+2)
+.rooted:
+    cp '/'
+    ret z
+    cp 05Ch
+    ret z
+    ld de,typed
+.copyLeaf:
+    ld a,(hl)
+    ld (de),a
+    inc hl
+    inc de
+    or a
+    jp nz,.copyLeaf
+    ret
+
+;----------------------------------------------------------------------------
 ; MXOS. Открыть каталог по относительному или абсолютному пути.
 ; Вход: typed — буфер MAX_PATH со строкой ASCIIZ, drive и originalDir —
 ; диск формы и его исходный рабочий каталог.

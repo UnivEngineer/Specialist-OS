@@ -7,7 +7,7 @@
     IFNDEF MXOS_FILEPICK_ABI
     DEFINE MXOS_FILEPICK_ABI
 FILEPICK_OPEN       = 0
-FILEPICK_RF_OPEN    = 1     ; Переходник RAMFOS передаёт подложку в DOS (банк 1).
+FILEPICK_RF_OPEN    = 1     ; Список RAMFOS в DOS, DE игнорируется.
 FILEPICK_SAVE       = 2      ; Буфер пути содержит исходное имя ASCIIZ или пуст.
 FILEPICK_QUERY      = 3      ; Без буферов. HL=адрес VRAM, B=ширина в байтах,
                              ; C=высота в пикселях, DE=ёмкость подложки выбранной формы.
@@ -39,7 +39,6 @@ FILEPICK_RF_WIDTH     = 36
 FILEPICK_RF_LINES     = 6
 FILEPICK_RF_ROW_STEP  = 9
 FILEPICK_RF_HEIGHT    = (FILEPICK_RF_LINES+5)*FILEPICK_RF_ROW_STEP+5
-FILEPICK_RF_PIXELS    = FILEPICK_RF_WIDTH*FILEPICK_RF_HEIGHT
 FILEPICK_LIST_LIMIT = 255    ; Записи каталога: FFh зарезервирован для конца индекса.
 FILEPICK_ROWS       = 4*FILEPICK_LINES   ; Максимальная страница при шрифте 4×8.
 FILEPICK_GRAY       = 080h  ; Бит режима для серой панели EDIT.

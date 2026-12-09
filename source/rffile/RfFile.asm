@@ -29,7 +29,7 @@ rfImage:
     ld c,e
     ld b,1
     ld hl,path
-    ld de,screenBuf
+    ld de,0
     ld a,FILEPICK_RF_OPEN
     call filePick
     jp c,.block
@@ -42,8 +42,6 @@ rfImage:
 .block:
     ld hl,first
     ld (fpRegs),hl
-    ld hl,screenBuf
-    ld (fpRegs+2),hl
     ld a,(key)
     ld (fpRegs+4),a
     ld a,(saving)
@@ -54,7 +52,6 @@ rfImage:
 
     DEFINE FILEPICK_RF_CLIENT
     INCLUDE "../../sdk/asm/lib/filepick.inc"
-    INCLUDE "geometry.inc"
 
 blockModule: DB BOOT_VOLUME_LETTER,":/DOS/RFBLOCK.DLL",0
 saving: DB 0
@@ -64,12 +61,7 @@ last:   DW 0
 limit:  DW 0
 rfEnd:
 path      = rfEnd
-screenBuf = path+MAX_PATH
-    IF FILEPICK_RF_PIXELS > SCREEN_SAVE_SIZE
-rfWorkEnd = screenBuf+FILEPICK_RF_PIXELS
-    ELSE
-rfWorkEnd = screenBuf+SCREEN_SAVE_SIZE
-    ENDIF
+rfWorkEnd = path+MAX_PATH
     RELOCATE_END
 IMAGE_FLAGS      = IMAGE_FLAG_DRIVER
 IMAGE_MEM_BEGIN  = 0

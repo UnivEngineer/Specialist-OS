@@ -173,9 +173,28 @@ ngCursor:
     ret
 
 ngBatch:
-    ; A=source bank, HL=source, BC=exact bytes, DE=0.
+    ; A = банк источника, HL = адрес, BC = длина, DE = контакт или 0.
     ld (ngTransfer),a
     ld (ngTransfer+1),hl
+    ex de,hl
+    ld (ngKeyColumn),hl
+    ex de,hl
+    xor a
+    ld (ngKeyReleased),a
+    ld a,d
+    DUP GFX_KEY_ROW_SHIFT
+        rrca
+    EDUP
+    and 7
+    jp z,ngKeyRowReady
+    ld d,a
+    ld a,1
+ngKeyRowMask:
+    add a,a
+    dec d
+    jp nz,ngKeyRowMask
+ngKeyRowReady:
+    ld (ngKeyRow),a
     ld h,b
     ld l,c
     ex de,hl
@@ -206,11 +225,12 @@ ngBatchSizeOK:
     ld (ngEnd),hl
     pop hl
 ngRecord:
+    call ngSampleKey
     ex de,hl
     ld hl,(ngEnd)
     ex de,hl
     call mon2_cmp_hl_de
-    jp z,ngSaveCursor
+    jp z,ngBatchDone
     jp nc,ngBad
     ld a,(hl)
     or a
@@ -299,6 +319,46 @@ ngDispatch:
 ngNext:
     ld hl,(ngNextRecord)
     jp ngRecord
+ngBatchDone:
+    ld a,(ngKeyReleased)
+    ld e,a
+    ld d,0
+    jp ngSaveCursor
+
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Проверить отпускание контакта между командами пакета MAIN.
+;
+; вход:
+;   ngKeyRow = маска ряда ВВ55 или 0, ngKeyColumn = маски PA и PC из пакета.
+;
+; выход:
+;   При размыкании ngKeyReleased = 1 до конца пакета, опрос прекращён.
+;   Восстановлен режим 82h. BC, DE и HL сохранены, AF рабочий.
+;----------------------------------------------------------------------------
+ngSampleKey:
+    ld a,(ngKeyRow)
+    or a
+    ret z
+    ld a,(ngKeyColumn+1)
+    and GFX_KEY_COLUMN_C_MASK
+    ld (IO_KEYB_C),a
+    ld a,(ngKeyColumn)
+    ld (IO_KEYB_A),a
+    ld a,(IO_KEYB_B)
+    push hl
+    ld hl,ngKeyRow
+    and (hl)
+    ld a,082h
+    ld (IO_KEYB_MODE),a
+    jp z,ngKeySampleDone
+    ld (hl),0
+    ld a,1
+    ld (ngKeyReleased),a
+ngKeySampleDone:
+    pop hl
+    ret
 ngBad:
     ld a,MEM_ERROR_RANGE
     scf
@@ -488,7 +548,10 @@ ngPacketLimit: DW 0
 ngResult:      DS GFX_RESULT_BYTES,0
 ngFileEnd:
 ngHelpTransfer      = ngFileEnd
-IMAGE_MEM_END       = ngHelpTransfer + MEM_COPY_REQUEST
+ngKeyColumn         = ngHelpTransfer + MEM_COPY_REQUEST
+ngKeyRow            = ngKeyColumn + 2
+ngKeyReleased       = ngKeyRow + 1
+IMAGE_MEM_END       = ngKeyReleased + 1
 IMAGE_BSS_SIZE      = IMAGE_MEM_END-ngFileEnd
 IMAGE_CACHEABLE     = IMAGE_OPTION_CACHEABLE|IMAGE_OPTION_REUSABLE
 IMAGE_MEMORY_POLICY = IMAGE_POLICY_MANAGED

@@ -305,7 +305,11 @@ cqDeliverDll:
     ld (cqPacket+7),a
     ld hl,(cqHandle)
     ld de,cqPacket
-    jp mx_routeCall
+    IFDEF COMMAND_QUEUE_DLL_CALL
+        jp COMMAND_QUEUE_DLL_CALL ; HL = привязанный DLL, DE = пакет регистров.
+    ELSE
+        jp mx_routeCall
+    ENDIF
 cqPacket: DW 0,0,0,0
     ENDIF
 cqError:        DB 0

@@ -9,4 +9,9 @@ IO_TIMER_CH1  = IO_PIT_CH1
 IO_TIMER_CH2  = IO_PIT_CH2
 IO_TIMER_MODE = IO_PIT_CONTROL
 
+    MACRO KEY_CLICK_RELOAD
+        ld (hl),KEY_CLICK_TICKS   ; HL = CH2 в режиме 0, слово младшим байтом вперёд.
+        ld (hl),0
+    ENDM
+
     ENDIF

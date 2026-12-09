@@ -92,8 +92,7 @@ moduleWarm:
 moduleWarmAfterPageRelease:
     ld a,MEM_EXEC_READY_VALUE
     ld (MEM_EXEC_READY),a
-    xor a
-    ld (timerOwner),a
+    call timerFree
     ld (fileopsActive),a
     ld (enumActive),a
     ld (fileopsPublic),a

@@ -234,6 +234,7 @@ ncBankController:
     ld de,NC_GFX_NORMAL_RECORD
     call commandQueueInit
     jp c,ncQAbort
+    call uiKeyWatchReset
     ld hl,(ncGfxHandle)
     ld a,MX_QUEUE_DLL
     call commandQueueSelect
@@ -860,7 +861,7 @@ ncBankGetch:
     push hl
     call ncBankFlush
     ld hl,ncInputState
-    call io_bankKeyTicks
+    call uiKeyWatchTicks
     ld c,a
     ld b,2                 ; Show after a short idle interval.
     ld e,0                 ; Cursor is currently hidden.
@@ -901,42 +902,32 @@ ncBankInputKey:
     pop de
     pop bc
     ret
-; Стрелки в файловой панели используют штатный порог первого повтора.
-NC_PANEL_REPEAT_FIRST = KEY_REPEAT_FIRST
-NC_PANEL_REPEAT_NEXT  = 2
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Ограничить темп стрелок в файловой панели двумя тиками (около 66 мс).
+; Настроить повтор стрелок и наблюдение за контактом при отрисовке панели.
 ;
 ; вход:
 ;   A = код доставленной клавиши, CF = Ctrl/ПС. Счётчик ncInputState.repeatCount
 ;   уже установлен банковым опросом. Текущая страница — EXEC NC.
 ;
 ; выход:
-;   Для стрелки без Ctrl/ПС вне диалога и перекрытий записан порог панели.
-;   Для других событий счётчик сохранён. BC и DE сохранены, AF и HL разрушены.
+;   Для стрелки без Ctrl/ПС вне диалога и перекрытий записан порог панели
+;   и контакт в DE пакета UI_GFX. Для прочих событий опрос в MAIN отключён.
+;   BC и DE сохранены, AF и HL разрушены.
 ;----------------------------------------------------------------------------
 ncBankPanelRepeat:
-    ret c
-    cp 008h               ; Left
-    jp z,ncBankPanelArrow
-    sub 018h              ; Right, Up, Down
-    cp 3
-    ret nc
-ncBankPanelArrow:
+    jp c,uiKeyWatchReset
+    push af
     ld a,(ncDialogActive)
     ld hl,ncDamageMask
     or (hl)               ; Large overlays such as help use the redraw path.
-    ret nz
-    ld a,(ncInputState.repeatCount)
-    cp KEY_REPEAT_FIRST
-    ld a,NC_PANEL_REPEAT_FIRST
-    jp z,ncBankSetRepeat
-    ld a,NC_PANEL_REPEAT_NEXT
-ncBankSetRepeat:
-    ld (ncInputState.repeatCount),a
-    ret
+    jp z,ncBankPanelEvent
+    pop af
+    jp uiKeyWatchReset
+ncBankPanelEvent:
+    pop af
+    jp uiKeyWatchArrow
 ncBankInputShift:
     call ncBankDrawToolbarState
     jp ncBankFlush
@@ -1051,5 +1042,7 @@ ncQTextStart:           DW 0
 ncQOperation:           DB 0
 ncInputState:           IO_KEY_STATE
 
+    DEFINE UI_KEY_WATCH_STATE ncInputState
+    INCLUDE "../../sdk/asm/lib/ui-key-watch.inc"
     INCLUDE "../../sdk/asm/lib/command-queue.inc"
     INCLUDE "pick-page.inc"

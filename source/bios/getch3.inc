@@ -93,25 +93,32 @@ keyToggleLock:
     xor a
     ret
 
-; Private register entry via MEM bankCall. B = hide caret on delivery.
-; The same matrix table and decoder serve both Monitor-2 and banked input.
+;----------------------------------------------------------------------------
+; MXOS. Декодировать банковое событие и определить задержку повтора.
+; Вход: B = скрыть курсор, C = предыдущий сырой код (FFh для нового
+; нажатия), D/E = кодировка и фиксаторы. Исполняется в MAIN.
+; Выход: AF от keyDecode, B = сырой код, C/HL = маски ряда и столбца,
+; D = порог повтора, E = фиксаторы. При отпускании B=FFh, Z=1, CF=0.
+;----------------------------------------------------------------------------
 bankKeyEvent:
     call keyScan2
-    ld c,b                  ; remember requested hide
-    ld b,a                  ; return raw key for repeat tracking
-    cp 0FFh
-    ret z                   ; released before reaching MAIN; Z=1, CF=0
     push bc
-    call keyDecode
-    pop hl                  ; H = raw, L = hide
-    jp z,keySwitchCoords
+    ld b,a
+    cp 0FFh
+    call nz,keyDecode
+    pop hl                  ; H = запрос скрытия, L = предыдущий код.
     push af
-    ld a,l
+    jp z,keySwitchCoords
+    ld a,h
     or a
     call nz,bankCursorHide
-    pop af
 keySwitchCoords:
-    push af
+    ld a,b
+    ld d,KEY_REPEAT_FIRST
+    cp l                    ; Полный скан мог поймать уже другую клавишу.
+    jp nz,keyEventCoords
+    ld d,KEY_REPEAT_NEXT
+keyEventCoords:
     ld a,(keyRow)
     ld c,a
     ld a,1

@@ -141,10 +141,37 @@ def check_keys(bank, timed=False):
             assert m.read(state+k['IO_KEY_STATE.lastKey'],1)==b'\xff'
             press('down'); expect_first_delay(0x1a)
             assert call('io_bankGetCh') >> 8 == 0x1a
-            release('down'); press('tab')  # Та же строка матрицы, без промежуточного опроса.
-            expect_first_delay(9)
-            release('tab'); idle()
-            print('PASS first-repeat delay after release/repress and Down-to-Tab', flush=True)
+            # Контакт ещё замкнут при локальной проверке, но уже сменился
+            # к моменту сканирования матрицы в MAIN.
+            m.write(stub, b'\xcd'+word(k['io_bankGetCh'])+b'\xc3'+word(end))
+            m.stop_at(key['keyRequest'])
+            m.call('regs_set', pc=stub, sp=stack, hl=state, bc=0x2345, de=0x6789)
+            m.until(key['keyRequest'], 5, page=bank)
+            release('down')
+            press('right')
+            m.stop_at(end)
+            regs = m.until(end, 5, page=bank)['registers']
+            assert regs['af']['dec'] >> 8 == 0x18
+            assert regs['sp']['dec'] == stack
+            assert m.read(state+k['IO_KEY_STATE.repeatCount'],1)==bytes([k['KEY_REPEAT_FIRST']])
+            release('right'); idle()
+            print('PASS first-repeat delay after release and when the key changes before decoding', flush=True)
+        press('down')
+        assert poll() >> 8 == 0x1a
+        release('down'); press('tab')  # Та же строка матрицы, без промежуточного опроса.
+        assert poll() >> 8 == 9
+        if timed:
+            m.write(end,b'\xc3'+word(end))
+            m.call('bp_clear')
+            m.call('emu_run_for',ms=700)
+        else:
+            m.write(state+k['IO_KEY_STATE.repeatCount'],b'\x00')
+        idle()
+        release('tab'); idle()
+        press('tab')
+        assert poll() >> 8 == 9
+        release('tab'); idle()
+        print('PASS Tab is delivered once per press', flush=True)
         press('rpt')
         idle()
         ctrl_window = m.read(0xffc0,32)
@@ -251,6 +278,8 @@ try:
     page(0)
     call(k['MXOS_DOS_TIMER'], a=k['TIMER_CLOCK'])
     assert call(k['MXOS_DOS_TIMER'], a=k['TIMER_QUERY'])['registers']['af']['dec'] >> 8 == 1
+    sound_entry = bios['ramfosKeySound']
+    assert m.read(sound_entry, 1) == b'\xC9'
     def module_timer(op):
         m.write(0x3100,struct.pack('<4H',0,0,0,(op<<8)|2))
         m.write(0x2f80,struct.pack('<4H',int.from_bytes(handle,'little'),0x3100,0,2))
@@ -264,6 +293,7 @@ try:
         assert module_timer(k[op]) & 1, op
     call(k['MXOS_DOS_TIMER'], a=k['TIMER_RELEASE'])
     assert call(k['MXOS_DOS_TIMER'], a=k['TIMER_QUERY'])['registers']['af']['dec'] >> 8 == 0
+    assert m.read(sound_entry, 1) == b'\xE5'
     # Исполняем весь путь EXEC → DOS → MAIN и обратно с остановленным и быстрым CLK.
     entry = bios['io_pitRead']
     stationary = bytes.fromhex('21 00 00 7D C9')  # HL=0, A=L, флаги сохранены.
@@ -277,6 +307,7 @@ try:
             failure = module_timer(k['TIMER_CLOCK'])
             assert failure & 1 and failure >> 8 == k['DOS_ERR_UNSUPPORTED'], hex(failure)
             assert module_timer(k['TIMER_QUERY']) >> 8 == 0
+            assert m.read(sound_entry, 1) == b'\xE5'
     finally:
         m.write(entry, original)
     print('PASS stopped and fast clock report UNSUPPORTED and release the lease', flush=True)
@@ -300,9 +331,9 @@ try:
     assert module_timer(k['TIMER_RAW']) & 1
     call(k['MXOS_DOS_MODULE_UNLOAD'],int.from_bytes(handle,'little'))
     assert call(k['MXOS_DOS_TIMER'],a=k['TIMER_QUERY'])['registers']['af']['dec'] >> 8 == 0
+    assert m.read(sound_entry, 1) == b'\xE5'
     print('PASS exclusive lease, foreign release denied, unload releases owner',flush=True)
-    # A legacy game owns its own carrier and clock. Force a fresh C803h
-    # press, observe the software beep, then compare the live counters.
+    # При захвате RAW C803h и BEL не меняют делители и текущую фазу.
     call(k['MXOS_DOS_TIMER'], a=k['TIMER_RAW'])
     for channel, divisor in enumerate((1001,4096,0)):
         m.write(key['IO_TIMER_MODE'],bytes([0x34+64*channel]))
@@ -312,14 +343,16 @@ try:
         m.write(key['IO_TIMER_MODE'],bytes([channel*64]))
         port=key['IO_TIMER_CH0']+channel
         return int.from_bytes(m.read(port,1)+m.read(port,1),'little')
-    m.write(0x2800,b'\xcd'+word(k['mon2_getchOld'])+b'\xc3'+word(0x8b00))
+    m.write(0x2800,b'\xcd'+word(k['mon2_getchOld'])+b'\xf5\x0e\x07\xcd'
+            +word(k['mon2_printCharOld'])+b'\xf1\xc3'+word(0x8b00))
     m.stop_at(bios['loc_C23C'])
     m.call('regs_set',pc=0x2800,sp=0x8fdf)
     start=m.until(bios['loc_C23C'],10,page=0)['cpu_ticks']
     carrier, count=latched(0), latched(2)
-    m.stop_at(bios['beep'])
+    m.stop_at(sound_entry)
     m.call('kbd_send',keys=['enter'],action='press')
-    m.until(bios['beep'],5,page=0)
+    m.until(sound_entry,5,page=0)
+    assert m.read(sound_entry, 1) == b'\xC9'
     m.stop_at(0x8b00)
     finish=m.until(0x8b00,5,page=0)
     m.call('kbd_send',keys=['enter'],action='release')
@@ -329,13 +362,16 @@ try:
     phase=(carrier-latched(0)-elapsed)%1001
     assert min(phase,1001-phase)<=2,phase
     call(k['MXOS_DOS_TIMER'],a=k['TIMER_RELEASE'])
-    print('PASS C803h software click preserves game carrier and clock',flush=True)
+    print('PASS C803h and BEL preserve the RAW owner carrier and clock',flush=True)
+    assert not call(k['MXOS_DOS_TIMER'], a=k['TIMER_RAW'])['registers']['af']['dec'] & 1
+    assert m.read(sound_entry, 1) == b'\xC9'
     page(1); m.write(k['IO_BANK_KEYS'],bytes(3))
     page(0)
     # Обе копии IO установлены перед передачей BIOS, независимо от выбранной оболочки.
     boot = symbols(ROOT/'bin/bootstrap/BOOT.sym')['bootDone']
     m.stop_at(boot); m.call('emu_reset'); m.until(boot,120)
+    page(0); assert m.read(sound_entry, 1) == b'\xE5'
     page(1); assert m.read(k['IO_BANK_KEYS'],len(driver)) == driver
-    print('PASS Reset reinstalls keyboard segment',flush=True)
+    print('PASS Reset reinstalls keyboard segment and restores the BIOS click',flush=True)
 finally:
     test.stop()

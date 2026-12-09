@@ -11,7 +11,7 @@ for font in ['Rotate','Fast8','Cpm4']:
     for operation in ['editorCopySelection','editorMoveSelection']:
      m=fixture(payload,font);m=run(m,'gapMove',hl=T+gap)
      word(m,'v_selectionBegin',T+start);word(m,'v_selectionEnd',T+end)
-     word(m,'editorBlockResult',T+pos);m=run(m,'editorBlockReposition')
+     m=run(m,'editorRevealEditResult',hl=T+pos)
      m=run(m,operation)
      if start<pos<end or operation=='editorMoveSelection' and pos in (start,end):want=payload;caret=pos
      elif operation=='editorCopySelection':want=payload[:pos]+payload[start:end]+payload[pos:];caret=pos+end-start
@@ -97,6 +97,23 @@ for start, expected_top in [(15, 10), (6, 6), (38, 16)]:
     m = run(m, 'editorDeleteSelection')
     assert number(m, 'v_topLine') == T + 2 * expected_top, (start, expected_top)
     assert m[S['mx_cursorY']] == S['EDITOR_FIRST_Y'] + 10 * (start - expected_top)
+
+# Вставка удерживает прежний первый ряд, пока каретка видна. При переносе
+# удаление источника выше окна меняет адрес первого ряда, сохраняя его текст.
+lines = [f'{i:02d}\r'.encode() for i in range(60)]
+for op, start, end, target, expected_top, expected_row in (
+    ('editorCopySelection', 1, 3, 15, 10, 7),
+    ('editorMoveSelection', 1, 3, 15, 8, 7),
+    ('editorCopySelection', 0, 16, 29, 23, 22),
+):
+    m = fixture(b''.join(lines))
+    word(m, 'v_topLine', T + 3 * 10)
+    m = run(m, 'editorRevealEditResult', hl=T + 3 * target)
+    word(m, 'v_selectionBegin', T + 3 * start)
+    word(m, 'v_selectionEnd', T + 3 * end)
+    m = run(m, op)
+    assert number(m, 'v_topLine') == T + 3 * expected_top, op
+    assert m[S['mx_cursorY']] == S['EDITOR_FIRST_Y'] + 10 * expected_row, op
 
 # Удаление строк при Wrap сохраняет верхний срез длинной строки.
 m = fixture(b'X' * 180 + b'\r' + b'abc\r' * 40)

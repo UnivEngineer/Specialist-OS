@@ -9,6 +9,7 @@
     INCLUDE "../mem/abi.inc"
     INCLUDE "banked/transport-imports.inc"
     INCLUDE "banked/flash-imports.inc"
+    INCLUDE "banked/timer-imports.inc"
 ; Локальные данные не должны пересекать общий хвост и стек F400h–F7FFh.
     DEFINE CMD_LINE DOS_BANK_CMD_ADDR
 BANK_KERNEL_CACHE = DOS_BANK_CACHE_ADDR

@@ -453,6 +453,22 @@ def widths(g, drive, sizes, default_sort):
         finish(g, before, "clear" if width == 4 else "esc", "Cancelled")
 
 
+def check_save_seed(g, drive):
+    # Проверяем путь со своим диском и путь относительно каталога запуска.
+    for seed, folder, replacement in (
+        ("A:/LAFAN/ORIG.TXT", "A:\\LAFAN", "ELITE2.TXT"),
+        ("DOS/ORIG.TXT", drive + ":\\DOS", None),
+    ):
+        def seed_path():
+            g.write(APP["filename"], seed.encode() + bytes(1))
+        at, before = start_test(g, drive, "S", before_open=seed_path)
+        actual = cstring(pick_data(g, at + P["dirPath"], 128)).upper()
+        assert actual == folder, (seed, actual)
+        if replacement:
+            ED["type_text"](g, replacement)
+        finish(g, before, "enter", folder + "\\" + (replacement or "ORIG.TXT"))
+
+
 def typed_directories(g, drive):
     def directories():
         return (dos(g, g.k["v_drive"], 1), dos(g, g.k["v_directories"], 16))
@@ -670,6 +686,12 @@ def check_hex_mark_step(g, drive):
 def editor(g, slot, drive):
     editor_name = "EDIT" if drive == "C" else "EDIT_MN"
     run_command(g, f"{drive}:/DOS/{editor_name}.COM")
+    def toolbar():
+        bitmap = screen(g)
+        return b"".join(bitmap[column*256+246:column*256+256] for column in range(48))
+    before = toolbar()
+    click_key(g, "f5", f"{editor_name} F5 without selection")
+    assert toolbar() == before
     check_editor_mode_labels(g)
     ED["type_text"](g, "pickertest")
     key(g, "enter")
@@ -900,6 +922,7 @@ def run(slot, drive, default_sort):
     sizes = {4: 40, 6: 30, 8: 20} if drive == "C" else {4: 12, 6: 12, 8: 12}
     widths(g, drive, [(6, None, sizes[6])], default_sort)
     typed_directories(g, drive)
+    check_save_seed(g, drive)
     applications(g, drive)
     widths(g, drive, [(4, "4x8/Compact", sizes[4]), (8, "8x8/Rotate", sizes[8])], default_sort)
     editor(g, slot, drive)

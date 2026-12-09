@@ -136,13 +136,12 @@ keyPresent:
 keyRaw:
     call keyPresent
     ret z
-    push bc
     push hl
-    push de
-    ld hl,ioKeyScan2
+    ld hl,ioKeyScan2         ; Сканер сохраняет BC и DE.
     xor a
     call bankCall
-    jp keyReturn
+    pop hl
+    ret
 
 ; HL = caller's IO_KEY_STATE. NZ = event (including F1=0), CF = Ctrl.
 keyGet:
@@ -181,10 +180,10 @@ keySample:
     ld a,(IO_KEYB_B)
     and (hl)
     call keyMode82
-    jp nz,keyChanged
     inc hl                  ; repeatStart follows rowMask
     ld d,(hl)
     pop hl
+    jp nz,keyNew
     call keyTicks
     sub d
     inc hl
@@ -193,17 +192,16 @@ keySample:
     jp c,keyEmpty
     ld a,(hl)
     cp 081h
-    jp z,keyEmpty           ; language lock changes once per press
-    ld c,KEY_REPEAT_NEXT
+    jp z,keyEmpty
+    cp 09h
+    jp z,keyEmpty           ; Tab переключает панель или фокус один раз.
     jp keyRequest
-keyChanged:
-    pop hl
 keyNew:
-    ld c,KEY_REPEAT_FIRST
+    ld (hl),0FFh
 keyRequest:
+    ld c,(hl)               ; Предыдущий контакт для классификации в MAIN.
     push hl
     inc hl
-    ld (hl),c
     inc hl
     ld e,(hl)               ; E = private lock bits, D = KOI7 mode
     inc hl
@@ -215,6 +213,7 @@ keyRequest:
     ex (sp),hl
     ld (hl),b
     inc hl
+    ld (hl),d
     inc hl
     ld (hl),e
     pop de
@@ -298,7 +297,6 @@ keyClick:
     add hl,de
     ld (keyBias),hl
     ld hl,IO_TIMER_CH2      ; reload mode 0, OUT2 goes low until terminal count
-    ld (hl),KEY_CLICK_TICKS
-    ld (hl),0
+    KEY_CLICK_RELOAD
     jp keyClickSettle
     INCLUDE "pit-tail.inc"

@@ -275,15 +275,7 @@ insertFile:
         CALL editorRangeBreaks
         CALL editorAddLines
         LD HL,(v_gapLo)
-        CALL editorLocateByteCaret
-        LD A,(editorWrap)
-        OR A
-        JP Z,editorBottomViewport
-        ; Номера строк начинаются с 1. Без привязки к прежнему верху Wrap
-        ; набирает до EDITOR_ROWS-1 экранных рядов перед срезом с кареткой.
-        LD HL,0
-        LD (editorWrapTopLine),HL
-        JP editorInvalidateWrap
+        JP editorRevealEditResult
 .failed:
         PUSH AF
         CALL gapSentinel

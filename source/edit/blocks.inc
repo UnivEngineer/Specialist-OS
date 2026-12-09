@@ -276,18 +276,13 @@ editorDeleteSelection:
         LD HL,(v_selectionBegin)
         LD A,H
         OR L
-        JP Z,Beep4
+        RET Z
         LD (editorBlockResult),HL
         CALL commitLineEdit
         ; Make the selected bytes contiguous just to the right of the gap.
         CALL gapMove
         CALL editorRemoveCountedSelection
-        LD HL,(editorBlockResult)
-        CALL editorLocateByteCaret
-        CALL editorFindVisibleLine
-        CALL C,editorPlaceAtBottom
-        CALL editorPositionCursor
-        JP redrawPreservingCursor
+        JP editorRevealBlockResult
 ; Remove the current byte interval. The caller saved its desired caret.
 editorRemoveCountedSelection:
         LD HL,(v_selectionEnd)
@@ -295,9 +290,50 @@ editorRemoveCountedSelection:
         LD HL,(v_selectionBegin)
         CALL editorRangeBreaks
         PUSH BC
+        CALL editorAdjustRemovalTop
         CALL editorSelectionRemove
         POP BC
         JP editorSubtractLines
+
+;----------------------------------------------------------------------------
+; MXOS. Перенести верх окна при удалении диапазона перед ним.
+; вход: границы в v_selectionBegin/v_selectionEnd, BC = число удалённых
+; переводов строк. Текст пока цел. Выход: верх указывает на прежнее
+; содержимое или на границу удаления, AF/BC/DE/HL рабочие.
+;----------------------------------------------------------------------------
+editorAdjustRemovalTop:
+        LD HL,(v_selectionEnd)
+        EX DE,HL
+        LD A,(editorWrap)
+        OR A
+        JP NZ,editorAdjustWrappedTop
+        LD HL,(v_topLine)
+        CALL compareHLDE
+        JP C,editorRemovalTopInside
+        CALL nativeMath.sub_hl_de
+        EX DE,HL
+        LD HL,(v_selectionBegin)
+        ADD HL,DE
+        JP editorRemovalTopReady
+editorRemovalTopInside:
+        EX DE,HL
+        LD HL,(v_selectionBegin)
+        CALL compareHLDE
+        RET NC
+editorRemovalTopReady:
+        LD (v_topLine),HL
+        RET
+editorAdjustWrappedTop:
+        LD HL,(editorWrapTop)
+        CALL compareHLDE
+        RET C
+        LD HL,(editorWrapTopLine)
+        LD D,B
+        LD E,C
+        CALL nativeMath.sub_hl_de
+        LD (editorWrapTopLine),HL
+        RET
+
 editorSelectionRemove:
         LD HL,(v_selectionBegin)
         EX DE,HL

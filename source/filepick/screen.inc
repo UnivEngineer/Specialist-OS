@@ -3,6 +3,7 @@
 ; Выход: CF/A от FAR при ошибке, иначе CF=0. AF/BC/DE/HL рабочие.
 ;----------------------------------------------------------------------------
     IFNDEF PICK_GFX
+    IFNDEF PICK_RF_ONLY
 copyScreen:
     ld (screenDirection),a
     ld hl,(underlay)
@@ -11,28 +12,18 @@ copyScreen:
     ret z
     ld a,(frameTop)
     ld l,a
-    IFDEF PICK_RF_ONLY
-    ld h,high PICK_VIDEO
-    ELSE
     ld a,(pickVideo+1)
     ld h,a
-    ENDIF
     ld (capture+1),hl
     ld (restore+4),hl
-    IFNDEF PICK_RF_ONLY
     ld a,(frameHeight)
     ld (capture+MEM_COPY_REQUEST.count),a
     ld (restore+MEM_COPY_REQUEST.count),a
-    ENDIF
     ld hl,(underlay)
     ld (capture+4),hl
     ld (restore+1),hl
-    IFDEF PICK_RF_ONLY
-    ld b,PICK_BYTES
-    ELSE
     ld a,(pickWidth)
     ld b,a
-    ENDIF
 .loop:
     ld a,(screenDirection)
     or a
@@ -58,6 +49,7 @@ copyScreen:
     xor a
     ret
 screenDirection: DB 0
+    ENDIF
     ENDIF
 
 ;----------------------------------------------------------------------------

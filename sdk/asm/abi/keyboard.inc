@@ -11,7 +11,8 @@ KEYMAP_QWERTY = 1
 KEYMAP_QUERY  = 0FFh
 
 KEY_REPEAT_FIRST = 12  ; Пауза до первого повтора, тик 32,768 мс при 2 МГц.
-KEY_REPEAT_NEXT  = 1   ; Интервал между последующими повторами.
+KEY_REPEAT_NEXT  = 1   ; Обычный интервал между последующими повторами.
+KEY_REPEAT_ARROW = 2   ; Интервал для стрелок в графических клиентах EXEC.
 KEY_CURSOR_HALF  = 15
 
 IO_KEY_MOD_SHIFT = 1

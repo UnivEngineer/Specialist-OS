@@ -2,16 +2,13 @@
     INCLUDE "bios-imports.inc"
 
 ; Второй этап моста RAMFOS. HL указывает на три слова first/last/limit и путь
-; ASCIIZ в DOS, DE — на подложку в DOS, C — первая клавиша, A=0/1 чтение/запись.
+; ASCIIZ в DOS, C — первая клавиша, A=0/1 чтение/запись.
     ORG 0
     RELOCATE_START
 rfImage:
     ld (saving),a
     ld a,c
     ld (pendingKey),a
-    ex de,hl
-    ld (screenPtr),hl
-    ex de,hl
     ld de,first
     ld b,6
 .copyRange:
@@ -379,12 +376,12 @@ last:       DW 0
 limit:      DW 0
 position:   DW 0
 left:       DW 0
-screenPtr:  DW 0
 rfEnd:
 handle    = rfEnd
 path      = handle+FILE_HANDLE
 block     = path+MAX_PATH
-rfWorkEnd = block+256
+screenBuf = block+256
+rfWorkEnd = screenBuf+SCREEN_SAVE_SIZE
     RELOCATE_END
 IMAGE_FLAGS      = IMAGE_FLAG_DRIVER
 IMAGE_MEM_BEGIN  = 0

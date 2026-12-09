@@ -221,6 +221,19 @@ handleOpenFound:
             ld a,(hl)
             and FILE_MODE_TRUNCATE
             jp z,handleOpenCopy
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Создать или обнулить запись файла, уведомив кэш каталогов.
+;
+; вход:
+;   v_handle указывает на локальный FILE_HANDLE с готовым именем 8.3.
+;   v_drive и v_directory задают родительский каталог.
+;
+; выход:
+;   Как у fileHandle для OPEN. Счётчик изменений диска обновлён перед записью,
+;   поскольку создание или замена могут завершиться частично.
+;----------------------------------------------------------------------------
 handleCreate:
             ; Имя уже подготовлено вызывающим: 11 байт 8.3 без преобразования KOI.
             ld a,11
@@ -230,19 +243,14 @@ handleCreate:
             xor a
             call memset_de_a_b
             ld hl,(v_handle)
+            call cliChanged
             call fatFileCreatePrepare
             jp c,handleExit
             ld hl,(v_handle)
             call fileFind
             jp c,handleExit
 handleOpenCopy:
-            ld hl,(v_tmpFileDescr+FILE_DESCRIPTOR.firstClusterHi)
-            ld a,h
-            or l
-            jp z,handleOpenClusterOk
-            call dosCorrupt
-            jp handleExit
-handleOpenClusterOk:
+            ; fileFind уже проверил старшее слово номера кластера.
             ld hl,(v_handle)
             ld de,v_tmpFileDescr
             call copyDescriptor
@@ -867,6 +875,19 @@ handleSeekSave:
             ld (hl),0
             jp handleExit
 
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Сбросить данные файла и опубликовать изменившиеся кластер и размер.
+;
+; вход:
+;   v_handle указывает на открытый FILE_HANDLE, v_drive — диск файла.
+;   Родительский каталог может отличаться от текущего.
+;
+; выход:
+;   CF = 1 при ошибке DOS. AF, BC, DE и HL рабочие. Изменение метаданных
+;   отмечено для всего диска, поскольку FILE_HANDLE хранит сектор записи.
+;----------------------------------------------------------------------------
 handleFlush:
             ld a,FH_MODE
             call handleField
@@ -917,6 +938,7 @@ handleFlushUnchanged:
             ld a,c
             or a
             ret z
+            call cliChangedDisk
             call markDirSectorAsModified
             ret c
             call saveSectorCache
