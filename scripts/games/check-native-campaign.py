@@ -32,15 +32,17 @@ def copy_checked(source, destination, expected):
 
 
 def verify_ramfos(root, index, sources, archive, counts):
+    entries = {(r["DiskSHA256"], int(r["DirectoryOffset"], 0)): r for r in sources.values()}
     seen = set()
     windows = set()
     for row in index["results"]:
         case = read(root/row["result"])
-        name = case["file"]
-        assert name==row["file"] and name not in seen,name
+        assert case["file"] == row["file"], row["file"]
+        source = entries[case["odi_sha256"], int(case["directory_offset"], 0)]
+        name = source["File"]
+        assert name not in seen, name
         seen.add(name)
         windows.add((case["pid"],case["hwnd"]))
-        source = sources[name]
         body = (GAMES/name).read_bytes()
         disk = (archive/source["Disk"]).read_bytes()
         pos = int(source["DirectoryOffset"],0)

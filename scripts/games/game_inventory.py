@@ -20,10 +20,17 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def is_lafan_entry(row):
+    """Файл с диска ODI, сохранивший байты и расширение записи каталога."""
+    origin = row['Origin']
+    return (origin.startswith('Soft/Lafan/') and row['OriginMatch'] == 'file'
+            and Path(row['File'].removesuffix('.bin')).suffix.lower() == Path(origin).suffix.lower())
+
+
 def lafan_directory(archive):
     """Повторно извлечь 32-байтные заголовки из ODI, проверив точные байты тела по секторам."""
     with (GAMES / 'catalog.csv').open(encoding='utf-8-sig', newline='') as stream:
-        rows = [r for r in csv.DictReader(stream) if r['File'].startswith('unknown/lafan/')]
+        rows = [r for r in csv.DictReader(stream) if is_lafan_entry(r)]
     disks = defaultdict(list)
     for row in rows:
         disk = Path(row['Origin']).parts[2] + '.odi'
@@ -154,7 +161,7 @@ def source_record(row):
                     raise ValueError('Не совпадает сумма после объявленной сырой нагрузки')
                 data = raw[:-2]
                 rec['format'] = 'raw_with_checksum'
-            if '/lafan/' in rec['file']:
+            if is_lafan_entry(row):
                 rec['source_path_note'] = 'Архивные байты Lafan; маршрут RUN проверяет переупакованную нагрузку'
     except (ValueError, OSError, struct.error) as error:
         rec['blocked'] = str(error)

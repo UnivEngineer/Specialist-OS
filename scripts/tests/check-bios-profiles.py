@@ -127,7 +127,7 @@ def main():
         branch = symbols["keyDecode"] + 3
         # ZOO_2 вызывает 0890h: CALL 037Ah → JMP CE1Dh и продолжает с 0893h.
         # Перехват штатного посимвольного вывода считает и управляющий байт.
-        zoo = (ROOT / "assets/games/unknown/lafan/zoo.exi").read_bytes()
+        zoo = (ROOT / "assets/games/families/zoo/originals/Zoo-lafan.exi").read_bytes()
         assert zoo[0x890:0x893] == bytes.fromhex("CD 7A 03")
         assert zoo[0x37a:0x37d] == bytes.fromhex("C3 1D CE")
         memory[0x890:0x894] = zoo[0x890:0x893] + b"\xc9"

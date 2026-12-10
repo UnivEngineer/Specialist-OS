@@ -21,7 +21,7 @@ watch, seek, trace_state, list_name, launch, save_frame = (
     ramfos[name] for name in ("watch", "seek", "trace_state", "list_name", "launch", "save_frame")
 )
 FAMILY = "families/almaz-2/"
-ARCHIVE = "unknown/lafan/almaz_2.com.bin"
+ARCHIVE = "families/almaz-2/originals/Almaz2-ramfos-lafan.com.bin"
 BROKEN = FAMILY + "originals/Almaz2-ramfos-original-broken.cpu"
 FIXED = FAMILY + "repaired/Almaz2-ramfos-fixed.cpu"
 MONO = FAMILY + "originals/Almaz2-original.rks"

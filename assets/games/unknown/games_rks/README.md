@@ -20,7 +20,7 @@
 | [Vulkan.rks](Vulkan.rks) | 15.rks | ВУЛКАН | 0000?11DF | 09E5 |
 | [Dushman.rks](Dushman.rks) | 16.rks | ДУШМАН | 0000?173F | 674B |
 | [Zemlekop.rks](Zemlekop.rks) | 18.rks | ЗЕМЛЕКОП | 0000?2812 | 444D |
-| [Zoo.rks](Zoo.rks) | 19.rks | ЗООПАРК | 0000?1DBF | 9362 |
+| [Zoo-games-rks.rks](../../families/zoo/originals/Zoo-games-rks.rks) | 19.rks | ЗООПАРК | 0000?1DBF | 9362 |
 | [FishCat.rks](FishCat.rks) | 22.rks | КОТ-РЫБОЛОВ | 0000?7EC2 | B9EF |
 | [KrestikiNoliki.rks](KrestikiNoliki.rks) | 23.rks | КРЕСТИКИ-НОЛИКИ | 0000?0400 | 25DD |
 | [Lyagushka.rks](Lyagushka.rks) | 24.rks | ЛЯГУШКА | 0000?21FF | 2839 |

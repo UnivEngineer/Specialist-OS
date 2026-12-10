@@ -296,7 +296,7 @@
     {
       "files": [
         "families/zoo/originals/Zoo-std.rks",
-        "unknown/games_rks/Zoo.rks"
+        "families/zoo/originals/Zoo-games-rks.rks"
       ],
       "profiles": [
         "MON"
@@ -319,7 +319,7 @@
     },
     {
       "files": [
-        "unknown/lafan/zoo.exi"
+        "families/zoo/originals/Zoo-lafan.exi"
       ],
       "profiles": [
         "MON"
@@ -1172,8 +1172,8 @@
     },
     {
       "files": [
-        "std/Klad2.rks",
-        "mx/klad.cpu"
+        "families/land/originals/Land-klad2-std.rks",
+        "families/land/originals/Land-klad-m2-d400.cpu"
       ],
       "profiles": [
         "MON",
@@ -1192,7 +1192,7 @@
       "action_when": "Стрелки управляют персонажем, Я и Ч выполняют действие слева/справа. Плюс/минус меняют этаж, R возвращает к началу игры.",
       "expect": "Персонаж сдвигается на соседнюю клетку либо взаимодействует с клеткой действия.",
       "exit_when": "Штатный возврат в ОС требует проверки.",
-      "source": "Встроенная инструкция в 42DBh–43F0h. В MX-копии и std/Klad2.rks совпадают инструкция, диспетчер клавиш и содержание поля."
+      "source": "Встроенная инструкция в 42DBh–43F0h. В MX-копии и families/land/originals/Land-klad2-std.rks совпадают инструкция, диспетчер клавиш и содержание поля."
     },
     {
       "files": [
@@ -3555,7 +3555,7 @@
     },
     {
       "files": [
-        "mx/budi.cpu"
+        "families/budi/originals/Budi-m1-d800.cpu"
       ],
       "profiles": [
         "MX",
@@ -3597,7 +3597,7 @@
     },
     {
       "files": [
-        "unknown/lafan/almaz_2.com.bin"
+        "families/almaz-2/originals/Almaz2-ramfos-lafan.com.bin"
       ],
       "profiles": [
         "RF"
@@ -4158,7 +4158,7 @@
     },
     {
       "files": [
-        "unknown/lafan/kosm.boj.exi"
+        "families/buran/originals/Buran-kosm-boj-lafan.exi"
       ],
       "profiles": [
         "RF",

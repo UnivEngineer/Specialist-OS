@@ -76,10 +76,10 @@
 
 - [families/almaz-2/originals/Almaz2-original.cpu](families/almaz-2/originals/Almaz2-original.cpu) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом).
 - [families/almaz-2/originals/Almaz2-original.rks](families/almaz-2/originals/Almaz2-original.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
-- [families/almaz-2/builds/Almaz2.rks](families/almaz-2/builds/Almaz2.rks) — `RUN H:Games/MXMON2/ALMAZ2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [families/almaz-2/builds/Almaz2-optimized.rks](families/almaz-2/builds/Almaz2-optimized.rks) — `RUN H:Games/MXMON2/ALMAZ2OP.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/almaz-2/builds/Almaz2.rks](families/almaz-2/builds/Almaz2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
+- [families/almaz-2/builds/Almaz2-optimized.rks](families/almaz-2/builds/Almaz2-optimized.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [families/almaz-2/builds/Almaz2-8color.rks](families/almaz-2/builds/Almaz2-8color.rks) — `RUN H:Dash/Almaz-2/Almaz2MN.rks -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [families/almaz-2/builds/Almaz2-8color-optimized.rks](families/almaz-2/builds/Almaz2-8color-optimized.rks) — `RUN H:Games/MXMON2/ALMAZ28C.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/almaz-2/builds/Almaz2-8color-optimized.rks](families/almaz-2/builds/Almaz2-8color-optimized.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [std/Dash2.rks](std/Dash2.rks) — `RUN H:Dash/Dash2.rks -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
 
 **Начало.** После вступительной музыки первый уровень открывается автоматически.
@@ -92,12 +92,26 @@
 
 **Основание.** source-apps/almaz2/game.inc и source-apps/almaz2/README.md. У Dash2 совпадает код 0000h–0AFFh и начальная строка карты с игроком. Другой работник воспроизвёл перемещение с чистого старта у Dash2.rks, Almaz2.rks, Almaz2-optimized.rks, Almaz2-8color.rks и Almaz2-8color-optimized.rks в MON. Пути к протоколам в playbook-independent-protected/workers.json.
 
+### Almaz2-ramfos-lafan.com.bin
+
+- [families/almaz-2/originals/Almaz2-ramfos-lafan.com.bin](families/almaz-2/originals/Almaz2-ramfos-lafan.com.bin) — `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.COM -RF` для проверки исходного архива.
+
+**Начало.** После вступления дождаться игрока в нижней строке.
+
+**Действие.** `right`. В первом игровом цикле удержать вправо до смены клетки.
+
+**Наблюдение.** Тип игрока 09h перемещается вправо из 81C1h.
+
+**Выход.** `clear`. На игровом поле удерживать СТР до передачи управления F800h.
+
+**Основание.** Начальная карта и игровой код совпадают с архивным Алмазом-2 для RAMFOS. В области 0000h–3400h вне начального перехода отличаются 0886h–0888h.
+
 ### Almaz2-ramfos-optimized.exe
 
 - [families/almaz-2/builds/Almaz2-ramfos-optimized.exe](families/almaz-2/builds/Almaz2-ramfos-optimized.exe) — `RUN H:PROBE.EXE -RF` (исходный контейнер). `RUN H:Dash/Almaz-2/Almaz2RF.exe -RF` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [families/almaz-2/builds/Almaz2-ramfos.exe](families/almaz-2/builds/Almaz2-ramfos.exe) — `RUN H:PROBE.EXE -RF` (исходный контейнер). `RUN H:Games/MXRF/ALMAZ2RA.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [families/almaz-2/builds/archive/Almaz2-ramfos-20261104.cpu](families/almaz-2/builds/archive/Almaz2-ramfos-20261104.cpu) — `RUN H:Games/MXRF/ALMAZ2_2.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [families/almaz-2/builds/archive/Almaz2-ramfos-optimized-20261102.cpu](families/almaz-2/builds/archive/Almaz2-ramfos-optimized-20261102.cpu) — `RUN H:Games2/RAMFOS/ALMAZ2_3.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/almaz-2/builds/Almaz2-ramfos.exe](families/almaz-2/builds/Almaz2-ramfos.exe) — `RUN H:PROBE.EXE -RF` (исходный контейнер).
+- [families/almaz-2/builds/archive/Almaz2-ramfos-20261104.cpu](families/almaz-2/builds/archive/Almaz2-ramfos-20261104.cpu) — `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
+- [families/almaz-2/builds/archive/Almaz2-ramfos-optimized-20261102.cpu](families/almaz-2/builds/archive/Almaz2-ramfos-optimized-20261102.cpu) — `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
 
 **Начало.** Первый уровень открывается автоматически после вступления.
 
@@ -111,8 +125,8 @@
 
 ### Almaz2-ramfos-original-broken.cpu
 
-- [families/almaz-2/originals/Almaz2-ramfos-original-broken.cpu](families/almaz-2/originals/Almaz2-ramfos-original-broken.cpu) — `RUN H:Games/MXRF/ALMAZ2_4.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [families/almaz-2/repaired/Almaz2-ramfos-fixed.cpu](families/almaz-2/repaired/Almaz2-ramfos-fixed.cpu) — `RUN H:Games/MXRF/ALMAZ2_5.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/almaz-2/originals/Almaz2-ramfos-original-broken.cpu](families/almaz-2/originals/Almaz2-ramfos-original-broken.cpu) — `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
+- [families/almaz-2/repaired/Almaz2-ramfos-fixed.cpu](families/almaz-2/repaired/Almaz2-ramfos-fixed.cpu) — `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
 
 **Начало.** После вступительной музыки уровень открывается автоматически. Дождаться первой отрисовки и игрового цикла на 0038h.
 
@@ -124,9 +138,23 @@
 
 **Основание.** Правила карты в source-apps/almaz2/game.inc. Для обеих исторических RF-нагрузок другой работник воспроизвёл движение и возврат с чистого старта. Свидетельства основного прогона и almaz-independent. Есть отдельные парные прогоны со сравнением покоя и ввода.
 
+### Budi-m1-d800.cpu
+
+- [families/budi/originals/Budi-m1-d800.cpu](families/budi/originals/Budi-m1-d800.cpu) — `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом).
+
+**Начало.** `space`. На 02A0h после заставки нажать пробел, дождаться первого уровня.
+
+**Действие.** `right` → `q`. Вправо перемещает героя. Q копает слева, ^ справа. Над целым кирпичом по диагонали должна быть свободная клетка.
+
+**Наблюдение.** Герой меняет клетку, при успешном копании меняется тайл кирпича.
+
+**Выход.** Штатный возврат в ОС требует проверки.
+
+**Основание.** Обработчики 02A0h и 03A1h–03B0h архивной MX-нагрузки BUDI.
+
 ### Budi-ramfos.cpu
 
-- [families/budi/originals/Budi-ramfos.cpu](families/budi/originals/Budi-ramfos.cpu) — `RUN H:Games/MXRF/BUDIRAMF.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/budi/originals/Budi-ramfos.cpu](families/budi/originals/Budi-ramfos.cpu) — `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
 - [families/budi/patched/Budi-ramfos.exe](families/budi/patched/Budi-ramfos.exe) — `RUN H:PROBE.EXE -RF` (исходный контейнер). `RUN H:LodeRun/BUDI/BUDI-RF.EXE -RF` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
 
 **Начало.** `0`. После заставки «YOUR RANGE (0…9)?» выбрать 0. От входа 0000h до приглашения запуск идёт автоматически.
@@ -141,7 +169,7 @@
 
 ### Budi-std.rks
 
-- [families/budi/originals/Budi-std.rks](families/budi/originals/Budi-std.rks) — `RUN H:Games/MXMON2/BUDISTD.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/budi/originals/Budi-std.rks](families/budi/originals/Budi-std.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [families/budi/patched/Budi-std.exe](families/budi/patched/Budi-std.exe) — `RUN H:PROBE.EXE -MON` (исходный контейнер). `RUN H:LodeRun/BUDI/BUDI-STD.RKS -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
 
 **Начало.** После вступления игра переходит к полю по своему счётчику. Дождаться появления игрока.
@@ -156,7 +184,7 @@
 
 ### Budi2-std.rks
 
-- [families/budi/originals/Budi2-std.rks](families/budi/originals/Budi2-std.rks) — `RUN H:Games/MXMON2/BUDI2STD.RKS -MON`, `RUN H:Games/MXMON2/BUDI2STD.RKS -STD` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/budi/originals/Budi2-std.rks](families/budi/originals/Budi2-std.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -STD` (исходный контейнер).
 - [families/budi/patched/Budi2-std.exe](families/budi/patched/Budi2-std.exe) — `RUN H:PROBE.EXE -MON`, `RUN H:PROBE.EXE -STD` (исходный контейнер). `RUN H:LodeRun/BUDI/BUDI2STD.RKS -MON`, `RUN H:LodeRun/BUDI/BUDI2STD.RKS -STD` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
 - [families/budi/patched/Budi2-std-fff8.exe](families/budi/patched/Budi2-std-fff8.exe) — `RUN H:PROBE.EXE -MON`, `RUN H:PROBE.EXE -STD` (исходный контейнер). `RUN H:LodeRun/BUDI/BUD2FFF8.RKS -MON`, `RUN H:LodeRun/BUDI/BUD2FFF8.RKS -STD` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
 
@@ -169,6 +197,20 @@
 **Выход.** `clear`. На игровом поле 1Fh ведёт через 03C4h на C800h. В независимой пробе оригинала под MON возврат в NC состоялся после Reset.
 
 **Основание.** Разбор Budi2-std.rks и families/budi/README.md. Другой работник воспроизвёл шаг и копание оригинальной RKS с чистого старта. Свидетельства основного прогона и budi2-independent. Для обеих EXE-публикаций два работника получили тот же переход кирпича в отдельных прогонах с контрольным ожиданием. Пути к протоколам в playbook-independent-protected/workers.json.
+
+### Buran-kosm-boj-lafan.exi
+
+- [families/buran/originals/Buran-kosm-boj-lafan.exi](families/buran/originals/Buran-kosm-boj-lafan.exi) — `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
+
+**Начало.** `0` → `1`. На запрос инструкции ответить 0, затем выбрать сложность 1.
+
+**Действие.** `up`. После появления прицела нажать вверх для пуска ракеты. Дождаться принятия команды в игровом цикле.
+
+**Наблюдение.** Пуск должен увеличить 8808h через ветвь 0431h.
+
+**Выход.** Штатный возврат в ОС требует проверки.
+
+**Основание.** Коды клавиш и ветви запуска в 03FAh–0437h совпадают с Buran-starwars-std.rks. Сам архив проверяется через переупакованный контейнер.
 
 ### Buran-ramfos.cpu
 
@@ -187,7 +229,7 @@
 
 ### Buran-starwars-std-germanovitsh.rks
 
-- [families/buran/originals/Buran-starwars-std-germanovitsh.rks](families/buran/originals/Buran-starwars-std-germanovitsh.rks) — `RUN H:Games/MXMON2/BURANSTA.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/buran/originals/Buran-starwars-std-germanovitsh.rks](families/buran/originals/Buran-starwars-std-germanovitsh.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [families/buran/originals/Buran-starwars-std-tape.rks.bin](families/buran/originals/Buran-starwars-std-tape.rks.bin) — `RUN H:PROBE.RKS -MON` (RKS после удаления ленточного префикса). `RUN H:ARCHIVE.RKS -MON` для проверки исходного архива.
 - [families/buran/originals/Buran-starwars-std.cpu](families/buran/originals/Buran-starwars-std.cpu) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом).
 - [families/buran/originals/Buran-starwars-std.rks](families/buran/originals/Buran-starwars-std.rks) — `RUN H:Buran/Buran.rks -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
@@ -232,7 +274,7 @@
 
 ### Elite-qwerty.rks
 
-- [families/elite/originals/Elite-qwerty.rks](families/elite/originals/Elite-qwerty.rks) — `RUN H:Games/MXMON2/ELITEQWE.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/elite/originals/Elite-qwerty.rks](families/elite/originals/Elite-qwerty.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 
 **Начало.** `t` → `space` → `f1`. На «Load New Commander (Y/N)?» нажать T. На «Press fire or space, Commander» нажать пробел, дождаться «COMMANDER JAMESON / Condition Docked». На станции F1 запускает взлёт.
 
@@ -353,6 +395,21 @@
 
 **Основание.** families/kom13/README.md и штатный предел RUN.
 
+### Land-klad2-std.rks
+
+- [families/land/originals/Land-klad2-std.rks](families/land/originals/Land-klad2-std.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
+- [families/land/originals/Land-klad-m2-d400.cpu](families/land/originals/Land-klad-m2-d400.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
+
+**Начало.** `space` → `5` → `enter`. После инструкции нажать любую клавишу. На «ТЕМП ИГРЫ?» выбрать 5 и нажать Enter.
+
+**Действие.** `right`. Стрелки управляют персонажем, Я и Ч выполняют действие слева/справа. Плюс/минус меняют этаж, R возвращает к началу игры.
+
+**Наблюдение.** Персонаж сдвигается на соседнюю клетку либо взаимодействует с клеткой действия.
+
+**Выход.** Штатный возврат в ОС требует проверки.
+
+**Основание.** Встроенная инструкция в 42DBh–43F0h. В MX-копии и families/land/originals/Land-klad2-std.rks совпадают инструкция, диспетчер клавиш и содержание поля.
+
 ### Land_s.rks
 
 - [families/land/patched/Land_s.rks](families/land/patched/Land_s.rks) — `RUN H:LodeRun/Land/LAND_S.RKS` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
@@ -397,7 +454,7 @@
 
 ### Magie-mxos2.exe
 
-- [families/magie/patched/Magie-mxos2.exe](families/magie/patched/Magie-mxos2.exe) — `RUN H:Games2/RAMFOS/MAGIEMXO.EXE -MXRF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/magie/patched/Magie-mxos2.exe](families/magie/patched/Magie-mxos2.exe) — `RUN H:PROBE.EXE -MXRF` (исходный контейнер).
 
 **Начало.** `1`. На выборе режима нажать 1 для запроса цветового буфера MXOS2 или 2 для монохрома.
 
@@ -411,7 +468,7 @@
 
 ### pacman2.cpu
 
-- [families/pacman2/originals/pacman2.cpu](families/pacman2/originals/pacman2.cpu) — `RUN H:Games2/RAMFOS/PACMAN_2.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/pacman2/originals/pacman2.cpu](families/pacman2/originals/pacman2.cpu) — `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
 - [families/pacman2/patched/pacman2.cpu](families/pacman2/patched/pacman2.cpu) — `RUN H:Games2/RAMFOS/PACMAN2.EXE -MXRF` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
 
 **Начало.** Дождаться отрисовки лабиринта, героя и счётчиков. Если видна таблица после окончания партии, нажать любую клавишу для повтора.
@@ -441,7 +498,7 @@
 ### StarWars-std.rks
 
 - [families/starwars/originals/StarWars-std.rks](families/starwars/originals/StarWars-std.rks) — `RUN H:Space3D/StarWars/StarWars.rks -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [families/starwars/originals/StarWars-std-C800.cpu](families/starwars/originals/StarWars-std-C800.cpu) — `RUN H:Games/MXMON2/STARWARS.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/starwars/originals/StarWars-std-C800.cpu](families/starwars/originals/StarWars-std-C800.cpu) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом).
 - [families/starwars/repacked/StarWars-std-C800.rks](families/starwars/repacked/StarWars-std-C800.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 
 **Начало.** `1` → `space`. При «ВАШ РАНГ?» выбрать 1. Дождаться вращающегося логотипа и удержать пробел до его исчезновения. После появления прицела можно управлять кораблём.
@@ -487,7 +544,7 @@
 
 ### StarWars2-std-germanovitsh.rks
 
-- [families/starwars/originals/StarWars2-std-germanovitsh.rks](families/starwars/originals/StarWars2-std-germanovitsh.rks) — `RUN H:Games/MXMON2/STARWA_2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/starwars/originals/StarWars2-std-germanovitsh.rks](families/starwars/originals/StarWars2-std-germanovitsh.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [families/starwars/originals/StarWars2-std-tape.rks.bin](families/starwars/originals/StarWars2-std-tape.rks.bin) — `RUN H:PROBE.RKS -MON` (RKS после удаления ленточного префикса). `RUN H:ARCHIVE.RKS -MON` для проверки исходного архива.
 - [families/starwars/repacked/StarWars2-std.rks](families/starwars/repacked/StarWars2-std.rks) — `RUN H:Space3D/StarWars/StarWar2.rks -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
 
@@ -500,6 +557,20 @@
 **Выход.** Штатный возврат в ОС требует проверки.
 
 **Основание.** Справка W2 1A63h–1B7Fh. Другой работник воспроизвёл поворот с чистого старта у варианта Germanovitsh и у кассетной нагрузки после снятия префикса. Кассетная проверочная упаковка совпадает с repacked/StarWars2-std.rks. Пути к протоколам обоих работников в playbook-independent-protected/workers.json. RUN отклонил исходную кассетную упаковку до запуска игры. Игровая проверка использует RKS после снятия префикса.
+
+### Zoo-lafan.exi
+
+- [families/zoo/originals/Zoo-lafan.exi](families/zoo/originals/Zoo-lafan.exi) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
+
+**Начало.** `space`. После появления поля дождитесь окончания заставки. На меню пробел запускает игру.
+
+**Действие.** `right`. На игровом поле нажмите стрелку вправо.
+
+**Наблюдение.** В контрольном запуске с полным Monitor-2 координата 0352h устойчиво изменилась с 14BDh на 14CDh.
+
+**Выход.** `k` → `e`. На уровне K открывает меню. В меню E выполняет JMP C84Bh в командный цикл Monitor-2. Reset возвращает NC, после чего TYPE читает контрольный файл с H:.
+
+**Основание.** Точная нагрузка Lafan Zoo.EXI. Команда RUN H:STD/ZOO_2.EXE загружает полный Monitor-2 по назначению в заголовке. Тело и вход 0000h сохранены.
 
 ### Zoo-lik-editor.rks.bin
 
@@ -532,7 +603,7 @@
 ### Zoo-std.rks
 
 - [families/zoo/originals/Zoo-std.rks](families/zoo/originals/Zoo-std.rks) — `RUN H:LodeRun/ZOO.RKS -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/games_rks/Zoo.rks](unknown/games_rks/Zoo.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/ZOO.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [families/zoo/originals/Zoo-games-rks.rks](families/zoo/originals/Zoo-games-rks.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 
 **Начало.** `space`. На заставке «ЗООПАРК» нажать пробел. H на заставке показывает экран управления.
 
@@ -595,9 +666,9 @@
 - [std/Cosman.rks](std/Cosman.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/COSMAN.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
 - [std/JumpJek.rks](std/JumpJek.rks) — `RUN H:Games2/MON2/JUMPJEK.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
 - [std/PSST.rks](std/PSST.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/PSST.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/arcanoid.cpu](mx/arcanoid.cpu) — `RUN H:Games2/M2_D400/ARCANOID.EXE -MON`, `RUN H:Games2/M2_D400/ARCANOID.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [mx/cooky.cpu](mx/cooky.cpu) — `RUN H:Games2/M2_D400/COOKY.EXE -MON`, `RUN H:Games2/M2_D400/COOKY.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [mx/cosman.cpu](mx/cosman.cpu) — `RUN H:Games2/M2_D400/COSMAN.EXE -MON`, `RUN H:Games2/M2_D400/COSMAN.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/arcanoid.cpu](mx/arcanoid.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
+- [mx/cooky.cpu](mx/cooky.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
+- [mx/cosman.cpu](mx/cosman.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
 - [mx/jumpjek.cpu](mx/jumpjek.cpu) — `RUN H:Games2/M2_D400/JUMPJEK.EXE -MON`, `RUN H:Games2/M2_D400/JUMPJEK.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
 
 **Начало.** Дождаться окончания заставки пакета. Следовать приглашению конкретной игры.
@@ -627,7 +698,7 @@
 ### BKT.rks
 
 - [std/BKT.rks](std/BKT.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games/MON2/BKT.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/bkt.cpu](mx/bkt.cpu) — `RUN H:Games/MON2/BKT.EXE -MON`, `RUN H:Games/MON2/BKT.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/bkt.cpu](mx/bkt.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
 
 **Начало.** `t`. В меню T открывает режим Tetris. A выбирает «Барьеры», K — «Copter», ПС заканчивает меню.
 
@@ -711,7 +782,7 @@
 
 ### Chess4.rks
 
-- [std/Chess4.rks](std/Chess4.rks) — `RUN H:Games2/MON2/CHESS4.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Chess4.rks](std/Chess4.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [unknown/lafan/ahmaty.exi](unknown/lafan/ahmaty.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
 
 **Начало.** `0`. На «УРОВЕНЬ (0–2)?» нажать 0. H показывает справку.
@@ -783,7 +854,7 @@
 
 ### Digger.rks
 
-- [std/Digger.rks](std/Digger.rks) — `RUN H:Games2/MON2/DIGGER.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Digger.rks](std/Digger.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [mx/digger.cpu](mx/digger.cpu) — `RUN H:Games2/RAMFOS/DIGGER.EXE -RF` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt). `RUN H:MX/Digger.exe -RF` на [H-ROM-64k-Games.txt](../H-ROM-64k-Games.txt).
 - [unknown/games_rks/Zemlekop.rks](unknown/games_rks/Zemlekop.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (исходный контейнер).
 
@@ -799,7 +870,7 @@
 
 ### Driller-bw.rks
 
-- [std/Driller-bw.rks](std/Driller-bw.rks) — `RUN H:Games2/MON2/DRILLERB.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Driller-bw.rks](std/Driller-bw.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [std/Driller.rks](std/Driller.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/DRILLER.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
 
 **Начало.** Дождаться игровой сцены или следовать заставке загруженной версии.
@@ -814,7 +885,7 @@
 
 ### Dungeon.rks
 
-- [std/Dungeon.rks](std/Dungeon.rks) — `RUN H:Games2/MON2/DUNGEON.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Dungeon.rks](std/Dungeon.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 
 **Начало.** Дождаться окончания вступительной инструкции и появления уровня.
 
@@ -828,7 +899,7 @@
 
 ### Dungeon2.rks
 
-- [std/Dungeon2.rks](std/Dungeon2.rks) — `RUN H:Games2/MON2/DUNGEON2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Dungeon2.rks](std/Dungeon2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [mx/dungeon.cpu](mx/dungeon.cpu) — `RUN H:Games2/RAMFOS/DUNGEON.EXE -RF` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
 - [unknown/lafan/dungeon2.com.bin](unknown/lafan/dungeon2.com.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.COM -MON`, `RUN H:ARCHIVE.COM -RF` для проверки исходного архива.
 
@@ -845,7 +916,7 @@
 ### Dushman.rks
 
 - [std/Dushman.rks](std/Dushman.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/DUSHMAN.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/dushman.cpu](mx/dushman.cpu) — `RUN H:Games2/M2_D400/DUSHMAN.EXE -MON`, `RUN H:Games2/M2_D400/DUSHMAN.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/dushman.cpu](mx/dushman.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
 - [unknown/games_rks/Dushman.rks](unknown/games_rks/Dushman.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (исходный контейнер).
 - [unknown/lafan/du-man.exi](unknown/lafan/du-man.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
 
@@ -861,7 +932,7 @@
 
 ### Dushman2.rks
 
-- [std/Dushman2.rks](std/Dushman2.rks) — `RUN H:Games2/MON2/DUSHMAN2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Dushman2.rks](std/Dushman2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [unknown/games_lik_rks/dushman3.rks.bin](unknown/games_lik_rks/dushman3.rks.bin) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.RKS -MON` для проверки исходного архива.
 - [unknown/lafan/du-man_2.exe.bin](unknown/lafan/du-man_2.exe.bin) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON` для проверки исходного архива.
 - [unknown/lafan/du-man_2.exi](unknown/lafan/du-man_2.exi) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
@@ -879,8 +950,8 @@
 ### DwnEarth.rks
 
 - [std/DwnEarth.rks](std/DwnEarth.rks) — `RUN H:Dash/DwnEarth.rks -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/d_t_e.cpu](mx/d_t_e.cpu) — `RUN H:Games2/RAMFOS/D_T_E.EXE -MON`, `RUN H:Games2/RAMFOS/D_T_E.EXE -RF`, `RUN H:Games2/RAMFOS/D_T_E.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [mx/dte.cpu](mx/dte.cpu) — `RUN H:Games/MXMON2/DTE.EXE -MON`, `RUN H:Games/MXMON2/DTE.EXE -RF`, `RUN H:Games/MXMON2/DTE.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/d_t_e.cpu](mx/d_t_e.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
+- [mx/dte.cpu](mx/dte.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
 - [unknown/games_rks/DownToEarth.rks](unknown/games_rks/DownToEarth.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (исходный контейнер).
 - [unknown/lafan/down_e.exi](unknown/lafan/down_e.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
 
@@ -911,9 +982,9 @@
 
 ### Gold.rks
 
-- [std/Gold.rks](std/Gold.rks) — `RUN H:Games/MXMON2/GOLD.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Gold.rks](std/Gold.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [mx/gold.cpu](mx/gold.cpu) — `RUN H:Games2/RAMFOS/GOLD.EXE -RF` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/games_rks/Gold.rks](unknown/games_rks/Gold.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF` (исходный контейнер). `RUN H:Games/MXMON2/GOLD.EXE -MON`, `RUN H:Games/MXMON2/GOLD.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [unknown/games_rks/Gold.rks](unknown/games_rks/Gold.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF` (исходный контейнер).
 
 **Начало.** Дождаться полной отрисовки первого многоярусного поля. Следить за положением управляемой фигуры.
 
@@ -942,7 +1013,7 @@
 ### Harrier.rks
 
 - [std/Harrier.rks](std/Harrier.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/HARRIER.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/harrier.cpu](mx/harrier.cpu) — `RUN H:Games2/M2_D400/HARRIER.EXE -MON`, `RUN H:Games2/M2_D400/HARRIER.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/harrier.cpu](mx/harrier.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
 
 **Начало.** Дождаться «УРОВЕНЬ (1–5)». Выбрать 1. В приглашении «ПРОДОЛЖИТЬ» указана клавиша @.
 
@@ -998,21 +1069,6 @@
 
 **Основание.** Кадры MON и сравнение нагрузки. Совпадает основной массив 0000h–3F8Fh с платформенными изменениями, стартовая инструкция Klad2 относится к другому файлу.
 
-### Klad2.rks
-
-- [std/Klad2.rks](std/Klad2.rks) — `RUN H:Games2/MON2/KLAD2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [mx/klad.cpu](mx/klad.cpu) — `RUN H:Games2/M2_D400/KLAD.EXE -MON`, `RUN H:Games2/M2_D400/KLAD.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-
-**Начало.** `space` → `5` → `enter`. После инструкции нажать любую клавишу. На «ТЕМП ИГРЫ?» выбрать 5 и нажать Enter.
-
-**Действие.** `right`. Стрелки управляют персонажем, Я и Ч выполняют действие слева/справа. Плюс/минус меняют этаж, R возвращает к началу игры.
-
-**Наблюдение.** Персонаж сдвигается на соседнюю клетку либо взаимодействует с клеткой действия.
-
-**Выход.** Штатный возврат в ОС требует проверки.
-
-**Основание.** Встроенная инструкция в 42DBh–43F0h. В MX-копии и std/Klad2.rks совпадают инструкция, диспетчер клавиш и содержание поля.
-
 ### Kolobki.rks
 
 - [std/Kolobki.rks](std/Kolobki.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/KOLOBKI.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
@@ -1045,9 +1101,9 @@
 ### Krot.rks
 
 - [std/Krot.rks](std/Krot.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games/MXMON2/KROT.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/digger1.cpu](mx/digger1.cpu) — `RUN H:Games/MXMON2/DIGGER1.EXE -MON`, `RUN H:Games/MXMON2/DIGGER1.EXE -MX`, `RUN H:Games/MXMON2/DIGGER1.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/lafan/krot.com.bin](unknown/lafan/krot.com.bin) — `RUN H:Games2/RAMFOS/KROT.EXE -MON`, `RUN H:Games2/RAMFOS/KROT.EXE -MX`, `RUN H:Games2/RAMFOS/KROT.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.COM -MON`, `RUN H:ARCHIVE.COM -MX`, `RUN H:ARCHIVE.COM -RF` для проверки исходного архива.
-- [unknown/lafan/krot.exe.bin](unknown/lafan/krot.exe.bin) — `RUN H:Games2/RAMFOS/KROT_2.EXE -MON`, `RUN H:Games2/RAMFOS/KROT_2.EXE -MX`, `RUN H:Games2/RAMFOS/KROT_2.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
+- [mx/digger1.cpu](mx/digger1.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
+- [unknown/lafan/krot.com.bin](unknown/lafan/krot.com.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.COM -MON`, `RUN H:ARCHIVE.COM -MX`, `RUN H:ARCHIVE.COM -RF` для проверки исходного архива.
+- [unknown/lafan/krot.exe.bin](unknown/lafan/krot.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
 
 **Начало.** `space`. На заставке «КРОТ» нажать пробел. Дождаться цветного поля с мешками.
 
@@ -1062,8 +1118,8 @@
 ### Ladder.rks
 
 - [std/Ladder.rks](std/Ladder.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/LADDER.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/ladder.cpu](mx/ladder.cpu) — `RUN H:Games2/M2_D400/LADDER_2.EXE -MON`, `RUN H:Games2/M2_D400/LADDER_2.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/games_rks/Ladder.rks](unknown/games_rks/Ladder.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (исходный контейнер). `RUN H:Games2/MON2/LADDER.EXE -MON`, `RUN H:Games2/MON2/LADDER.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/ladder.cpu](mx/ladder.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
+- [unknown/games_rks/Ladder.rks](unknown/games_rks/Ladder.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (исходный контейнер).
 
 **Начало.** `p`. В меню P начинает игру. I показывает инструкцию, L задаёт сложность и S скорость.
 
@@ -1078,7 +1134,7 @@
 ### Lamp.rks
 
 - [std/Lamp.rks](std/Lamp.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/LAMP.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/lafan/lampo-ka.mg2](unknown/lafan/lampo-ka.mg2) — `RUN H:Games2/MON2/LAMPOKA.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.MG2 -MON` для проверки исходного архива.
+- [unknown/lafan/lampo-ka.mg2](unknown/lafan/lampo-ka.mg2) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.MG2 -MON` для проверки исходного архива.
 - [unknown/games_lik_rks/lamp.rks.bin](unknown/games_lik_rks/lamp.rks.bin) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.RKS -MON` для проверки исходного архива.
 
 **Начало.** Дождаться монохромного помещения, персонажа и двигающегося элемента около стены.
@@ -1138,11 +1194,11 @@
 ### LRunner.rks
 
 - [std/LRunner.rks](std/LRunner.rks) — `RUN H:LodeRun/LRunner.RKS -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/land2.cpu](mx/land2.cpu) — `RUN H:Games2/M2_D400/LAND2.EXE -MON`, `RUN H:Games2/M2_D400/LAND2.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/games_rks/Peshchera-0FFF.rks](unknown/games_rks/Peshchera-0FFF.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (исходный контейнер). `RUN H:Games2/MON2/PESHCHER.EXE -MON`, `RUN H:Games2/MON2/PESHCHER.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/games_rks/Peshchera-12FF.rks](unknown/games_rks/Peshchera-12FF.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (исходный контейнер). `RUN H:Games2/MON2/PESHCH_2.EXE -MON`, `RUN H:Games2/MON2/PESHCH_2.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/lafan/pe-era1.exi](unknown/lafan/pe-era1.exi) — `RUN H:Games2/MON2/PEERA1.EXE -MON`, `RUN H:Games2/MON2/PEERA1.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
-- [unknown/lafan/pe-era-6f2381.exe.bin](unknown/lafan/pe-era-6f2381.exe.bin) — `RUN H:Games2/MX/PEERA6F2.EXE -MON`, `RUN H:Games2/MX/PEERA6F2.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX` для проверки исходного архива.
+- [mx/land2.cpu](mx/land2.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
+- [unknown/games_rks/Peshchera-0FFF.rks](unknown/games_rks/Peshchera-0FFF.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (исходный контейнер).
+- [unknown/games_rks/Peshchera-12FF.rks](unknown/games_rks/Peshchera-12FF.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (исходный контейнер).
+- [unknown/lafan/pe-era1.exi](unknown/lafan/pe-era1.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
+- [unknown/lafan/pe-era-6f2381.exe.bin](unknown/lafan/pe-era-6f2381.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX` для проверки исходного архива.
 
 **Начало.** `1`. Дождаться полной отрисовки первого поля. Клавиши 1, 2 и 3 выбирают начальный режим. Для пробы нажать 1.
 
@@ -1171,9 +1227,9 @@
 ### Mars.rks
 
 - [std/Mars.rks](std/Mars.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games/MXMON2/MARS.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/games_rks/Mars.rks](unknown/games_rks/Mars.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (исходный контейнер). `RUN H:Games2/MON2/MARS.EXE -MON`, `RUN H:Games2/MON2/MARS.EXE -RF`, `RUN H:Games2/MON2/MARS.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/lafan/mars.exe.bin](unknown/lafan/mars.exe.bin) — `RUN H:Games2/RAMFOS/MARS_2.EXE -MON`, `RUN H:Games2/RAMFOS/MARS_2.EXE -RF`, `RUN H:Games2/RAMFOS/MARS_2.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -RF`, `RUN H:ARCHIVE.EXE -MX` для проверки исходного архива.
-- [unknown/lafan/mars.exi](unknown/lafan/mars.exi) — `RUN H:Games2/MON2/MARS_3.EXE -MON`, `RUN H:Games2/MON2/MARS_3.EXE -RF`, `RUN H:Games2/MON2/MARS_3.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
+- [unknown/games_rks/Mars.rks](unknown/games_rks/Mars.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (исходный контейнер).
+- [unknown/lafan/mars.exe.bin](unknown/lafan/mars.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -RF`, `RUN H:ARCHIVE.EXE -MX` для проверки исходного архива.
+- [unknown/lafan/mars.exi](unknown/lafan/mars.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
 
 **Начало.** `space` → `space`. На надписи «БОРЬБА С МАРСИАНАМИ» нажать пробел и дождаться появления корабля и пришельцев. Второй пробел начинает движение на готовом поле.
 
@@ -1216,9 +1272,9 @@
 ### Nardy.rks
 
 - [std/Nardy.rks](std/Nardy.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games/MXMON2/NARDY.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/nardy.cpu](mx/nardy.cpu) — `RUN H:Games2/M2_D400/NARDY_2.EXE -MON`, `RUN H:Games2/M2_D400/NARDY_2.EXE -MX`, `RUN H:Games2/M2_D400/NARDY_2.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/lafan/nardy-5231b1.exe.bin](unknown/lafan/nardy-5231b1.exe.bin) — `RUN H:Games2/RAMFOS/NARDY523.EXE -MON`, `RUN H:Games2/RAMFOS/NARDY523.EXE -MX`, `RUN H:Games2/RAMFOS/NARDY523.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
-- [unknown/lafan/nardy.exe.bin](unknown/lafan/nardy.exe.bin) — `RUN H:Games2/RAMFOS/NARDY.EXE -MON`, `RUN H:Games2/RAMFOS/NARDY.EXE -MX`, `RUN H:Games2/RAMFOS/NARDY.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
+- [mx/nardy.cpu](mx/nardy.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
+- [unknown/lafan/nardy-5231b1.exe.bin](unknown/lafan/nardy-5231b1.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
+- [unknown/lafan/nardy.exe.bin](unknown/lafan/nardy.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
 
 **Начало.** `space` → `2`. На заставке ADD нажать пробел. При «1 — ИГРА С ПАРТНЕРОМ, 2 — ИГРА С КОМПЬЮТЕРОМ» выбрать 2.
 
@@ -1232,7 +1288,7 @@
 
 ### Nardy2.rks
 
-- [std/Nardy2.rks](std/Nardy2.rks) — `RUN H:Games2/MON2/NARDY2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Nardy2.rks](std/Nardy2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 
 **Начало.** В меню выбрать игру с программой. Номер пункта или способ подтверждения требует проверки.
 
@@ -1261,8 +1317,8 @@
 ### Pacman.rks
 
 - [std/Pacman.rks](std/Pacman.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games/MON2/PACMAN.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/games_rks/Pacman2.rks](unknown/games_rks/Pacman2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/PACMAN2.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/lafan/pac_man.exe.bin](unknown/lafan/pac_man.exe.bin) — `RUN H:Games2/RAMFOS/PAC_MAN.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON` для проверки исходного архива.
+- [unknown/games_rks/Pacman2.rks](unknown/games_rks/Pacman2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
+- [unknown/lafan/pac_man.exe.bin](unknown/lafan/pac_man.exe.bin) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON` для проверки исходного архива.
 
 **Начало.** `0` → `p`. На «НАЖМИТЕ <0>» нажать 0 и дождаться меню. P начинает игру, I открывает инструкцию. После P дождаться полной отрисовки лабиринта.
 
@@ -1361,7 +1417,7 @@
 ### Peregon.rks
 
 - [std/Peregon.rks](std/Peregon.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games/MXMON2/PEREGON.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/games_rks/Peregon.rks](unknown/games_rks/Peregon.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (исходный контейнер). `RUN H:Games2/MON2/PEREGON.EXE -MON`, `RUN H:Games2/MON2/PEREGON.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [unknown/games_rks/Peregon.rks](unknown/games_rks/Peregon.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (исходный контейнер).
 - [unknown/lafan/peregon.exi](unknown/lafan/peregon.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
 
 **Начало.** После отрисовки перегородки и движущихся кругов поле идёт автоматически.
@@ -1376,7 +1432,7 @@
 
 ### Peregon2.rks
 
-- [std/Peregon2.rks](std/Peregon2.rks) — `RUN H:Games2/MON2/PEREGON2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Peregon2.rks](std/Peregon2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 
 **Начало.** В цветном меню открыть «ИНСТРУКЦИЯ» и посмотреть показанные назначения для двух игроков. «ИГРА» открывает поле.
 
@@ -1421,8 +1477,8 @@
 ### Pogonya.rks
 
 - [std/Pogonya.rks](std/Pogonya.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/POGONYA.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/lafan/presled.exi](unknown/lafan/presled.exi) — `RUN H:Games2/MON2/PRESLE_2.EXE -MON`, `RUN H:Games2/MON2/PRESLE_2.EXE -RF`, `RUN H:Games2/MON2/PRESLE_2.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
-- [unknown/lafan/presled.com.bin](unknown/lafan/presled.com.bin) — `RUN H:Games2/RAMFOS/PRESLED.EXE -MON`, `RUN H:Games2/RAMFOS/PRESLED.EXE -RF`, `RUN H:Games2/RAMFOS/PRESLED.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.COM -MON`, `RUN H:ARCHIVE.COM -RF`, `RUN H:ARCHIVE.COM -MX` для проверки исходного архива.
+- [unknown/lafan/presled.exi](unknown/lafan/presled.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
+- [unknown/lafan/presled.com.bin](unknown/lafan/presled.com.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.COM -MON`, `RUN H:ARCHIVE.COM -RF`, `RUN H:ARCHIVE.COM -MX` для проверки исходного архива.
 
 **Начало.** Дождаться круглого объекта, шкалы «НАКАЧКА ЛАЗЕРА» и показателя выигрыша.
 
@@ -1437,7 +1493,7 @@
 ### Pool.rks
 
 - [std/Pool.rks](std/Pool.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/POOL.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/pool_bas.cpu](mx/pool_bas.cpu) — `RUN H:Games2/M2_D400/POOL_BAS.EXE -MON`, `RUN H:Games2/M2_D400/POOL_BAS.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/pool_bas.cpu](mx/pool_bas.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
 
 **Начало.** На «PRESS ANY KEY TO PLAY» нажать любую клавишу. K на меню позволяет выбрать управление.
 
@@ -1536,7 +1592,7 @@
 ### Rain.rks
 
 - [std/Rain.rks](std/Rain.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/RAIN.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/lafan/dovdx.exi](unknown/lafan/dovdx.exi) — `RUN H:Games2/MON2/DOVDX.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
+- [unknown/lafan/dovdx.exi](unknown/lafan/dovdx.exi) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
 
 **Начало.** `space`. При «НАЖМИ ЛЮБУЮ КЛАВИШУ» нажать пробел.
 
@@ -1551,11 +1607,11 @@
 ### Rally.rks
 
 - [std/Rally.rks](std/Rally.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games/MXMON2/RALLY.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/rally.cpu](mx/rally.cpu) — `RUN H:Games/MXMON2/RALLY.EXE -MON`, `RUN H:Games/MXMON2/RALLY.EXE -MX`, `RUN H:Games/MXMON2/RALLY.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/games_rks/Rally.rks](unknown/games_rks/Rally.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (исходный контейнер). `RUN H:Games2/MON2/RALLY.EXE -MON`, `RUN H:Games2/MON2/RALLY.EXE -MX`, `RUN H:Games2/MON2/RALLY.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/lafan/ralli.exe.bin](unknown/lafan/ralli.exe.bin) — `RUN H:Games2/RAMFOS/RALLI.EXE -MON`, `RUN H:Games2/RAMFOS/RALLI.EXE -MX`, `RUN H:Games2/RAMFOS/RALLI.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
-- [unknown/lafan/ralli.exi](unknown/lafan/ralli.exi) — `RUN H:Games2/MON2/RALLI_2.EXE -MON`, `RUN H:Games2/MON2/RALLI_2.EXE -MX`, `RUN H:Games2/MON2/RALLI_2.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX`, `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
-- [unknown/lafan/ralli_2.exe.bin](unknown/lafan/ralli_2.exe.bin) — `RUN H:Games2/RAMFOS/RALLI__2.EXE -MON`, `RUN H:Games2/RAMFOS/RALLI__2.EXE -MX`, `RUN H:Games2/RAMFOS/RALLI__2.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
+- [mx/rally.cpu](mx/rally.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
+- [unknown/games_rks/Rally.rks](unknown/games_rks/Rally.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (исходный контейнер).
+- [unknown/lafan/ralli.exe.bin](unknown/lafan/ralli.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
+- [unknown/lafan/ralli.exi](unknown/lafan/ralli.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX`, `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
+- [unknown/lafan/ralli_2.exe.bin](unknown/lafan/ralli_2.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
 
 **Начало.** `enter`. Из инструкции Enter продолжает.
 
@@ -1569,7 +1625,7 @@
 
 ### Rally2.rks
 
-- [std/Rally2.rks](std/Rally2.rks) — `RUN H:Games2/MON2/RALLY2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Rally2.rks](std/Rally2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 
 **Начало.** `enter`. На экране «АВТОРАЛЛИ» нажать Enter и дождаться синей машины у нижней части трассы.
 
@@ -1655,7 +1711,7 @@
 ### Saboteur.rks
 
 - [std/Saboteur.rks](std/Saboteur.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games/MXMON2/SABOTEUR.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/saboteur.cpu](mx/saboteur.cpu) — `RUN H:Games2/M2_D400/SABOTEUR.EXE -MON`, `RUN H:Games2/M2_D400/SABOTEUR.EXE -MX`, `RUN H:Games2/M2_D400/SABOTEUR.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/saboteur.cpu](mx/saboteur.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
 - [unknown/games_rks/Saboteur.rks](unknown/games_rks/Saboteur.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (исходный контейнер).
 - [unknown/lafan/saboteur.exe.bin](unknown/lafan/saboteur.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
 - [unknown/lafan/saboteur.exi](unknown/lafan/saboteur.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX`, `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
@@ -1689,8 +1745,8 @@
 ### Scrapper.rks
 
 - [std/Scrapper.rks](std/Scrapper.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/SCRAPPER.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [std/Scrap2.rks](std/Scrap2.rks) — `RUN H:Games2/MON2/SCRAP2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [mx/sky_scra.cpu](mx/sky_scra.cpu) — `RUN H:Games2/M2_D400/SKY_SCRA.EXE -MON`, `RUN H:Games2/M2_D400/SKY_SCRA.EXE -MX`, `RUN H:Games2/M2_D400/SKY_SCRA.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Scrap2.rks](std/Scrap2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
+- [mx/sky_scra.cpu](mx/sky_scra.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
 - [unknown/lafan/sky_scr.exe.bin](unknown/lafan/sky_scr.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
 - [unknown/lafan/sky_scra.com.bin](unknown/lafan/sky_scra.com.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.COM -MON`, `RUN H:ARCHIVE.COM -MX`, `RUN H:ARCHIVE.COM -RF` для проверки исходного архива.
 - [unknown/lafan/sky_skra.exi](unknown/lafan/sky_skra.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX`, `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
@@ -1723,7 +1779,7 @@
 
 ### Skachki2.rks
 
-- [std/Skachki2.rks](std/Skachki2.rks) — `RUN H:Games2/MON2/SKACHKI2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Skachki2.rks](std/Skachki2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 
 **Начало.** На вопросы об участниках «да» — пробел, «нет» — другая клавиша. На «ПРОДОЛЖИТЬ» — пробел.
 
@@ -1780,9 +1836,9 @@
 ### SpKing.rks
 
 - [std/SpKing.rks](std/SpKing.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/SpKing.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/afgan.cpu](mx/afgan.cpu) — `RUN H:Games/MXMON2/AFGAN.EXE -MON`, `RUN H:Games/MXMON2/AFGAN.EXE -MX`, `RUN H:Games/MXMON2/AFGAN.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/lafan/comti.exi](unknown/lafan/comti.exi) — `RUN H:Games2/MON2/COMTI.EXE -MON`, `RUN H:Games2/MON2/COMTI.EXE -MX`, `RUN H:Games2/MON2/COMTI.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX`, `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
-- [unknown/lafan/spaceki.exe.bin](unknown/lafan/spaceki.exe.bin) — `RUN H:Games2/RAMFOS/SPACEKI.EXE -MON`, `RUN H:Games2/RAMFOS/SPACEKI.EXE -MX`, `RUN H:Games2/RAMFOS/SPACEKI.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
+- [mx/afgan.cpu](mx/afgan.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
+- [unknown/lafan/comti.exi](unknown/lafan/comti.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX`, `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
+- [unknown/lafan/spaceki.exe.bin](unknown/lafan/spaceki.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX`, `RUN H:ARCHIVE.EXE -RF` для проверки исходного архива.
 
 **Начало.** После «Game start» дождаться игрового поля Spaceking и вертолёта.
 
@@ -1796,7 +1852,7 @@
 
 ### SpKing2.rks
 
-- [std/SpKing2.rks](std/SpKing2.rks) — `RUN H:Games2/MON2/SPKING2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/SpKing2.rks](std/SpKing2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 
 **Начало.** На «ВЫБЕРИ СКОРОСТЬ» выбрать значение по экрану.
 
@@ -1811,9 +1867,9 @@
 ### Square.rks
 
 - [std/Square.rks](std/Square.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/SQUARE.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/kwadrat.cpu](mx/kwadrat.cpu) — `RUN H:Games2/M2_D400/KWADRA_3.EXE -MON`, `RUN H:Games2/M2_D400/KWADRA_3.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/lafan/kwadrat.exi](unknown/lafan/kwadrat.exi) — `RUN H:Games2/MON2/KWADRAT.EXE -MON`, `RUN H:Games2/MON2/KWADRAT.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
-- [unknown/lafan/kwadrat.mg2](unknown/lafan/kwadrat.mg2) — `RUN H:Games2/MON2/KWADRA_2.EXE -MON`, `RUN H:Games2/MON2/KWADRA_2.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.MG2 -MON`, `RUN H:ARCHIVE.MG2 -MX` для проверки исходного архива.
+- [mx/kwadrat.cpu](mx/kwadrat.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
+- [unknown/lafan/kwadrat.exi](unknown/lafan/kwadrat.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
+- [unknown/lafan/kwadrat.mg2](unknown/lafan/kwadrat.mg2) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.MG2 -MON`, `RUN H:ARCHIVE.MG2 -MX` для проверки исходного архива.
 
 **Начало.** В меню «НОВАЯ ЗАДАЧА» создаёт поле, «ИГРА» открывает его. Клавиши самого меню требуют проверки.
 
@@ -1874,9 +1930,9 @@
 
 ### Stena2.rks
 
-- [std/Stena2.rks](std/Stena2.rks) — `RUN H:Games2/MON2/STENA2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Stena2.rks](std/Stena2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [mx/stena2.cpu](mx/stena2.cpu) — `RUN H:Games2/RAMFOS/STENA2.EXE -RF` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/games_rks/Stena.rks](unknown/games_rks/Stena.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (исходный контейнер). `RUN H:Games2/MON2/STENA.EXE -MON`, `RUN H:Games2/MON2/STENA.EXE -RF`, `RUN H:Games2/MON2/STENA.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [unknown/games_rks/Stena.rks](unknown/games_rks/Stena.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (исходный контейнер).
 
 **Начало.** `1` → `5`. В меню 1 выбирает курсорное управление, 5 начинает игру.
 
@@ -1891,7 +1947,7 @@
 ### Suppiton.rks
 
 - [std/Suppiton.rks](std/Suppiton.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/SUPPITON.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [mx/piton.cpu](mx/piton.cpu) — `RUN H:Games2/M2_D400/PITON_2.EXE -MON`, `RUN H:Games2/M2_D400/PITON_2.EXE -MX`, `RUN H:Games2/M2_D400/PITON_2.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/piton.cpu](mx/piton.cpu) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
 - [unknown/games_rks/SuperPiton.rks](unknown/games_rks/SuperPiton.rks) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (исходный контейнер).
 - [unknown/lafan/s.piton.exi](unknown/lafan/s.piton.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX`, `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
 - [unknown/lafan/s_piton.exi](unknown/lafan/s_piton.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX`, `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
@@ -2053,7 +2109,7 @@
 ### Tip-top.rks
 
 - [std/Tip-top.rks](std/Tip-top.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/TIP-TOP.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [std/Tip-top2.rks](std/Tip-top2.rks) — `RUN H:Games2/MON2/TIPTOP2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Tip-top2.rks](std/Tip-top2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [unknown/lafan/tip_top.exe.bin](unknown/lafan/tip_top.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -RF`, `RUN H:ARCHIVE.EXE -MX` для проверки исходного архива.
 - [unknown/lafan/tip_top.exi](unknown/lafan/tip_top.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
 
@@ -2085,9 +2141,9 @@
 ### Treasure.rks
 
 - [std/Treasure.rks](std/Treasure.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/TREASURE.EXE -MON` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [std/Treasur2.rks](std/Treasur2.rks) — `RUN H:Games2/MON2/TREASUR2.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/lafan/klad_m.exe.bin](unknown/lafan/klad_m.exe.bin) — `RUN H:Games2/RAMFOS/KLAD_M.EXE -MON`, `RUN H:Games2/RAMFOS/KLAD_M.EXE -RF`, `RUN H:Games2/RAMFOS/KLAD_M.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -RF`, `RUN H:ARCHIVE.EXE -MX` для проверки исходного архива.
-- [unknown/lafan/sokrowi.exi](unknown/lafan/sokrowi.exi) — `RUN H:Games2/MON2/SOKROWI.EXE -MON`, `RUN H:Games2/MON2/SOKROWI.EXE -RF`, `RUN H:Games2/MON2/SOKROWI.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
+- [std/Treasur2.rks](std/Treasur2.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
+- [unknown/lafan/klad_m.exe.bin](unknown/lafan/klad_m.exe.bin) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -RF`, `RUN H:ARCHIVE.EXE -MX` для проверки исходного архива.
+- [unknown/lafan/sokrowi.exi](unknown/lafan/sokrowi.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
 
 **Начало.** `1`. После инструкции выбрать сложность 1 из 1–3.
 
@@ -2101,9 +2157,9 @@
 
 ### Tutankh.rks
 
-- [std/Tutankh.rks](std/Tutankh.rks) — `RUN H:Games2/MON2/TUTANKH.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Tutankh.rks](std/Tutankh.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [mx/tutank.cpu](mx/tutank.cpu) — `RUN H:Games2/RAMFOS/TUTANK.EXE -RF` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/lafan/tutank.exi](unknown/lafan/tutank.exi) — `RUN H:Games2/SP580/TUTANK.EXE -MON`, `RUN H:Games2/SP580/TUTANK.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
+- [unknown/lafan/tutank.exi](unknown/lafan/tutank.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
 
 **Начало.** `1`. На «ENTER STARTING TOMB (1–5)?» нажать 1.
 
@@ -2117,11 +2173,11 @@
 
 ### Udav.rks
 
-- [std/Udav.rks](std/Udav.rks) — `RUN H:Games2/MON2/UDAV.RKS -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [std/Udav.rks](std/Udav.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [mx/udav.cpu](mx/udav.cpu) — `RUN H:Games2/RAMFOS/UDAV.EXE -RF` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/lafan/udaw_cw1.exi](unknown/lafan/udaw_cw1.exi) — `RUN H:Games2/MON2/UDAW_CW1.EXE -MON`, `RUN H:Games2/MON2/UDAW_CW1.EXE -RF`, `RUN H:Games2/MON2/UDAW_CW1.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
-- [unknown/lafan/udaw_cw2.exi](unknown/lafan/udaw_cw2.exi) — `RUN H:Games2/MON2/UDAW_CW2.EXE -MON`, `RUN H:Games2/MON2/UDAW_CW2.EXE -RF`, `RUN H:Games2/MON2/UDAW_CW2.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
-- [unknown/lafan/udaw_cw3.exi](unknown/lafan/udaw_cw3.exi) — `RUN H:Games2/MON2/UDAW_CW3.EXE -MON`, `RUN H:Games2/MON2/UDAW_CW3.EXE -RF`, `RUN H:Games2/MON2/UDAW_CW3.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
+- [unknown/lafan/udaw_cw1.exi](unknown/lafan/udaw_cw1.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
+- [unknown/lafan/udaw_cw2.exi](unknown/lafan/udaw_cw2.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
+- [unknown/lafan/udaw_cw3.exi](unknown/lafan/udaw_cw3.exi) — `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
 
 **Начало.** `5`. После запроса скорости выбрать 5. Дождаться начала движения удава.
 
@@ -2296,23 +2352,9 @@
 
 **Основание.** Текст настроек 807Fh–8186h. `space` используется только если экран текущей копии указал пробел как FIRE. В Lafan-копии сохранено меню выбора способа управления, адреса экранных строк могут отличаться.
 
-### budi.cpu
-
-- [mx/budi.cpu](mx/budi.cpu) — `RUN H:Games/MXMON2/BUDI.EXE -MX`, `RUN H:Games/MXMON2/BUDI.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-
-**Начало.** `space`. На 02A0h после заставки нажать пробел, дождаться первого уровня.
-
-**Действие.** `right` → `q`. Вправо перемещает героя. Q копает слева, ^ справа. Над целым кирпичом по диагонали должна быть свободная клетка.
-
-**Наблюдение.** Герой меняет клетку, при успешном копании меняется тайл кирпича.
-
-**Выход.** Штатный возврат в ОС требует проверки.
-
-**Основание.** Обработчики 02A0h и 03A1h–03B0h архивной MX-нагрузки BUDI.
-
 ### canball.cpu
 
-- [mx/canball.cpu](mx/canball.cpu) — `RUN H:Games2/M2_D400/CANBALL.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/canball.cpu](mx/canball.cpu) — `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
 
 **Начало.** `space`. Пробел на заставке Cannon Ball.
 
@@ -2341,7 +2383,7 @@
 ### destroy.cpu
 
 - [mx/destroy.cpu](mx/destroy.cpu) — `RUN H:Games/MXRF/DESTROY.EXE -RF` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/lafan/destroye.mgk](unknown/lafan/destroye.mgk) — `RUN H:Games2/MON2/DESTROYE.EXE -RF`, `RUN H:Games2/MON2/DESTROYE.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.MGK -RF`, `RUN H:ARCHIVE.MGK -MON` для проверки исходного архива.
+- [unknown/lafan/destroye.mgk](unknown/lafan/destroye.mgk) — `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.MGK -RF`, `RUN H:ARCHIVE.MGK -MON` для проверки исходного архива.
 
 **Начало.** `2` → `0`. На меню DESTROYER клавиша 2 выбирает курсорные клавиши. 0 начинает игру.
 
@@ -2369,7 +2411,7 @@
 
 ### driller.cpu
 
-- [mx/driller.cpu](mx/driller.cpu) — `RUN H:Games2/M2_D400/DRILLER.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/driller.cpu](mx/driller.cpu) — `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
 
 **Начало.** Дождаться игровой сцены или следовать заставке загруженной версии.
 
@@ -2457,7 +2499,7 @@
 
 ### lode_run.cpu
 
-- [mx/lode_run.cpu](mx/lode_run.cpu) — `RUN H:Games2/M2_D400/LODE_RUN.EXE -MX`, `RUN H:Games2/M2_D400/LODE_RUN.EXE -MON`, `RUN H:Games2/M2_D400/LODE_RUN.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/lode_run.cpu](mx/lode_run.cpu) — `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
 - [unknown/lafan/lode_run.com.bin](unknown/lafan/lode_run.com.bin) — `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.COM -MX`, `RUN H:ARCHIVE.COM -MON`, `RUN H:ARCHIVE.COM -RF` для проверки исходного архива.
 
 **Начало.** `2` → `0`. В LODE RUNNER GAME SELECTION сначала выбрать 2 (CURSOR), затем 0 START GAME.
@@ -2515,7 +2557,7 @@
 ### mouses.cpu
 
 - [mx/mouses.cpu](mx/mouses.cpu) — `RUN H:Games2/RAMFOS/MOUSES.EXE -RF` на [H-Flash-2M-Games.txt](../H-Flash-2M-Games.txt).
-- [unknown/lafan/my-i_let.mg2](unknown/lafan/my-i_let.mg2) — `RUN H:Games2/MON2/MYI_LET.EXE -RF`, `RUN H:Games2/MON2/MYI_LET.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.MG2 -RF`, `RUN H:ARCHIVE.MG2 -MON` для проверки исходного архива.
+- [unknown/lafan/my-i_let.mg2](unknown/lafan/my-i_let.mg2) — `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.MG2 -RF`, `RUN H:ARCHIVE.MG2 -MON` для проверки исходного архива.
 
 **Начало.** Дождаться окончания экранной надписи «ЛЕТУЧИЕ МЫШИ» и появления игровой сцены.
 
@@ -2557,7 +2599,7 @@
 
 ### rewersi.cpu
 
-- [mx/rewersi.cpu](mx/rewersi.cpu) — `RUN H:Games2/M2_D400/REWERSI.EXE -MX`, `RUN H:Games2/M2_D400/REWERSI.EXE -MON`, `RUN H:Games2/M2_D400/REWERSI.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/rewersi.cpu](mx/rewersi.cpu) — `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом).
 - [unknown/lafan/rewersi.com.bin](unknown/lafan/rewersi.com.bin) — `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.COM -MX`, `RUN H:ARCHIVE.COM -MON`, `RUN H:ARCHIVE.COM -RF` для проверки исходного архива.
 
 **Начало.** `1`. На «УКАЖИТЕ УРОВЕНЬ ИГРЫ (1…4)» выбрать 1.
@@ -2590,7 +2632,7 @@
 
 ### shahm_mx.cpu
 
-- [mx/shahm_mx.cpu](mx/shahm_mx.cpu) — `RUN H:Games2/RAMFOS/SHAHM_MX.EXE -RF`, `RUN H:Games2/RAMFOS/SHAHM_MX.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/shahm_mx.cpu](mx/shahm_mx.cpu) — `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом).
 
 **Начало.** `0`. При «Уровень (0–2)?» выбрать 0.
 
@@ -2604,7 +2646,7 @@
 
 ### shahmat.cpu
 
-- [mx/shahmat.cpu](mx/shahmat.cpu) — `RUN H:Games2/M2_D400/SHAHMAT.EXE -MX`, `RUN H:Games2/M2_D400/SHAHMAT.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/shahmat.cpu](mx/shahmat.cpu) — `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом).
 - [unknown/games_rks/Chess.rks](unknown/games_rks/Chess.rks) — `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [unknown/lafan/ahmaty3.exi](unknown/lafan/ahmaty3.exi) — `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MX`, `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
 
@@ -2620,7 +2662,7 @@
 
 ### shashki.cpu
 
-- [mx/shashki.cpu](mx/shashki.cpu) — `RUN H:Games2/M2_D400/SHASHKI.EXE -MX`, `RUN H:Games2/M2_D400/SHASHKI.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [mx/shashki.cpu](mx/shashki.cpu) — `RUN H:PROBE.RKS -MX`, `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом).
 
 **Начало.** `1` → `0`. На запрос времени обдумывания нажать 1, при запросе форы 0.
 
@@ -2783,20 +2825,6 @@
 
 **Основание.** Строки токенизированных программ (3936h и 38CAh).
 
-### almaz_2.com.bin
-
-- [unknown/lafan/almaz_2.com.bin](unknown/lafan/almaz_2.com.bin) — `RUN H:Games2/RAMFOS/ALMAZ_2.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.COM -RF` для проверки исходного архива.
-
-**Начало.** После вступления дождаться игрока в нижней строке.
-
-**Действие.** `right`. В первом игровом цикле удержать вправо до смены клетки.
-
-**Наблюдение.** Тип игрока 09h перемещается вправо из 81C1h.
-
-**Выход.** `clear`. На игровом поле удерживать СТР до передачи управления F800h.
-
-**Основание.** Начальная карта и игровой код совпадают с архивным Алмазом-2 для RAMFOS. В области 0000h–3400h вне начального перехода отличаются 0886h–0888h.
-
 ### almaz_2.exi
 
 - [unknown/lafan/almaz_2.exi](unknown/lafan/almaz_2.exi) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
@@ -2813,9 +2841,9 @@
 
 ### b.tetris.exe.bin
 
-- [unknown/lafan/b.tetris.exe.bin](unknown/lafan/b.tetris.exe.bin) — `RUN H:Games2/RAMFOS/BTETRIS.EXE -RF`, `RUN H:Games2/RAMFOS/BTETRIS.EXE -MON`, `RUN H:Games2/RAMFOS/BTETRIS.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -RF`, `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX` для проверки исходного архива.
-- [unknown/lafan/b.tetris.exi](unknown/lafan/b.tetris.exi) — `RUN H:Games2/MON2/BTETRI_2.EXE -RF`, `RUN H:Games2/MON2/BTETRI_2.EXE -MON`, `RUN H:Games2/MON2/BTETRI_2.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
-- [unknown/lafan/tetris3.exe.bin](unknown/lafan/tetris3.exe.bin) — `RUN H:Games2/RAMFOS/TETRIS3.EXE -RF`, `RUN H:Games2/RAMFOS/TETRIS3.EXE -MON`, `RUN H:Games2/RAMFOS/TETRIS3.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -RF`, `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX` для проверки исходного архива.
+- [unknown/lafan/b.tetris.exe.bin](unknown/lafan/b.tetris.exe.bin) — `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -RF`, `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX` для проверки исходного архива.
+- [unknown/lafan/b.tetris.exi](unknown/lafan/b.tetris.exi) — `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MON`, `RUN H:ARCHIVE.EXI -MX` для проверки исходного архива.
+- [unknown/lafan/tetris3.exe.bin](unknown/lafan/tetris3.exe.bin) — `RUN H:PROBE.RKS -RF`, `RUN H:PROBE.RKS -MON`, `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -RF`, `RUN H:ARCHIVE.EXE -MON`, `RUN H:ARCHIVE.EXE -MX` для проверки исходного архива.
 
 **Начало.** Дождаться «УРОВЕНЬ СЛОЖНОСТИ», выбрать 3, затем Enter при запросе.
 
@@ -2858,8 +2886,8 @@
 
 ### beat_3.com.bin
 
-- [unknown/lafan/beat_3.com.bin](unknown/lafan/beat_3.com.bin) — `RUN H:Games2/RAMFOS/BEAT_3.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.COM -MX` для проверки исходного архива.
-- [unknown/lafan/beat2.com.bin](unknown/lafan/beat2.com.bin) — `RUN H:Games2/RAMFOS/BEAT2.EXE -MX` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.COM -MX` для проверки исходного архива.
+- [unknown/lafan/beat_3.com.bin](unknown/lafan/beat_3.com.bin) — `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.COM -MX` для проверки исходного архива.
+- [unknown/lafan/beat2.com.bin](unknown/lafan/beat2.com.bin) — `RUN H:PROBE.RKS -MX` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.COM -MX` для проверки исходного архива.
 
 **Начало.** Дождаться платы с платформой и неподвижным мячом.
 
@@ -2973,7 +3001,7 @@
 
 ### comty_60.exi
 
-- [unknown/lafan/comty_60.exi](unknown/lafan/comty_60.exi) — `RUN H:Games2/MON2/COMTY_60.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
+- [unknown/lafan/comty_60.exi](unknown/lafan/comty_60.exi) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
 
 **Начало.** Дождаться спрайта вертолёта и счётчика после заставки.
 
@@ -3113,20 +3141,6 @@
 
 **Основание.** Сравнение нагрузки LIK с Klad2.rks и Riseout.rks. Общие блоки с Riseout не покрывают весь исполняемый код.
 
-### kosm.boj.exi
-
-- [unknown/lafan/kosm.boj.exi](unknown/lafan/kosm.boj.exi) — `RUN H:Games2/SP580/KOSMBOJ.EXE -RF`, `RUN H:Games2/SP580/KOSMBOJ.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -RF`, `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
-
-**Начало.** `0` → `1`. На запрос инструкции ответить 0, затем выбрать сложность 1.
-
-**Действие.** `up`. После появления прицела нажать вверх для пуска ракеты. Дождаться принятия команды в игровом цикле.
-
-**Наблюдение.** Пуск должен увеличить 8808h через ветвь 0431h.
-
-**Выход.** Штатный возврат в ОС требует проверки.
-
-**Основание.** Коды клавиш и ветви запуска в 03FAh–0437h совпадают с Buran-starwars-std.rks. Сам архив проверяется через переупакованный контейнер.
-
 ### kosmboj.rks.bin
 
 - [unknown/games_lik_rks/kosmboj.rks.bin](unknown/games_lik_rks/kosmboj.rks.bin) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.RKS -MON` для проверки исходного архива.
@@ -3259,8 +3273,8 @@
 
 ### lestn_rk.exi
 
-- [unknown/lafan/lestn_rk.exi](unknown/lafan/lestn_rk.exi) — `RUN H:Games2/MON2/LESTN_RK.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
-- [unknown/lafan/lestnica.exe.bin](unknown/lafan/lestnica.exe.bin) — `RUN H:Games2/RAMFOS/LESTNICA.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON` для проверки исходного архива.
+- [unknown/lafan/lestn_rk.exi](unknown/lafan/lestn_rk.exi) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
+- [unknown/lafan/lestnica.exe.bin](unknown/lafan/lestnica.exe.bin) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON` для проверки исходного архива.
 
 **Начало.** `p`. P начинает игру, в меню E обозначает выход.
 
@@ -3420,7 +3434,7 @@
 
 ### Piton.rks
 
-- [unknown/games_rks/Piton.rks](unknown/games_rks/Piton.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/PITON.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [unknown/games_rks/Piton.rks](unknown/games_rks/Piton.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 - [unknown/lafan/piton_2.exi](unknown/lafan/piton_2.exi) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
 
 **Начало.** `5`. На запросе скорости 0–9 нажать 5.
@@ -3477,7 +3491,7 @@
 
 ### PodvodnayaLodka.rks
 
-- [unknown/games_rks/PodvodnayaLodka.rks](unknown/games_rks/PodvodnayaLodka.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/PODVODNA.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
+- [unknown/games_rks/PodvodnayaLodka.rks](unknown/games_rks/PodvodnayaLodka.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
 
 **Начало.** В MON после `PROGRAM ?` требуется дождаться карты «ПОДВОДНАЯ ЛОДКА». В зафиксированных кадрах первая видимая сцена не дошла до карты.
 
@@ -3491,7 +3505,7 @@
 
 ### poker.com.bin
 
-- [unknown/lafan/poker.com.bin](unknown/lafan/poker.com.bin) — `RUN H:Games/RAMFOS/POKER.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.COM -MON` для проверки исходного архива.
+- [unknown/lafan/poker.com.bin](unknown/lafan/poker.com.bin) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.COM -MON` для проверки исходного архива.
 
 **Начало.** `f3`. F3 начинает игру, F1 показывает правила и F2 комбинации.
 
@@ -3594,8 +3608,8 @@
 
 ### sokrov_c.exe.bin
 
-- [unknown/lafan/sokrov_c.exe.bin](unknown/lafan/sokrov_c.exe.bin) — `RUN H:Games2/RAMFOS/SOKROV_C.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXE -MON` для проверки исходного архива.
-- [unknown/lafan/sokrov_c.mg2](unknown/lafan/sokrov_c.mg2) — `RUN H:Games2/MON2/SOKROV_2.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.MG2 -MON` для проверки исходного архива.
+- [unknown/lafan/sokrov_c.exe.bin](unknown/lafan/sokrov_c.exe.bin) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXE -MON` для проверки исходного архива.
+- [unknown/lafan/sokrov_c.mg2](unknown/lafan/sokrov_c.mg2) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.MG2 -MON` для проверки исходного архива.
 
 **Начало.** `1`. После инструкции выбрать первый уровень сложности.
 
@@ -3681,8 +3695,8 @@
 
 ### Tank.rks
 
-- [unknown/games_rks/Tank.rks](unknown/games_rks/Tank.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер). `RUN H:Games2/MON2/TANK.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt).
-- [unknown/lafan/tamagawk.exi](unknown/lafan/tamagawk.exi) — `RUN H:Games2/MON2/TAMAGAWK.EXE -MON` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
+- [unknown/games_rks/Tank.rks](unknown/games_rks/Tank.rks) — `RUN H:PROBE.RKS -MON` (исходный контейнер).
+- [unknown/lafan/tamagawk.exi](unknown/lafan/tamagawk.exi) — `RUN H:PROBE.RKS -MON` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
 
 **Начало.** `1`. На «ВАШ КЛАСС (0–9)» нажать 1.
 
@@ -3796,7 +3810,7 @@
 
 ### wertolet.exi
 
-- [unknown/lafan/wertolet.exi](unknown/lafan/wertolet.exi) — `RUN H:Games2/SP580/WERTOLET.EXE -RF` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
+- [unknown/lafan/wertolet.exi](unknown/lafan/wertolet.exi) — `RUN H:PROBE.RKS -RF` (проверочный контейнер с игровым телом). `RUN H:ARCHIVE.EXI -RF` для проверки исходного архива.
 
 **Начало.** `1`. На «LEVEL [0–9]?» выбрать 1.
 
@@ -3880,17 +3894,3 @@
 **Выход.** `clear`. СТР перезапускает игру с 1100h.
 
 **Основание.** Диспетчер 117Bh–11B6h и подписи игрового поля 164Eh.
-
-### zoo.exi
-
-- [unknown/lafan/zoo.exi](unknown/lafan/zoo.exi) — `RUN H:Games2/MON2/ZOO_2.EXE` на [H-Flash-2M-Games-Extra.txt](../H-Flash-2M-Games-Extra.txt). `RUN H:ARCHIVE.EXI -MON` для проверки исходного архива.
-
-**Начало.** `space`. После появления поля дождитесь окончания заставки. На меню пробел запускает игру.
-
-**Действие.** `right`. На игровом поле нажмите стрелку вправо.
-
-**Наблюдение.** В контрольном запуске с полным Monitor-2 координата 0352h устойчиво изменилась с 14BDh на 14CDh.
-
-**Выход.** `k` → `e`. На уровне K открывает меню. В меню E выполняет JMP C84Bh в командный цикл Monitor-2. Reset возвращает NC, после чего TYPE читает контрольный файл с H:.
-
-**Основание.** Точная нагрузка Lafan Zoo.EXI. Команда RUN H:STD/ZOO_2.EXE загружает полный Monitor-2 по назначению в заголовке. Тело и вход 0000h сохранены.
