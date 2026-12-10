@@ -40,7 +40,7 @@ DOS/SP580.MON                  ../bin/SP580.mon
 DOS/FORMAT.COM                 ../bin/FORMAT.cpu
 DOS/DEBUG.COM                  ../bin/Debug.cpu
 DOS/CHKDSK.COM                 ../bin/CHKDSK.cpu
-LAFAN/EDRAM_MX.EXE             programs/mx/EdRAM_MX.COM                               0x0000    MODE=MXRF
+LAFAN/EDRAM_MX.EXE             programs/mx/EdRAM_MX-mxrf.COM                          0x0000    MODE=MXRF
 
 # Игры и руководство Elite. Части текста помещаются в рабочую память EDIT MAIN.
 GAMES/ALMAZ2MX.EXE             games/families/almaz-2/builds/Almaz2-mx-optimized.exe

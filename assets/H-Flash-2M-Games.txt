@@ -85,7 +85,7 @@ Chess/CHESS2.RKS              games/std/Chess2.rks                              
 Chess/CHESS3.RKS              games/std/Chess3.rks                                       MODE=STD
 
 # Прикладные программы
-Programs/EDRAM_MX.EXE         programs/mx/EdRAM_MX.COM                 0x0000    MODE=MXRF
+Programs/EDRAM_MX.EXE         programs/mx/EdRAM_MX-mxrf.COM            0x0000    MODE=MXRF
 
 # Бенчмарки (без System/Read-only).
 BENCH/FontBen/README.TXT      benchmarks/fontben/Readme.txt

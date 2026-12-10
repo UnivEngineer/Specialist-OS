@@ -160,12 +160,22 @@ drawTitle:
     ld (notice),a
     IFDEF PICK_RF_ONLY
     ld de,openTitle
+    ld a,(manual)
+    cp FILEPICK_RF_SAVE
+    jp nz,.rfTitle
+    ld de,saveTitle
+.rfTitle:
     ld a,(pickTruncated)
     or a
     jp z,drawTitleText
+    ld a,(manual)
+    cp FILEPICK_RF_SAVE
     ld de,rfWarningTitle
+    jp nz,drawTitleText
+    ld de,rfSaveWarningTitle
     jp drawTitleText
 rfWarningTitle: DB "Open File  WARNING: >255",0
+rfSaveWarningTitle: DB "Save File  WARNING: >255",0
     ELSE
     ld a,(manual)
     cp FILEPICK_INSERT
@@ -356,16 +366,14 @@ openLabel:    DB "Open [Enter]",0
 sortLabel8:   DB "Sort",0
 cancelLabel8: DB "Cancel",0
 openLabel8:   DB "Open",0
-    IFNDEF PICK_RF_ONLY
 saveLabel:    DB "Save [Enter]",0
 saveLabel8:   DB "Save",0
-    ENDIF
 
 ; A=номер ячейки (0..pageSize-1), B=1 выделить. На выходе AF/BC/DE/HL рабочие.
     IFDEF PICK_RF_ONLY
     DEFINE PANEL_SLOT_NAME pickSlotPosition
     DEFINE PANEL_SLOT_XY PICK_TABLE_Y+PICK_ROW_STEP-2
-    DEFINE PANEL_SLOT_LINES FILEPICK_LINES
+    DEFINE PANEL_SLOT_LINES PICK_LINES
     DEFINE PANEL_SLOT_DYNAMIC
     DEFINE PANEL_SLOT_STEP columnStep
     DEFINE PANEL_SLOT_HEIGHT PICK_ROW_STEP
@@ -555,11 +563,9 @@ joinLeafFrom:
     ret
 
 drawPath:
-    IFNDEF PICK_RF_ONLY
     ld a,(pickFocus)
     cp PICK_FOCUS_PATH
     jp z,lineEditRedraw
-    ENDIF
     call pathSource
     call pathWindow
 printPath:
@@ -580,7 +586,6 @@ printPath:
     xor a
     jp pathInverse
     ENDIF
-    IFNDEF PICK_RF_ONLY
 pathSource:
     ld a,(pickFocus)
     or a
@@ -589,9 +594,6 @@ pathSource:
     or a
     ld de,typed
     ret nz
-    ELSE
-pathSource:
-    ENDIF
 selectedPathSource:
     call buildPath
     ld de,fullPath
@@ -736,9 +738,9 @@ textAtColor:
     ret
     ENDIF
 openTitle:  DB "Open File",0
+saveTitle:  DB "Save File",0
     IFNDEF PICK_RF_ONLY
 insertTitle: DB "Insert File",0
-saveTitle:   DB "Save File",0
     ENDIF
 driveError: DB "Drive not ready",0
 longPath:   DB "Path too long",0

@@ -1,9 +1,10 @@
 ; PICKGFX.DLL в EXEC, компактная FILEPICK.DLL в DOS. B = банк клиента, HL = выход MAX_PATH,
 ; DE = подложка в MAIN или 0 для перерисовки клиентом, C = палитра
 ; восстановления битмапы. Буферы принадлежат клиенту до возврата.
-; OPEN, INSERT и SAVE — публичные режимы, RF_OPEN передаёт ручной ввод переходнику.
+; OPEN, INSERT и SAVE — публичные режимы. RF_OPEN передаёт ручной ввод переходнику.
 ; CF=0: A=1 — абсолютный ASCIIZ в буфере, A=0 — Esc/СТР, A=2 — ручной ввод,
-; C = первый символ либо 0. CF=1/A — ошибка. При отмене/ошибке буфер пути цел.
+; C = первый символ либо 0. RF_SAVE редактирует путь внутри формы.
+; CF=1/A — ошибка. При отмене/ошибке буфер пути цел.
     IFNDEF MXOS_FILEPICK_ABI
     DEFINE MXOS_FILEPICK_ABI
 FILEPICK_OPEN       = 0
@@ -12,6 +13,7 @@ FILEPICK_SAVE       = 2      ; Буфер пути содержит исходн
 FILEPICK_QUERY      = 3      ; Без буферов. HL=адрес VRAM, B=ширина в байтах,
                              ; C=высота в пикселях, DE=ёмкость подложки выбранной формы.
 FILEPICK_INSERT     = 4      ; Выбор существующего файла для вставки.
+FILEPICK_RF_SAVE    = 5      ; Список RAMFOS. Проверку замены выполняет RFBLOCK.
     INCLUDE "../lib/ui-modal-metrics.inc"
 FILEPICK_WIDTH_4      = 29    ; Ширина в байтах видеопамяти для каждого шрифта.
 FILEPICK_WIDTH_6      = 34
@@ -37,8 +39,9 @@ FILEPICK_X_BYTE       = (48-FILEPICK_WIDTH)/2
 FILEPICK_VIDEO        = 09000h+FILEPICK_X_BYTE*256+(256-FILEPICK_HEIGHT)/2
 FILEPICK_RF_WIDTH     = 36
 FILEPICK_RF_LINES     = 6
+FILEPICK_RF_COLUMNS   = 3
 FILEPICK_RF_ROW_STEP  = 9
-FILEPICK_RF_HEIGHT    = (FILEPICK_RF_LINES+5)*FILEPICK_RF_ROW_STEP+5
+FILEPICK_RF_HEIGHT    = (FILEPICK_RF_LINES+5)*FILEPICK_RF_ROW_STEP+7
 FILEPICK_LIST_LIMIT = 255    ; Записи каталога: FFh зарезервирован для конца индекса.
 FILEPICK_ROWS       = 4*FILEPICK_LINES   ; Максимальная страница при шрифте 4×8.
 FILEPICK_GRAY       = 080h  ; Бит режима для серой панели EDIT.

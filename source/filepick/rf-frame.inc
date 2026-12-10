@@ -74,9 +74,19 @@ rfDrawFrame:
     ld (hl),a
     ld (column+PICK_TABLE_Y+PICK_TABLE_HEIGHT),a
     ld (column+PICK_HEIGHT-23),a
+    ld a,(fontStep)
+    cp 4
     ld a,b
+    jp z,.twoColumns
+    cp PICK_BYTES*2/FILEPICK_RF_COLUMNS+1
+    jp z,.divider
+    cp PICK_BYTES/FILEPICK_RF_COLUMNS+1
+    jp .grid
+.twoColumns:
     cp PICK_BYTES/2+1
+.grid:
     jp nz,.button
+.divider:
     ld hl,column+PICK_TABLE_Y-1
     ld c,PICK_TABLE_HEIGHT+1
     ld a,1
@@ -147,6 +157,10 @@ rfDrawFrame:
     ld de,cancelLabel
     call .label
     ld de,openLabel
+    ld a,(manual)
+    cp FILEPICK_RF_SAVE
+    jp nz,.label
+    ld de,saveLabel
     jp .label
 .shortLabels:
     ld de,sortLabel8
@@ -154,6 +168,10 @@ rfDrawFrame:
     ld de,cancelLabel8
     call .label
     ld de,openLabel8
+    ld a,(manual)
+    cp FILEPICK_RF_SAVE
+    jp nz,.label
+    ld de,saveLabel8
 .label:
     ld a,(hl)
     inc hl

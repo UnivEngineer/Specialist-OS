@@ -1,9 +1,13 @@
     INCLUDE "../common/system.inc"
     INCLUDE "bios-imports.inc"
 
-; Файловые диалоги из арены DOS. CtrlRF передаёт A=0 (чтение) или 1 (запись),
-; BC=последний доступный байт, HL/DE=границы записи включительно.
-; Результат: A=0 при отмене, A=1 и HL/DE=границы блока после успеха.
+;----------------------------------------------------------------------------
+; MXOS. Выбрать путь в RFPICK и передать его в RFBLOCK.
+; Вход: A=0 (чтение) или 1 (запись), BC=последний доступный байт,
+;   HL/DE=границы записи включительно. CtrlRF находится в MAIN, DLL в DOS.
+; Выход: CF=0, A=0 при отмене или A=1 и HL/DE=границы блока при успехе.
+;   При системной ошибке CF=1 и A=код DOS. BC и остальные флаги рабочие.
+;----------------------------------------------------------------------------
     ORG 0
     RELOCATE_START
 rfImage:
@@ -19,9 +23,10 @@ rfImage:
     ld (key),a
     ld a,(saving)
     or a
-    jp nz,.block
+    jp nz,.pick
     ld hl,0
     ld (first),hl
+.pick:
     ld hl,biosRunWorkspace+MX_REGS+32
     ld b,0
     ld a,MEM_OP_GET8
@@ -30,14 +35,26 @@ rfImage:
     ld b,1
     ld hl,path
     ld de,0
+    ld a,(saving)
+    or a
     ld a,FILEPICK_RF_OPEN
+    jp z,.call
+    ld a,FILEPICK_RF_SAVE
+.call:
     call filePick
     jp c,.block
     or a
     ret z
     cp 2
-    jp nz,.block
+    jp nz,.selected
     ld a,c
+    ld (key),a
+    jp .block
+.selected:
+    ld a,(saving)
+    or a
+    jp z,.block
+    ld a,0Dh                     ; Готовый путь. Начать запись или запросить замену.
     ld (key),a
 .block:
     ld hl,first

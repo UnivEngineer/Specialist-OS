@@ -1,4 +1,4 @@
-"""Проверка файлового моста из меню архивного EdRAM_MX через RUN и клавиатуру."""
+"""Проверка EdRAM_MX в MXRF через RUN, клавиатуру и фактическую запись FAT."""
 from pathlib import Path
 import runpy
 import sys
@@ -57,11 +57,10 @@ def begin(g, vector, first=0, last=0, *, manual=True):
     caller = int.from_bytes(g.read(regs["sp"], 2), "little")
     g.points(caller)
     g.advance(6000)
-    if vector == OPEN:
-        g.frame("picker")
-        if manual:
-            g.tap("tab")
-            g.advance(4500)
+    g.frame("picker" if vector == OPEN else "save-picker")
+    if manual:
+        g.tap("tab")
+        g.advance(4500)
     assert g.regs()["pc"] != caller, "Диалог сразу закрылся"
     return caller, before
 
@@ -70,7 +69,9 @@ def finish(g, pending, key, expected=None):
     caller, before = pending
     g.tap(key)
     if g.regs()["pc"] != caller:
-        assert g.advance(6000) == caller, (key, g.regs())
+        if g.advance(6000) != caller:
+            g.frame("unexpected-dialog")
+            raise AssertionError((key, g.regs()))
     regs = g.regs()
     assert regs["af"] & 0x41 == (0x40 if expected is None else 0), regs
     if expected is not None:
@@ -114,15 +115,55 @@ def check_path_edit(g, pending):
 def check_picker_layout(g):
     with Image.open(g.out / "picker.png") as frame:
         bitmap = frame.convert("RGB")
-    background = bitmap.getpixel((296, 158))
-    path_fill = bitmap.crop((296, 147, 328, 157)).getcolors()
+    background = bitmap.getpixel((296, 159))
+    path_fill = bitmap.crop((296, 148, 328, 158)).getcolors()
     assert len(path_fill) == 1 and path_fill[0][1] != background, path_fill
     for left in (128, 224):
-        gap = bitmap.crop((left, 160, left + 16, 174)).getcolors()
+        gap = bitmap.crop((left, 161, left + 16, 175)).getcolors()
         assert gap == [(16 * 14, background)], gap
+    border = bitmap.getpixel((52, 79))
+    assert border != background
+    assert bitmap.crop((52, 79, 332, 80)).getcolors() == [(280, border)]
+    for divider in (143, 239):
+        assert bitmap.crop((divider, 93, divider+1, 147)).getcolors() == [(54, border)]
 
 
-def run(g, slot, original, payload, source, system_drive, editor):
+def check_dump_bars(g):
+    def bars():
+        screen = g.read(0x9000, 0x3000)
+        return b"".join(screen[at:at+10] + screen[at+240:at+256]
+                        for at in range(0, len(screen), 256))
+
+    before = bars()
+    assert any(before), "В меню отсутствуют служебные полосы"
+    g.key("d", settle=1500)
+    assert bars() == before, "Вход в редактор памяти стёр служебные полосы"
+    screen = g.read(0x9000, 0x3000)
+    for row in (10, 20):
+        assert any(any(screen[at+row:at+row+10]) for at in range(0, len(screen), 256)), (
+            "Заголовок и запрос адреса должны оставаться над соседними строками", row
+        )
+    g.frame("dump-prompt")
+    type_text(g, "0000")
+    g.key("enter", settle=1500)
+    assert bars() == before, "Вывод дампа стёр служебные полосы"
+    g.frame("dump")
+
+
+def check_third_column(g):
+    pending = begin(g, OPEN, manual=False)
+    with Image.open(g.out / "picker.png") as frame:
+        before = frame.crop((248, 93, 328, 102)).tobytes()
+    g.tap("right")
+    g.tap("right")
+    g.frame("picker-third-column")
+    with Image.open(g.out / "picker-third-column.png") as frame:
+        after = frame.crop((248, 93, 328, 102)).tobytes()
+    assert before != after, "Две стрелки вправо не выделили запись третьего столбца"
+    finish(g, pending, "clear")
+
+
+def start_editor(g, original, system_drive, editor):
     keyboard_for_test(g)
     g.line(f"{system_drive}:/DOS/RUN.COM {editor}", "command")
     g.points(0)
@@ -132,6 +173,77 @@ def run(g, slot, original, payload, source, system_drive, editor):
     assert (g.regs()["pc"] == 0 and at_entry()) or g.loader_stop({0: at_entry}, 18000) == 0
     g.points()
     g.advance(950)
+
+
+def check_save_picker(g, slot, original, system_drive, editor):
+    g.line("MKDIR A:/RFSAVE/NEST", "save-mkdir")
+    g.tap("enter")
+    assert g.shell()
+    g.line("CD A:/RFSAVE", "save-catalog")
+    g.tap("enter")
+    # NC_MN после CD может сразу ждать клавишу, минуя mainLoop.
+    g.points()
+    g.advance(1500)
+    start_editor(g, original, system_drive, editor)
+
+    def in_nested(first, last):
+        pending = begin(g, SAVE, first, last, manual=False)
+        g.tap("down")
+        g.tap("enter")
+        g.advance(4500)
+        return pending
+
+    def check_saved(expected):
+        pending = begin(g, OPEN)
+        type_text(g, "A:/RFSAVE/NEST/PICK.BIN")
+        enter_address(g, 0x2000)
+        finish(g, pending, "enter", (0x2000, 0x2000 + len(expected) - 1))
+        assert g.read(0x2000, len(expected)) == expected
+
+    before = g.read(0x20, 3)
+    pending = in_nested(0x20, 0x22)
+    g.frame("save-browse")
+    g.tap("tab")
+    g.advance(4500)
+    g.frame("save-focus")
+    with Image.open(g.out / "save-browse.png") as browse, Image.open(g.out / "save-focus.png") as focus:
+        border = (48, 77, 336, 91)
+        assert browse.crop(border).tobytes() == focus.crop(border).tobytes(), "Tab закрыл Save File"
+    type_text(g, "PIK.BIN")
+    g.tap("home")
+    g.tap("right")
+    g.tap("right")
+    g.tap("c")
+    g.tap("tab")
+    g.tap("tab")
+    finish(g, pending, "enter", (0x20, 0x22))
+    check_saved(before)
+
+    pending = in_nested(0x22, 0x22)
+    g.tap("down")
+    g.tap("enter")
+    g.advance(4500)
+    g.frame("replace")
+    g.tap("n")
+    g.advance(1000)
+    finish(g, pending, "esc")
+    check_saved(before)
+
+    pending = in_nested(0x22, 0x22)
+    g.tap("down")
+    g.tap("enter")
+    g.advance(4500)
+    finish(g, pending, "y", (0x22, 0x22))
+    check_saved(before[-1:])
+    g.tap("esc")
+    assert g.shell()
+    files, _ = read_tree((slot.media_dir / "floppy720-test.img").read_bytes(), fat12=True)
+    assert next(v for k, v in files.items() if k.upper() == "RFSAVE/NEST/PICK.BIN") == before[-1:]
+    print("RFPICK Save: new relative name and decline/confirm replacement PASS", flush=True)
+
+
+def run(g, slot, original, payload, source, system_drive, editor):
+    start_editor(g, original, system_drive, editor)
     g.frame("editor")
     pending = begin(g, OPEN)
     check_picker_layout(g)
@@ -213,11 +325,14 @@ def run(g, slot, original, payload, source, system_drive, editor):
     pending = begin(g, SAVE, end, end)
     type_text(g, name)
     g.tap("enter")
+    g.advance(4500)
     g.tap("n")
+    g.advance(1000)
     finish(g, pending, "esc")
     pending = begin(g, SAVE, end, end)
     type_text(g, name)
     g.tap("enter")
+    g.advance(4500)
     finish(g, pending, "clear")
     pending = begin(g, OPEN)
     type_text(g, name)
@@ -232,6 +347,7 @@ def run(g, slot, original, payload, source, system_drive, editor):
     pending = begin(g, SAVE, end, end)
     type_text(g, name)
     g.tap("enter")
+    g.advance(4500)
     finish(g, pending, "y", (end, end))
     pending = begin(g, OPEN)
     type_text(g, name)
@@ -239,15 +355,24 @@ def run(g, slot, original, payload, source, system_drive, editor):
     assert g.read(0, 1) == disk_file() == payload[-1:]
     g.tap("esc")
     assert g.shell()
+    check_save_picker(g, slot, original, system_drive, editor)
+    g.line(f"CD {system_drive}:/DOS", "picker-directory")
+    g.tap("enter")
+    g.points()
+    g.advance(1500)
+    start_editor(g, original, system_drive, editor)
+    check_third_column(g)
+    check_dump_bars(g)
 
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     floppy_files, _ = read_tree(FLOPPY.read_bytes(), fat12=True)
     installed = decode(floppy_files["LAFAN/EDRAM_MX.EXE"], "exe")
-    original = (ROOT / "assets/programs/mx/EdRAM_MX.COM").read_bytes()
-    assert installed.mode == 5 and installed.load == installed.entry == 0 and installed.data == original
-    payload = bytes((i*73+11) & 255 for i in range(len(original) + 2))
+    archive = (ROOT / "assets/programs/mx/EdRAM_MX.COM").read_bytes()
+    program = runpy.run_path(str(ROOT / "scripts/build/build-edram-mx.py"))["mxrf_body"](archive)
+    assert installed.mode == 5 and installed.load == installed.entry == 0 and installed.data == program
+    payload = bytes((i*73+11) & 255 for i in range(len(program) + 2))
     with TemporaryDirectory(dir=OUT) as folder:
         disk = Path(folder) / "H.bin"
         disk.write_bytes(trial_disk(payload, "bin")[0])
@@ -256,7 +381,7 @@ if __name__ == "__main__":
             slot = machine.start(disk=disk, system=SYSTEM, floppy=FLOPPY)
             guest = Guest(slot, OUT, ROOT / "bin", "MAIN", {}, {})
             assert guest.shell(reset=True)
-            run(guest, slot, original, payload, "H:/PROBE.BIN", "C", "H:/Programs/EDRAM_MX.EXE")
+            run(guest, slot, program, payload, "H:/PROBE.BIN", "C", "H:/Programs/EDRAM_MX.EXE")
         finally:
             machine.close()
     print("MMX: FAT16 → MAIN → FAT12, отмена, границы, замена и возврат в NC проверены.", flush=True)
@@ -272,5 +397,5 @@ if __name__ == "__main__":
         guest.speed(1)
         boot_nc(guest, folder)
         guest.speed(32)
-        run(guest, slot, original, files["README.TXT"], "A:/README.TXT", "A", "A:/LAFAN/EDRAM_MX.EXE")
+        run(guest, slot, program, files["README.TXT"], "A:/README.TXT", "A", "A:/LAFAN/EDRAM_MX.EXE")
     print("MX: открытие и сохранение на загрузочной дискете и возврат в NC_MN проверены.")

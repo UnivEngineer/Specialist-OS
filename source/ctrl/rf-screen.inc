@@ -1,6 +1,8 @@
 ;----------------------------------------------------------------------------
-; RAMFOS. Границы заданы в пикселях, HL — курсор. Копирование всех строк
-; и 48 байтовых столбцов выполняет BIOS. Выход — как у saveCursorPosX0.
+; RAMFOS. Прокрутка только видимой рабочей области.
+; Вход: HL — курсор. Для c_scrolUpEx: A — нижняя граница, L/E —
+;   начала приёмника и источника, на стеке сохранён HL курсора.
+; Выход: курсор в прежней строке в X=0. AF/BC/DE/HL рабочие.
 ;----------------------------------------------------------------------------
 scrollUp:
     push hl
@@ -10,6 +12,16 @@ scrollUp:
     ld e,h
 c_scrolUpEx:
     jp c,rfScrollDone           ; 9Ah в нижней служебной строке: Y+12 вышло за экран.
+    ld d,a
+    ld a,l
+    ld hl,v_topLineHeight
+    cp (hl)
+    jp c,rfScrollDone
+    ld l,a
+    ld a,(v_screenHeight)
+    cp d
+    jp c,rfScrollDone           ; Перенос в нижней служебной строке не двигает текст.
+    ld a,d
     sub e
     jp c,rfScrollDone           ; 92h над началом рабочей области.
     and 0FEh
@@ -30,6 +42,11 @@ scrollDown:
     add a,10
 .start:
     ld l,a
+    ld a,(v_topLineHeight)
+    cp l
+    jp c,.top
+    ld l,a
+.top:
     ld a,(v_screenHeight+1)
     sub l
     jp c,rfScrollDone
@@ -59,36 +76,31 @@ saveCursorPosX0:
     ld h,0
     jp saveCursorPos
 
-; Очистка рабочей области и двойной 1Fh следуют правилам RAMFOS.
-; BIOS заполняет каждую полосу высотой 10; видимые служебные строки сохраняются.
+;----------------------------------------------------------------------------
+; RAMFOS. Очистить рабочую область. Два 1Fh подряд скрывают служебные строки.
+; Вход: параметры отсутствуют, границы заданы в v_topLineHeight/v_screenHeight.
+; Выход: курсор в начале рабочей области. AF/BC/DE/HL рабочие.
+;----------------------------------------------------------------------------
 rfClear:
     ld a,INIT_SCREEN_COLOR
     call setColor
-    ld c,10
-.next:
-    push bc
-    ld a,c
-    call ctrlFillTen
-    pop bc
-    ld a,c
-    add a,10
-    ld c,a
-    cp 240
-    jp c,.next
     ld hl,v_dblClear
     ld a,01Fh
     cp (hl)
     call z,bottomLineHide
     ld (v_dblClear),a
     ld a,(v_topLineHeight)
-    or a
-    call z,clearTopLine2
-    ld a,(v_screenHeight)
+.next:
+    push af
+    call ctrlFillTen
+    pop af
+    add a,10
+    ld hl,v_screenHeight
+    cp (hl)
+    jp c,.next
     cp 250
     jp nz,loc_CE4B
-    ld a,240
-    call ctrlFillTen
-    ld a,246
+    ld a,246                    ; Хвост экрана при скрытых служебных строках.
     call ctrlFillTen
 loc_CE4B:
     ld a,(v_topLineHeight+1)

@@ -11,12 +11,14 @@ toggleFocus:
     ld a,(pickFocus)
     or a
     jp z,.path
+    IFNDEF PICK_RF_ONLY
     dec a
     jp z,.buttons
     ld a,(uiModalFocusIndex)
     call uiFocusButtonAt
     xor a
     call uiSelectButton
+    ENDIF
     xor a
     ld (pickFocus),a
     call pickPaintFocusRow
@@ -25,6 +27,7 @@ toggleFocus:
     call pickFocusPath
     jp c,inputError
     jp keys.repaint
+    IFNDEF PICK_RF_ONLY
 .buttons:
     ld a,PICK_FOCUS_BUTTONS
     ld (pickFocus),a
@@ -34,6 +37,7 @@ toggleFocus:
     ld a,2
     call uiModalFocusLinear
     jp keys
+    ENDIF
 
 ; Первая печатная клавиша из таблицы заменяет путь. Backspace и движение
 ; внутри поля используют редактор NC без специальной обработки строки.
@@ -124,6 +128,7 @@ editPathKey:
     call lineEditKey
     jp keys
 
+    IFNDEF PICK_RF_ONLY
 pickButtonsKey:
     cp 0Dh
     jp nz,.focus
@@ -142,6 +147,7 @@ pickButtonsKey:
 .focus:
     call uiModalFocusKey
     jp keys
+    ENDIF
 
 pickEditPaint:
     ex de,hl
@@ -149,6 +155,34 @@ pickEditPaint:
     call fillPathCells
     jp printPath
 pickEditCursor:
+    IFDEF PICK_RF_ONLY
+    ; Поле уже напечатано. Показать курсор сменой полярности одного глифа.
+    ld e,a
+    ld d,0
+    ld hl,column
+    add hl,de
+    ld a,(hl)
+    ld (rfCaretText),a
+    ld a,(textX)
+    ld h,a
+    ld a,(fontStep)
+    ld d,a
+    inc e
+    jp .position
+.advance:
+    ld a,h
+    add a,d
+    ld h,a
+.position:
+    dec e
+    jp nz,.advance
+    call pathBaseline
+    ld l,a
+    ld a,(framePalette)
+    ld de,rfCaretText
+    jp textAtColor
+rfCaretText: DB 0,0
+    ELSE
     push af
     ld a,(pickCaretCell)
     cp 0FFh
@@ -191,6 +225,7 @@ pickCaretPaint:
     ld a,e
     ld e,1
     jp uiFillRectPixels
+    ENDIF
 
     IFDEF PICK_RESIDENT
 lineEdit       = @lineEdit
@@ -256,6 +291,7 @@ acceptTyped:
     ld hl,(acceptedLen)
     jp returnPath
 .directory:
+    IFNDEF PICK_RF_ONLY
     ld a,(pickFocus)
     cp PICK_FOCUS_BUTTONS
     jp nz,.table
@@ -264,10 +300,13 @@ acceptTyped:
     xor a
     call uiSelectButton
 .table:
+    ENDIF
     xor a
     ld (pickFocus),a
     ld (driveListActive),a
+    IFNDEF PICK_RF_ONLY
     call drawPathBackground
+    ENDIF
     IFDEF PICK_GFX
     call gfxFlush
     ENDIF
@@ -280,6 +319,7 @@ acceptTyped:
 ; сокращён до имени, чтобы его можно было принять в открытом каталоге.
 ; Если исходный каталог недоступен, форма открывается в текущем. Регистры рабочие.
 ;----------------------------------------------------------------------------
+    IFNDEF PICK_RF_ONLY
 pickSeedDirectory:
     ld hl,typed
     ld de,typed
@@ -334,6 +374,7 @@ pickSeedDirectory:
     or a
     jp nz,.copyLeaf
     ret
+    ENDIF
 
 ;----------------------------------------------------------------------------
 ; MXOS. Открыть каталог по относительному или абсолютному пути.
@@ -407,7 +448,11 @@ checkName:
     cp DOS_ERR_NOT_FOUND
     jp nz,.bad
     ld a,(manual)
+    IFDEF PICK_RF_ONLY
+    cp FILEPICK_RF_SAVE
+    ELSE
     cp FILEPICK_SAVE
+    ENDIF
     ld a,DOS_ERR_NOT_FOUND
     jp nz,.bad
     jp .path
@@ -415,11 +460,13 @@ checkName:
     and 010h
     ld a,DOS_ERR_ARGUMENT
     jp nz,.bad
+    IFNDEF PICK_RF_ONLY
     ld a,(manual)
     cp FILEPICK_SAVE
     jp nz,.path
     call confirmReplace
     ret c
+    ENDIF
 .path:
     ld hl,fullPath
     ld a,DIR_OP_GETCWD
@@ -524,6 +571,7 @@ validateInput:
     cp 05Ch
     ret
 forbidden: DB ':*?"<>|+,;=[]',0
+    IFNDEF PICK_RF_ONLY
 confirmReplace:
     ld hl,replaceText
     call showNotice
@@ -543,6 +591,8 @@ confirmReplace:
     ld a,DOS_ERR_CANCELLED
     scf
     ret
+replaceText: DB "Replace existing file?  Y / N",0
+    ENDIF
 inputError:
     cp DOS_ERR_CANCELLED
     jp z,keys.cancel
@@ -551,7 +601,6 @@ inputError:
     ld hl,errorText
     call showNotice
     jp keys
-replaceText: DB "Replace existing file?  Y / N",0
 errorText:   DB "Check path or drive",0
 acceptedLen: DW 0
 typedDrive:  DB 0

@@ -22,7 +22,9 @@ v_header2_name: DS 12,020h
 printChar_pol:
     jp printChar_int
     DEFINE RF_CLEAR_SCREEN rfClear
+    DEFINE RF_CLEAR_STREAK
     INCLUDE "../ramfos/console-dispatch.inc"
+    UNDEFINE RF_CLEAR_STREAK
     UNDEFINE RF_CLEAR_SCREEN
 fast:
     ld a,c

@@ -72,6 +72,36 @@ with tempfile.TemporaryDirectory() as work:
                                 next((divmod(i,256) for i,(a,b) in enumerate(zip(result[0],expected[0])) if a!=b),None),result[1],expected[1])
                     checks += 1
         print(f'RAMFOS original vs BIOS, {checks} complete VRAM and cursor comparisons PASS')
+
+    def check_service_rows(installed, address):
+        cs = cpu['symbols'](BIN/'fonts/CtrlRF.sym')
+        top = address + cs['v_topLineHeight']
+        bottom = address + cs['v_screenHeight']
+        cursor = bios['mx_cursorY']
+        frame = bytearray(installed)
+        frame[top:top+2] = bytes((10,20))
+        frame[bottom:bottom+2] = bytes((240,230))
+        frame[cpu['VIDEO']] = cpu['BACKGROUND']
+
+        def bars(memory):
+            return [(memory[at:at+10], memory[at+240:at+256])
+                    for at in range(0x9000, 0xc000, 256)]
+
+        for commands, y, x, home in ((b'\x1fa\x1f',58,3,True), (b'\x0c',138,30,True),
+                (b'\x1a',238,3,False), (b'A',238,192,False), (b'\x1a',248,0,False),
+                (b'\x19',8,3,False), (b'\x91',8,0,False), (b'\x9a',8,0,False),
+                (b'\x9a',2,0,False)):
+            frame[cursor:cursor+2] = word(y+x*256)
+            actual = run(frame,text_bytes(commands))
+            assert bars(actual) == bars(frame), (commands,y,x)
+            assert actual[top:top+2] == bytes((10,20)) and actual[bottom:bottom+2] == bytes((240,230))
+            if home:
+                assert actual[cursor:cursor+2] == word(18), (commands,actual[cursor:cursor+2])
+
+        actual = run(frame,text_bytes(b'\x1f\x1f'))
+        assert actual[top:top+2] == bytes((0,10)) and actual[bottom:bottom+2] == bytes((250,240))
+        assert actual[cursor:cursor+2] == word(8)
+        print('CtrlRF: service rows survive clear, Home, scrolling and text wrap PASS')
     for name in ('CtrlMXOS','CtrlMon2','CtrlRF'):
         path = BIN/'fonts'/(name+'.cpu')
         dll = fmt['decode'](path.read_bytes(), 'cpu', path=path)
@@ -119,6 +149,7 @@ with tempfile.TemporaryDirectory() as work:
             else:
                 if address == base:
                     check_scroll(initialized,address)
+                    check_service_rows(initialized,address)
                 result = run(initialized,text_bytes(b'\x97'))
                 assert result[0xc62c] == result[bios['bios_upper.koi7']] == 255
                 result = run(result,text_bytes(b'\x98\x1bY!!A'))

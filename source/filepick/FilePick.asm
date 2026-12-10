@@ -16,9 +16,9 @@
 PICK_BYTES     = FILEPICK_RF_WIDTH
 PICK_HEIGHT    = FILEPICK_RF_HEIGHT
 PICK_LINES     = FILEPICK_RF_LINES
-PICK_TABLE_Y   = 16
+PICK_TABLE_Y   = 18
 PICK_PATH_END  = 25
-PICK_TITLE_Y   = 12
+PICK_TITLE_Y   = 13
 PICK_BTN_END   = 9
 PICK_ROW_STEP  = FILEPICK_RF_ROW_STEP
     ELSE
@@ -73,6 +73,8 @@ pickEntry:
     IFDEF PICK_RF_ONLY
     cp FILEPICK_RF_OPEN
     jp z,.open
+    cp FILEPICK_RF_SAVE
+    jp z,.open
     ELSE
     cp FILEPICK_INSERT+1
     jp c,.open
@@ -117,11 +119,13 @@ pickEntry:
     ld a,DOS_ERR_ARGUMENT
     ret c
 .buffersReady:
+    ENDIF
     xor a
     ld (editing),a
     ld (typed),a
     ld (pickFocus),a
     ld (pickDraftFromSelection),a
+    IFNDEF PICK_RF_ONLY
     ld a,(manual)
     cp FILEPICK_SAVE
     jp nz,.cursor
@@ -167,12 +171,7 @@ pickEntry:
     ld a,(hl)
     ld (pathCells),a
     IFDEF PICK_RF_ONLY
-    ld a,e
-    cp 4
-    jp z,.textInset
-    add a,a
-.textInset:
-    add a,PICK_LEFT_BYTE*4
+    ld a,PICK_LEFT_BYTE*4+4
     ELSE
     ld a,(pickVideo+1)
     sub high MX_SCREEN_BASE
@@ -184,8 +183,17 @@ pickEntry:
     ld a,PICK_LINES
     ld (visibleLines),a
     IFDEF PICK_RF_ONLY
-    add a,a
+    ld a,e
+    cp 4
+    ld a,PICK_LINES*2
+    ld d,PICK_BYTES*2
+    jp z,.rfColumns
+    ld a,PICK_LINES*FILEPICK_RF_COLUMNS
+    ld d,PICK_BYTES*4/FILEPICK_RF_COLUMNS
+.rfColumns:
     ld (pageSize),a
+    ld a,d
+    ld (columnStep),a
     ENDIF
     ld e,0
     MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
@@ -352,6 +360,11 @@ keys:
     cp 07Fh
     jp z,editPathShortcut
     ELSE
+    ld c,a
+    ld a,(pickFocus)
+    or a
+    ld a,c
+    jp nz,editPathKey
     cp 07Fh
     jp z,.backPath
     ENDIF
@@ -389,21 +402,32 @@ keys:
 .input:
     jp toggleFocus
     ELSE
+    ld a,(manual)
+    cp FILEPICK_RF_SAVE
+    ld a,c
+    jp z,editPathShortcut
+    jp .passKey
 .input:
-    cp 9
-    jp z,.empty
+    ld a,(manual)
+    cp FILEPICK_RF_SAVE
+    jp z,toggleFocus
+    jp .manualPath
 .passKey:
     ld a,c
     ld (keyResult),a
-.empty:
+.manualPath:
     ld a,2
     or a
     ret
     ENDIF
     IFDEF PICK_RF_ONLY
 .backPath:
+    ld a,(manual)
+    cp FILEPICK_RF_SAVE
+    ld a,07Fh
+    jp z,editPathShortcut
     call buildPath
-    jp c,.empty
+    jp c,.manualPath
     call returnPath
     ret c
     ld c,07Fh
@@ -432,10 +456,8 @@ keys:
     call resetSelection
     jp .page
 .reload:
-    IFNDEF PICK_RF_ONLY
     xor a
     ld (editing),a
-    ENDIF
     call pickChangedPage
     jp .loaded
 .page:
@@ -615,18 +637,14 @@ keys:
     ld (offset),hl
     ld a,c
     ld (choice),a
-    IFNDEF PICK_RF_ONLY
     xor a
     ld (editing),a
-    ENDIF
     jp .page
 .samePage:
     ld a,c
     push af
-    IFNDEF PICK_RF_ONLY
     xor a
     ld (editing),a
-    ENDIF
     ld a,(choice)
     ld b,0
     call drawRow
@@ -699,14 +717,7 @@ copyRecord:
     jp nz,.copy
     ret
 
-    IFNDEF PICK_RF_ONLY
     INCLUDE "input.inc"
-    ELSE
-inputError:
-    ld hl,longPath
-    call showNotice
-    jp keys
-    ENDIF
     INCLUDE "catalog.inc"
     INCLUDE "parent.inc"
     IFDEF PICK_RESIDENT
@@ -796,7 +807,7 @@ pageRows = @NC_END
 pageRows = bodyEnd
     ENDIF
     IFDEF PICK_RF_ONLY
-anchor   = pageRows+2*FILEPICK_RF_LINES*FILE_INFO+1
+anchor   = pageRows+FILEPICK_RF_COLUMNS*FILEPICK_RF_LINES*FILE_INFO+1
     ELSE
     IFDEF PICK_LITE
 anchor   = pageRows+2*PICK_LINES*FILE_INFO+1
@@ -837,18 +848,13 @@ pickBuffersEnd = gfxStackTop
 column    = batch
     IFDEF PICK_RF_ONLY
     ASSERT FILEPICK_RF_HEIGHT <= BATCH_ROWS*FILE_INFO
-pickBuffersEnd = typed
     ELSE
     ASSERT FILEPICK_HEIGHT <= BATCH_ROWS*FILE_INFO
+    ENDIF
 pickBuffersEnd = typed+MAX_PATH
     ENDIF
-    ENDIF
-    IFDEF PICK_RF_ONLY
-pickInputEnd = pickBuffersEnd
-    ELSE
 shortName    = pickBuffersEnd
 pickInputEnd = shortName+11
-    ENDIF
     IFDEF PICK_RESIDENT
 workEnd = pickInputEnd
     ELSE

@@ -12,6 +12,12 @@ printChar_int:
 		ld a, c ; Символ		
 		cp 1Fh
 		jp z, RF_CLEAR_SCREEN
+    IFDEF RF_CLEAR_STREAK
+		; Любой другой символ прерывает последовательность двух очисток.
+		ld a,0
+		ld (v_dblClear),a
+		ld a,c
+    ENDIF
 
 		; Если символ >0x1F, пропускаем проверки ниже
 		jp nc, fast
