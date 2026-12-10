@@ -158,6 +158,7 @@ $jobs = @(
     Get-ComponentJob @{ Directory = 'source/ui-gfx'; Source = 'UI_GFX'; Extension = 'cpu'; Address = 'entry' }
     @{ cwd = $repositoryRoot; describe = @((Join-Path $repositoryRoot 'source-apps/copybench/build.py')) + $forceArgs; serial = $false }
     if ($IncludeGames) {
+        @{ cwd = $repositoryRoot; describe = @((Join-Path $repositoryRoot 'source-apps/scorched-earth/build.py')) + $forceArgs; serial = $false }
         & (Join-Path $PSScriptRoot 'build-almaz.ps1') -Describe -Force:$Force
         & (Join-Path $PSScriptRoot 'build-almaz2.ps1') All -PublishMxTimer -Describe -Force:$Force
         & (Join-Path $PSScriptRoot 'build-exolon.ps1') -Publish -Describe -Force:$Force

@@ -1,0 +1,159 @@
+; Дескриптор эффекта: DW обработчик, затем его параметры. Разные типы
+; свободно определяют хвост записи. Дескриптор может находиться в ОЗУ.
+basicShot:   DW ballisticEffect,normalBlast
+normalBlast: DW ringEffect
+             DB NORMAL_RADIUS,40    ; Радиус в пикселях, период кольца в мс.
+
+; Начать ход из среза активного ствола. Только этот уровень передаёт ход.
+fire:
+    ld hl,(muzzleX)
+    ex de,hl
+    ld a,(muzzleY)
+    ld hl,basicShot
+    call runEffect
+    ld a,(deadMask)
+    or a
+    jp nz,roundResult
+    call swapTanks
+    jp showTurn
+
+; Вход: HL=дескриптор, DE=X, A=Y. Обработчик получает те же координаты и
+; HL=первый байт своих параметров. RET завершает эффект. Все регистры свободны.
+runEffect:
+    ld c,(hl)
+    inc hl
+    ld b,(hl)
+    inc hl
+    push bc
+    ret
+
+; Параметры: DW эффект при попадании. При промахе завершается сразу.
+ballisticEffect:
+    push hl
+    call flyShot
+    pop hl
+    ret c
+    ld c,(hl)
+    inc hl
+    ld h,(hl)
+    ld l,c
+    jp runEffect
+
+; Последовательные кольца и осыпание кратера. DE=X, A=Y в игровом поле.
+; HL указывает на DB радиус, период_мс. Допустимы 0..MAX_RADIUS и 0..255 мс.
+; Нулевой период пропускает часы и шум между кольцами. Осыпание сохраняет
+; обычный темп. При завышенном радиусе используется предел растрового модуля.
+ringEffect:
+    ld (circleY),a
+    ld a,(hl)
+    cp MAX_RADIUS+1
+    jp c,.radius
+    ld a,MAX_RADIUS
+.radius:
+    ld (ringRadius),a
+    inc hl
+    ld a,(hl)
+    ld (ringPeriod),a
+    ex de,hl
+    ld (impactX),hl
+    call openCrater
+    call blastHits
+    call swapTanks
+    call blastHits
+    call swapTanks
+    ld a,(ringPeriod)
+    or a
+    call nz,blastSound
+    ld a,(ringRadius)
+    ld b,a
+    ld hl,(impactX)
+    ld a,(circleY)
+    call prepareRings
+    ld b,0
+    ld c,160                   ; На больших радиусах шум затихает до нуля.
+.ring:
+    ld a,(ringPeriod)
+    or a
+    call nz,frameBegin
+    push bc
+    ld a,b
+    call drawRing
+    pop bc
+    ld a,(ringPeriod)
+    or a
+    jp z,.advance
+    push bc
+    ld b,a
+    ld a,c
+    call intervalNoiseWait
+    pop bc
+.advance:
+    ld a,c
+    sub 6
+    jp nc,.volume
+    xor a
+.volume:
+    ld c,a
+    ld a,b
+    cp 3
+    call z,toneStop
+    ld a,(ringRadius)
+    cp b
+    jp z,.ringsDone
+    inc b
+    jp .ring
+.ringsDone:
+    call toneStop
+    call finishRings
+    call animateTankBursts
+    jp terrainClose
+
+; Открыть видимую часть квадрата вокруг impactX/circleY с радиусом ringRadius.
+; При касании края обрезает X, Y и область HUD. AF/BC/DE/HL меняются.
+openCrater:
+    ld a,(ringRadius)
+    ld e,a
+    ld d,0
+    ld hl,(impactX)
+    add hl,de
+    ld a,h
+    cp HIGH SCREEN_WIDTH
+    jp c,.right
+    jp nz,.clipRight
+    ld a,l
+    cp LOW SCREEN_WIDTH
+    jp c,.right
+.clipRight:
+    ld hl,SCREEN_WIDTH-1
+.right:
+    push hl
+    ld hl,(impactX)
+    ld a,l
+    sub e
+    ld l,a
+    ld a,h
+    sbc a,0
+    ld h,a
+    jp nc,.left
+    ld hl,0
+.left:
+    ld a,(circleY)
+    add a,e
+    jp nc,.bottom
+    ld a,255
+.bottom:
+    ld c,a
+    ld a,(circleY)
+    sub e
+    jp c,.top
+    cp HUD_END
+    jp nc,.ready
+.top:
+    ld a,HUD_END
+.ready:
+    ld b,a
+    pop de
+    jp terrainOpen
+
+ringRadius: DB 0
+ringPeriod: DB 0

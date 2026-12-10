@@ -78,6 +78,11 @@ Exolon/EXSTDBW.RKS            games/families/exolon/builds/Exolon-std-bw.rks    
 Exolon/EXSTD8.RKS             games/families/exolon/builds/Exolon-std-8color.rks          MODE=STD
 Exolon/EXRF.BAT               games/families/exolon/Exolon-ramfos.bat
 
+# Scorched Earth
+Scorch/ScorchMX.exe           games/families/scorched-earth/builds/ScorchMX.exe           MODE=NATIVE
+Scorch/ShorchRF.exe           games/families/scorched-earth/builds/ShorchRF.exe           MODE=RF
+Scorch/ScorchMN.exe           games/families/scorched-earth/builds/ScorchMN.exe           MODE=STD
+
 # Шашки и шахматы
 Chess/CHECKERS.RKS            games/std/Checkers.rks                                     MODE=STD
 Chess/CHESS.RKS               games/std/Chess.rks                                        MODE=STD
