@@ -19,7 +19,7 @@ noiseBurst:
     or PC5_LOW
 .write:
     ld (PC5_MODE),a
-    ld b,18
+.rate: ld b,18
 .hold:
     dec b
     jp nz,.hold
@@ -142,6 +142,13 @@ shotSound:
     ; битов. 16-битный регистр не повторяет короткую последовательность.
     ld hl,(shotNoise)
     ld c,230
+    ld a,(weaponIndex)
+    cp 1
+    jp nz,.sample
+    push hl
+    call impactAttack          ; Первый шумовой импульс прежнего HEAVY.
+    pop hl
+    ld c,68                    ; Короткий треск пороха после первого импульса HEAVY.
 .sample:
     ld a,h
     or a
@@ -172,8 +179,36 @@ shotSound:
     ld (shotNoise),hl
     ld a,PC5_LOW
     ld (PC5_MODE),a
-    ret
+    jp toneStop
 shotNoise: DW 0ADEDh
+
+; Более частые переключения PC5 дают шипение на поверхности горящей жидкости.
+napalmHiss:
+    ld a,5
+    ld (noiseBurst.rate+1),a
+    ld c,176
+    call noiseBurst
+    ld a,18
+    ld (noiseBurst.rate+1),a
+    jp frameWait
+; Короткий удар при гибели танка. Вход: нет. Выход: PC5 сброшен, тон выключен.
+; Атака также открывает выстрел SHELL. Регистры AF/BC/HL меняются.
+impactAttack:
+    call blastSound
+    ld c,61                    ; Первый интервал старого HEAVY: 5×12 + (12−1)/8 отсчётов.
+    jp noiseBurst
+impactSound:
+    call impactAttack
+    ld c,92
+    call noiseBurst
+    call toneStop
+    ld a,29                    ; Ниже частота шума в затухающем хвосте тяжёлого удара.
+    ld (noiseBurst.rate+1),a
+    ld c,88
+    call noiseBurst
+    ld a,18
+    ld (noiseBurst.rate+1),a
+    ret
 blastSound:
     ld hl,13500
     jp toneStart

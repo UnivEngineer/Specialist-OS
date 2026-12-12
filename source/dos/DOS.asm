@@ -4,7 +4,7 @@
     DEFINE FAT_CACHE_TABLE_ADDR DOS_BANK_CACHE_TABLE
     DEFINE BANKED_DOS_BUILD 1
     INCLUDE "../common/system.inc"
-    INCLUDE "../common/version.inc"
+    INCLUDE "../common/versions/mxos.inc"
     INCLUDE "../mem/diskabi.inc"
     INCLUDE "../mem/abi.inc"
     INCLUDE "banked/transport-imports.inc"
@@ -46,6 +46,11 @@ dosExtensionStart:
     INCLUDE "modules.inc"
     INCLUDE "pressure.inc"
     INCLUDE "arena.inc"
+; Длина десятичной версии меняется в конце свободного участка, после кода ядра.
+kernelVersion:       DB "DOS "
+kernelVersionNumber: DB MXOS_VERSION,'.',VERSION_REVISION,'.',VERSION_BUILD
+kernelVersionBytes = $-kernelVersionNumber
+                     DB 0Dh,0Ah,0
     ASSERT $ <= DOS_LAUNCH_FONT_ADDR
     DS DOS_LAUNCH_FONT_ADDR-$,0
     MODULE launchFontDos

@@ -24,15 +24,30 @@ flightFrame:
     xor a
     ret
 .draw:
+    call drawDeployment
     call shotDraw
     call canopyDraw
     call windMove
+    ld a,(deployNoise)
+    or a
+    jp nz,.splitNoise
     call frameWait
+    jp .hide
+.splitNoise:
+    call frameNoiseWait
+    xor a
+    ld (deployNoise),a
+.hide:
+    call windHide
     call canopyErase
     call shotErase
+    call eraseDeployment
     jp flightFrame
 flightEnd:
     push af
+    xor a
+    ld (deployBurst),a
+    ld (deployNoise),a
     call windHide
     call toneStop
     pop af
@@ -302,6 +317,11 @@ stepShot:
 ; A=строка. Проверить пиксель X из pixelX. При столкновении A=1/NZ,
 ; impactX/circleY сохранены. При свободном небе A=0/Z. AF/DE/HL меняются.
 testGround:
+    cp HUD_END
+    jp nc,.field
+    xor a
+    ret
+.field:
     ld hl,(pixelX)
     ld d,h
     ld e,l
@@ -332,6 +352,7 @@ testGround:
     ld a,h
     sub MASK_OFFSET
     ld d,a
+.tanks:                         ; D=полоса экрана, B=Y, C=маска точки.
     ld a,(deadMask)
     ld hl,playerNumber
     and (hl)
@@ -574,7 +595,14 @@ shotUnderInk:
 .aim:
     ld a,h
     sub SCREEN_FIRST_PAGE+POWER_COL
-    jp nc,.offset
+    jp c,.angleOffset
+    ld b,a
+    ld a,(weaponIndex)
+    cp 6
+    jp z,.sky
+    ld a,b
+    jp .offset
+.angleOffset:
     add a,POWER_COL-ANGLE_COL
 .offset:
     cp 5

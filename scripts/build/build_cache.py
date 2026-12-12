@@ -20,7 +20,7 @@ import time
 
 ROOT = Path(__file__).absolute().parents[2]
 CACHE = ROOT / 'bin/.build-cache'
-RELEASE_BUILD = '_SPECIALIST_RELEASE_BUILD'
+RELEASE_LOCK = '_SPECIALIST_RELEASE_LOCK'
 INCLUDE = re.compile(
     r"""^[ \t]*(?:[\w.@]+:[ \t]*)?(include|incbin)[ \t]+(?:"([^"]+)"|'([^']+)'|([^\s;,]+))""",
     re.I | re.M,
@@ -168,7 +168,7 @@ def assembly_inputs(roots, excluded=(), include_dirs=(), working_directory=None)
 @contextmanager
 def build_lock():
     # Локальный сценарий выпуска держит блокировку до упаковки всех профилей.
-    if RELEASE_BUILD in os.environ:
+    if RELEASE_LOCK in os.environ:
         yield
         return
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -199,7 +199,7 @@ def read_stamp(path):
 
 
 def run_cached(label, input_state, output_paths, scan_paths, command, force=False, content=False, hashed=(),
-               input_content=False, *, cwd=None, batch_locked=False):
+               input_content=False, *, cwd=None, batch_locked=False, env=None):
     """Run an existing builder and record its products only after success."""
     started = time.perf_counter()
     print(f'[checking] {label}', flush=True)
@@ -226,7 +226,7 @@ def run_cached(label, input_state, output_paths, scan_paths, command, force=Fals
         print(f'[build] {label} (checked in {time.perf_counter() - started:.3f} s)', flush=True)
         started = time.perf_counter()
         before = snapshot(scan_paths, excluded=(CACHE,))
-        result = subprocess.call(command, cwd=cwd)
+        result = subprocess.call(command, cwd=cwd, env=env)
         read_input.cache_clear()
         if result:
             print(f'[failed] {label} (exit code {result}, {time.perf_counter() - started:.3f} s)',
@@ -316,6 +316,7 @@ def main(argv, *, cwd=None, batch_locked=False):
     parser.add_argument('label')
     for flag in ('input', 'output', 'scan-output', 'asm', 'inc', 'hash', 'exclude'):
         parser.add_argument('--' + flag, type=Path, action='append', default=[])
+    parser.add_argument('--version-component', choices=('MXOS', 'NC', 'EDIT', 'FORMAT'))
     parser.add_argument('--inputs-from-stdin', action='store_true', help='Read additional input paths as a JSON array')
     parser.add_argument('--z88dk', action='store_true')
     parser.add_argument('--content', action='store_true')
@@ -357,10 +358,20 @@ def main(argv, *, cwd=None, batch_locked=False):
         records.update(snapshot(assembly, args.exclude, files_only=True, **options))
         return hashlib.sha256(json.dumps(records, sort_keys=True).encode()).hexdigest()
 
-    try:
-        return run_cached(args.label, input_state, args.output, args.scan_output, command,
+    def run(locked, *, signature='', env=None):
+        def inputs():
+            return input_state() + signature
+        return run_cached(args.label, inputs, args.output, args.scan_output, command,
                           force=args.force, content=args.content, hashed=args.hash, input_content=args.input_content,
-                          cwd=cwd, batch_locked=batch_locked)
+                          cwd=cwd, batch_locked=locked, env=env)
+
+    try:
+        if args.version_component:
+            from component_versions import STATES, numbered_build
+            args.exclude.append(STATES)
+            with (nullcontext() if batch_locked else build_lock()):
+                return numbered_build(args.version_component, lambda signature, env: run(True, signature=signature, env=env))
+        return run(batch_locked)
     except (OSError, ValueError) as error:
         parser.exit(1, f'{args.label}: {error}\n')
 

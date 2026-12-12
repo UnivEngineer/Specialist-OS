@@ -5,7 +5,7 @@ MX                = 1
 STD               = 2
 RF                = 4
 APP_ORIGIN        = 00400h
-APP_LIMIT         = 08000h
+APP_LIMIT         = LEGACY_APP_MEMORY_END
 SCREEN_BASE       = MX_SCREEN_BASE
 SCREEN_WIDTH      = 384
 SCREEN_HEIGHT     = 256
@@ -19,6 +19,7 @@ KEY_RIGHT         = 018h
 KEY_UP            = 019h
 KEY_DOWN          = 01Ah
 KEY_EXIT          = 01Bh
+KEY_CLEAR         = 01Fh
 PC5_LOW           = 00Ah
 PC5_HIGH          = 00Bh
     IF PROFILE == MX
@@ -76,9 +77,9 @@ playerPairs:  DB 0E0h,0D0h,0B0h,0C0h,0B0h,0D0h,0C0h,0B0h
               DB 0D0h,0B0h,0B0h,0D0h,0B0h,0D0h,0D0h,0B0h
               DB 0B0h,0D0h,0D0h,0A0h,0B0h,0D0h,0D0h,0B0h
               DB 0E0h,0C0h,0D0h,0C0h,0D0h,0A0h,0C0h,0D0h
-rockEdgeInks:    DB 07Ah,072h,08Eh,07Eh,08Fh
+rockEdgeInks:    DB 07Ah,072h,07Eh,076h,07Fh
 materialInks:    DB 0A2h,02Ah,0A6h,0E6h,0E4h,064h,07Eh,0FBh,0B7h,078h,087h,078h
-materialOddInks: DB 0A0h,026h,0A2h,0E7h,0E6h,062h,07Fh,0F7h,0B9h,070h,080h,070h
+materialOddInks: DB 0A0h,026h,0A2h,0E7h,0ECh,062h,07Fh,0F7h,0B9h,070h,080h,070h
 skyDayPens:      DB 0,0E0h,0F0h,0F0h,070h
 skyNightPens:    DB 0,0E0h,0F0h,070h,070h
 skyColors:       DB 0,9,12,1
@@ -90,7 +91,7 @@ playerPairs:  DB 010h,040h,080h,040h,080h,040h,010h,040h
               DB 010h,040h,040h,050h,040h,050h,040h,050h
 rockEdgeInks:    DB 000h,000h,000h,000h,080h
 materialInks:    DB 090h,090h,010h,010h,010h,050h,000h,000h,080h,000h,000h,080h
-materialOddInks: DB 090h,090h,010h,010h,010h,050h,000h,000h,080h,000h,000h,080h
+materialOddInks: DB 090h,090h,090h,010h,050h,010h,000h,000h,000h,000h,000h,080h
 skyDayPens:      DB 0,010h,000h,000h,080h
 skyNightPens:    DB 0,010h,000h,080h,000h
 skyColors:       DB 0,0,0,0

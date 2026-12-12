@@ -330,6 +330,27 @@ circleCenter:
 ; Отсечение по Y защищает верхний индикатор. Все регистры меняются.
 ;---------------------------------------------------------------------------
 circleClear:
+    IF !HAS_COLOR_BG
+    ld hl,circleRows           ; Отдельный вызов также очищает видимый контур STD.
+    jp circleSelect
+    ENDIF
+maskCircle:
+    ld hl,circleRows
+    ld b,a
+    ld a,(circleY)
+    sub b
+    jp c,.ready
+    cp HUD_END
+    jp c,.ready
+    ld a,(circleY)
+    add a,b
+    jp c,.ready
+    ld hl,maskRows             ; При заливке видимый байт запишет animationRing.
+.ready:
+    ld a,b
+circleSelect:
+    ld (circleSelect.row1+1),hl
+    ld (circleSelect.row2+1),hl
     cp TABLE_RADIUS+1
     jp c,.table
     call makeOctant
@@ -355,19 +376,56 @@ circleClear:
     cp 255
     ret z
     push hl
-    call circleRows
+.row1: call circleRows
     ld a,b
     cp c
     jp z,.diagonal
     ld b,c
     ld c,a
-    call circleRows
+.row2: call circleRows
     ld c,b
 .diagonal:
     pop hl
     inc hl
     inc c
     jp .next
+
+; Для целиком видимых по Y колец один поиск страницы и маски на две строки.
+maskRows:
+    ld a,MAX_RADIUS
+    sub b
+    ld e,a
+    ld d,HIGH circlePages
+    push bc
+    ld a,(circleY)
+    sub c
+    ld b,a
+    add a,c
+    add a,c
+    ld c,a
+    call .pair
+    ld a,2*MAX_RADIUS
+    sub e
+    ld e,a
+    call .pair
+    pop bc
+    ret
+.pair:
+    ld a,(de)
+    or a
+    ret z
+    ld h,a
+    inc d
+    ld l,b
+    ld a,(de)
+    and (hl)
+    ld (hl),a
+    ld l,c
+    ld a,(de)
+    and (hl)
+    ld (hl),a
+    dec d
+    ret
 
 ; Вход B=|dx|, C=|dy|. Очистить зеркальные точки. BC сохранён, AF/DE/HL меняются.
 circleRows:
@@ -428,6 +486,14 @@ clearRingBit:
 ; же целочисленному алгоритму, что и сборщик малых таблиц. Вход A=радиус.
 ; Выход HL=wideOctant с терминатором 255. AF/BC/DE меняются.
 makeOctant:
+    or a
+    jp nz,.radius
+    ld hl,0FF00h               ; Октант точки и её ширины содержат 0 и конец.
+    ld (wideWidths),hl
+    ld (wideOctant),hl
+    ld hl,wideOctant
+    ret
+.radius:
     ld b,a
     ld c,0
     inc a
@@ -517,7 +583,11 @@ finishRings:
     xor a
 .outward:
     push af
+    IF !HAS_COLOR_BG
+    call nextFlashPhase
+    ENDIF
     call eraseBand
+    call redrawAffected
 .outerStep:
     pop af
     ld hl,ringRadius
@@ -535,7 +605,11 @@ finishRings:
     ld (hl),4
 .inward:
     push af
+    IF !HAS_COLOR_BG
+    call nextFlashPhase
+    ENDIF
     call eraseBand
+    call redrawAffected
 .innerStep:
     pop af
     or a
@@ -573,6 +647,21 @@ eraseBand:
     jp .center
 .inner:
     ld (eraseInner),a
+    ld hl,eraseMode
+    ld a,(hl)
+    dec a
+    jp nz,.buildInner
+    ; После вывода предыдущего кольца prevWidth уже содержит его полуширины.
+.last: ld a,0
+    inc a
+    ld e,a
+    ld d,0
+    ld hl,prevWidth
+    add hl,de
+    ex de,hl
+    jp .tail
+.buildInner:
+    ld a,(eraseInner)
     call makeOctant
     ld hl,wideWidths
     ld de,prevWidth
@@ -595,6 +684,7 @@ eraseBand:
     jp nz,.pad
 .center:
     pop af
+    ld (.last+1),a
     or a
     jp nz,.octant
     ld hl,prevWidth
@@ -677,6 +767,9 @@ eraseFlashByte:
 sceneFlashByte:
     cp 255
     jp z,paintByte
+    IF !HAS_COLOR_BG
+    jp blastByte.restoring
+    ELSE
     ; Третий цвет в одном байте не помещается. Если видны и земля, и небо,
     ; сохраняем атрибут пейзажа и биты за пределами вспышки.
     ld d,a
@@ -701,21 +794,13 @@ sceneFlashByte:
     SET_INK
     pop de
     ld a,d
-    IF HAS_COLOR_BG
     and b
-    ELSE
-    cpl
-    or b
-    ENDIF
     ld (hl),a
     pop bc
     ret
 .flash:
     ld a,d
-    IF HAS_COLOR_BG
     jp blastByte
-    ELSE
-    jp blastByte.restoring
     ENDIF
 eraseMode: DB 0
 eraseInner: DB 0
@@ -724,4 +809,3 @@ remainLeft: DB 0
 remainRight: DB 0
 remainLM: DB 0
 remainRM: DB 0
-fullWidths: DS MAX_RADIUS+2

@@ -10,7 +10,7 @@
 ;----------------------------------------------------------------------------
 
     INCLUDE "../common/system.inc"
-    INCLUDE "../common/version.inc"
+    INCLUDE "../common/versions/format.inc"
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
 
 SECTOR_SIZE = 256           ; размер сектора в байтах
@@ -644,7 +644,7 @@ errParams:
     ret
 
 str_Usage:          DB 0Ah,"INVALID ARGUMENTS",0Ah
-                    DB "FORMAT ",FORMAT_VERSION,'.',FORMAT_REVISION,'.',VERSION_BUILD,0Ah
+                    DB "FORMAT ",FORMAT_VERSION,'.',VERSION_REVISION,'.',VERSION_BUILD,0Ah
                     DB "FORMAT.COM [A:-H:] [-R] [-Y]",0Ah,0
 str_SystemDrive:    DB "CANNOT FORMAT SYSTEM DRIVE C:",0Ah,0
 str_Format:         DB 0Ah,"FORMAT DRIVE "

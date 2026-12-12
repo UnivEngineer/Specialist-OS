@@ -2,8 +2,11 @@
 from pathlib import Path
 import re
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts/images'))
+from executable import decode
 OUT = ROOT / '.local/nc-bank-bootstrap'
 W = lambda value: int(value).to_bytes(2, 'little')
 
@@ -59,8 +62,10 @@ infoStub:
                     f'--raw={OUT / "stub.bin"}', str(OUT / 'stub.asm')],
                    check=True, capture_output=True)
     memory = bytearray(65536)
-    data = (ROOT / 'bin/NC_CORE.i80').read_bytes()
-    memory[0x100:0x100+len(data)] = data
+    core = decode((ROOT / 'bin/NC_CORE.dll').read_bytes(), 'dll')
+    assert core.load == core.entry == 0x100
+    assert core.data == (ROOT / 'bin/NC_CORE.i80').read_bytes()
+    memory[core.load:core.load+len(core.data)] = core.data
     data = (OUT / 'stub.bin').read_bytes()
     memory[0xe500:0xe500+len(data)] = data
     memory[s['mx_callRegs']:s['mx_callRegs']+3] = b'\xc3'+W(0xe500)
@@ -73,14 +78,14 @@ infoStub:
     epoch = (resident, s['RESIDENT_DIRECTORY_EPOCH'])
     unload = (s['MXOS_DOS_MODULE_UNLOAD'], 0)
     for a, bc, handle, wanted in [
-            (ord('H'), 0x100, 0, [retain, select, set_shell]),
+            (ord('H'), 0x100, 0, [retain, (resident, s['RESIDENT_POLICY']), select, set_shell]),
             (ord('A'), 0x100, 0, [select, set_shell]),
             (2, 0, 0, [epoch]),
             (2, 0, 0x1234, [epoch, unload])]:
         memory[0xe600:0xe640] = bytes(64)
         memory[s['ncGfxHandle']:s['ncGfxHandle']+2] = W(handle)
         code = b'\x31'+W(0xef70)+b'\x3e'+bytes([a])+b'\x01'+W(bc)
-        code += b'\xcd'+W(0x100)+b'\xc3'+W(0xe400)
+        code += b'\xcd'+W(core.entry)+b'\xc3'+W(0xe400)
         memory[0xe000:0xe000+len(code)] = code
         (OUT / 'input.bin').write_bytes(memory)
         subprocess.run(['D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe',

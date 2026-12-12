@@ -101,7 +101,8 @@ bootPrintPhysicalRam:
     ld hl,bootRamEndText
     jp printString
 biosVersion:        DB "BIOS "
-biosVersionNumber:  DB MXOS_VERSION,'.',MXOS_REVISION,'.',VERSION_BUILD,10,0
+biosVersionNumber:  INCBIN "DOS.sys",BOOT_VERSION_OFFSET,BOOT_VERSION_BYTES
+                    DB 10,0
 bootDosPrefix:      DB 'DOS ',0
 bootRamText:        DB 'RAM: ',0
 bootRamBanksText:   DB ' KiB, ',0

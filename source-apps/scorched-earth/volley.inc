@@ -38,14 +38,64 @@ splitFromTank:
     ld (speedX),hl
     ld hl,-12
     ld (speedY),hl
+    ld a,6
+    jp splitPieces
+
+; При раскрытии замедляем обе составляющие, сохраняя направление центра группы.
 splitFlight:
+    ld hl,(speedY)
+    call dampSpeed
+    ld (speedY),hl
+    ld a,l
+    call .magnitude
+    push af
+    ld hl,(speedX)
+    call dampSpeed
+    ld (speedX),hl
+    ld a,l
+    call .magnitude
+    ld b,a
+    pop af
+    cp b
+    jp nc,.spread
+    ld a,b
+.spread:
+    ; При малой скорости сближаем направления. На вершине остаётся слабое раскрытие.
+    rrca
+    rrca
+    and 63
+    cp 6
+    jp c,.minimum
+    ld a,6
+.minimum:
+    or a
+    jp nz,splitPieces
+    inc a
+    jp splitPieces
+.magnitude:
+    or a
+    ret p
+    cpl
+    inc a
+    ret
+
+splitPieces:
+    push af
     ld a,3
     call beginVolley
+    pop af
+    ld e,a
+    ld d,0
+    xor a
+    sub e
+    ld l,a
+    ld h,255
+    push de
+    ex de,hl
     ld hl,(speedX)
-    ld de,-6
     add hl,de
     ld (speedX),hl
-    ld hl,6
+    pop hl
     jp seedPieces
 
 scatterEffect:
@@ -167,7 +217,10 @@ seedPieces:
     call frameBegin
     xor a
     ld (piecesFlying),a
+    ld a,(deployNoise)
     ld (groupNoise),a
+    xor a
+    ld (deployNoise),a
     inc a
     ld (frameCost),a
     ld hl,flightSlots
@@ -227,6 +280,8 @@ seedPieces:
     jp nz,.piece
     call updateFlashes
     call renderFlashes
+    call redrawAffected
+    call drawDeployment
     ld hl,flightSlots
     ld a,(pieceCount)
     ld b,a
@@ -332,6 +387,10 @@ seedPieces:
     jp nz,.erase
     xor a
     ld (shotVisible),a
+    call eraseDeployment
+    ld a,(deployBurst)
+    or a
+    jp nz,.frame
     ld a,(piecesFlying)
     or a
     jp nz,.frame
@@ -341,7 +400,6 @@ seedPieces:
     ld a,(groupRight)
     or a
     ret z
-    call animateTankBursts
     ld a,(groupLeft)
     ld (firstPage),a
     ld a,(groupRight)
@@ -495,6 +553,9 @@ updateFlashes:
 ; Сначала объединяем горизонтальные сечения всех сфер в маске строки.
 ; Прошлый радиус отмечает байты для восстановления, новый задаёт цвет и выемку.
 renderFlashes:
+    IF !HAS_COLOR_BG
+    call nextFlashPhase
+    ENDIF
     ld a,(dirtyTop)
     ld hl,dirtyBottom
     cp (hl)

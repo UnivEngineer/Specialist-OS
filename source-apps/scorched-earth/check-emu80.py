@@ -10,6 +10,7 @@ import sys
 import tempfile
 from PIL import Image
 from build import DIST, PROFILES
+from scene_reference import scene_bits, ground_tile, sky_tile, soil_source, sky_address
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "scripts/emu80"), str(ROOT / "scripts/games")]
@@ -144,21 +145,27 @@ def run(profile, machine, fixture):
 def play(g, out, layout, profile, filename):
     assert g.shell(reset=True), "NC"
     runpy.run_path(str(ROOT / "scripts/emu80/check-edram-files.py"))["keyboard_for_test"](g)
-    g.line(f"RUN H:/Scorch/{filename}", "command")
-    g.points(layout["start"])
-    g.key("enter", settle=0)
-    code = (OUT.parent / f"sc-earth-{profile}.i80").read_bytes()
-    assert (g.regs()["pc"] == layout["start"] and g.read(layout["APP_ORIGIN"], 24) == code[:24] or
-            g.seek(layout["start"], check=lambda: g.read(layout["APP_ORIGIN"], 24) == code[:24])), ("start", g.regs())
-    assert g.seek(layout["titlePoll"]), ("title", g.regs())
+    def launch_to_title():
+        g.line(f"RUN H:/Scorch/{filename}", "command")
+        g.points(layout["start"])
+        g.key("enter", settle=0)
+        code = (OUT.parent / f"sc-earth-{profile}.i80").read_bytes()
+        assert (g.regs()["pc"] == layout["start"] and g.read(layout["APP_ORIGIN"], 24) == code[:24] or
+                g.seek(layout["start"], check=lambda: g.read(layout["APP_ORIGIN"], 24) == code[:24])), ("start", g.regs())
+        assert g.seek(layout["titlePoll"]), ("title", g.regs())
+
+    launch_to_title()
     g.points()
-    g.advance(300)
+    title_image = g.read(0x9000, 12288)
+    g.advance(12000)
+    assert g.read(0x9000, 12288) == title_image, "title landscape changed while idle"
     g.frame("title")
     # Для сценария с кратером первый выстрел должен оставить оба танка в живых.
     # Фиксируем входы генератора в частной ОЗУ после штатного ввода пробела.
+    assert g.seek(layout["titlePoll"]), ("title input",g.regs())
     g.points(layout["newRound"])
     g.key("space", settle=0)
-    assert g.regs()["pc"] == layout["newRound"] or g.seek(layout["newRound"])
+    assert g.regs()["pc"] == layout["newRound"] or g.seek(layout["newRound"]), ("newRound",g.regs(),g.read(layout["titlePoll"],16).hex())
     g.write(layout["seed"], (5359).to_bytes(2, "little"))
     for name in ("weather", "sceneTheme"):
         g.write(layout[name], bytes([255]))
@@ -191,12 +198,14 @@ def play(g, out, layout, profile, filename):
     def capture(phase, ms):
         pc = g.sample_audio(phase, ms)
         assert g.result["audio"][phase]["varied"], (profile, phase, "silent")
-        if phase in ("power-up", "power-down", "shot"):
+        if phase in ("power-up", "power-down", "shot", "parachute-open", "parachute-impact"):
             with wave.open(str(out / (phase + ".wav")), "rb") as wav:
                 samples = array.array("h", wav.readframes(wav.getnframes()))
             middle = (max(samples) + min(samples)) / 2
             edges = [i for i in range(1, len(samples)) if samples[i-1] < middle <= samples[i]]
             assert len(edges) >= 18, (profile, phase, len(edges))
+            if phase in ("parachute-open", "parachute-impact"):
+                return pc
             if phase == "shot":
                 periods = [b-a for a, b in zip(edges, edges[1:])]
                 assert len(set(periods)) >= 15 and max(periods) > 3*min(periods), (profile, periods)
@@ -224,8 +233,8 @@ def play(g, out, layout, profile, filename):
         assert sum(1 for i, b in enumerate(field) if HUD <= i%256 < 88 and b and not geometry[i]) > 12
         assert sum(1 for i, b in enumerate(field) if geometry[i] == 255 and b not in (0, 255)) > 200
         # Проверяем на снимке реальные цвета нулей и единиц одного экранного байта.
-        tiles = g.read(layout["sceneTiles"], 48*32)
-        sky_tiles = g.read(layout["skyTiles"], 48*32)
+        origin = layout["APP_ORIGIN"]
+        scene = bytes(origin) + g.read(origin, layout["workEnd"]-origin)
         inks = g.read(layout["tileInks"], 256)
         def ink_rgb(index):
             if profile == "std":
@@ -235,24 +244,20 @@ def play(g, out, layout, profile, filename):
             level = 255 if index & 8 else 192
             return tuple(level if index & bit else 0 for bit in (4, 2, 1))
 
-        soil = g.read(int.from_bytes(g.read(layout["themeTable"], 2), "little"), 3)
         samples = 0
         for col in range(0, 48, 3):
             if min(abs(col-x//8), abs(col-(other[0]-0x90))) <= 1:
                 continue
             for y in range(HUD, 256, 3):
-                at, cell = col*256+y, col*32+y//8
+                at = col*256+y
                 if at in particle_bytes:
                     continue
                 full = geometry[at] == 255
-                if not full and (geometry[at] or not sky_tiles[cell]):
+                if not full and (geometry[at] or not sky_tile(scene, layout, col, y)):
                     continue
-                tile = tiles[cell] if full else sky_tiles[cell]
-                fg = inks[255-tile if full and y%2 else tile]
-                if full and profile != "std" and layout["ROCK_EDGE"] <= tile < layout["FIRST_SKY_TILE"]:
-                    layer = (y >= 176) + (y >= 232)
-                    material = soil[layer]
-                    fg = (fg & 240) | (inks[material] >> 4)
+                source_y = soil_source(scene, layout, col, y) if full else y
+                tile = (ground_tile if full else sky_tile)(scene, layout, col, source_y)
+                fg = inks[255-tile if full and source_y%2 else tile]
                 bg = (0, 0, 0) if profile == "std" else ink_rgb(fg & 15)
                 fg = ink_rgb(fg if profile == "std" else fg >> 4)
                 bits = field[at]
@@ -270,8 +275,7 @@ def play(g, out, layout, profile, filename):
         if mask == 0:
             assert rgb.getpixel(muzzle) == hull, (profile, muzzle)
         else:
-            tile = tiles[col*32+my//8]
-            under = g.read(layout["tileBits"]+8*tile+(my%8), 1)[0] if mask == 255 else mask
+            under = scene_bits(scene, layout, col, my, mask)
             assert bool((field[pos] ^ under) & (128 >> (mx%8))) == (not bool(mask & (128 >> (mx%8)))), (profile, muzzle)
         g.frame(f"landscape-{value('weather')}-{value('sceneTheme')}")
         for i, col in enumerate((0, 37), 1):
@@ -302,7 +306,7 @@ def play(g, out, layout, profile, filename):
         assert new == old + change, (key, old, new)
     turn(1, 27, 10)
     assert value("hintVisible") == 0
-    for digit, name in enumerate(("NUKE", "SHELL", "HEAVY", "CLUSTER", "BOUNCER", "NAPALM", "LASER", "SCATTER", "MLRS", "PARACHUTE")):
+    for digit, name in enumerate(("NUKE", "SHELL", "HEAVY", "CLUSTER", "ROLLER", "NAPALM", "LASER", "SCATTER", "MLRS", "PARACHUTE")):
         g.key(str(digit))
         assert value("weaponIndex") == digit, (profile,digit,value("weaponIndex"),g.regs()["pc"],value("lastKey"))
         text_at(0, 8, f"{digit} {name:<9}")
@@ -314,6 +318,12 @@ def play(g, out, layout, profile, filename):
         assert (value("angleIndex"),value("angleFine")) == (coarse,fine), (profile,arrow,value("angleIndex"),value("angleFine"))
     g.key("6")
     text_at(13,8,"HOLD SHIFT FOR PRECISE")
+    setting("up", "powerIndex", 0)
+    setting("down", "powerIndex", 0)
+    for col in range(layout["POWER_COL"], layout["POWER_COL"]+9):
+        tile = g.read(sky_address(layout, col, 0), 1)[0]
+        expected = g.read(layout["skyGlyphs"]+8*(tile-layout["FIRST_SKY_TILE"]), 8) if tile else bytes(8)
+        assert g.read(0x9000+256*col, 8) == expected, (profile, "laser power", col)
     g.call("kbd_send", keys=["shift","right"], action="tap", duration_ms=120)
     g.advance(160)
     assert (value("angleIndex"),value("angleFine")) == (27,1)
@@ -392,24 +402,36 @@ def play(g, out, layout, profile, filename):
                     assert pixels[x, y] == red, ("blast", x, y, cx, cy)
                 elif pixels[x, y] == red and original_pixels[x, y] != red:
                     assert inside, ("red outside", x, y)
+    # На каждом проходе сравниваем видимую осыпь с одним шагом физики.
+    falling = bytearray(restored)
+    left, right, bottom = value("firstPage")-0x90, value("lastPage")-0x90, value("lastRow")
     ticks = []
+    fall_begin = g.call("cpu_state")["cpu_ticks"]
     initial_mass = sum(v.bit_count() for v in restored)
     for step in range(256):
         begin = g.call("cpu_state")["cpu_ticks"]
         end_pc = int.from_bytes(g.read(g.regs()["sp"], 2), "little")
-        assert g.seek(end_pc), "fallStep return"
+        if step == 0:
+            g.points(end_pc)
+            assert capture("gravel", 1200) == end_pc
+        else:
+            assert g.seek(end_pc), "fallStep return"
         ticks.append(g.call("cpu_state")["cpu_ticks"] - begin)
+        for col in range(left,right+1):
+            for y in range(bottom-1,HUD-1,-1):
+                at = col*256+y
+                move = falling[at] & ~falling[at+1]
+                falling[at] ^= move
+                falling[at+1] |= move
+        assert g.read(layout["terrainMask"]+left*256,(right-left+1)*256) == falling[left*256:(right+1)*256], (profile,"one-pixel fall",step)
         if step == 0:
             g.frame("fall")
         if g.regs()["af"] >> 8 == 0:
             break
-        if step == 0:
-            g.points(layout["fallStep"])
-            assert capture("gravel", 120) == layout["fallStep"]
-        else:
-            assert g.seek(layout["fallStep"]), "next fall step"
+        assert g.seek(layout["fallStep"]), "next fall step"
     else:
         raise AssertionError("Грунт не стабилизировался за высоту экрана")
+    fall_total = g.call("cpu_state")["cpu_ticks"] - fall_begin
     assert sum(v.bit_count() for v in g.read(layout["terrainMask"], 12288)) == initial_mass
     assert g.seek(layout["controls"]), "aim after settling"
     g.points()
@@ -428,7 +450,7 @@ def play(g, out, layout, profile, filename):
     assert signed("muzzleX") > 192 and signed("speedX") < 0 and signed("speedY") < 0
     start_x = signed("shotX")
     assert g.seek(layout["flightFrame"]) and signed("shotX") < start_x
-    assert g.seek(layout["controls"]), "aim after backward shot"
+    assert g.seek(layout["controls"], ms=60000), ("aim after backward shot",g.regs(),value("deadMask"))
     g.points()
     g.advance(160)
     turn(1, 27, 10)
@@ -483,12 +505,14 @@ def play(g, out, layout, profile, filename):
         print(f"{profile}: R={radius}, period={period} ms, rings {elapsed} T", flush=True)
         if radius >= 12:
             assert value("deadMask") == shooter, (profile, "self hit", value("deadMask"))
-            assert g.seek(layout["animateTankBursts.visible"], ms=60000)
-            g.frame("tank-flash")
+            assert any(g.seek(layout["impactSound"], ms=60000) for _ in range(4)), (radius,g.regs(),value("burstPending"))
+            g.points(layout["animateTankBursts.visible"])
+            assert capture("tank-impact", 90) == layout["animateTankBursts.visible"]
+            g.frame("tank-flash-current")
             assert g.seek(layout["animateTankBursts.visible"], check=lambda:
                           int.from_bytes(g.read(layout["burstData"], 2), "little") == layout["burst5"])
             g.frame("tank-fragments")
-            assert g.seek(layout["roundResult.pause"], ms=60000), "round result"
+            assert g.seek(layout["roundResult.pause"], ms=60000), ("round result", g.regs(), value("deadMask"), value("spentMask"))
             winner = 3-shooter
             scores[winner-1] += 1
             text_at(17, 124, f"PLAYER {winner} WIN!")
@@ -506,13 +530,16 @@ def play(g, out, layout, profile, filename):
     g.write(weapon, layout["ringEffect"].to_bytes(2, "little") + bytes((10, 0)))
     g.write(layout["muzzleX"], ((page-0x90)*8+3).to_bytes(2, "little"))
     g.write(layout["muzzleY"], bytes((y0+17,)))
-    g.points(layout["terrainClose.wait"])
+    g.write(layout["tankChute"], bytes([1]))
+    g.points(layout["terrainClose.moving"])
     g.key("space", settle=0)
-    assert g.seek(layout["terrainClose.wait"], check=lambda: value("tankY") > y0)
+    assert g.seek(layout["terrainClose.moving"])
+    assert value("tankY") == y0 and g.read(page*256+y0+1, 4) == bytes.fromhex("3c ff ff 7e")
+    assert g.seek(layout["frameWait"], check=lambda: value("tankY") > y0)
     y1 = value("tankY")
     assert value("deadMask") == 0 and g.read(page*256+y1+1, 4) == bytes.fromhex("3c ff ff 7e")
     g.frame("tank-fall")
-    assert g.seek(layout["terrainClose.wait"], check=lambda: value("tankY") == y1+1)
+    assert g.seek(layout["frameWait"], check=lambda: value("tankY") == y1+1)
     assert g.seek(layout["controls"])
     y2 = g.read(layout["otherTank"]+1, 1)[0]
     assert y2 > y1 and g.read(layout["terrainMask"]+(page-0x90)*256+y2+5, 1)[0], (y0, y1, y2)
@@ -522,8 +549,8 @@ def play(g, out, layout, profile, filename):
     g.advance(160)
     # Из штатного меню запускаем каждый тип. В частной машине одинаковая
     # площадка и точка пуска позволяют сравнить радиусы, цвет диска и разлёт.
-    for digit, marker in ((2,"ringEffect.ringsDone"), (3,"flightFrame"), (4,"ricochetEffect.bounce"),
-                          (5,"flowEffect.lit"), (6,"beamEffect.hold"), (0,"ringEffect.ring"),
+    for digit, marker in ((2,"blastSound"), (3,"flightFrame"), (4,"rollerEffect.visible"),
+                          (5,"flowEffect.pooled"), (6,"beamEffect.hold"), (0,"ringEffect.ring"),
                           (7,"seedPieces.frame"), (8,"seedPieces.launch"), (9,"flightFrame")):
         g.points()
         g.advance(160)
@@ -536,18 +563,42 @@ def play(g, out, layout, profile, filename):
         # Ровный участок грунта и стенка на пути горизонтального луча.
         mask = bytearray((bytes(148)+bytes([255])*108)*24)
         mask[16*256+96:16*256+148] = bytes([255])*52
-        if digit == 5:
+        if digit in (4,5):
             mask[:] = bytes(len(mask))
             for x in range(192):
                 at, bit = x//8*256, 128 >> (x%8)
-                for y in range(134+x//4,256):
+                surface = max(124, 170-abs(x-70)//2) if digit == 5 else 140+min(x//4,20)-(x >= 104)
+                for y in range(surface,256):
                     mask[at+y] |= bit
         g.write(layout["terrainMask"]+16*256, bytes(mask))
         if digit in (2,0):
             g.write(layout["surfaceInk"], bytes([layout["SPARK_YELLOW" if digit == 2 else "SPARK_WHITE"]]))
-        g.points(layout[marker])
-        g.key("space", settle=0)
+        if digit in (4,5):
+            # Маска искусственного склона уже загружена. Перед выстрелом
+            # исполняем штатный paintRect, чтобы на снимке был этот же склон.
+            g.points(layout["fire"])
+            g.key("space", settle=0)
+            assert g.regs()["pc"] == layout["fire"] or g.seek(layout["fire"])
+            entry = layout["fire"]
+            firing_point = g.read(layout["muzzleX"],3)
+            original_call = g.read(entry,3)
+            def call(name):
+                return b"\xcd"+layout[name].to_bytes(2,"little")
+            stub = (original_call + bytes.fromhex("26 a0 16 b7 06 18 0e ff") + call("paintRect") +
+                    call("drawTank") + call("swapTanks") + call("drawTank") + call("swapTanks") + b"\xc9")
+            g.write(layout["circlePages"],stub)
+            g.write(entry,call("circlePages"))
+            assert g.seek(entry+3)
+            g.write(entry,original_call)
+            g.write(layout["muzzleX"],firing_point)
+        else:
+            g.points(layout[marker])
+            g.key("space", settle=0)
         assert g.regs()["pc"] == layout[marker] or g.seek(layout[marker], ms=60000), (profile,digit,marker)
+        if digit == 2:
+            g.points(layout["ringEffect.ringsDone"])
+            capture("heavy-impact", 500)
+            assert g.regs()["pc"] == layout["ringEffect.ringsDone"] or g.seek(layout["ringEffect.ringsDone"])
         if digit == 0:
             g.points()
             capture("nuke-expansion",200)
@@ -558,10 +609,17 @@ def play(g, out, layout, profile, filename):
             g.points(layout["seedPieces.frame"])
             g.key("space", settle=0)
             assert g.regs()["pc"] == layout["seedPieces.frame"] or g.seek(layout["seedPieces.frame"])
+            assert g.seek(layout["seedPieces.wait"])
+            assert value("burstVisible") and value("groupNoise") and value("piecesFlying")
+            g.points()
+            capture("cluster-split", 24)
         if digit in (3,7):
             assert value("pieceCount") == (4 if digit == 7 else 3)
             for _ in range(3):
                 assert g.seek(layout["seedPieces.frame"])
+            if digit == 3:
+                assert value("deployBurst") and g.seek(layout["seedPieces.wait"])
+                assert value("burstVisible") and value("piecesFlying")
             g.frame(f"weapon-{digit}-flight")
             assert g.seek(layout["newFlash"], ms=60000)
             assert g.seek(layout["renderFlashes"], ms=60000, check=lambda:
@@ -583,25 +641,53 @@ def play(g, out, layout, profile, filename):
         if digit == 9:
             text_at(13, 8, "PRESS SPACE TO DEPLOY")
             assert g.seek(layout["flightFrame"], check=lambda: value("chuteState") == 2)
-            g.points(layout["canopyErase"])
+            g.points(layout["flightFrame.splitNoise"])
             g.key("space", settle=0)
-            assert g.seek(layout["canopyErase"], check=lambda: value("chuteState") == 3)
+            assert g.regs()["pc"] == layout["flightFrame.splitNoise"] or g.seek(layout["flightFrame.splitNoise"])
+            assert value("chuteState") == 3 and value("shotVisible") and value("burstVisible")
+            g.points()
+            capture("parachute-open", 24)
+            assert g.seek(layout["canopyErase"])
             x = g.read(layout["pixelX"],2)
             y = value("pixelY")
             assert g.seek(layout["canopyErase"], check=lambda: value("pixelY") == y+2)
-            assert g.read(layout["pixelX"],2) == x
+            assert g.read(layout["pixelX"],2) == x and value("burstVisible") and value("deployBurst")
             g.frame("parachute")
+            assert g.seek(layout["blastSound"], ms=60000), (profile, "parachute impact")
+            g.points(layout["ringEffect.ringsDone"])
+            capture("parachute-impact", 500)
         if digit == 4:
-            assert g.seek(layout["ricochetEffect.rebound"])
-            start_y = value("pixelY")
-            for _ in range(4):
-                assert g.seek(layout["flightFrame"])
-            assert value("pixelY") <= start_y+2
-            g.frame(f"weapon-{digit}-rebound")
+            first = (signed("pixelX"), value("pixelY"))
+            assert value("shotVisible") and first[1] == 139+min((first[0]-128)//4,20)
+            assert g.seek(layout["rollerEffect.visible"], check=lambda: signed("pixelX") >= first[0]+5)
+            assert value("pixelY") >= first[1]
+            g.frame("weapon-4-rolling")
+            assert g.seek(layout["ringEffect.ring"], ms=60000)
+            assert (signed("impactX"),value("circleY"),value("ringRadius")) == (231,159,19)
         if digit == 5:
-            for _ in range(20):
-                assert g.seek(layout["flowEffect.lit"])
+            assert value("flowPhase") == 0
+            assert g.seek(layout["flowEffect.pooled"], check=lambda: value("flowRemaining") == 0)
+            start = signed("flowStart")
+            width = value("flowWidth")
+            floors = g.read(layout["flowFloor"]+1, width)
+            levels = g.read(layout["flowLevel"]+1, width)
+            wet = [i for i in range(width) if levels[i] < floors[i]]
+            assert min(wet) <= signed("impactX")-start <= max(wet)
+            assert wet == list(range(min(wet),max(wet)+1))
+            assert sum(floors[i]-levels[i] for i in wet) == layout["FLOW_VOLUME"]
+            g.frame("weapon-5-pool")
+            assert g.seek(layout["flowEffect.lit"]) and value("flowPhase") == 1
             g.frame("weapon-5-flow")
+            with Image.open(out / "weapon-5-flow.png") as screen:
+                rgb = screen.convert("RGB")
+                level = 192 if profile == "std" else 255
+                assert any(rgb.getpixel((start+i,y)) == (level,level,0)
+                           for i in wet for y in range(levels[i]-5,levels[i]))
+                assert any(rgb.getpixel((start+i,y)) == (level,0,0)
+                           for i in wet for y in range(levels[i],floors[i]))
+            g.points()
+            capture("napalm-hiss", 100)
+
         if digit in (2,6,0):
             g.frame(f"weapon-{digit}")
         if digit in (2,0):
@@ -617,12 +703,14 @@ def play(g, out, layout, profile, filename):
             g.points()
             capture("nuke-gravel",250)
         assert any(g.seek(layout["controls"], ms=60000) for _ in range(3)), (profile,digit,"turn")
+        if digit == 0:
+            assert g.read(layout["xMasks"],8) == bytes(128>>i for i in range(8))
     # Правый танк уничтожает парашютом левый со Scatter или РСЗО.
     for weapon in (7,8):
         g.points()
         g.advance(200)
         for name,page,number,loadout in (("tankPage",0xb8,2,9),("otherTank",0x96,1,weapon)):
-            g.write(layout[name],bytes([page,160,18,0,52,0,118,number,0,loadout,0,0,0]))
+            g.write(layout[name],bytes([page,160,18,0,52,0,118,number,0,loadout,0,0]))
         g.write(layout["terrainMask"], (bytes(165)+bytes([255])*91)*48)
         g.points(layout["flightFrame"])
         g.key("space",settle=0)
@@ -630,6 +718,14 @@ def play(g, out, layout, profile, filename):
         g.points(layout["deploymentBurst"])
         g.key("space",settle=0)
         assert g.regs()["pc"] == layout["deploymentBurst"] or g.seek(layout["deploymentBurst"])
+        assert g.seek(layout["terrainClose"],ms=60000)
+        assert value("burstPending") == 1 and value("spentMask") == 0
+        assert g.seek(layout["tanksFall"],ms=60000)
+        assert g.read(layout["otherTank"]+1,1)[0] == 160
+        assert g.seek(layout["animateTankBursts.visible"],ms=60000)
+        page, landing = g.read(layout["otherTank"],2)
+        assert page == 0x96 and landing > 160 and value("spentMask") == 0
+        assert landing == 250 or g.read(layout["terrainMask"]+6*256+landing+5,1)[0]
         if weapon == 8:
             assert g.seek(layout["rocketBurst"],ms=60000)
             g.write(layout["seed"], bytes.fromhex("3d a7"))
@@ -637,7 +733,7 @@ def play(g, out, layout, profile, filename):
             slots = layout["flightSlots"]
             size = layout["PIECE_SIZE"]
             for i in range(4):
-                assert g.read(slots+i*size,4) == (51*64).to_bytes(2,"little")+(162*64).to_bytes(2,"little")
+                assert g.read(slots+i*size,4) == (51*64).to_bytes(2,"little")+((landing+2)*64).to_bytes(2,"little")
             speeds = []
             for tick in range(14):
                 speeds.append([int.from_bytes(g.read(slots+i*size+4,2),"little",signed=True) for i in range(4)])
@@ -653,7 +749,7 @@ def play(g, out, layout, profile, filename):
             assert value("playerNumber") == 1 and value("deadMask") == 1
             assert g.seek(layout["seedPieces.frame"])
             origin = g.read(layout["effectsList"],7)
-            assert origin[:3] == bytes([51,0,162]) and origin[5] == 6, (profile,origin)
+            assert origin[:3] == bytes([51,0,landing+2]) and origin[5] == 6, (profile,origin)
             assert g.seek(layout["roundResult"],ms=60000)
             assert value("effectCount") == 5
             for i in range(1,5):
@@ -663,11 +759,23 @@ def play(g, out, layout, profile, filename):
     print(f"{profile}: keyboard arsenal, colored blasts and laser OK", flush=True)
     g.points()
     g.advance(160)
-    # На матрице original верхняя левая клавиша RAMFOS (1Bh) соответствует F1 Emu80.
-    g.key("f1" if profile == "ramfos" else "esc", settle=0)
-    assert g.shell(), "return to NC"
+    g.key("1")
+    g.points(layout["flightFrame"])
+    g.key("space", settle=0)
+    assert g.regs()["pc"] == layout["flightFrame"] or g.seek(layout["flightFrame"]), (profile, g.regs())
+    g.points()
+    g.key("esc", settle=0)
+    assert g.shell(), (profile, "Esc during flight", g.regs())
+    runpy.run_path(str(ROOT / "scripts/emu80/check-edram-files.py"))["keyboard_for_test"](g)
+    launch_to_title()
+    assert g.seek(layout["gameKey"]), ("title keyboard",g.regs())
+    g.points(layout["platformExit"])
+    g.key("clear", settle=0)
+    assert g.regs()["pc"] == layout["platformExit"] or g.seek(layout["platformExit"]), (profile, "СТР")
+    g.points()
+    assert g.shell(), (profile, "СТР on title", g.regs())
     print(f"{profile}: removed {lost} pixels, {len(ticks) - 1} falling frames, "
-          f"fallStep {min(ticks)}..{max(ticks)} T; arrows, animated fall and new round OK", flush=True)
+          f"settlement {fall_total} T, fallStep {min(ticks)}..{max(ticks)} T; arrows, animated fall and new round OK", flush=True)
 
 
 if __name__ == "__main__":

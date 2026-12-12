@@ -33,11 +33,16 @@ windNew:
     ld (wind),a
     ld a,(weather)
     cp 3
-    ld a,4
-    jp nz,.count
     ld a,8
+    jp z,.count
+    ld a,(wind)
+    or a
+    jp z,.count
+    ld a,4
 .count:
     ld (flakeCount),a
+    or a
+    ret z
     ld b,a
     ld hl,flakes
 .seed:

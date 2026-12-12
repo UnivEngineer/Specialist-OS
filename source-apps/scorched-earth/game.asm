@@ -9,6 +9,12 @@ MAX_RADIUS    = 120
 
 ; Вход от RUN: стек вызывающей среды. Выход через соответствующий профиль.
 start:
+    ld hl,0
+    add hl,sp
+    ld (platformExit.stack+1),hl
+    IF PROFILE != MX
+    ld sp,gameStack            ; Стек оригинального монитора может лежать внутри маски.
+    ENDIF
     call platformInit
     COLOR FIELD_COLOR
     ; Содержимое экрана загрузчика примешивается до первого вывода.
@@ -62,15 +68,25 @@ showTurn:
     HUD_AT ANGLE_COL,0
     ld de,angleLabel
     call panelText
+    ld a,(weaponIndex)
+    cp 6
+    jp nz,.power
+    ld h,SCREEN_FIRST_PAGE+POWER_COL
+    ld d,SCREEN_FIRST_PAGE+POWER_COL+8
+    ld bc,7
+    call paintRect
+    jp .values
+.power:
     HUD_AT POWER_COL,0
     ld de,powerLabel
     call panelText
+.values:
     call showValues
     call aimHints
 controls:
     call frameBegin
     call windMove
-    call keyScan
+    call gameKey
     ld hl,lastKey
     cp (hl)
     jp z,controlIdle
@@ -85,8 +101,6 @@ controls:
     jp z,powerUp
     cp KEY_DOWN
     jp z,powerDown
-    cp KEY_EXIT
-    jp z,platformExit
     sub '0'
     cp 10
     jp nc,controlIdle
@@ -103,11 +117,8 @@ selectWeapon:
     jp c,.panels
     ld a,90
     call setAim
-    call showValues
 .panels:
-    call aimHints
-    call drawPanels
-    jp controls
+    jp showTurn
 controlIdle:
     call frameWait
     jp controls
@@ -210,6 +221,11 @@ powerUp:
     jp z,controls
     inc a
 changePower:
+    ld b,a
+    ld a,(weaponIndex)
+    cp 6
+    jp z,controls
+    ld a,b
     ld hl,powerIndex
     cp (hl)
     ld (hl),a
@@ -245,6 +261,9 @@ showValues:
     HUD_AT ANGLE_COL+6,0
     ld de,digits
     call panelText
+    ld a,(weaponIndex)
+    cp 6
+    ret z
     ld a,(powerIndex)
     call timesFive
     add a,10
@@ -339,6 +358,7 @@ formatDecimal:
     INCLUDE "platform.inc"
     INCLUDE "menu.inc"
     INCLUDE "graphics.inc"
+    INCLUDE "soil-fall.inc"
     INCLUDE "terrain.inc"
     INCLUDE "scene.inc"
     INCLUDE "round.inc"
@@ -367,12 +387,11 @@ playerNumber: DB 0
 needsSeat:    DB 0
 weaponIndex:  DB 1
 angleFine:    DB 0
-wreckPage:    DB 0
-wreckY:       DB 0
+tankChute:    DB 0             ; Спасательный парашют танка, отдельно от боеприпаса.
 TANK_SIZE     = $-tankPage
 otherTank:    DS TANK_SIZE
-initialTanks: DB 0,0,27,10,0,0,0,1,1,1,0,0,0
-              DB 0,0,9,10,0,0,0,2,1,1,0,0,0
+initialTanks: DB 0,0,27,10,0,0,0,1,1,1,0,0
+              DB 0,0,9,10,0,0,0,2,1,1,0,0
     ASSERT $-initialTanks == TANK_SIZE*2
 pivotX:      DW 0
 lastKey:     DB ' '
@@ -396,11 +415,15 @@ topRow:      DB 0
 lastRow:     DB 0
 anyFall:     DB 0
 
-    ALIGN 8
-xMasks: DB 080h,040h,020h,010h,008h,004h,002h,001h
+; В рабочей полосе нужны лишь строки 96..255. Они занимают хвост страницы.
+soilRows = (($+(256-SOIL_TOP)+255) & ~255)-256
+    DS soilRows+SOIL_TOP-$
+    DS 256-SOIL_TOP
     ALIGN 256
 ; После заставки эти две страницы занимают таблицы взрыва.
 flightSlots:
+fullWidths:                    ; Таблица X окружности свободна на стадии стирания.
+flowFloor:
 circlePages:
 titleScreen:
     xor a
@@ -460,22 +483,12 @@ titleScreen:
     ld de,titleStart
     ld a,P1_COLOR
     call menuText
-    ld hl,0
-    ld (titleDelay),hl
 titlePoll:
     call random                 ; Зерно зависит от момента нажатия пробела.
-    call keyScan
+    call gameKey
     cp ' '
     jp z,newRound
-    cp KEY_EXIT
-    jp z,platformExit
-    ld hl,(titleDelay)
-    inc hl
-    ld (titleDelay),hl
-    ld a,h
-    cp 16                      ; При ожидании показываем следующий пейзаж.
-    jp nz,titlePoll
-    jp titleScreen
+    jp titlePoll
 
 ; HL — пара указателей, C — отступ по Y. Общие колонки подсказок заставки.
 titlePair:
@@ -490,16 +503,29 @@ titleAngle:    DB "Left / Right",0
 titleAim:      DB "Change angle",0
     DS 256-($-circlePages)
 effectsList:
+canopySave:                    ; Купол снимается до подготовки первого кольца.
+flowLevel:
 circleMasks:
+; За сторожевой ячейкой рабочей страницы остаётся место для состояния эффекта.
+flowStart     = flowFloor+248
+flowWidth     = flowStart+2
+flowLeft      = flowWidth+1
+flowRight     = flowLeft+1
+flowRemaining = flowRight+1
+flowPhase     = flowRemaining+1
+    ASSERT (2*(FLOW_VOLUME/FLOW_FILM)+16) < LOW flowStart
+    ASSERT HIGH flowLevel == HIGH flowFloor+1
     TITLE_BITMAP
 titlePower:    DB "Up / Down",0
 titleForce:    DB "Change power",0
 titleSpace:    DB "Space",0
 titleFire:     DB "Fire",0
 titleStart:    DB "Press space to start!",0
-titleDelay:  DW 0
     DS 256-($-circleMasks)
 wideOctant:  DS MAX_RADIUS+2
+    ALIGN 8
+xMasks: DB 080h,040h,020h,010h,008h,004h,002h,001h
+fadeRaster: DS 8
     DS SCREEN_FIRST_PAGE-($-wideOctant)
 fallTops:    DS SCREEN_COLUMNS
 flakes:       DS 8*8          ; Координаты, фаза, выдержка и адрес видимой точки.
@@ -514,11 +540,35 @@ prevWidth:   DS MAX_RADIUS+1
     ALIGN 256
 gameEnd:
 sceneTiles    = gameEnd                 ; Один номер рисунка на ячейку 8×8.
-skyTiles      = sceneTiles+SCREEN_COLUMNS*32
-tileInks      = skyTiles+SCREEN_COLUMNS*32
+    IF HAS_COLOR_BG
+FIRST_SOIL_ROW = 12                     ; Верхняя точка рельефа — Y=96.
+SOIL_ROWS      = 32-FIRST_SOIL_ROW
+soilNodes      = sceneTiles+SCREEN_COLUMNS*SOIL_ROWS
+subsoilNodes   = soilNodes+SCREEN_COLUMNS+1
+roofNodes      = subsoilNodes+SCREEN_COLUMNS+1
+floorNodes     = roofNodes+SCREEN_COLUMNS+1
+seamRaster     = (floorNodes+SCREEN_COLUMNS+8) & ~7
+rockRaster     = seamRaster+8
+SKY_ROWS       = 28                     ; Последняя возможная звезда в строке 27.
+skyTail        = rockRaster+8
+    ELSE
+SKY_ROWS      = 28
+skyTail       = sceneTiles+SCREEN_COLUMNS*32
+    ENDIF
+skyEnd        = skyTail+SCREEN_COLUMNS*(SKY_ROWS-HUD_END)
+    IF PROFILE == MX
+tileInks      = (skyEnd+255) & ~255
+    ELSE
+gameStack     = skyEnd+128              ; Собственный стек MON/RF в свободной области после тайлов.
+tileInks      = (gameStack+255) & ~255
+    ENDIF
 terrainMask   = tileInks+256
 MASK_OFFSET   = HIGH terrainMask-SCREEN_FIRST_PAGE
-workEnd       = terrainMask+SCREEN_COLUMNS*SCREEN_HEIGHT
+maskEnd       = terrainMask+SCREEN_COLUMNS*SCREEN_HEIGHT
+soilTouched   = maskEnd                 ; Признаки изменённых полос карты.
+soilStreams   = soilTouched+SCREEN_COLUMNS
+workEnd       = soilStreams+SCREEN_COLUMNS*SOIL_RECORD
+    ASSERT SKY_ROWS-HUD_END == 4
     ASSERT LOW terrainMask == 0
     ASSERT workEnd <= APP_LIMIT
     ASSERT LOW xMasks <= 248

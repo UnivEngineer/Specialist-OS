@@ -16,9 +16,7 @@ param(
     [Parameter(DontShow)]
     [switch] $Describe,
     [Parameter(DontShow)]
-    [switch] $RunBuild,
-    [Parameter(DontShow)]
-    [uint32] $VersionBuild
+    [switch] $RunBuild
 )
 
 $ErrorActionPreference = "Stop"
@@ -100,7 +98,7 @@ if (-not $RunBuild) {
             $inputs += 'scripts/build/build-nc.py'
             $cacheArgs += @('--asm', (Join-Path $buildDirectory 'NC_DOS.asm'))
             $stems = @('NC', 'NC_CORE', 'NC_DOS')
-            $outputs += @('bin/NC_MN.com', 'bin/NC.com')
+            $outputs += @('bin/NC_MN.com', 'bin/NC.com', 'bin/NC_CORE.dll')
         }
         foreach ($stem in $stems) {
             foreach ($ext in 'cpu', 'i80', 'sym', 'lst') { $outputs += "bin/$stem.$ext" }
@@ -135,11 +133,12 @@ if (-not $RunBuild) {
     }
     foreach ($path in $inputs) { $cacheArgs += @('--input', (Join-Path $repositoryRoot $path)) }
     foreach ($path in $outputs) { $cacheArgs += @('--output', (Join-Path $repositoryRoot $path)) }
+    if ($versioned) {
+        $component = if ($dos) { 'MXOS' } else { $SourceBase }
+        $cacheArgs += @('--version-component', $component.ToUpperInvariant())
+    }
     if ($Force) { $cacheArgs += '--force' }
     $cacheArgs += @('--', $PSCommandPath, $SourceBase, $Extension, $Address, $OutputBase, '-RunBuild')
-    if ($versioned -and $env:_SPECIALIST_RELEASE_BUILD) {
-        $cacheArgs += @('-VersionBuild', $env:_SPECIALIST_RELEASE_BUILD)
-    }
     if ($Describe) {
         return @{ cwd = $buildDirectory; args = $cacheArgs }
     }
@@ -163,9 +162,6 @@ if (-not $RunBuild) {
 
 . (Join-Path $repositoryRoot "scripts/images/cpu.ps1")
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
-if ($versioned) {
-    $env:SPECIALIST_VERSION_BUILD = $VersionBuild.ToString([Globalization.CultureInfo]::InvariantCulture)
-}
 
 # DOS требует предварительного измерения блоков и размещения между входами ABI.
 if ($editor) {

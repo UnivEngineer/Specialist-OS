@@ -46,6 +46,7 @@ clearScreen:
 ; Вход: ненулевой seed, активен первый игрок. Выход: маска, VRAM и полосы танков.
 ; Все регистры меняются.
 terrainNew:
+    call soilReset
     ld hl,terrainMask
     call clearScreen.at
     call random
@@ -75,7 +76,7 @@ terrainNew:
     ld e,1
     or a
     jp z,.order
-    ld b,HIGH workEnd-1
+    ld b,HIGH maskEnd-1
     ld c,1
     ld d,007h                  ; RLCA обходит точки от правого края.
     ld e,255
@@ -242,7 +243,7 @@ setPanelInk:
     SET_INK
     ret
 
-; Снять танк, если корпус или ствол попадают в полосы кратера и осыпания.
+; Отметить танк, если корпус или ствол попадают в полосы кратера и осыпания.
 ; Вход: firstPage/lastPage, активная запись видимого танка. Выход: needsSeat=1, если
 ; требуется пересадка после осыпания. Удалённый танк остаётся видимым.
 ; AF/BC/DE/HL меняются. Корпус занимает одну полосу, ствол заходит в соседнюю.
@@ -267,7 +268,7 @@ liftTank:
     ret c
     ld a,1
     ld (needsSeat),a
-    jp eraseTank
+    ret
 
 ; Поставить снятый или новый танк на опору. Вход: его активная запись.
 ; Выход: needsSeat=0, срез ствола обновлён при отрисовке. AF/BC/DE/HL меняются.
@@ -435,7 +436,6 @@ tankInk:
 ; A=маска ствола, HL=экран. В пустом небе ствол имеет цвет игрока. На склоне сохраняется вторая краска грунта. BC/DE/HL сохранены.
 drawBarrelByte:
     push af
-    call sceneInk
     ld a,h
     add a,MASK_OFFSET
     ld h,a
@@ -460,6 +460,7 @@ drawBarrelByte:
     ld a,h
     sub MASK_OFFSET
     ld h,a
+    call paintByte             ; Повторный проход ствола начинается с того же фона.
     ld a,b
     pop bc
     xor (hl)
@@ -468,7 +469,7 @@ drawBarrelByte:
 
 ; Открыть область изменения грунта. HL и DE — левый и правый X видимой
 ; области (0..SCREEN_WIDTH-1), B и C — верхний и нижний Y (HUD_END..255).
-; Обе границы входят. Снимает затронутые танки. Все регистры меняются.
+; Обе границы входят. Отмечает танки для проверки опоры. Все регистры меняются.
 terrainOpen:
     ld a,b
     ld (topRow),a
@@ -488,72 +489,75 @@ terrainOpen:
     jp swapTanks
 
 ;---------------------------------------------------------------------------
-; Завершить изменение грунта. Вход: область terrainOpen, живые снятые танки
+; Завершить обычное осыпание шагами по одному пикселю. Вход: область terrainOpen, танки
 ; отмечены needsSeat. Выход: грунт и танки на опоре. Активный игрок сохранён.
-; На время расчёта грунта временные спрайты сняты. Все регистры меняются.
+; Сначала движется только грунт, затем танки без опоры. Все регистры меняются.
 ;---------------------------------------------------------------------------
 terrainClose:
     call findFallTops
+    ld a,SOIL_SLOTS
+    ld (soilSlots),a
 .fall:
-    call frameBegin
+    call pollExit
     call fallStep
-    push af
+    or a
+    jp z,.rest
+.moving:
+    call redrawAffected
+    jp .fall
+.rest:
+    call soilCacheEnd
+    ld a,PC5_LOW
+    ld (PC5_MODE),a
+    jp tanksFall
+
+; После последней осыпи танки падают одновременно, каждый до своей опоры.
+tanksFall:
+    call redrawAffected
+.frame:
+    call frameBegin
     xor a
     ld (tankMoved),a
     ld hl,fallTankFrame
     call forLiftedTanks
-    pop af
-    or a
-    jp nz,.gravel
     ld a,(tankMoved)
     or a
-    jp z,.landed
-    xor a                      ; Танк ещё падает над уже осевшим грунтом.
-.gravel:
-    cp 20
-    jp c,.wait
-    ld a,20
-.wait:
-    add a,a
-    add a,a
-    add a,a
-    call frameNoiseWait
-    ld hl,eraseTank
-    call forLiftedTanks
-    jp .fall
-.landed:
-    xor a
-    ld (needsSeat),a
-    ld (otherTank+needsSeat-tankPage),a
-    ret
+    jp z,animateTankBursts
+    call frameWait
+    jp .frame
 
-; HL=действие над снятым живым танком. Выход: обе записи на прежних местах.
-; Удалённые и погибшие танки пропускаются. Меняются AF/BC/DE/HL.
+redrawAffected:
+    ld hl,drawTank
+    ; Переход к обходу обеих записей.
+
+; HL=действие над корпусом, ожидающим проверки опоры. Выход: обе записи на прежних местах.
+; После посадки needsSeat снимает корпус с этого обхода. Меняются AF/BC/DE/HL.
 forLiftedTanks:
     ld a,(needsSeat)
     ld b,a
     ld a,(otherTank+needsSeat-tankPage)
     or b
     ret z
+    ld a,(otherTank+needsSeat-tankPage)
+    or a
+    jp z,.invoke               ; При одной активной записи танки не переставляем.
     push hl
     ld a,b
     or a
     call nz,.invoke
     call swapTanks
     pop hl
-    ld a,(needsSeat)
-    or a
-    call nz,.invoke
+    call .invoke
     jp swapTanks
 .invoke:
     jp (hl)
 
-; Опустить снятый танк на одну строку, если под корпусом пусто. На дне
+; Опустить танк на одну строку, если под корпусом пусто. На дне
 ; действует тот же упор, что в seatTank. Рисует новое положение на этот кадр.
 fallTankFrame:
     ld a,(tankY)
     cp 250
-    jp nc,drawTank
+    jp nc,.landed
     add a,5
     ld l,a
     ld a,(tankPage)
@@ -561,12 +565,38 @@ fallTankFrame:
     ld h,a
     ld a,(hl)
     or a
-    jp nz,drawTank
+    jp nz,.landed
+    call eraseTank
+    ld a,2
+    ld (needsSeat),a
     ld hl,tankY
     inc (hl)
     ld a,1
     ld (tankMoved),a
     jp drawTank
+.landed:
+    ld a,(playerNumber)
+    ld hl,deadMask
+    and (hl)
+    jp nz,.destroy
+    ld a,(needsSeat)
+    cp 2
+    jp nz,.rest
+    ld a,(tankChute)
+    or a
+    jp z,.fatalFall
+    xor a
+    ld (tankChute),a
+.rest:
+    xor a
+    ld (needsSeat),a
+    ret
+.fatalFall:
+    call markTankHit
+.destroy:
+    xor a
+    ld (needsSeat),a
+    jp eraseTank               ; Обе вспышки далее привязаны к этому положению.
 
 tankMoved: DB 0
 
@@ -624,7 +654,25 @@ findFallTops:
 ; Полоса собирается в свободной странице и выводится только по изменениям.
 settleNuke:
     call findFallTops
+    ld a,NUKE_SOIL_SLOTS
+    ld (soilSlots),a
+    ld a,16
+    ld (fallMultiStep.stride+1),a
 .frame:
+    call pollExit
+    call fallMultiStep
+    push af
+    call redrawAffected
+    pop af
+    jp nz,.frame
+    call soilCacheEnd
+    ld a,PC5_LOW
+    ld (PC5_MODE),a
+    jp tanksFall
+
+; Один укрупнённый шаг. Пока очередная точка помещается выше заполненной
+; части, она проходит не более заданного числа строк. Вход — fallTops и lastRow.
+fallMultiStep:
     xor a
     ld (anyFall),a
     ld a,(firstPage)
@@ -635,11 +683,64 @@ settleNuke:
     or a
     jp z,.nextPage
     ld (.top+1),a
+    ld (.originalTop+1),a
+    ld (.clearTop+1),a
+    ld (.bulkTop+1),a
+    ld (.emitTop+1),a
+    push hl
+    ld a,l
+    call soilOpen
+    pop hl
     ld a,l
     add a,MASK_OFFSET
     ld h,a
     ld a,(lastRow)
-    ld c,a
+    ld l,a
+.originalTop: ld c,0
+.floor:
+    ld a,l
+    cp c
+    jp z,.rest
+    ld a,(hl)
+    inc a
+    jp nz,.bottom
+    dec l
+    jp .floor
+.rest:
+    ld a,h
+    sub MASK_OFFSET
+    ld l,a
+    ld h,HIGH fallTops
+    ld (hl),0
+    jp .nextPage
+.bottom:
+    ld a,l
+    ld (.bottomBit+1),a
+    ld (.bottomEmit+1),a
+    ld e,a
+    ld a,(.stride+1)
+    ld b,a
+    xor a
+    ld (.bulk+1),a
+.free:
+    ld a,(hl)
+    or a
+    jp nz,.up
+    dec b
+    jp nz,.up
+    ld a,l
+    cp c
+    jp z,.clearStart
+    ld (.top+1),a              ; Пласт выше накопленного числа пустых байтов падает целиком.
+    ld (.bulk+1),a
+    jp .clearStart
+.up:
+    ld a,l
+    dec l
+    cp c
+    jp nz,.free
+.clearStart:
+    ld c,e
     ld d,HIGH circlePages
     ld e,c
 .clear:
@@ -647,11 +748,11 @@ settleNuke:
     ld (de),a
     ld a,e
     dec e
-    cp HUD_END
+.clearTop: cp HUD_END
     jp nz,.clear
     ld b,128
 .bit:
-    ld a,(lastRow)
+.bottomBit: ld a,0
     ld c,a                     ; Следующее свободное место снизу.
     ld l,a
 .scan:
@@ -659,7 +760,7 @@ settleNuke:
     and b
     jp z,.above
     ld a,l
-    add a,16
+.stride: add a,16
     jp c,.land
     cp c
     jp nc,.land
@@ -671,6 +772,14 @@ settleNuke:
     ld e,c
 .store:
     ld a,(de)
+    or a
+    jp nz,.merge
+    inc d                      ; Первая занятая точка слева выбирает общий материал.
+    ld a,l
+    ld (de),a
+    dec d
+    xor a
+.merge:
     or b
     ld (de),a
     ld c,e
@@ -684,22 +793,95 @@ settleNuke:
     rrca
     ld b,a
     jp nc,.bit
-    inc l
-    ld e,l
+.bulk: ld a,0
+    or a
+    jp z,.bottomEmit
+    ld l,a
+    dec l
+    ld a,(.stride+1)
+    add a,l
+    ld e,a
+    ld b,0
+.copy:
+    ld a,(hl)
+    ld (de),a
+    or b
+    ld b,a
+    inc d
+    ld a,l
+    ld (de),a
+    dec d
+    dec e
+    dec l
+.bulkTop: cp 0
+    jp nz,.copy
+    ld a,b
+    or a
+    jp z,.bottomEmit
+    ld a,1
+    ld (anyFall),a
+.bottomEmit: ld a,0
+    ld l,a
+    ld e,a
+    ld c,255                   ; Верхняя строка материала не пересекает нижнюю.
+    ld b,0                     ; Изменилось ли оформление полосы.
 .emit:
+    ld a,l
+    cp SOIL_TOP
+    jp c,.geometry
+    push hl
+.material: ld h,HIGH soilRows
+    ld a,(de)
+    or a
+    ld a,(hl)
+    jp z,.bound
+    inc d
+    ld a,(de)
+    dec d
+    cp SOIL_TOP
+    jp nc,.source
+    ld a,SOIL_TOP
+.source:
+    ld l,a
+    ld a,(hl)
+    ld l,e
+.bound:
+    cp c
+    jp c,.ordered
+    ld a,c
+.ordered:
+    ld c,a
+    cp (hl)
+    jp z,.unchanged
+    ld (hl),a
+    ld b,1
+    pop hl
+    ld a,(de)
+    jp .paint
+.unchanged:
+    pop hl
+.geometry:
     ld a,(de)
     cp (hl)
     jp z,.same
+.paint:
     ld (hl),a
     call paintMaskByte
     call nukePulse
 .same:
-    ld a,(lastRow)
+.emitTop: ld a,0
     cp l
-    jp z,.emitted
-    inc e
-    inc l
+    jp z,.complete
+    dec e
+    dec l
     jp .emit
+.complete:
+    ld a,b
+    or a
+    jp z,.emitted
+    push hl
+    call soilSave
+    pop hl
 .emitted:
     ld a,h
     sub MASK_OFFSET
@@ -714,10 +896,7 @@ settleNuke:
 .frameDone:
     ld a,(anyFall)
     or a
-    jp nz,.frame
-    ld a,PC5_LOW
-    ld (PC5_MODE),a
-    jp placeBoth
+    ret
 
 ; Один кадр осыпания. У каждой единицы без опоры сдвиг строго на строку;
 ; обход снизу вверх. Восемь независимых проверок на байт, запись только
@@ -740,12 +919,23 @@ fallStep:
     ld e,0
     ld a,(lastRow)
     ld l,a
-    sub b
-    ld d,a
     ld a,h
     add a,MASK_OFFSET
     ld h,a
-    ld c,(hl)                  ; Нижний байт после отдачи точек вниз.
+.floor:
+    ld a,l
+    cp b
+    jp z,.topReady
+    ld a,(hl)
+    inc a
+    jp nz,.bottom
+    dec l
+    jp .floor
+.bottom:
+    ld a,l
+    sub b
+    ld d,a
+    ld c,(hl)                  ; Ниже первого неполного байта вся полоса неподвижна.
     ld b,c                     ; Исходный байт до этого кадра.
 .row:
     dec l
@@ -753,12 +943,89 @@ fallStep:
     cpl
     and (hl)
     jp z,.noTransfer
+    push af
+    ld a,e
+    or a
+    jp nz,.opened
+    push bc
+    push de
+    push hl
+    ld a,h
+    sub MASK_OFFSET
+    call soilOpen
+    pop hl
+    pop de
+    pop bc
     ld e,1
+.opened:
+    pop af
+    cp 255
+    jp nz,.mixed
+    ld a,l
+    cp SOIL_TOP
+    jp c,.fullSlow
+    push de
+    ld d,h
+.fullPage: ld h,HIGH soilRows
+    ld b,l
+    ld a,(hl)
+    inc l
+    ld (hl),a
+    rrca
+    rrca
+    rrca
+    and 63
+    add a,32
+    ld l,a
+.palette: ld h,HIGH wideOctant
+    ld a,(hl)
+    SET_INK
+    ld a,d
+    sub MASK_OFFSET
+    ld h,a
+    ld l,b
+    ld a,(hl)                  ; Весь байт падает вместе с узором без растеризации.
+    inc l
+    ld (hl),a
+    ld h,d
+    ld (hl),255
+    dec l
+    pop de
+    ld b,255
+    xor a
+    ld c,a
+    dec d
+    jp nz,.row
+    jp .paintTop
+.fullSlow:
+    ld a,255
+.mixed:
+    push af
+    cp c                       ; При общей палитре решает крайняя левая точка.
+    jp c,.transfer
+    ld a,l
+    cp SOIL_TOP
+    jp c,.transfer
+    push hl
+.material: ld h,HIGH soilRows
+    ld a,(hl)
+    inc l
+    cp (hl)
+    ld (hl),a
+    pop hl
+    jp z,.transfer
+    pop af
+    push af
+    or c
+    jp .paint
+.transfer:
+    pop af
 .noTransfer:
     push af                    ; Перенос в нижнюю строку.
     or c
     cp b
     jp z,.same
+.paint:
     inc l
     ld (hl),a
     call paintMaskByte
@@ -772,15 +1039,30 @@ fallStep:
     jp nz,.row
     cp b
     jp z,.topReady
+.paintTop:
     ld (hl),a
     call paintMaskByte
 .topReady:
+    ld b,(hl)
     ld a,h
     sub MASK_OFFSET
     ld h,a
     ld a,e
     or a
     jp z,.retire
+    ld a,b
+    or a
+    jp nz,.save
+    push hl
+    ld l,h
+    ld h,HIGH fallTops
+    inc (hl)                   ; За один проход верхняя точка опустилась на строку.
+    pop hl
+.save:
+    push hl
+    call soilSave
+    call nukePulse
+    pop hl
     ld a,(anyFall)
     inc a
     ld (anyFall),a

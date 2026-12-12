@@ -249,6 +249,10 @@ def verify_snapshot():
  executables += [('NC_CORE.DLL','NC_CORE'),(graphics_name()+'.DLL',graphics_name()),('CLI.COM','CLI')]
  for name,stem in executables:
   data=payload(name)
+  packed=SNAP/'bin'/name
+  if stem=='NC_CORE' and packed.is_file():
+   assert data==packed.read_bytes(),('stale application',name)
+   continue
   header_bytes=data[symbols('NC')['IMAGE_HEADER_BYTES']] if data[4] in (2,3) else 16
   assert data[header_bytes:]==(SNAP/'bin'/(stem+'.i80')).read_bytes(),('stale application',name)
 

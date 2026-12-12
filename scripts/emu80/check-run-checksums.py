@@ -87,9 +87,19 @@ def verify_system(path):
     packed = path.read_bytes()
     for name in ('BIOS', 'DOS'):
         assert read_file(packed, f'DOS/{name}.SYS')[1] == (ROOT / 'bin' / f'{name}.sys').read_bytes(), name
-    for name, kind in (('RUN', 'COM'), ('NC_CORE', 'DLL')):
-        raw = read_file(packed, f'DOS/{name}.{kind}')[1]
-        assert decode(raw, kind).data == (ROOT / 'bin' / f'{name}.i80').read_bytes(), name
+    raw = read_file(packed, 'DOS/RUN.COM')[1]
+    assert decode(raw, 'com').data == (ROOT / 'bin/RUN.i80').read_bytes(), 'RUN'
+    core = read_file(packed, 'DOS/NC_CORE.DLL')[1]
+    assert core == (ROOT / 'bin/NC_CORE.dll').read_bytes(), 'NC_CORE'
+
+
+def wait_for_nc(machine, kernel, poll):
+    for _ in range(120):
+        machine.until(poll, 120)
+        if machine.read(kernel['bankPage'], 1)[0] > kernel['DOS_IO_PAGE']:
+            return
+        machine.call('debug_step', mode='into')
+    raise AssertionError('Не достигнут опрос клавиатуры NC в EXEC')
 
 
 def page(machine, number):
@@ -225,14 +235,11 @@ def main():
         with machine.keep_alive():
             machine.call('emu_speed', factor=32)
             machine.stop_at(nc['ncBankInputPoll'])
-            machine.until(nc['ncBankInputPoll'], 120)
-            shell_bank = machine.read(kernel['bankPage'], 1)[0]
-            assert shell_bank > kernel['DOS_IO_PAGE'], shell_bank
+            wait_for_nc(machine, kernel, nc['ncBankInputPoll'])
             save_fixtures(machine, kernel, test_files)
             machine.stop_at(nc['ncBankInputPoll'])
             machine.call('emu_reset')
-            machine.until(nc['ncBankInputPoll'], 120)
-            assert machine.read(kernel['bankPage'], 1)[0] > kernel['DOS_IO_PAGE']
+            wait_for_nc(machine, kernel, nc['ncBankInputPoll'])
             rows = []
             for fixture in test_files:
                 for via_run in (False, True):

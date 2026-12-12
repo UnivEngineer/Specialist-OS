@@ -124,7 +124,7 @@ DOS/RUN.COM                    ../bin/RUN.cpu                            0      
 DOS/MKEXE.COM                  ../bin/MKEXE.cpu
 DOS/NC.COM                     ../bin/NC_DOS.cpu                         0         RS
 DOS/NC_MN.COM                  ../bin/NC.cpu                             0         RS
-DOS/NC_CORE.DLL                ../bin/NC_CORE.cpu                        0         RS
+DOS/NC_CORE.DLL                ../bin/NC_CORE.dll                        0         RS
 DOS/EDIT.COM                   ../bin/EDIT_DOS.cpu                       0         RS
 DOS/EDIT_MN.COM                ../bin/EDIT.cpu                           0         RS
 DOS/EDITCORE.DLL               ../bin/EDITCORE.cpu                       0         RS

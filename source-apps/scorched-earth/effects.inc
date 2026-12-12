@@ -2,7 +2,8 @@
 ; свободно определяют хвост записи. Дескриптор может находиться в ОЗУ.
 basicShot:   DW ballisticEffect,normalBlast
 normalBlast: DW ringEffect
-             DB NORMAL_RADIUS,40    ; Радиус в пикселях, период кольца в мс.
+             DB NORMAL_RADIUS,0
+SMALL_BLAST_MAX = 12
 
 ; Начать ход из среза активного ствола. Только этот уровень передаёт ход.
 fire:
@@ -47,8 +48,8 @@ ballisticEffect:
 
 ; Последовательные кольца и осыпание кратера. DE=X, A=Y в игровом поле.
 ; HL указывает на DB радиус, период_мс. Допустимы 0..MAX_RADIUS и 0..255 мс.
-; Нулевой период пропускает часы и шум между кольцами. Осыпание сохраняет
-; обычный темп. При завышенном радиусе используется предел растрового модуля.
+; Период действует только до радиуса 12 включительно. У крупных взрывов
+; и при осыпании ограничение скорости задаёт время обработки растра.
 ringEffect:
     ld (circleY),a
     ld a,(hl)
@@ -57,8 +58,12 @@ ringEffect:
     ld a,MAX_RADIUS
 .radius:
     ld (ringRadius),a
+    cp SMALL_BLAST_MAX+1       ; Только малые вспышки выдерживают период дескриптора.
     inc hl
     ld a,(hl)
+    jp c,.period
+    xor a
+.period:
     ld (ringPeriod),a
     ex de,hl
     ld (impactX),hl
@@ -67,11 +72,17 @@ ringEffect:
     call swapTanks
     call blastHits
     call swapTanks
+    ld a,(ringRadius)
+    cp SMALL_BLAST_MAX+1
+    jp c,.kind
+    ld a,1
+    ld (animationRing.noise+1),a
+.kind:
     ld a,(flashKind)
     cp 15
     jp nz,.ordinary
     ld a,1
-    ld (circleClear.noise+1),a
+    ld (circleSelect.noise+1),a
     ld (animationRing.noise+1),a
     ld c,160
     call noiseBurst
@@ -89,9 +100,13 @@ ringEffect:
 .ring:
     ld a,(ringPeriod)
     or a
-    call nz,frameBegin
+    jp nz,.timed
+    call pollExit
+    jp .startRing
+.timed:
+    call frameBegin
+.startRing:
     push bc
-    ld a,b
     ld a,(flashKind)
     cp 15
     ld a,b
@@ -106,8 +121,14 @@ ringEffect:
     call circleClear
     jp .drawn
 .visible:
+    IF !HAS_COLOR_BG
+    push af
+    call nextFlashPhase
+    pop af
+    ENDIF
     call drawRing
 .drawn:
+    call redrawAffected
     pop bc
     ld a,(ringPeriod)
     or a
@@ -118,6 +139,17 @@ ringEffect:
     call intervalNoiseWait
     pop bc
 .advance:
+    ld a,b
+    cp NORMAL_RADIUS
+    jp nz,.fade
+    ld a,(flashKind)
+    cp 14
+    jp nz,.fade
+    xor a                      ; У HEAVY и PARACHUTE длина шума такая же, как у SHELL.
+    ld (animationRing.noise+1),a
+    ld a,PC5_LOW
+    ld (PC5_MODE),a
+.fade:
     ld a,c
     sub 6
     jp nc,.volume
@@ -135,19 +167,15 @@ ringEffect:
 .ringsDone:
     call toneStop
     call finishRings
-    ld a,(flashKind)
-    cp 15
-    jp z,.nuclear
-    call animateTankBursts
-    jp terrainClose
-.nuclear:
     xor a
-    ld (circleClear.noise+1),a
     ld (animationRing.noise+1),a
     ld a,PC5_LOW
     ld (PC5_MODE),a
-    xor a                       ; Вспышка уже скрыла корпус; боекомплект разрядит cookOff.
-    ld (burstPending),a
+    ld a,(flashKind)
+    cp 15
+    jp nz,terrainClose
+    xor a
+    ld (circleSelect.noise+1),a
     jp settleNuke
 
 ; Открыть видимую часть квадрата вокруг impactX/circleY с радиусом ringRadius.

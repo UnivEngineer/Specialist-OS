@@ -77,6 +77,7 @@ counterRead:
 
 ; Начать отсчёт кадра перед рисованием. Входа нет, AF/HL меняются.
 frameBegin:
+    call pollExit
     IF HAS_PIT
     ld a,(pitActive)
     or a
@@ -114,6 +115,41 @@ intervalNoiseWait:
     and 31
     ld e,a
     add hl,de                  ; 5*мс + (мс-1)/8, при 40 мс ровно 204 кванта.
+    IF HAS_PIT
+    ld a,b
+    cp 40
+    jp nc,.budget              ; У обычного кадра сохраняем весь звук выстрела или осыпи.
+    ; Два тика ВИ53 занимают примерно один шумовой отсчёт PC5.
+    ; Вычтем время рисования до запуска шумовой огибающей.
+    ld a,(pitActive)
+    or a
+    jp z,.budget
+    push hl
+    call counterRead
+    ex de,hl
+    ld hl,(frameStart)
+    ld a,l
+    sub e
+    ld l,a
+    ld a,h
+    sbc a,d
+    or a
+    rra
+    ld d,a
+    ld a,l
+    rra
+    ld e,a
+    pop hl
+    ld a,l
+    sub e
+    ld l,a
+    ld a,h
+    sbc a,d
+    ld h,a
+    jp nc,.budget
+    ld hl,1                     ; У просроченного кадра остаётся один шумовой отсчёт.
+.budget:
+    ENDIF
     ld a,h
     or a
     jp nz,.fit
@@ -218,7 +254,54 @@ toneStop:
     ret
 
 ; Завершить игру, освободить таймер MXOS и вернуть управление загрузчику.
+gameKey:
+    call keyScan
+    IF PROFILE == RF
+    ; Нижний Esc матрицы MX читается как дополнительный пробел таблицей RAMFOS.
+    cp ' '
+    jp nz,.code
+    ld a,0FFh
+    ld (IO_KEYB_A),a
+    ld a,(IO_KEYB_B)
+    and 4
+    jp z,.space
+    ld a,0BFh                  ; PA6 × PB2, настоящий пробел находится на PA5.
+    ld (IO_KEYB_A),a
+    ld a,(IO_KEYB_B)
+    and 4
+    jp z,platformExit
+.space:
+    xor a
+    ld (IO_KEYB_A),a           ; Вернуть обычный выбор всех колонок.
+    ld a,' '
+.code:
+    ENDIF
+    cp KEY_CLEAR
+    jp z,platformExit
+    cp KEY_EXIT
+    jp z,platformExit
+    ret
+
+; Клавиша выхода действует и внутри анимации. Сохранить регистры кадра.
+pollExit:
+    push af
+    ld a,(PC5_MODE-2)          ; В режиме 82h все строки отпущены при PB2..PB7=1.
+    or 3
+    inc a
+    jp z,.done
+    push bc
+    push de
+    push hl
+    call gameKey
+    pop hl
+    pop de
+    pop bc
+.done:
+    pop af
+    ret
+
 platformExit:
+.stack: ld sp,0                 ; Точка возврата RUN, в том числе из глубины эффекта.
     ld a,PC5_LOW
     ld (PC5_MODE),a
     call toneStop

@@ -1,12 +1,12 @@
 ; Таблицы содержат по одному входу на каждую цифровую клавишу.
-weaponShots: DW nukeShot,basicShot,heavyShot,clusterShot,bounceShot,fireShot,laserShot,scatterShot,salvoShot,chuteShot
-warheads:    DW nukeBlast,normalBlast,heavyBlast,clusterBurst,bounceBlast,fireTrail,spentLaser,scatterBlast,rocketBurstScript,heavyBlast
+weaponShots: DW nukeShot,basicShot,heavyShot,clusterShot,rollerShot,fireShot,laserShot,scatterShot,salvoShot,chuteShot
+warheads:    DW nukeBlast,normalBlast,heavyBlast,clusterBurst,rollerBlast,fireTrail,spentLaser,scatterBlast,rocketBurstScript,heavyBlast
 weaponNames: DW name0,name1,name2,name3,name4,name5,name6,name7,name8,name9
 name0: DB "0 NUKE     ",0
 name1: DB "1 SHELL    ",0
 name2: DB "2 HEAVY    ",0
 name3: DB "3 CLUSTER  ",0
-name4: DB "4 BOUNCER  ",0
+name4: DB "4 ROLLER   ",0
 name5: DB "5 NAPALM   ",0
 name6: DB "6 LASER    ",0
 name7: DB "7 SCATTER  ",0
@@ -15,8 +15,8 @@ name9: DB "9 PARACHUTE",0
 
 heavyShot:   DW ballisticEffect,heavyBlast
 clusterShot: DW splitEffect
-bounceShot:  DW ricochetEffect
-             DB 1
+rollerShot:  DW ballisticEffect,rollContact
+rollContact: DW rollerEffect
 fireShot:    DW ballisticEffect,fireTrail
 laserShot:   DW beamEffect
 nukeShot:    DW ballisticEffect,nukeBlast
@@ -25,13 +25,13 @@ scatterBlast: DW scatterEffect
 salvoShot:   DW salvoEffect
 chuteShot:   DW parachuteEffect
 heavyBlast:  DW tintedRing
-             DB 14,38,12
+             DB 14,38,0
 nukeBlast:   DW tintedRing
-             DB 15,84,0
+             DB 15,76,0
 beamBlast:   DW tintedRing
 beamColor:   DB 10,12,20
-bounceBlast: DW ringEffect
-             DB 19,20
+rollerBlast: DW ringEffect
+             DB 19,0
 rocketBurstScript: DW rocketBurst
 clusterBurst: DW splitFromTank
 spentLaser:  DW spentLaserEnd
@@ -78,7 +78,7 @@ cookOff:
     ld hl,spentMask
     or (hl)
     ld (hl),a
-    ld a,(wreckPage)
+    ld a,(tankPage)
     sub SCREEN_FIRST_PAGE
     ld l,a
     ld h,0
@@ -91,7 +91,7 @@ cookOff:
     ld a,(weaponIndex)
     ld hl,warheads
     call weaponPointer
-    ld a,(wreckY)
+    ld a,(tankY)
     add a,2
     jp runEffect
 
@@ -135,125 +135,165 @@ setFlash:
     ret
 flashPens: DB SPARK_GREEN,0,SPARK_RED,0,SPARK_YELLOW,SPARK_WHITE
 
-; Вход DE=X, A=Y, (HL)=число отскоков. Полёт продолжается с остаточной
-; скоростью после касания земли. Прямой контакт с танком сразу подрывает заряд.
-ricochetEffect:
-    ld b,(hl)
-    push bc
-    call flyShot
-.next:
-    pop bc
-    ret c
-    dec b
-    jp m,.end
-    push af
-    push de
-    push bc
-    ld hl,(impactX)
-    call pixelAddress
-    ld d,h
-    ld b,l
-    ld c,a
-    ld hl,tankPage
-    call testGround.tank
-    jp nz,.direct
-    ld hl,otherTank
-    call testGround.tank
-    jp nz,.direct
-    pop bc
-    pop de
-    pop af
-    push bc
-    ; Возвращаем снаряд на свободную сторону границы. На встречном склоне
-    ; горизонтальная скорость направлена обратно, на ровной земле сохраняется.
+; Вход DE=X, A=Y первого контакта после обычного полёта.
+; На склоне выбираем спуск, на горизонтали сохраняем знак скорости.
+rollerEffect:
     ex de,hl
-    ld de,1
-    ld a,(speedX+1)
-    or a
-    jp p,.side
-    ld de,-1
-.side:
-    push de
-    add hl,de
-    call surfaceHeight
-    ld b,a
-    pop de
-    ld hl,(impactX)
-    ld a,l
-    sub e
-    ld l,a
-    ld a,h
-    sbc a,d
-    ld h,a
-    push hl
-    call surfaceHeight
-    cp b
-    jp c,.launch
-    jp z,.launch
-    ld hl,(speedX)
-    xor a
-    sub l
-    ld l,a
-    ld a,0
-    sbc a,h
-    ld h,a
-    ld (speedX),hl
-.launch:
-    pop hl
-    ld a,h
-    cp 2
-    jp nc,.atImpact
-    or a
-    jp z,.position
-    ld a,l
-    cp LOW SCREEN_WIDTH
-    jp c,.position
-.atImpact:
-    ld hl,(impactX)
-.position:
-    ld (launchX),hl
     ld (pixelX),hl
-    push hl
-    call surfaceHeight
-    ld b,a
-    ld a,(circleY)
-    cp b
-    jp c,.above
-    ld a,b
-.above:
-    sub 2
-    ld (launchY),a
     ld l,a
     ld h,0
     ld (pixelY),hl
-    call toFixed
-    ld (shotY),hl
-    pop hl
-    call toFixed
-    ld (shotX),hl
+    call .touch
+    jp nz,.blast
     ld hl,(speedX)
-    call dampSpeed
-    ld (speedX),hl
-    ld hl,(speedY)
     ld a,h
+    or l
+    ld a,h
+    jp nz,.signed
+    ld a,(playerNumber)         ; Строго вертикальный выстрел на ровном месте.
+    rrca                        ; Игрок 1 вправо, игрок 2 влево.
+    cpl
+.signed:
     or a
-    call m,negHL
-.bounce:
-    call dampSpeed
-    call negHL
-    ld (speedY),hl
-.rebound:
-    call flightFrame
+    ld hl,1
+    jp p,.incoming
+    ld hl,-1
+.incoming:
+    call .direction
+    ld hl,(pixelX)
+    call surfaceHeight
+    ret c                       ; Достигли низа экрана в сквозной воронке.
+    dec a
+    ld c,a                      ; C — нижняя свободная строка над грунтом.
+    ld a,(pixelY)
+    dec a
+    cp c
+    jp c,.land
+    jp z,.land
+    ; При боковом попадании остаёмся у стенки на высоте удара.
+    ld a,c
+    call .backStep
+    cp c
+    jp c,.original
+    jp z,.original
+    ld (pixelX),hl
+    ld c,a
+    jp .land
+.original:
+    ld hl,(pixelX)
+.land:
+    dec hl
+    call .neighbor
+    ld b,a
+    inc hl
+    inc hl
+    call .neighbor
+    cp b
+    jp z,.position
+    ld hl,-1
+    jp c,.slope
+    ld hl,1
+.slope:
+    call .direction
+.position:
+    ld a,c
+    ld (.rest+1),a
+    ld a,(pixelY)
+    dec a
+    cp c
+    jp c,.place
+    ld a,c
+.place:
+    ld (pixelY),a
+.frame:
+    call .touch
+    jp nz,.blast
+    call frameBegin
+    call shotDraw
+    call windMove
+.visible:
+    ld b,13                     ; Прежний шаг в пиксель, три шага за старый кадр.
+    xor a
+    call intervalNoiseWait
+    call windHide
+    call shotErase
+    ld a,(pixelY)
+.rest: cp 0
+    jp c,.drop
+    cp 255
+    ret z                       ; Снаряд провалился ниже последней строки.
+.next:
+    ld a,(pixelY)
+    ld b,a
+    ld hl,(pixelX)
+.step: ld de,1
+    add hl,de
+    call .height
+    or a
+    ret z                       ; Уход через край поля завершает ход.
+    cp b
+    jp c,.rise
+    ld (.rest+1),a
+    ld (pixelX),hl
+    jp .frame
+.drop:
+    ld hl,pixelY
+    inc (hl)
+    jp .frame
+.rise:
+    ; Упёрлись в подъём. Если площадка имеет спуск сзади, разворачиваемся.
+    ; У дна впадины за площадкой тоже подъём, взрыв остаётся в последней точке.
+    ld hl,(pixelX)
+.scan:
+    ld a,b                      ; На ровном участке достаточно двух строк маски.
+    call .backStep
+    or a
+    jp z,.turn                  ; Открытый край площадки позволяет укатиться.
+    cp b
+    jp z,.scan
+    jp c,.blast
+.turn:
+    ld hl,(.back+1)
+    call .direction
     jp .next
-.direct:
-    pop bc
-    pop de
-    pop af
-.end:
-    ld hl,bounceBlast
+.blast:
+    ld hl,(pixelX)
+    ex de,hl
+    ld a,(pixelY)
+    ld hl,rollerBlast
     jp runEffect
 
- ; Обе компоненты скорости умножаются на 45/64, энергия сохраняется на 49%.
+; A=высота соседа, за границей поля возвращается высота места посадки C.
+.neighbor:
+    ld a,c
+    call .height
+    or a
+    ret nz
+    ld a,c
+    ret
+.direction:
+    ld (.step+1),hl
+    call negHL
+    ld (.back+1),hl
+    ret
+.backStep:
+.back: ld de,0
+    add hl,de
+.height:
+    call surfaceHeight.fromRow
+    ccf
+    sbc a,0                     ; Опора Y → Y-1, сквозной столбец → 255, край → 0.
+    ret
+.touch:
+    ld hl,(pixelX)
+    ld a,(pixelY)
+    call pixelAddress
+    ld b,l
+    ld c,a
+    ld d,h
+    jp testGround.tanks
+
+; Снижение компоненты скорости осколка CLUSTER с округлением до ближайшего.
 dampSpeed:
     ld a,h
     or a
@@ -315,170 +355,7 @@ copyFlight:
     ret
 piecesFlying: DB 0
 
-; Напалм движется по поверхности с шагом в пиксель. Пламя снимает
-; верхние три точки грунта, за фронтом остаётся горящий след до конца пробега.
-; Вход DE=X, A=Y контакта; выход — выжженная дорожка, AF/BC/DE/HL меняются.
-flowEffect:
-    ld (circleY),a
-    ex de,hl
-    ld (impactX),hl
-    ld (flowX),hl
-    ld a,48
-    ld (ringRadius),a
-    call openCrater
-    ld a,8
-    ld (ringRadius),a
-    call flowHits
-    ld hl,(flowX)
-    ld de,4
-    add hl,de
-    call surfaceHeight
-    ld b,a
-    ld hl,(flowX)
-    ld de,-4
-    add hl,de
-    call surfaceHeight
-    cp b
-    ld de,-1
-    jp c,.right
-    jp nz,.stride
-    ld a,(spentMask)
-    ld hl,playerNumber
-    and (hl)
-    jp nz,.spill
-    ld a,(angleIndex)
-    cp 18
-    jp c,.stride
-    jp .right
-.spill:
-    ld a,(flowX)
-    and 1
-    jp z,.stride
-.right:
-    ld de,1
-.stride:
-    ex de,hl
-    ld (flowStep),hl
-    ld b,48
-    ld hl,(flowX)
-    call surfaceHeight
-.pool:
-    push bc
-    ld (circleY),a
-    ld (impactX),hl
-    call frameBegin
-    ld a,4
-    ld (ringRadius),a
-    call flowHits
-    ld hl,(impactX)
-    ld a,(circleY)
-    call pixelAddress
-    ld b,a
-    cpl
-    ld c,a
-    ld a,h
-    add a,MASK_OFFSET
-    ld h,a
-    ld d,3
-.burn:
-    ld a,(hl)
-    and c
-    ld (hl),a
-    call paintMaskByte
-    inc l
-    jp z,.flame
-    dec d
-    jp nz,.burn
-.flame:
-    ld a,h
-    sub MASK_OFFSET
-    ld h,a
-    ld a,(circleY)
-    ld l,a
-    ld a,(impactX)
-    and 3
-    add a,3
-    ld d,a
-.tip:
-    call flowPoint
-    dec l
-    ld a,l
-    cp HUD_END
-    jp c,.lit
-    dec d
-    jp nz,.tip
-.lit:
-    ld c,32
-    call noiseBurst
-    call frameWait
-    pop bc
-    dec b
-    jp z,.out
-    ld hl,(flowStep)
-    ex de,hl
-    ld hl,(impactX)
-    add hl,de
-    call surfaceHeight
-    or a
-    jp z,.out
-    ld c,a
-    ld a,(circleY)
-    cp c
-    ld a,c
-    jp c,.pool
-    jp z,.pool
-.out:
-    ; Перерисовываем только полосы следа, включая языки пламени над склоном.
-    ld hl,(flowX)
-    call pixelAddress
-    ld d,h
-    push de
-    ld hl,(impactX)
-    call pixelAddress
-    pop de
-    ld a,h
-    cp d
-    jp c,.clean
-    ld h,d
-    ld d,a
-.clean:
-    ld b,HUD_END
-    ld c,255
-    call paintRect
-    call animateTankBursts
-    jp placeBoth
-
-; MXOS. Добавить пиксель пламени к текущему изображению склона.
-; Вход: HL — адрес VRAM, B — маска точки. Выход: байт и атрибут обновлены.
-; AF и E меняются, BC, D и HL сохранены.
-flowPoint:
-    ; На склоне семь соседних пикселей делят с огнём один атрибут.
-    ; Пока в байте остаётся грунт, рисуем точку его палитрой.
-    ld a,h
-    add a,MASK_OFFSET
-    ld h,a
-    ld e,(hl)
-    ld a,h
-    sub MASK_OFFSET
-    ld h,a
-    ld a,e
-    or a
-    jp z,.red
-    call sceneInk
-    jp .point
-.red:
-    IF HAS_COLOR_BG
-    ld a,(skyInk)
-    or SPARK_RED
-    ELSE
-    ld a,SPARK_RED
-    ENDIF
-    SET_INK
-.point:
-    ld a,(hl)
-    or b
-    ld (hl),a
-    ret
+    INCLUDE "napalm.inc"
 
 flowHits:
     call blastHits
@@ -486,8 +363,12 @@ flowHits:
     call blastHits
     jp swapTanks
 
-; HL=X, выход A=Y поверхности или 0 за краем. BC/HL сохранены.
+; HL=X, выход A=Y поверхности. CF=1 при пустой полосе (255) или за краем (0).
+; BC/HL сохранены.
 surfaceHeight:
+    ld a,HUD_END
+.fromRow:                       ; A=первая строка поиска, BC/HL сохранены.
+    ld e,a
     ld a,h
     cp HIGH SCREEN_WIDTH
     jp c,.scan
@@ -497,7 +378,7 @@ surfaceHeight:
     jp nc,.out
 .scan:
     push hl
-    ld a,HUD_END
+    ld a,e
     call pixelAddress
     ld e,a
     ld a,h
@@ -510,15 +391,15 @@ surfaceHeight:
     inc l
     jp nz,.row
     dec l
+    scf
 .found:
     ld a,l
     pop hl
     ret
 .out:
     xor a
+    scf
     ret
-flowStep: DW 0
-flowX:    DW 0
 
 ; Луч: трассировать по направлению ствола до первой преграды, показать
 ; отрезок, восстановить его прямоугольник, затем применить заряд в точке контакта.
@@ -566,7 +447,7 @@ advanceWeapon:
     jp z,shotAdvance
     cp 3
     jp z,.drop
-    call keyScan
+    call gameKey
     ld (lastKey),a
     cp ' '
     ld a,2
@@ -577,6 +458,7 @@ advanceWeapon:
     ld a,(splitArmed)
     or a
     jp z,.deploy
+    call deploymentBurst
     ld a,3
     ld (splitArmed),a
     xor a
@@ -696,4 +578,3 @@ canopyErase:
 canopyShape: DB -3,6,-2,7,-1,8,0,8,1,8,2,7,3,6,-2,5,2,5,-1,4,1,4
              DB 0,3,-1,2,0,2,1,2,-1,1,0,1,1,1,127
 canopyEnd: DW 0
-canopySave: DS 18*4

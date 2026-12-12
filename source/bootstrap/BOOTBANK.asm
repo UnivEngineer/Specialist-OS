@@ -2,7 +2,6 @@
 ; Адреса файлов фиксированы сборщиком. FAT не нужен bootstrap.
     INCLUDE "boot-layout.inc"
     INCLUDE "bootstrap/config.inc"
-    INCLUDE "../common/version.inc"
     IFDEF ORIGINAL_MX
     INCLUDE "mx/imports.inc"
     ASSERT BOOT_FONT_ROM+MX_ROM_FONT_BYTES <= BOOT_IO_ROM

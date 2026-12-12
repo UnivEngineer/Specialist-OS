@@ -5,6 +5,8 @@
 ; Оба танка используют общие кадровые часы. Все регистры меняются.
 ;---------------------------------------------------------------------------
 deploymentBurst:
+    ld a,96                    ; Шум отыгрывается в паузе первого кадра полёта.
+    ld (deployNoise),a
     ld hl,(pixelY)
     ld a,h
     or a
@@ -12,12 +14,53 @@ deploymentBurst:
     ld a,l
     cp HUD_END
     ret c
+    ld hl,(pixelX)
+    call pixelAddress
+    dec h
+    ld (deployPos),hl
+    ld hl,burstFrames
+    ld (deployNext),hl
     ld a,1
     ld (deployBurst),a
-    call animateTankBursts.frames
-    xor a
+    ret
+
+; Кадр вспышки разделения рисуется под снарядами и снимается после них.
+drawDeployment:
+    ld a,(deployBurst)
+    or a
+    ret z
+    ld hl,(deployNext)
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld a,d
+    or e
+    jp z,.done
+    ld a,(hl)
+    inc hl
+    ld (deployNext),hl
+    ld (burstInk),a
+    ex de,hl
+    ld (burstData),hl
+    ld a,1
+    jp deploymentFrame
+.done:
     ld (deployBurst),a
     ret
+
+eraseDeployment:
+    ld a,(deployBurst)
+    or a
+    ret z
+    xor a
+deploymentFrame:
+    ld (burstVisible),a
+    ld hl,(deployPos)
+    ld b,h
+    ld c,l
+    jp burstTank.draw
+
 animateTankBursts:
     ld a,(burstPending)
     or a
@@ -42,6 +85,14 @@ animateTankBursts:
     ld a,1
     ld (burstVisible),a
     call burstBoth
+    ld hl,(burstData)
+    ld de,burst0
+    ld a,h
+    cp d
+    jp nz,.visible
+    ld a,l
+    cp e
+    call z,impactSound
 .visible:
     call frameWait
     xor a
@@ -50,24 +101,10 @@ animateTankBursts:
     pop hl
     jp .frame
 .done:
-    ld a,(deployBurst)
-    or a
-    ret nz
     ld (burstPending),a
     ret
 
 burstBoth:
-    ld a,(deployBurst)
-    or a
-    jp z,.tanks
-    ld hl,(pixelX)
-    ld a,(pixelY)
-    call pixelAddress
-    ld b,h
-    dec b
-    ld c,l
-    jp burstTank.draw
-.tanks:
     call burstTank
     call swapTanks
     call burstTank
@@ -148,4 +185,7 @@ burstInk:     DB 0
 burstVisible: DB 0
 burstPending: DB 0
 
+deployNoise: DB 0
 deployBurst: DB 0
+deployPos:   DW 0
+deployNext:  DW 0

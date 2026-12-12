@@ -80,17 +80,18 @@ blastHits:
     ld a,h
     sbc a,d
     ret c
+; Отметить поражение активного игрока. Корпус останется на экране до посадки.
+; Вход: playerNumber=1/2. Выход: deadMask, burstPending и needsSeat обновлены, AF/HL меняются.
+markTankHit:
     ld hl,deadMask
     ld a,(playerNumber)
     or (hl)
     ld (hl),a
-    ld hl,(tankPage)
-    ld (wreckPage),hl
     ld hl,burstPending
     ld a,(playerNumber)
     or (hl)
     ld (hl),a
-    xor a
+    ld a,1
     ld (needsSeat),a
     ret
 square:

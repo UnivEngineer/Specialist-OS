@@ -92,7 +92,7 @@ dosInitVariables:
     call cliZero
     ld hl,dosInitialPath
     ld de,v_cliPath
-    ld bc,7
+    ld c,7                      ; После cliZero старший байт длины уже равен нулю.
     call moveBytesForward
     ld hl,DOS_RESIDENT_WORK
     ld bc,dosResidentWorkEnd-DOS_RESIDENT_WORK
@@ -110,9 +110,7 @@ dosInitVariables:
     ld bc,dosZeroEnd-dosDefaultsEnd
     jp cliZero
 
-j_reboot3:
-    jp dosBoot
-kernelVersion:      DB "DOS ",MXOS_VERSION,'.',MXOS_REVISION,'.',VERSION_BUILD,0Dh,0Ah,0
+j_reboot3 = dosBoot
 
 ;----------------------------------------------------------------------------
 ; MXOS

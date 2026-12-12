@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 from build import read_symbols
+from scene_reference import scene_bits, sky_address, soil_source
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "bin/scorched-earth"
@@ -66,13 +67,16 @@ def checks(ticks, temp, profile):
     base = bytearray(65536)
     origin = sym["APP_ORIGIN"]
     base[origin:origin+len(body)] = body
+    base[sym["keyScan"]:sym["keyScan"]+3] = bytes.fromhex("3e ff c9")  # Отпущенная клавиатура ПЗУ.
     mask_base = sym["terrainMask"]
     physics = slice(mask_base, mask_base + 12288)
+    sky_cells = [sky_address(sym, col, row) for col in range(48) for row in range(sym["SKY_ROWS"])]
+    ground_rows = sym.get("SOIL_ROWS", 32)
     start, stop = 0x100, 0x300
     src, dst = temp / "input.bin", temp / "output.bin"
 
     def run(mem, calls, *, end=stop, full=False):
-        prog = bytearray(b"\x31\x00\x88")
+        prog = bytearray(b"\x31\x00\xd8")
         for name, a, bc, de, hl in calls:
             prog += b"\x3e" + bytes([a]) + b"\x01" + word(bc) + b"\x11" + word(de)
             prog += b"\x21" + word(hl) + b"\xcd" + word(sym[name])
@@ -85,6 +89,35 @@ def checks(ticks, temp, profile):
         state = dst.read_bytes()
         assert state[65542:65544] == word(end), calls
         return (state if full else state[SCREEN]), int(result.stdout)
+
+    # Первый импульс старого HEAVY занимал 61 квант 12-мс интервала.
+    # Проверяем тот же сдвиг регистра у SHELL до начала порохового хвоста.
+    mem = base[:]
+    mem[sym["weaponIndex"]] = 1
+    seed = mem[sym["noiseState"]] = 0xa7
+    for _ in range(61):
+        seed = (seed >> 1) ^ (0xb8 if seed & 1 else 0)
+    fired, _ = run(mem,[("shotSound",0,0,0,0)],end=sym["shotSound.sample"],full=True)
+    assert fired[sym["noiseState"]] == seed
+
+    # На одинаковом грунте от SHELL и HEAVY динамик получает одну и ту же
+    # последовательность вплоть до конца. Считаем вызовы генератора и его состояние.
+    pulses = 0xda80
+    audio_runs = []
+    for warhead in ("normalBlast","heavyBlast"):
+        mem = base[:]
+        body = sym["nukePulse"]
+        trampoline = pulses+2
+        # Сохраняем флаги, увеличиваем счётчик и исполняем исходную команду LDA.
+        assert mem[body] == 0x3a
+        code = b"\xe5\x2a"+word(pulses)+b"\x23\x22"+word(pulses)+b"\xe1"+mem[body:body+3]+b"\xc3"+word(body+3)
+        mem[trampoline:trampoline+len(code)] = code
+        mem[body:body+3] = b"\xc3"+word(trampoline)
+        mem[sym["impactSound"]] = 0x76   # HLT выдаст ошибку при прежнем отдельном ударе.
+        mem[physics] = (bytes(150)+bytes([255])*106)*48
+        state, _ = run(mem,[("runEffect",150,0,180,sym[warhead])],end=sym["ringEffect.ringsDone"],full=True)
+        audio_runs.append((int.from_bytes(state[pulses:pulses+2],"little"),state[sym["noiseState"]]))
+    assert audio_runs[0][0] > 100 and audio_runs[0] == audio_runs[1], audio_runs
 
     # Заставка содержит только фон и надписи, поверхность меняется с зерном.
     previews = []
@@ -109,7 +142,7 @@ def checks(ticks, temp, profile):
 
     # Исполняем все обработчики на 8080. Зонд вместо кольца записывает точку,
     # радиус и цвет каждого подрыва до осыпания, отдельно проверенного ниже.
-    log, cursor = 0x8650, 0x8640
+    log, cursor = 0xd650, 0xd640
     def weapon_trial(number, *, chain=False):
         mem = base[:]
         for label in ("frameWait", "frameBegin", "shotSound", "toneStop"):
@@ -120,6 +153,8 @@ def checks(ticks, temp, profile):
         mem[sym["ringEffect"]:sym["ringEffect"]+len(stub)] = stub
         mem[cursor:cursor+2] = word(log)
         mem[physics] = (bytes(150)+bytes([255])*106)*48
+        if number == 4:
+            mem[mask_base+32*256+150:mask_base+32*256+152] = bytes(2)
         if number == 6:
             mem[mask_base+24*256+HUD:mask_base+25*256] = bytes([255])*(256-HUD)
         for label, page, player in (("tankPage", 0x94, 1), ("otherTank", 0xbc, 2)):
@@ -127,10 +162,6 @@ def checks(ticks, temp, profile):
             mem[at:at+10] = bytes((page, 100, 36 if number == 6 else 27, 4,
                                     40 if player == 1 else 105, player-1, 96, player, 0, number))
         mem[sym["keyScan"]:sym["keyScan"]+3] = bytes([0x3e,0,0xc9])
-        if chain:
-            for label in ("tankPage","otherTank"):
-                p = sym[label]
-                mem[p+11:p+13] = mem[p:p+2]
         if chain:
             mem[sym["deadMask"]] = 3
             mem[sym["otherTank"]+9] = 0
@@ -150,15 +181,33 @@ def checks(ticks, temp, profile):
         return rings
     hits = [weapon_trial(n) for n in range(10)]
     assert [len(row) for row in hits] == [1,1,1,1,1,0,1,5,4,1], hits
-    assert [row[0][2] for row in hits if row] == [84,24,38,24,19,12,6,12,38], hits
+    assert [row[0][2] for row in hits if row] == [76,24,38,24,19,12,6,12,38], hits
     assert hits[2][0][3] == 14 and hits[0][0][3] == 15
+    assert hits[4][0][:2] == (263,151)
     assert hits[3] == hits[1]
     assert len({x for x,*_ in hits[7][1:]}) == 4
     assert hits[8][0][:2] == hits[1][0][:2] and all(h[2] == 12 for h in hits[8])
     assert hits[6][0][:2] == (192,96)
-    assert [r for x,y,r,color in weapon_trial(2,chain=True)] == [38,84]
+    assert [r for x,y,r,color in weapon_trial(2,chain=True)] == [38,76]
     cookoff = weapon_trial(8,chain=True)
-    assert cookoff[0][2] == 84 and any(r == 12 and x != 35 for x,y,r,color in cookoff), cookoff
+    assert cookoff[0][2] == 76 and any(r == 12 and x != 35 for x,y,r,color in cookoff), cookoff
+    # На первом кадре CLUSTER сравниваем все три смещения с кадром родителя.
+    for vx, vy in ((51,-36),(-51,36),(6,0),(0,-6),(-3,4)):
+        mem = base[:]
+        for name, val in (("speedX", vx), ("speedY", vy)):
+            mem[sym[name]:sym[name]+2] = word(val & 65535)
+        calls = [("setLaunch", 110, 0, 172, 0)]
+        parent, _ = run(mem, calls + [("shotAdvance", 0, 0, 0, 0)], full=True)
+        children, _ = run(mem, calls + [("splitFlight", 0, 0, 0, 0)],
+                          end=sym["seedPieces.wait"], full=True)
+        def delta(state, address):
+            x = int.from_bytes(state[address:address+2], "little") - 172*64
+            y = int.from_bytes(state[address+2:address+4], "little") - 110*64
+            return x, y
+        travel = delta(parent, sym["shotX"])
+        parts = [delta(children, sym["flightSlots"] + i*sym["PIECE_SIZE"]) for i in range(3)]
+        assert len(set(parts)) == 3 and parts[0][0]+parts[2][0] == 2*parts[1][0]
+        assert all(math.hypot(*p) <= math.hypot(*travel) for p in parts), (travel, parts)
     # Холм слева перехватывает один осколок раньше остальных. Оба исходных
     # направления ствола дают один и тот же разлёт погибшего танка.
     landings = []
@@ -184,7 +233,7 @@ def checks(ticks, temp, profile):
     mem = base[:]
     mem[physics] = (bytes(145)+bytes([255])*111)*48
     for label in ("frameWait", "frameBegin", "frameNoiseWait", "intervalNoiseWait", "shotSound",
-                  "blastSound", "toneStop", "terrainClose"):
+                  "blastSound", "toneStop"):
         mem[sym[label]] = 0xc9
     for label,page,y,x,num,weapon in (("tankPage",0x98,140,72,1,6),("otherTank",0x9e,139,112,2,0)):
         at = sym[label]
@@ -192,7 +241,7 @@ def checks(ticks, temp, profile):
     chain, _ = run(mem, [("fire",0,0,0,0)], end=sym["roundResult"], full=True)
     assert chain[sym["deadMask"]] == chain[sym["spentMask"]] == 3
     assert chain[sym["playerNumber"]] == 1 and chain[physics] != mem[physics]
-    print(f"{profile}: ten weapons, submunitions, bounces, flow, beam and magazine chain OK")
+    print(f"{profile}: ten weapons, submunitions, roller, flow, beam and magazine chain OK")
 
     # Правый игрок раскрывает парашют над левым танком с боекомплектом SCATTER.
     # Опрос клавиш возвращает сначала отпускание, со второго кадра — пробел.
@@ -201,9 +250,9 @@ def checks(ticks, temp, profile):
     for label in ("frameBegin","frameWait","intervalNoiseWait","toneStop","shotSound"):
         mem[sym[label]] = 0xc9
     scan = sym["keyScan"]
-    mem[scan:scan+3] = bytes([0xc3])+word(0x8500)
-    mem[0x8500:0x850d] = bytes.fromhex("3a 20 85 3c 32 20 85 fe 02 3e 20 d0 af")
-    mem[0x850d] = 0xc9
+    mem[scan:scan+3] = bytes([0xc3])+word(0xd500)
+    mem[0xd500:0xd50d] = bytes.fromhex("3a 20 d5 3c 32 20 d5 fe 02 3e 20 d0 af")
+    mem[0xd50d] = 0xc9
     for label,page,y,x,n,weapon in (("tankPage",0xb8,160,52,2,9),("otherTank",0x96,160,56,1,7)):
         p = sym[label]
         mem[p:p+10] = bytes([page,y,18,0,x,0,118,n,0,weapon])
@@ -211,7 +260,9 @@ def checks(ticks, temp, profile):
     fx = sym["effectsList"]
     origin = (0x96-0x90)*8+3
     assert (result[sym["deadMask"]],result[sym["spentMask"]],result[sym["effectCount"]]) == (1,1,5)
-    assert result[fx:fx+3] == word(origin)+bytes([162])
+    landing = result[sym["otherTank"]+1]
+    assert landing > 160
+    assert result[fx:fx+3] == word(origin)+bytes([landing+2])
     for i in range(1,5):
         x = int.from_bytes(result[fx+7*i:fx+7*i+2],"little")
         assert abs(x-origin)<40, (i,x,origin)
@@ -295,45 +346,138 @@ def checks(ticks, temp, profile):
     mem[sym["beamCursor"]:sym["beamCursor"]+2] = word(addr)
     _, ticks_switch = run(mem,[("beamAdvance",0,0,0,0)])
     print(f"{profile}: 383-pixel laser sweep redraw {ticks_switch} T ({ticks_switch/2000:.1f} ms)")
-    # Напалм снимает непрерывную полосу шириной 48 пикселей на обоих склонах.
-    for direction in (-1, 1):
+    # На ровном грунте и крутом склоне бюджет даёт 25 смоченных столбцов.
+    # Чаша шириной пять точек удерживает весь объём слоем в десять пикселей.
+    volume, film = sym["FLOW_VOLUME"], sym["FLOW_FILM"]
+    cases = [(origin, [160]*384, "film") for origin in (0, 190, 383)]
+    cases += [(190, [max(96, min(235, 160+sign*3*(x-190))) for x in range(384)], "film")
+              for sign in (-1, 1)]
+    cases.append((190, [180 if abs(x-190) <= 2 else 148 for x in range(384)], "bowl"))
+    cases.append((190, [166 if abs(x-190) <= 1 else 158 for x in range(384)], "spill"))
+    for offset in (-5, 5):
+        cases.append((190, [max(96, 180-abs(x-190-offset)*3) for x in range(384)], "slope-bowl"))
+    for origin, heights, shape in cases:
         mem = base[:]
-        for label in ("frameWait", "frameBegin"):
-            mem[sym[label]] = 0xc9
         ground = bytearray(12288)
-        for x in range(384):
+        for x, height in enumerate(heights):
             at, bit = pixel(x, 0)
-            height = 150 + direction*((x-190)//3)
-            for y in range(height,256):
+            for y in range(height, 256):
                 ground[at+y] |= bit
         mem[physics] = ground
-        flowed, _ = run(mem, [("runEffect",150,0,190,sym["fireTrail"])], full=True)
-        for step in range(48):
-            x = 190+step*direction
-            at, bit = pixel(x,150+direction*((x-190)//3))
+        fire = [("runEffect", heights[origin], 0, origin, sym["fireTrail"])]
+        pool,_ = run(mem, fire, end=sym["flowEffect.lit"], full=True)
+        start_x = int.from_bytes(pool[sym["flowStart"]:sym["flowStart"]+2], "little")
+        width = pool[sym["flowWidth"]]
+        floors = pool[sym["flowFloor"]+1:sym["flowFloor"]+1+width]
+        levels = pool[sym["flowLevel"]+1:sym["flowLevel"]+1+width]
+        wet = {start_x+i: f-y for i,(f,y) in enumerate(zip(floors,levels)) if y < f}
+        assert sum(wet.values()) == volume and pool[physics] == ground, (shape,origin,wet)
+        assert origin in wet and len(wet) == max(wet)-min(wet)+1 and min(wet.values()) >= film
+        if shape == "film":
+            span = volume//film
+            left = max(0, min(384-span, origin-span//2))
+            assert wet == dict.fromkeys(range(left, left+span), film), (origin,wet)
+        elif shape == "bowl":
+            assert wet == dict.fromkeys(range(origin-2,origin+3), volume//5), wet
+        elif shape == "spill":
+            assert min(wet) < origin-1 and max(wet) > origin+1
+            assert all(wet[x] >= 8 for x in range(origin-1,origin+2)), wet
+        else:
+            assert wet[heights.index(max(heights))] > wet[origin] and wet[origin] == film, wet
+        for x in wet:
+            at, bit = pixel(x, heights[x])
             for k in range(3):
                 ground[at+k] &= 255^bit
-        assert flowed[physics] == ground, ("flow", direction)
+        end,_ = run(mem, fire, full=True)
+        assert end[physics] == ground, (shape,origin)
 
-    # Вертикальная стенка встречает горизонтальный снаряд с обеих сторон.
-    for direction in (-1, 1):
+    # В каждом видимом кадре записываем X/Y, подрыв перехватываем до изменения грунта.
+    def roll(x, y, vx, heights, tank=None, side=1):
         mem = base[:]
-        for label in ("frameWait","frameBegin","shotSound","toneStop"):
-            mem[sym[label]] = 0xc9
-        mem[sym["angleIndex"]] = 36 if direction > 0 else 0
-        mem[sym["powerIndex"]] = 10
-        for col in range(48):
-            y = 110 if (col >= 24) == (direction > 0) else 205
-            mem[mask_base+col*256+y:mask_base+(col+1)*256] = bytes([255])*(256-y)
-        rebound, _ = run(mem, [("runEffect",130,0,192-direction*16,sym["bounceShot"])],
-                         end=sym["ricochetEffect.rebound"], full=True)
-        def number(st, name):
-            return int.from_bytes(st[sym[name]:sym[name]+2], "little", signed=True)
-        assert number(rebound,"speedX")*direction < 0 and number(rebound,"speedY") <= 0
-        airborne, _ = run(bytearray(rebound[:65536]), [("shotAdvance",0,0,0,0)]*4, full=True)
-        assert abs(number(rebound,"speedX")) < 38
-        assert direction*(number(airborne,"pixelX")-number(rebound,"pixelX")) < -3
+        ground = bytearray(12288)
+        for col in range(384):
+            height = heights(col)
+            at, bit = pixel(col, 0)
+            for row in range(height, 256):
+                ground[at+row] |= bit
+        mem[physics] = mem[SCREEN] = ground
+        mem[sym["playerNumber"]] = side
+        mem[sym["otherTank"]+7] = 3-side
+        mem[sym["deadMask"]] = 3
+        if tank:
+            label, page, pivot = tank
+            owner = mem[sym[label]+7]
+            mem[sym["deadMask"]] ^= owner
+            mem[sym[label]:sym[label]+3] = bytes((page, pivot, 18))
+        mem[sym["speedX"]:sym["speedX"]+2] = word(vx & 65535)
+        head, trace, blast, hook = 0xd100, 0xd200, 0xd110, 0xd120
+        mem[head:head+2] = word(trace)
+        # HL=указатель журнала, DE=координата X. Записать X, затем Y, увеличить указатель.
+        record = (b"\x2a"+word(sym["pixelX"])+b"\xeb\x2a"+word(head)+bytes.fromhex("73 23 72 23 3a")
+                  +word(sym["pixelY"])+bytes.fromhex("77 23 22")+word(head)+b"\xc9")
+        mem[hook:hook+len(record)] = record
+        mem[sym["intervalNoiseWait"]:sym["intervalNoiseWait"]+3] = b"\xc3"+word(hook)
+        detonate = b"\x32"+word(blast+2)+b"\xeb\x22"+word(blast)+b"\xc9"
+        mem[sym["ringEffect"]:sym["ringEffect"]+len(detonate)] = detonate
+        state, _ = run(mem, [("runEffect", y, 0, x, sym["rollContact"])], full=True)
+        end = int.from_bytes(state[head:head+2], "little")
+        assert trace <= end < 0xd800 and state[physics] == ground
+        if not tank:
+            assert state[SCREEN] == ground
+        def point(addr):
+            return int.from_bytes(state[addr:addr+2], "little"), state[addr+2]
+        return [point(p) for p in range(trace,end,3)], point(blast) if state[blast+2] else None
 
+    for direction in (-1, 1):
+        origin = 255
+        def valley(x):
+            d = (x-origin)*direction
+            return 150 + max(-3, min(3,d)) - (d > 6)
+        frames, hit = roll(origin, 150, -32*direction, valley)
+        assert hit == (origin+6*direction,152)
+        assert frames[0] == (origin,149) and frames[-1] == hit
+        assert all(abs(x-u)+abs(y-v) == 1 and y >= v for (u,v),(x,y) in zip(frames,frames[1:]))
+        # Плоское дно, резкая стенка и посадка точно в однопиксельном минимуме.
+        assert roll(190,150,direction,lambda x: 150 if x == 190 else 148) == ([(190,149)],(190,149))
+        edge = 2 if direction < 0 else 381
+        for vx in (direction, 0):
+            frames, hit = roll(edge,150,vx,lambda x: 150,side=2 if direction < 0 else 1)
+            assert frames == [(edge+i*direction,149) for i in range(3)] and hit is None
+        # Живой танк с любой стороны, включая собственный. Первый бит нижней строки корпуса.
+        tank = ("tankPage" if direction < 0 else "otherTank",0xa1,145)
+        start_x, contact_x = (151,142) if direction < 0 else (125,137)
+        frames, hit = roll(start_x,150,direction,lambda x: 150,tank)
+        assert hit == (contact_x,149) and frames[-1] == (contact_x-direction,149)
+        assert roll(138,147,direction,lambda x: 150,tank) == ([],(138,147))
+    frames, hit = roll(200,150,32,lambda x: 148 if x >= 204 else 150 if x >= 198 else 152 if x == 197 else 149)
+    assert max(x for x,y in frames) == 203 and hit == (197,151)
+    frames, hit = roll(190,150,32,lambda x: 100 if x >= 190 else 170 if x >= 188 else 160)
+    assert frames[0] == (189,149) and hit == (188,169)
+    # Открытая к краю полка имеет выход обратно, замкнутая впадина — два подъёма.
+    frames, hit = roll(3,150,32,lambda x: 148 if x >= 7 else 150)
+    assert [x for x,y in frames] == [3,4,5,6,5,4,3,2,1,0] and hit is None
+    assert roll(201,255,1,lambda x: 256) == ([],None)
+    frames, hit = roll(200,250,1,lambda x: 256 if x == 201 else 250)
+    assert frames[-1] == (201,255) and hit is None
+
+    # При стирании нюки внутренний радиус доходит до нуля. Проверяем всю
+    # область временных таблиц, включая маски точки, осыпи и частицы ветра.
+    mem = base[:]
+    begin, end = sym["wideOctant"], sym["gameEnd"]
+    guard = bytearray((i*37+91)&255 for i in range(end-begin))
+    mem[begin:end] = guard
+    for name in ("wideOctant","wideWidths"):
+        off = sym[name]-begin
+        guard[off:off+2] = bytes((0,255))
+    point,_ = run(mem,[("makeOctant",0,0,0,0)], full=True)
+    assert point[begin:end] == guard
+    for center in (0, 191, 383):
+        mem = base[:]
+        mem[physics] = (bytes(128)+bytes([255])*128)*48
+        blast,_ = run(mem,[("runEffect",170,0,center,sym["nukeBlast"])], full=True)
+        for label, size in (("xMasks",8),("weaponShots",20),("weaponNames",20),("burstFrames",26),("canopyShape",37)):
+            off = sym[label]
+            assert blast[off:off+size] == base[off:off+size], (profile,center,label)
     # После ядерного взрыва результат ускоренного падения каждой битовой вертикали
     # должен совпасть с равновесием, включая граничные Y=24 и Y=255.
     mem = base[:]
@@ -352,17 +496,41 @@ def checks(ticks, temp, profile):
     packed, ticks_used = run(mem, [("settleNuke",0,0,0,0)], full=True)
     assert packed[guard:guard+256] == outside
     assert packed[physics] == ground
-    print(f"{profile}: downhill trails, wall rebounds and exact fast settlement OK ({ticks_used} T)")
+    print(f"{profile}: downhill trails, roller contacts and exact fast settlement OK ({ticks_used} T)")
+    # В одном укрупнённом кадре точка может пройти k строк. В эталоне
+    # повторяем ровно k однопиксельных шагов независимо для всех битовых колонок.
+    for stride in (8,16):
+        for hole in (stride-1,stride,stride+1):
+            mem = base[:]
+            mem[sym["firstPage"]], mem[sym["lastPage"]], mem[sym["lastRow"]] = 0x90,0x92,255
+            mem[sym["fallMultiStep.stride"]+1] = stride
+            masks = bytearray(12288)
+            for xcol in range(3):
+                for y in range(145,256):
+                    empty = 182 <= y < 182+hole and (xcol != 2 or y%5 != 0)
+                    masks[xcol*256+y] = 0 if empty else (255 if y > 218 or y%3 else (0xa5^y))
+            mem[physics] = masks
+            state,_ = run(mem,[("findFallTops",0,0,0,0),("fallMultiStep",0,0,0,0)], full=True)
+            for _ in range(stride):
+                for xcol in range(3):
+                    for y in range(254,HUD-1,-1):
+                        pos = 256*xcol+y
+                        moving = masks[pos] & ~masks[pos+1]
+                        masks[pos] ^= moving
+                        masks[pos+1] |= moving
+            assert state[physics] == masks,(stride,hole)
+
     # При стирании ядерной вспышки сначала возвращается внешняя полоса,
     # при стирании обычной цветной вспышки — центр. Сверяем пиксели после полосы.
     for color, stage in ((14,"outerStep"), (15,"innerStep")):
         mem = base[:]
         if profile == "mx":
             tile = mem[sym["storm0"]+2]
-            mem[sym["skyTiles"]:sym["skyTiles"]+48*32] = bytes([tile])*(48*32)
+            for pos in sky_cells:
+                mem[pos] = tile
             mem[SCREEN] = bytes([255])*12288
-        mem[0x8480:0x8485] = word(sym["tintedRing"])+bytes([color,24,0])
-        wave, _ = run(mem, [("runEffect",128,0,195,0x8480)], end=sym["finishRings."+stage], full=True)
+        mem[0xd480:0xd485] = word(sym["tintedRing"])+bytes([color,24,0])
+        wave, _ = run(mem, [("runEffect",128,0,195,0xd480)], end=sym["finishRings."+stage], full=True)
         for x, inner in ((195,True),(219,False)):
             at, bit = pixel(x,128)
             clean = bool(wave[0x9000+at]&bit) == bool(mem[0x9000+at]&bit)
@@ -372,7 +540,7 @@ def checks(ticks, temp, profile):
         for x,restored in boundary:
             at,bit = pixel(x,128)
             assert bool((wave[0x9000+at] ^ mem[0x9000+at]) & bit) != restored, (profile,color,x)
-        done, _ = run(mem, [("runEffect",128,0,195,0x8480)], full=True)
+        done, _ = run(mem, [("runEffect",128,0,195,0xd480)], full=True)
         assert done[SCREEN] == mem[SCREEN], (profile,color,[(i//256,i%256,v,mem[0x9000+i]) for i,v in enumerate(done[SCREEN]) if v != mem[0x9000+i]][:20])
 
     # Настоящий верхний материал каждой темы и оба типа тяжёлых вспышек.
@@ -392,20 +560,17 @@ def checks(ticks, temp, profile):
             break
     assert len(themes) == 5
 
-    # Корень огня и язык в воздухе. Проверяем записанный атрибут и все
-    # соседние пиксели, в том числе огонь, оставшийся от предыдущего шага.
-    for mask in (0xb0,0):
-        mem = base[:]
-        at,_ = pixel(190,168)
-        addr = 0x9000+at
-        mem[mask_base+at] = mask
-        state,_ = run(mem,[("sceneMaterials",0,0,0,0),("sceneSky",0,0,0,0),("paintByte",0,0,0,addr)],full=True)
-        mem = bytearray(state[:65536])
-        port = sym["STD_KEYB_C" if profile == "std" else "IO_COLOR"]
-        ink = mem[port] if mask else sym["SPARK_RED"] | (mem[sym["skyInk"]] if profile != "std" else 0)
-        mem[addr] |= 1
-        flame,_ = run(mem,[("flowPoint",0,0x0800,0,addr)],full=True)
-        assert flame[addr] == mem[addr] | 8 and flame[port] == ink,(profile,mask,ink,flame[port])
+    # Полностью занятый байт на MX вмещает оба цвета. На границе с небом
+    # красные и жёлтые маски чередуются по строкам и сохраняют свои координаты.
+    mem = base[:]
+    for row, red, yellow, expected in ((168,0x30,0,0x30), (168,0,0x42,0x42),
+                                       (168,0xf0,0x0f,0x0f), (169,0xf0,0x0f,0x0f if profile=="mx" else 0xf0),
+                                       (168,0x30,0x03,0x03), (169,0x30,0x03,0x30)):
+        addr = 0xa000+row
+        state,_ = run(mem,[("flowByte",0,0,red*256+yellow,addr)],full=True)
+        assert state[addr] == expected, (profile,row,red,yellow,state[addr])
+        if profile == "mx" and red|yellow == 255:
+            assert state[sym["IO_COLOR"]] == sym["SPARK_YELLOW"] | sym["BLAST_BG"]
 
     # При стирании часть одного байта содержит грунт, часть — воздух, а в
     # оставшейся части ещё горит вспышка. Проверяем и биты земли, и её атрибут.
@@ -424,9 +589,12 @@ def checks(ticks, temp, profile):
         mem[sym["remainRM"]] = 0
         edge,_ = run(mem,[("eraseFlashByte",0x18,0,0,addr)],full=True)
         assert edge[ink_reg] == mem[ink_reg] and edge[addr]&0xe7 == mem[addr]&0xe7,(profile,mode)
+        if profile == "std":
+            shifted,_ = run(mem,[("nextFlashPhase",0,0,0,0),("eraseFlashByte",0x18,0,0,addr)],full=True)
+            assert shifted[addr] == edge[addr] and shifted[ink_reg] == sym["SPARK_RED"]
 
-    # Один и тот же кратер, одна и та же исходная маска. Измеряем прежнее
-    # обычное осыпание вместе с его ожиданиями и укрупнённые шаги ядерного.
+    # Один и тот же кратер, одна и та же исходная маска. Измеряем
+    # попиксельное осыпание без ожиданий и укрупнённые шаги ядерного.
     mem = base[:]
     mem[sym["firstPage"]], mem[sym["lastPage"]], mem[sym["lastRow"]] = 0x94,0x9b,212
     for col in range(4,12):
@@ -434,17 +602,105 @@ def checks(ticks, temp, profile):
         mem[at+145:at+163] = bytes([255])*18
         mem[at+163:at+196] = bytes([0x08,0x41,0x12])*11
         mem[at+196:at+256] = bytes([255])*60
-    first_frame, _ = run(mem, [("settleNuke",0,0,0,0)], end=sym["settleNuke.frameDone"], full=True)
+    first_frame, _ = run(mem, [("settleNuke",0,0,0,0)], end=sym["fallMultiStep.frameDone"], full=True)
     assert first_frame[physics] != mem[physics]
     slow, old_ticks = run(mem, [("terrainClose",0,0,0,0)], full=True)
     fast, new_ticks = run(mem, [("settleNuke",0,0,0,0)], full=True)
     assert fast[physics] != first_frame[physics]
     assert slow[physics] == fast[physics] and new_ticks < old_ticks, (old_ticks,new_ticks,[(i//256,i%256,a,b) for i,(a,b) in enumerate(zip(slow[physics],fast[physics])) if a!=b][:12])
     print(f"{profile}: settlement on same 8 columns {old_ticks} -> {new_ticks} T")
+    # Запись на порт цвета в модели одновременно протоколируем по адресу VRAM.
+    # Сравниваем с самими исходными байтами и цветами до падения плиты на 19 строк.
+    col, top, height, distance = 9, 134, 27, 19
+    floor = top+height+distance
+    page = 0x90+col
+    mem = base[:]
+    for xcol in (col, col+1):
+        addr = mask_base+256*xcol
+        mem[addr+top:addr+top+height] = bytes([255])*height
+        mem[addr+floor:addr+256] = bytes([255])*(256-floor)
+    mem,_ = run(mem,[("sceneMaterials",0,0,0,0),("sceneSky",0,0,0,0)],full=True)
+    mem = bytearray(mem[:65536])
+    for y in range(top//8, (floor+7)//8):
+        tile = sym[("MAT_GRASS","MAT_LOAM","MAT_SNOW","MAT_ICE")[y%4]]
+        mem[sym["sceneTiles"]+col*ground_rows+y-(32-ground_rows)] = tile
+    mem[sym["selectTile.lastY"]+1] = 1
+    # Подмена только OUT в обеих процедурах вывода: исходная запись в порт
+    # сохраняется, в свободной памяти модели остаётся теневая карта атрибутов.
+    port = sym["IO_COLOR" if profile == "mx" else "STD_KEYB_C"]
+    probe = 0xd900
+    hook = b"\x32"+word(port)+bytes.fromhex("e5 f5 7c c6 30 67 f1 77 e1 c9")
+    mem[probe:probe+len(hook)] = hook
+    for name in ("paintByte","paintMaskByte"):
+        at = mem.index(b"\x32"+word(port),sym[name],sym[name]+100)
+        mem[at:at+3] = b"\xcd"+word(probe)
+    # В быстрой ветке SET_INK выполняется ещё при HL=таблица цвета, поэтому
+    # для неё протоколируем по восстановленным координатам сразу при записи VRAM.
+    direct = mem.index(bytes.fromhex("7e 2c 77 62"),sym["fallStep.fullPage"])
+    mem[direct:direct+3] = b"\xcd"+word(probe+32)
+    write = bytes.fromhex("7e 2c 77 e5 f5 7c c6 30 67 3a")+word(port)+bytes.fromhex("77 f1 e1 c9")
+    mem[probe+32:probe+32+len(write)] = write
+    # Время и положение тени проверяем на двух соседних полосах после вытеснения кэша.
+    mem[sym["firstPage"]], mem[sym["lastPage"]], mem[sym["lastRow"]] = page,page+1,220
+    field = ("paintRect",0,255,(page+1)*256,page*256)
+    initial,_ = run(mem,[field],full=True)
+    initial = bytearray(initial[:65536])
+    pixels = initial[page*256+top:page*256+top+height]
+    inkpage = (page+0x30)*256
+    colors = initial[inkpage+top:inkpage+top+height]
+    assert len(set(colors)) >= 3 and len(set(pixels)) >= 3
+    for entry in ("terrainClose","settleNuke"):
+        moved,cycles = run(initial[:],[(entry,0,0,0,0)],full=True)
+        for again in (False,True):
+            if again:
+                moved = bytearray(moved[:65536])
+                moved[page*256+top:page*256+floor] = bytes([0x55])*(floor-top)
+                moved,_ = run(moved,[field],full=True)
+            assert moved[page*256+top+distance:page*256+floor] == pixels, (entry,again,"texture")
+            assert moved[inkpage+top+distance:inkpage+floor] == colors, (entry,again,"palette")
+            assert [soil_source(moved,sym,col,y+distance) for y in range(top,top+height)] == list(range(top,top+height))
+            for y in range(top,top+distance):
+                assert moved[page*256+y] == scene_bits(initial,sym,col,y,0)
+        print(f"{profile}: {entry}, slab 2x27 bytes, 19-row fall, original bitmap and ink: {cycles} T")
+
+    # При смешении строк левый занятый пиксель задаёт общий атрибут.
+    # За ним по-прежнему следуют биты всех восьми независимых вертикалей.
+    for incoming, retained, source_y in ((0xf0,0x0f,150),(0x0f,0xf0,151)):
+        mem = base[:]
+        p = mask_base+col*256
+        mem[p+150:p+153] = bytes((incoming,retained,255))
+        mem[sym["firstPage"]] = mem[sym["lastPage"]] = page
+        mem[sym["lastRow"]] = 152
+        for entry in ("terrainClose","settleNuke"):
+            mixed,_ = run(mem[:],[(entry,0,0,0,0)], full=True)
+            assert mixed[p+151] == 255 and soil_source(mixed,sym,col,151) == source_y
+
+    # Многократно нарушенные слои принудительно проходят через плотный формат.
+    # Идентичность после смены рабочей полосы и сброс на новой карте.
+    mem = base[:]
+    mem[sym["soilOpen.cached"]+1] = page
+    origin_rows = bytes(y & 254 for y in range(sym["SOIL_TOP"],256))
+    p = sym["soilRows"]+sym["SOIL_TOP"]
+    mem[p:p+len(origin_rows)] = origin_rows
+    packed,_ = run(mem,[("soilSave",0,0,0,0),("soilOpen",page+1,0,0,0),("soilOpen",page,0,0,0)],full=True)
+    assert packed[sym["soilTouched"]+col] == 2 and packed[p:p+len(origin_rows)] == origin_rows
+    assert bytes(soil_source(packed,sym,col,y) for y in range(sym["SOIL_TOP"],256)) == origin_rows
+    mem = bytearray(packed[:65536])
+    mem[sym["soilOpen.cached"]+1] = page+1
+    probe = 0xd900
+    sym["sampleSource"] = probe
+    # MOV A,L / STA probe+16: читаем результат удалённой полосы, сохраняя владельца кэша.
+    mem[probe:probe+8] = b"\xcd"+word(sym["soilLookup"])+b"\x7d\x32"+word(probe+16)+b"\xc9"
+    for row in (96,127,183,254,255):
+        sample,_ = run(mem,[("sampleSource",0,0,0,page*256+row)],full=True)
+        assert sample[probe+16] == row & 254 and sample[sym["soilOpen.cached"]+1] == page+1
+    clean,_ = run(bytearray(packed[:65536]),[("terrainNew",0,0,0,0)],full=True)
+    assert not any(clean[sym["soilTouched"]:sym["soilTouched"]+48])
+
     # Минимальное окно у правого нижнего края: обрезка, повторная запись и отказ.
     mem = base[:]
     mem[SCREEN] = bytes([0x55])*12288
-    mem[0x8500:0x8507] = b"ABCDEF\0"
+    mem[0xd500:0xd507] = b"ABCDEF\0"
     box = ("menuBox", 0x70, 5*256+10, 0, 0xbbf6)
     window, _ = run(mem, [box], full=True)
     for col in range(5):
@@ -453,29 +709,68 @@ def checks(ticks, temp, profile):
         assert window[addr:addr+10] == bytes([255]+[edge]*8+[255])
     invalid, _ = run(mem, [("menuBox", 0, 5*256+11, 0, 0xbbf6)], full=True)
     assert invalid[SCREEN] == mem[SCREEN] and invalid[sym["menuWidth"]] == 0
-    printed, _ = run(mem, [box, ("menuText", 0x70, 257, 0x8500, 0)], full=True)
+    printed, _ = run(mem, [box, ("menuText", 0x70, 257, 0xd500, 0)], full=True)
     assert printed[0xbff6:0xc000] == window[0xbff6:0xc000]
-    erased, _ = run(mem, [box, ("menuText", 0x70, 257, 0x8500, 0),
-                          ("menuText", 0x70, 257, 0x8506, 0)], full=True)
+    erased, _ = run(mem, [box, ("menuText", 0x70, 257, 0xd500, 0),
+                          ("menuText", 0x70, 257, 0xd506, 0)], full=True)
     assert erased[SCREEN] == window[SCREEN] and erased[physics] == mem[physics]
 
     # Линзы породы присутствуют в карте материалов и сохраняют исходную физику.
     mem = base[:]
     mem[physics] = (bytes(160)+bytes([255])*96)*48
     rocky, _ = run(mem, [("sceneMaterials", 0, 0, 0, 0)], full=True)
-    tiles = rocky[sym["sceneTiles"]:sym["skyTiles"]]
-    assert set(range(sym["ROCK_EDGE"], sym["FIRST_SKY_TILE"])) <= set(tiles)
-    assert rocky[physics] == mem[physics]
-    join = sym["tileBits"]+8*sym["SOIL_JOIN"]
-    coverage = [v.bit_count() for v in rocky[join:join+8]]
+    tiles = rocky[sym["sceneTiles"]:sym["sceneTiles"]+48*ground_rows]
+    edges = set(range(sym["ROCK_EDGE"], sym["FIRST_SKY_TILE"]))
     if profile == "std":
-        coverage[::2] = [8-n for n in coverage[::2]]
-    assert max(coverage[:2]) < min(coverage[-2:]) and len(set(coverage)) >= 4
-    print(f"{profile}: menu bounds, rock lenses and pixel material transitions OK")
+        assert max(tiles) < sym["FADE_BASE"]  # Границы из обычных тайлов, включая скалы.
+    else:
+        assert edges.intersection(tiles) and any(t in tiles for t in range(sym["ROCK_EDGE"]+3, sym["FIRST_SKY_TILE"]))
+        top = sym["soilNodes"]
+        low = sym["subsoilNodes"]
+        assert len({rocky[low+i]-rocky[top+i] for i in range(49)}) >= 8
+        # Наклонный стык глины. Проверяем каждый пиксель четырёх полос:
+        # сплошной жёлтый на 10 строк, затем проявляется красный дизеринг.
+        test = bytearray(rocky[:65536])
+        tiles_y = sym["FIRST_SOIL_ROW"]
+        lut = sym["FADE_BASE"]
+        clay = sym["MAT_CLAY"]
+        for col in range(5):
+            test[top+col] = 90+4*col
+            test[low+col] = 192
+            test[sym["roofNodes"]+col] = test[sym["floorNodes"]+col] = 42
+        for col in range(4):
+            addr = sym["sceneTiles"]+col*ground_rows
+            for row in range(20,25):
+                test[addr+row-tiles_y] = lut+clay+((col^row)&1)
+        screen, _ = run(test, [("paintRect",0,160*256+199,0x9300,0x9000)])
+        for col in range(4):
+            for y in range(160,200):
+                actual = screen[col*256+y]
+                assert actual == scene_bits(test,sym,col,y,255), ("clay fade",col,y,actual)
+                for x in range(8):
+                    dist = y-(154+col*4+(x+1)//2)
+                    if abs(dist) <= 9:
+                        assert actual & (128 >> x)
+        assert any(screen[3*256+y] != 255 for y in range(182,194))
+    assert rocky[physics] == mem[physics]
+    # При сдвиге всей поверхности на 32 строки границы почвы следуют за ней.
+    lower = base[:]
+    lower[physics] = (bytes(192)+bytes([255])*64)*48
+    deeper,_ = run(lower,[("sceneMaterials",0,0,0,0)],full=True)
+    other = deeper[sym["sceneTiles"]:sym["sceneTiles"]+48*ground_rows]
+    theme = int.from_bytes(rocky[sym["themeTable"]:sym["themeTable"]+2], "little")
+    surface, subsoil = rocky[theme:theme+2]
+    moved = [(a,b) for a,b in zip(tiles,other) if a != b]
+    assert moved
+    if profile == "std":
+        assert any((a & ~1,b & ~1) == (subsoil,surface) for a,b in moved)
+    else:
+        assert any(a == sym["SOIL_JOIN"] and b != a for a,b in moved)
+    print(f"{profile}: menu bounds, rock lenses and layers following the surface OK")
 
     # От одного края до другого: последний пиксель противоположной стенки
     # поднимается со строки 224 до 96. Цель в её верхних 24 пикселях.
-    probe = 0x8600
+    probe = 0xd600
     sym["untilContact"] = probe
     flight = b"\xcd"+word(sym["shotAdvance"])+b"\xca"+word(probe)+b"\xc9"
     for origin_x, direction in ((0, 1), (383, -1)):
@@ -613,16 +908,38 @@ def checks(ticks, temp, profile):
         addr = sym[name]
         mem[addr:addr+9] = bytes((page, y, 18, 10, 0, 0, 0, number, 1))
         mem[mask_base+(page-0x90)*256+130:mask_base+(page-0x8f)*256] = bytes([255])*126
-    next_frame, _ = run(mem, [("terrainClose", 0, 0, 0, 0)], end=sym["terrainClose.wait"], full=True)
+    mem[sym["otherTank"]+sym["tankChute"]-sym["tankPage"]] = 1
+    next_frame, _ = run(mem, [("terrainClose", 0, 0, 0, 0)], end=sym["frameWait"], full=True)
     for name, y in (("tankPage", 102), ("otherTank", 123)):
         page = next_frame[sym[name]]
         assert next_frame[sym[name]+1] == y and next_frame[page*256+y+1:page*256+y+5] == bytes.fromhex("3c ff ff 7e")
     landed, _ = run(mem, [("terrainClose", 0, 0, 0, 0)], full=True)
-    expected, _ = run(mem, [("placeBoth", 0, 0, 0, 0)], full=True)
-    assert landed[SCREEN] == expected[SCREEN]
-    for name in ("tankPage", "otherTank"):
-        assert landed[sym[name]:sym[name]+9] == expected[sym[name]:sym[name]+9]
-    print(f"{profile}: tank bursts restore terrain, both falling tanks reach support")
+    assert landed[sym["deadMask"]] == 1 and landed[sym["burstPending"]] == 0
+    assert landed[sym["tankY"]] == landed[sym["otherTank"]+1] == 125
+    assert landed[sym["otherTank"]+sym["tankChute"]-sym["tankPage"]] == 0
+    assert landed[0x927e:0x9282] == bytes(4)
+    assert landed[0xbc7e:0xbc82] == bytes.fromhex("3c ff ff 7e")
+    print(f"{profile}: landing destroys the unequipped tank and consumes the other tank's parachute")
+
+    # Вспышка первого кадра должна накрывать корпус на его окончательной высоте.
+    # Проверяем касание сверху на целой опоре, попадание в упор и ядерный кратер.
+    for warhead, impact_y, falls in (("normalBlast",132,False),("heavyBlast",157,True),("nukeBlast",157,True)):
+        mem = base[:]
+        page, old_y = 0xa8,155
+        mem[physics] = (bytes(160)+bytes([255])*96)*48
+        p = sym["tankPage"]
+        mem[p:p+10] = bytes([page,old_y,18,0,0,0,0,1,0,6])
+        mem[sym["tankChute"]] = 1      # Прямое попадание остаётся смертельным.
+        x = (page-0x90)*8+3
+        effect = [("runEffect",impact_y,0,x,sym[warhead])]
+        flash,_ = run(mem,effect,end=sym["animateTankBursts.visible"],full=True)
+        after,_ = run(mem,effect,full=True)
+        y = flash[sym["tankY"]]
+        assert flash[sym["burstPending"]] == 1 and not flash[sym["spentMask"]]
+        assert (y>old_y) == falls and after[sym["tankY"]] == y and after[sym["deadMask"]] == 1
+        assert flash[mask_base+(page-0x90)*256+y+5]
+        assert flash[page*256+y+2] ^ after[page*256+y+2] == 255, (warhead,old_y,y)
+    print(f"{profile}: tank flash at final hull after supported hit, fall and nuclear blast")
 
     # Последовательные автоматические смены карт с одним начальным зерном.
     state, _ = run(base[:], [("newRound", 0, 0, 0, 0)], end=sym["controls"], full=True)
@@ -633,7 +950,7 @@ def checks(ticks, temp, profile):
     if profile == "std":
         # CALL shotAdvance / JZ цикл / CPI 1 / RNZ. При контакте проверяем
         # поражение второго корпуса штатным кругом; карта между пробами исходная.
-        probe = 0x8600
+        probe = 0xd600
         sym["probeShot"] = probe
         trial = (b"\xcd"+word(sym["shotAdvance"])+b"\xca"+word(probe)+bytes.fromhex("fe 01 c0")
                  +b"\xcd"+word(sym["swapTanks"])+b"\xc3"+word(sym["blastHits"]))
@@ -651,7 +968,7 @@ def checks(ticks, temp, profile):
         if wind:
             assert not last_wind or wind*last_wind < 0
             last_wind = wind
-        assert state[sym["flakeCount"]] == (8 if current[1] == 3 else 4)
+        assert state[sym["flakeCount"]] == (8 if current[1] == 3 else 4 if wind else 0)
         assert state[sym["playerOneInk"]] != state[sym["playerTwoInk"]]
         gaps.append(8*abs(state[sym["tankPage"]]-state[sym["otherTank"]]))
         left, right = (state[sym[t]+1] for t in ("tankPage", "otherTank"))
@@ -676,8 +993,8 @@ def checks(ticks, temp, profile):
         for t in ("tankPage", "otherTank"):
             page, pivot = state[sym[t]:sym[t]+2]
             col = mask_base + (page-0x90)*256
-            assert not any(state[col:col+pivot+5]) and state[col+pivot+5] == 255
-        sky = set(state[sym["skyTiles"]:sym["skyTiles"]+48*32]) - {0}
+            assert not any(state[col+HUD:col+pivot+5]) and state[col+pivot+5] == 255
+        sky = set(bytes(state[pos] for pos in sky_cells)) - {0}
         pens = {state[sym["skyPens"]+tile-sym["FIRST_SKY_TILE"]] for tile in sky}
         assert current[1] in (0, 1, 3)
         if current[1] == 0:
@@ -686,12 +1003,21 @@ def checks(ticks, temp, profile):
             assert 2 in pens and 1 not in pens
         elif current[1] == 3:
             assert pens == {3}
-            sky_map = state[sym["skyTiles"]:sym["skyTiles"]+48*32]
+            sky_map = bytes(state[pos] for pos in sky_cells)
             storms.add(bytes(sky_map))
+            bottoms = []
             for col in range(48):
+                rows = sym["SKY_ROWS"]
+                ids = sky_map[rows*col:rows*(col+1)]
+                last = max(i for i,tile in enumerate(ids) if tile)
+                glyph = sym["skyGlyphs"]+8*(ids[last]-sym["FIRST_SKY_TILE"])
+                for bit in (128,64,32,16,8,4,2,1):
+                    bottoms.append(8*last+max(i for i,row in enumerate(state[glyph:glyph+8]) if row & bit))
                 for row in range(3):
-                    glyph = sym["tileBits"]+8*sky_map[32*col+row]
+                    glyph = sym["skyGlyphs"]+8*(ids[row]-sym["FIRST_SKY_TILE"])
                     assert state[glyph:glyph+8] == bytes([255])*8
+            assert HUD <= min(bottoms) and max(bottoms) - min(bottoms) == 6
+            assert all(abs(a-b) <= 1 for a,b in zip(bottoms,bottoms[1:]))
         else:
             assert {1, 3} <= pens
     assert night_clouds == {True, False} and len(star_tiles) == 5
@@ -712,13 +1038,13 @@ def checks(ticks, temp, profile):
         mem[sym["seed"]:sym["seed"]+2] = word(1373*seed)
         mem[physics] = (bytes(128) + bytes([255])*128)*48
         state, _ = run(mem, [("sceneMaterials", 0, 0, 0, 0), ("sceneSky", 0, 0, 0, 0)], full=True)
-        assert state[physics] == mem[physics]
-        tiles = state[sym["sceneTiles"]:sym["sceneTiles"]+48*32]
-        sky = state[sym["skyTiles"]:sym["skyTiles"]+48*32]
+        for col in range(48):
+            p = mask_base+col*256
+            assert state[p+HUD:p+256] == mem[p+HUD:p+256]
+        tiles = state[sym["sceneTiles"]:sym["sceneTiles"]+48*ground_rows]
         for col in range(48):
             for y in range(256):
-                tile = (tiles if y >= 128 else sky)[col*32+y//8]
-                expected = state[sym["tileBits"]+tile*8+y%8] if y >= 128 or tile else 0
+                expected = scene_bits(state, sym, col, y, 255 if y >= 128 else 0)
                 assert state[0x9000+col*256+y] == expected, (seed, col, y)
         assert sum(b.bit_count() for b in state[SCREEN]) > 20000
         assert len({b//2 for b in tiles if b < sym["FIRST_SKY_TILE"]}) >= 3
@@ -738,6 +1064,18 @@ def checks(ticks, temp, profile):
             erased, _ = run(bytearray(drawn[:65536]), [("shotErase", 0, 0, 0, 0)], full=True)
             assert erased[SCREEN] == state[SCREEN]
     print(f"{profile}: sky and terrain patterns, collision independence and projectile restoration OK")
+
+    # Чистое время роста обычного взрыва в сплошной земле, включая подготовку центра.
+    mem = base[:]
+    mem[SCREEN] = mem[physics] = bytes([255])*12288
+    sym["shellGrowth"] = 0xd500
+    code = bytearray(b"\x21" + word(190) + bytes.fromhex("3e 8c 06 18 cd") + word(sym["prepareRings"]))
+    for r in range(25):
+        code += bytes((0x3e, r, 0xcd)) + word(sym["drawRing"])
+    mem[0xd500:0xd501+len(code)] = code + b"\xc9"
+    _, growth = run(mem, [("shellGrowth", 0, 0, 0, 0)])
+    _, geometry = run(mem, [("makeOctant", r, 0, 0, 0) for r in range(9,25)])
+    print(f"{profile}: growth R=0..24 {growth} T, octants R=9..24 {geometry} T incl. caller")
 
     # Два независимых дескриптора в памяти вызываются тем же входом, что и оружие.
     def ring(mem, addr, radius, period):
@@ -765,34 +1103,42 @@ def checks(ticks, temp, profile):
                 expected[col+y] |= bit
             else:
                 expected[col+y] &= 255 ^ bit
-    desc = ring(mem, 0x8480, radius, 0)
+    desc = ring(mem, 0xd480, radius, 0)
     state, _ = run(mem, [("runEffect", cy, 0, cx, desc)], full=True)
     assert state[physics] == expected
     for at, solid in enumerate(expected):
         col, y = divmod(at, 256)
-        tile_map = sym["sceneTiles" if solid else "skyTiles"]
-        tile = state[tile_map+col*32+y//8]
-        if solid == 255 or (not solid and tile):
-            visible = state[sym["tileBits"]+tile*8+y%8]
-        else:
-            visible = solid
+        visible = scene_bits(state, sym, col, y, solid)
         assert state[0x9000+at] == visible, ("crater restoration", profile, col, y)
     print(f"{profile}: decorated crater and settled terrain match the independent raster")
 
     mem = base[:]
     times = []
     for period in (0, 5, 40, 100, 255):
-        desc = ring(mem, 0x8480, 3, period)
+        desc = ring(mem, 0xd480, 3, period)
         state, count = run(mem, [("runEffect", 135, 0, 170, desc)],
                            end=sym["ringEffect.ringsDone"], full=True)
         assert state[sym["ringPeriod"]] == period
         assert (state[sym["noiseState"]] == base[sym["noiseState"]]) == (period == 0)
         times.append(count)
     assert times == sorted(set(times)) and times[0] < times[2] // 4, times
+    mem = base[:]
+    # Считаем реальные вызовы общей паузы вплоть до окончания осыпания.
+    # Граница в 12 пикселей относится ко всему взрыву уже с первого кольца.
+    waits = 0xda80
+    hook = waits+1
+    mem[hook:hook+7] = b"\xe5\x21"+word(waits)+bytes.fromhex("34 e1 c9")
+    mem[sym["intervalNoiseWait"]:sym["intervalNoiseWait"]+3] = b"\xc3"+word(hook)
+    mem[physics] = (bytes(150)+bytes([255])*106)*48
+    for radius, expected in ((12,40),(13,0),(38,0),(84,0)):
+        desc = ring(mem, 0xd480, radius, 40)
+        state, _ = run(mem, [("runEffect",151,0,170,desc)], end=sym["tanksFall"],full=True)
+        assert state[sym["ringPeriod"]] == expected
+        assert state[waits] == (radius+1 if expected else 0), (radius,state[waits])
 
     # Тестовый нерегулярный эффект принимает DE=X, A=Y и хвост HL (смещение X);
     # родитель вызывает его дважды за один приём, без полёта и передачи хода.
-    point, parent, handler, group = 0x8500, 0x8520, 0x8600, 0x8620
+    point, parent, handler, group = 0xd500, 0xd520, 0xd600, 0xd620
     mem[point:point+3] = word(handler) + bytes([3])
     mem[parent:parent+2] = word(group)
     # MOV C,M / MVI B,0 / XCHG / DAD B / JMP pointXor
@@ -817,10 +1163,10 @@ def checks(ticks, temp, profile):
                         for col in range(48) for y in range(256))
     mem[physics] = pattern
     mem[SCREEN] = pattern
-    desc = ring(mem, 0x8480, radius, 0)
+    desc = ring(mem, 0xd480, radius, 0)
     state, count = run(mem, [("runEffect", cy, 0, cx, desc)],
                        end=sym["ringEffect.ringsDone"], full=True)
-    assert state[sym["noiseState"]] == base[sym["noiseState"]]
+    assert state[sym["noiseState"]] != base[sym["noiseState"]]
     if profile != "std":
         state, _ = run(bytearray(state[:65536]), [("finishRings", 0, 0, 0, 0)], full=True)
     for r in range(radius+1):
@@ -1013,7 +1359,9 @@ def checks(ticks, temp, profile):
                    [("runEffect", target_y, 0, target, sym["normalBlast"])], full=True)
     assert state[sym["playerNumber"]] == 1 and state[opponent+8] == 0
     assert state[sym["deadMask"]] == 2
-    assert state[opponent+1] == mem[opponent+1]
+    final_y = state[opponent+1]
+    floor = mask_base+(state[opponent]-0x90)*256+final_y+5
+    assert final_y > mem[opponent+1] and (final_y == 250 or state[floor])
     left = mem[sym["tankPage"]] * 256
     assert mem[left-256:left+512] == state[left-256:left+512]
     print("Direct hit on player 2: own tank intact, opponent destroyed, effect leaves turn to caller")

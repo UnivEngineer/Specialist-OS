@@ -70,11 +70,31 @@ sceneMaterials:
     ld (playerTwoInk),a
     call initTileInks
     call random
+    and 63
     ld (rockPhase),a
+    IF HAS_COLOR_BG
+    INCLUDE "strata.inc"
+    ELSE
     ld hl,sceneTiles
     ld b,HIGH terrainMask
 .column:
     push hl
+    ld h,b
+    ld l,HUD_END
+.surface:
+    ld a,(hl)
+    or a
+    jp nz,.height
+    inc l
+    jp nz,.surface
+    dec l
+.height:
+    ld a,l
+    rrca
+    rrca
+    rrca
+    and 31
+    ld c,a
     ld a,(rockPhase)
     inc a
     and 63
@@ -84,144 +104,48 @@ sceneMaterials:
     ld hl,rockFaces
     add hl,de
     ld a,(hl)
-    and 15
-    add a,ROCK_EDGE
-    ld (.foot+1),a
-    ld a,(hl)
     rrca
     rrca
     rrca
     rrca
     and 15
-    add a,ROCK_EDGE
-    ld (.crest+1),a
+    add a,c
+    inc a                      ; Оставить текстуру у поверхности перед переходом.
+    ld (.skin+1),a
+    add a,6
+    ld (.subsoil+1),a
     ld hl,rockSpan
     add hl,de
     ld a,(hl)
     and 15
-    ld (.end+1),a
-    dec a
-    ld (.last+1),a
+    ld (.rockEnd+1),a
     ld a,(hl)
     rrca
     rrca
     rrca
     rrca
     and 15
-    ld (.top+1),a
+    ld (.rock+1),a
     pop hl
-    ld d,0
     ld c,0
 .tile:
     ld a,c
     and 15
-.top: cp 0
+.rock: cp 0
     jp c,.layer
-.end: cp 0
+.rockEnd: cp 0
     jp nc,.layer
-    ld e,a
-    ld a,(.top+1)
-    cp e
-.crest: ld a,0
-    jp z,.store
-    ld a,e
-.last: cp 0
-.foot: ld a,0
-    jp z,.store
-    ld a,(.last+1)
-    sub e
-    cp 1
-    ld a,FADE_BASE+1
-    jp z,.rockFade
-    ld a,(.top+1)
-    inc a
-    cp e
-    ld a,FADE_BASE
-    jp z,.rockFade
     ld e,3
     jp .material
-.rockFade:
-    ld e,3
-    jp .fade
 .layer:
-    ; По обе стороны скола оставляем чистую краску грунта.
-    ld a,(.top+1)
-    ld e,a
-    ld a,(.end+1)
-    cp e
-    jp z,.depth
     ld a,c
-    and 15
-    ld e,a
-    ld a,(.top+1)
-    dec a
-    cp e
-    jp z,.contactSoil
-    ld a,(.end+1)
-    cp e
-    jp nz,.depth
-.contactSoil:
+.skin: cp 0
     ld e,0
-    ld a,c
-    cp 22
-    jp c,.solid
-    inc e
-    cp 29
-    jp c,.solid
-    inc e
-    jp .solid
-.depth:
-    ld e,0
-    ld a,c
-    cp 22
-    jp c,.upper
-    jp z,.join
-    inc e
-    cp 29
-    jp c,.middle
-    jp z,.join
-    inc e
-    cp 30
-    jp z,.fadeIn
-    jp .material
-.upper:
-    cp 16
-    jp c,.solid
-    jp z,.fadeIn
-    cp 19
     jp c,.material
-    jp z,.fadeOut
-    jp .solid
-.middle:
-    cp 25
-    jp c,.solid
-    jp z,.fadeIn
-    cp 27
+.subsoil: cp 0
+    inc e
     jp c,.material
-    jp z,.fadeOut
-.solid:
-    push hl
-    ld hl,(themeTable)
-    add hl,de
-    ld a,(hl)
-    rrca
-    add a,SOLID_BASE
-    jp .restore
-.join:
-    ld a,e
-    add a,SOIL_JOIN
-    jp .store
-.fadeIn:
-    ld a,FADE_BASE
-    jp .fade
-.fadeOut:
-    ld a,FADE_BASE+1
-.fade:
-    push hl
-    ld hl,(themeTable)
-    add hl,de
-    add a,(hl)
-    jp .restore
+    inc e
 .material:
     push hl
     ld hl,(themeTable)
@@ -231,7 +155,6 @@ sceneMaterials:
     xor c
     and 1
     or e
-.restore:
     pop hl
 .store:
     ld (hl),a
@@ -242,26 +165,37 @@ sceneMaterials:
     jp nz,.tile
     inc b
     ld a,b
-    cp HIGH workEnd
+    cp HIGH maskEnd
     jp c,.column
 
     ret
 
+    ENDIF
+
 ; Вход: подготовлены тема, погода, маска и карта материалов.
 ; Выход: оформлена VRAM, меняются все регистры.
 sceneSky:
-    ld hl,skyTiles
+    ld hl,terrainMask          ; Строки HUD не участвуют в физике. Здесь первые 24 тайла неба.
     ld b,SCREEN_COLUMNS
     xor a
 .skyColumn:
-    ld c,32
+    ld l,0
 .skyRow:
-    ld (hl),a
-    inc hl
-    dec c
+    ld (hl),0
+    inc l
+    ld a,l
+    cp HUD_END
     jp nz,.skyRow
+    inc h
     dec b
     jp nz,.skyColumn
+    ld hl,skyTail
+    ld b,SCREEN_COLUMNS*(SKY_ROWS-HUD_END)
+.tail:
+    ld (hl),0
+    inc hl
+    dec b
+    jp nz,.tail
     ld a,(weather)
     or a
     jp nz,.day
@@ -341,8 +275,14 @@ sceneSky:
     call putStamp
     jp .paint
 .storm:
+    call random
+    and 1
+    add a,4
+    ld c,a                     ; Общий уровень основания тучи.
+    call random
+    and 15
+    ld (.phase+1),a
     ld b,0
-    ld c,4                     ; Высота подошвы в ячейках, 3..7.
 .bank:
     push bc
     ld c,0
@@ -356,34 +296,15 @@ sceneSky:
     dec d
     jp nz,.fill
     push hl
-    call random
-    and 3
+    ld a,b
+.phase: add a,0
+    and 15
     ld e,a
+    ld d,0
+    ld hl,stormLips
+    add hl,de
+    ld a,(hl)
     pop hl
-    jp nz,.rise
-    ld a,c
-    cp 7
-    jp nc,.flat
-    inc c
-    ld a,(storm1+2)
-    jp .lip
-.rise:
-    dec e
-    jp nz,.flat
-    ld a,c
-    cp 3
-    jp z,.flat
-    dec c
-    dec hl
-    ld a,(storm2+2)
-    jp .lip
-.flat:
-    ld a,e
-    and 1
-    ld a,(storm3+2)
-    jp z,.lip
-    ld a,(storm4+2)
-.lip:
     ld (hl),a
     inc b
     ld a,b
@@ -392,6 +313,7 @@ sceneSky:
 .paint:
     ld a,1                    ; Невыровненная строка исключает совпадение старой ячейки.
     ld (selectTile.lastY+1),a
+    ld (selectSky.lastY+1),a
     ld h,SCREEN_FIRST_PAGE
     ld d,SCREEN_END_PAGE-1
     ld b,0
@@ -400,17 +322,26 @@ sceneSky:
 
 ; B,C=координаты ячейки. Выход HL=адрес в карте рисунков, AF меняется.
 stampAddress:
+    ld a,c
+    cp HUD_END
+    jp nc,.tail
+    ld a,b
+    add a,HIGH terrainMask
+    ld h,a
+    ld l,c
+    ret
+.tail:
+    sub HUD_END
     ld l,b
     ld h,0
-    DUP 5
     add hl,hl
-    EDUP
-    ld a,c
-    or l
+    add hl,hl
+    add a,l                    ; Четыре нижних тайла на полосу.
     ld l,a
-    ld a,h
-    add a,HIGH skyTiles
-    ld h,a
+    push de
+    ld de,skyTail
+    add hl,de
+    pop de
     ret
 
 ; DE=штамп (ширина, высота, номера тайлов по строкам), B,C=ячейка начала.
@@ -433,12 +364,7 @@ putStamp:
     ld (hl),a
 .skip:
     inc de
-    ld a,l
-    add a,32
-    ld l,a
-    jp nc,.next
-    inc h
-.next:
+    inc h                      ; Все многоклеточные штампы лежат выше строки тайлов 24.
     dec c
     jp nz,.tile
     pop hl
@@ -462,6 +388,10 @@ materialColor:
 ; Полный байт земли использует оба цвета материала, смешанный байт на контуре
 ; отдаёт фон небу. Для пустого байта рисунок неба берётся из той же карты.
 sceneSample:
+    ld a,l
+    cp HUD_END
+    ld c,0
+    jp c,.sample
     ld a,h
     add a,MASK_OFFSET
     ld h,a
@@ -469,20 +399,44 @@ sceneSample:
     sub MASK_OFFSET
     ld h,a
 .fromMask:
-    call selectTile            ; C содержит уже прочитанный байт физики.
+.source: jp .sample
+.mapped:
+    ld a,c
+    or a
+    jp z,.sample
+    push hl
+    call soilLookup
+    call .sample
+    pop hl
+    ret
+.sample:
     ld a,c
     or a
     jp z,.sky
     inc a
     jp z,.full
-.edgeInk: ld e,0
+    push hl                    ; У контура видна маска, нужен только цвет грунта.
+    call cellTile
+    ld l,a
+    ld h,HIGH tileInks
+    ld a,(hl)
+    IF HAS_COLOR_BG
+    and 0F0h
+    ld e,a
+    ld a,(skyInk)
+    or e
+    ENDIF
+    ld e,a
+    pop hl
     ld a,c
     ret
 .sky:
+    call selectSky             ; Небо остаётся в своих экранных координатах.
 .emptyInk: ld e,0
 .skyBits: ld bc,blankTile
     jp .pattern
 .full:
+    call selectTile
 .fullInk: ld e,0
     ld a,l
     and 1
@@ -516,24 +470,7 @@ selectTile:
     ld a,h
     ld (.lastX+1),a
     call cellTile
-    push hl
     call .material
-    pop hl
-    ld a,h
-    add a,HIGH skyTiles-HIGH sceneTiles
-    ld h,a
-    ld a,(hl)
-    or a
-    jp z,.ready
-    push af
-    call .bits
-    ld (sceneSample.skyBits+1),hl
-    pop af
-    ld l,a
-    ld h,HIGH tileInks
-    ld a,(hl)
-    ld (sceneSample.emptyInk+1),a
-.ready:
     pop hl
     ret
 .material:
@@ -541,77 +478,62 @@ selectTile:
     ld l,a
     ld h,HIGH tileInks
     ld a,(hl)
-    IF HAS_COLOR_BG
-    ld e,a
-    ld a,l
-    cp ROCK_EDGE
-    jp c,.normalInk
-    cp FIRST_SKY_TILE
-    jp nc,.normalInk
-    ; Для кровли серая краска общая, цвет почвы зависит от глубины контакта.
-    ld a,(.lastY+1)
-    ld l,0
-    cp 22*8
-    jp c,.contact
-    inc l
-    cp 29*8
-    jp c,.contact
-    inc l
-.contact:
-    ld h,0
-    push de
-    ex de,hl
-    ld hl,(themeTable)
-    add hl,de
-    ld a,(hl)
-    call materialColor
-    pop de
-    rrca
-    rrca
-    rrca
-    rrca
-    and 15
-    ld d,a
-    ld a,e
-    and 0F0h
-    or d
-    ld e,a
-.normalInk:
-    ld a,e
-    ENDIF
     ld (sceneSample.fullInk+1),a
-    IF HAS_COLOR_BG
-    and 0F0h
-    ld e,a
-    ld a,(skyInk)
-    or e
-    ENDIF
-    ld (sceneSample.edgeInk+1),a
-    ld a,(skyInk)
-    ld (sceneSample.emptyInk+1),a
-    ld hl,blankTile
-    ld (sceneSample.skyBits+1),hl
     pop af
     ld d,a
     cpl                        ; Нечётные палитры грунта идут от конца страницы.
     ld l,a
     ld h,HIGH tileInks
     ld a,(hl)
-    IF HAS_COLOR_BG
-    ld e,a
-    ld a,d
-    cp ROCK_EDGE
-    jp c,.oddReady
-    cp FIRST_SKY_TILE
-    jp nc,.oddReady
-    ld a,(sceneSample.fullInk+1)
-    ld e,a
-.oddReady:
-    ld a,e
-    ENDIF
     ld (sceneSample.oddInk+1),a
     ld a,d
+    IF HAS_COLOR_BG
+    cp SOIL_JOIN
+    jp c,.groundTile
+    call strataGlyph
+    jp .setBits
+.groundTile:
+    ENDIF
+    cp SOLID_BASE
+    ld hl,solidBits
+    jp nc,.setBits
+    cp FADE_BASE
+    jp c,.textureBits
+    sub FADE_BASE
+    IF HAS_COLOR_BG
+    call strataFade
+    jp .setBits
+    ELSE
+    ld hl,fadeDown
+    rra
+    jp nc,.fade
+    ld hl,fadeUp
+.fade:
+    push bc
+    push hl
+    add a,a
+    ld de,tileBits
     call .bits
+    pop de
+    ld bc,fadeRaster
+.fadeRow:
+    ld a,(de)
+    or (hl)
+    ld (bc),a
+    inc hl
+    inc de
+    inc c
+    ld a,c
+    and 7
+    jp nz,.fadeRow
+    pop bc
+    ld hl,fadeRaster
+    jp .setBits
+    ENDIF
+.textureBits:
+    ld de,tileBits
+    call .bits
+.setBits:
     ld (sceneSample.groundBits+1),hl
     ret
 .bits:
@@ -620,8 +542,43 @@ selectTile:
     add hl,hl
     add hl,hl
     add hl,hl
-    ld de,tileBits
     add hl,de
+    ret
+
+selectSky:
+    ld a,l
+    and 0F8h
+.lastY: cp 1
+    jp nz,.miss
+    ld a,h
+.lastX: cp 0
+    ret z
+.miss:
+    push hl
+    ld a,l
+    and 0F8h
+    ld (.lastY+1),a
+    ld a,h
+    ld (.lastX+1),a
+    call skyCell
+    or a
+    jp nz,.stamp
+    ld a,(skyInk)
+    ld hl,blankTile
+    jp .ready
+.stamp:
+    push af
+    sub FIRST_SKY_TILE
+    ld de,skyGlyphs
+    call selectTile.bits
+    pop af
+    ld e,a
+    ld d,HIGH tileInks
+    ld a,(de)
+.ready:
+    ld (sceneSample.emptyInk+1),a
+    ld (sceneSample.skyBits+1),hl
+    pop hl
     ret
 
     ALIGN 8
@@ -680,6 +637,41 @@ initTileInks:
     jp .store
     ENDIF
 .edge:
+    IF HAS_COLOR_BG
+    sub ROCK_EDGE
+    cp 3
+    push af
+    jp c,.rockUpper
+    sub 3
+.rockUpper:
+    ld e,a
+    ld d,0
+    ld hl,(themeTable)
+    add hl,de
+    ld a,(hl)
+    call materialColor
+    and 0F0h
+    ld c,a
+    ld hl,(themeTable)
+    ld de,3
+    add hl,de
+    ld a,(hl)
+    call materialColor
+    and 0F0h
+    ld e,a
+    pop af
+    ld a,c
+    jp c,.rockPair
+    ld a,e
+    ld e,c
+.rockPair:
+    rrca
+    rrca
+    rrca
+    rrca
+    or e
+    jp .same
+    ELSE
     ld a,(sceneTheme)
     ld e,a
     ld d,0
@@ -687,6 +679,7 @@ initTileInks:
     add hl,de
     ld a,(hl)
     jp .same
+    ENDIF
 .soil:
     call materialColor
     ld c,a
@@ -733,6 +726,38 @@ initTileInks:
 
 ; HL=VRAM, выход A=номер рисунка, HL=адрес ячейки. BC/DE сохранены.
 cellTile:
+    IF HAS_COLOR_BG
+    ld a,l
+    rrca
+    rrca
+    rrca
+    and 31
+    sub FIRST_SOIL_ROW
+    jp nc,.mapped
+    ld hl,(themeTable)
+    ld a,(hl)
+    ret
+.mapped:
+    push de
+    ld e,a
+    ld a,h
+    sub SCREEN_FIRST_PAGE
+    add a,a
+    add a,a
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add a,e
+    ld e,a
+    ld d,0
+    add hl,de
+    ld de,sceneTiles
+    add hl,de
+    pop de
+    ld a,(hl)
+    ret
+    ELSE
     ld a,h
     sub SCREEN_FIRST_PAGE
     rrca
@@ -753,11 +778,44 @@ cellTile:
     ld h,a
     ld a,(hl)
     ret
+    ENDIF
+
+skyCell:
+    ld a,l
+    cp 8*SKY_ROWS
+    ld a,0
+    ret nc
+    push bc
+    ld a,h
+    sub SCREEN_FIRST_PAGE
+    ld b,a
+    ld a,l
+    rrca
+    rrca
+    rrca
+    and 31
+    ld c,a
+    call stampAddress
+    pop bc
+    ld a,(hl)
+    ret
 
 ; HL=экран. Цвет основного материала или декора для видимого кольца.
 ; Атрибут берётся по тайлу напрямую. Меняются только AF.
 ringTileInk:
     push hl
+.source: jp .sample
+.mapped:
+    ; В пустом байте небо привязано к экрану.
+    push hl
+    ld a,h
+    add a,MASK_OFFSET
+    ld h,a
+    ld a,(hl)
+    or a
+    pop hl
+    call nz,soilLookup
+.sample:
     IF !HAS_COLOR_BG
     ld a,l
     rrca
@@ -774,23 +832,22 @@ ringTileInk:
     or a
     pop hl
     jp nz,.soil
-    call cellTile
-    ld a,h
-    add a,HIGH skyTiles-HIGH sceneTiles
-    ld h,a
-    ld a,(hl)
+    push hl
+    call skyCell
     or a
-    jp nz,.index
-    ld a,h
-    sub HIGH skyTiles-HIGH sceneTiles
-    ld h,a
+    jp nz,.skyIndex
+    pop hl
+    jp .soil
+.skyIndex:
+    pop hl
     jp .index
 .soil:
     call cellTile
 .index:
+    ld l,a
     pop af
     or a
-    ld a,(hl)
+    ld a,l
     jp z,.ink
     cp FIRST_SKY_TILE
     jp nc,.ink

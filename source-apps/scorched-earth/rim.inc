@@ -88,7 +88,7 @@ prepareRings:
 ; пересчитываются по логическому растру. Готовая середина остаётся на экране.
 animationRing:
     push af
-    call circleClear
+    call maskCircle
     pop af
     cp TABLE_RADIUS+1
     ld hl,wideWidths
@@ -251,32 +251,61 @@ blastByte:
     ld (hl),e
     ret
     ELSE
-    ld e,a
-    ld a,(eraseMode)
+    ; Снаружи нового кольца уже находится фон предыдущего кадра.
     or a
-    ld a,e
-    jp nz,.restoring
+    jp z,.inside
+    ld d,a
+    and (hl)
+    ld e,a
+    ld a,d
     cpl
-    or (hl)
-    jp .bits
+    or e
+    ld e,a
+    and d
+    jp z,.tint
+    ld a,(flashPhase)
+    xor l
+    rrca
+    jp c,.tint
+    call ringTileInk
+    jp .color
+.inside:
+    ld e,255
+    jp .tint
 .restoring:
+    or a
+    jp z,.inside
+    ld d,a
     push bc
-    push af
+    push de
     call sceneSample
+    ld c,e
+    pop de
+    and d
     ld b,a
-    pop af
+    ld a,d
     cpl
     or b
-    pop bc
-.bits:
     ld e,a
+    ld a,b
+    or a
+    ld a,c
+    pop bc
+    jp z,.tint
+    ld d,a
+    ld a,(flashPhase)
+    xor l
+    rrca
+    ld a,d
+    jp nc,.color
+.tint:
     ld a,(flashColor)
     cp 15
     ld a,SPARK_WHITE
     jp z,.color
     ld a,(flashColor)
     cp 10
-    ld a,090h
+    ld a,SPARK_GREEN
     jp z,.color
     ld a,(flashColor)
     cp 12
@@ -288,6 +317,14 @@ blastByte:
 .write:
     ld (hl),e
     ret
+
+nextFlashPhase:
+    push hl
+    ld hl,flashPhase
+    inc (hl)
+    pop hl
+    ret
+flashPhase: DB 0
     ENDIF
 
 leftPage:       DB 0
