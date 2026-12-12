@@ -6,11 +6,17 @@ normalBlast: DW ringEffect
 
 ; Начать ход из среза активного ствола. Только этот уровень передаёт ход.
 fire:
+    call windHide
     ld hl,(muzzleX)
     ex de,hl
     ld a,(muzzleY)
-    ld hl,basicShot
+    push af
+    ld a,(weaponIndex)
+    ld hl,weaponShots
+    call weaponPointer
+    pop af
     call runEffect
+    call cookOff
     ld a,(deadMask)
     or a
     jp nz,roundResult
@@ -61,9 +67,18 @@ ringEffect:
     call swapTanks
     call blastHits
     call swapTanks
-    ld a,(ringPeriod)
-    or a
-    call nz,blastSound
+    ld a,(flashKind)
+    cp 15
+    jp nz,.ordinary
+    ld a,1
+    ld (circleClear.noise+1),a
+    ld (animationRing.noise+1),a
+    ld c,160
+    call noiseBurst
+    jp .prepare
+.ordinary:
+    call blastSound
+.prepare:
     ld a,(ringRadius)
     ld b,a
     ld hl,(impactX)
@@ -77,7 +92,22 @@ ringEffect:
     call nz,frameBegin
     push bc
     ld a,b
+    ld a,(flashKind)
+    cp 15
+    ld a,b
+    jp nz,.visible
+    ld a,(ringRadius)
+    cp b
+    ld a,b
+    jp z,.visible
+    and 3
+    ld a,b
+    jp z,.visible
+    call circleClear
+    jp .drawn
+.visible:
     call drawRing
+.drawn:
     pop bc
     ld a,(ringPeriod)
     or a
@@ -105,8 +135,20 @@ ringEffect:
 .ringsDone:
     call toneStop
     call finishRings
+    ld a,(flashKind)
+    cp 15
+    jp z,.nuclear
     call animateTankBursts
     jp terrainClose
+.nuclear:
+    xor a
+    ld (circleClear.noise+1),a
+    ld (animationRing.noise+1),a
+    ld a,PC5_LOW
+    ld (PC5_MODE),a
+    xor a                       ; Вспышка уже скрыла корпус; боекомплект разрядит cookOff.
+    ld (burstPending),a
+    jp settleNuke
 
 ; Открыть видимую часть квадрата вокруг impactX/circleY с радиусом ringRadius.
 ; При касании края обрезает X, Y и область HUD. AF/BC/DE/HL меняются.
@@ -157,3 +199,5 @@ openCrater:
 
 ringRadius: DB 0
 ringPeriod: DB 0
+
+    INCLUDE "weapons.inc"

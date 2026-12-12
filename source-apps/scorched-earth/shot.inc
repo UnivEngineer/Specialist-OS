@@ -14,14 +14,26 @@ flyShot:
     call shotInit
 flightFrame:
     call frameBegin
-    call shotAdvance
+    call windHide
+    call advanceWeapon
     jp nz,flightEnd
+    ld a,(splitArmed)
+    cp 3
+    jp nz,.draw
+    call toneStop
+    xor a
+    ret
+.draw:
     call shotDraw
+    call canopyDraw
+    call windMove
     call frameWait
+    call canopyErase
     call shotErase
     jp flightFrame
 flightEnd:
     push af
+    call windHide
     call toneStop
     pop af
     cp 1
@@ -38,7 +50,8 @@ flightEnd:
 ; Подготовить полёт без звука и рисования. DE=X, A=Y точки пуска,
 ; angleIndex и powerIndex задают скорость. Выход — блок shotX длиной
 ; SHOT_STATE_BYTES, AF/BC/DE/HL меняются.
-shotInit:
+setLaunch:
+
     ld (launchY),a
     ex de,hl
     ld (launchX),hl
@@ -51,6 +64,17 @@ shotInit:
     ld (pixelY),hl
     call toFixed
     ld (shotY),hl
+    xor a
+    ld (windFraction),a
+    ret
+shotInit:
+    call setLaunch
+    ld a,(angleIndex)
+    cp 37
+    jp nc,fineVelocity
+    ld a,(angleFine)
+    or a
+    jp nz,fineVelocity
     ld a,(powerIndex)
     ld l,a
     ld h,0
@@ -98,6 +122,79 @@ shotInit:
     sbc a,a
     ld h,a
     ld (speedY),hl
+    xor a
+    ld (windFraction),a
+    ret
+
+fineVelocity:
+    ld a,(powerIndex)
+    ld e,a
+    ld d,0
+    ld hl,powerSpeed
+    add hl,de
+    ld b,(hl)
+aimVelocity:
+    push bc
+    call aimMagnitude
+    pop bc
+    push af
+    cp 91
+    jp c,.angle
+    cpl
+    add a,181                  ; Отразить угол вверх для таблицы синусов.
+    or a                       ; CF=0 для луча ниже горизонта.
+.angle:
+    push af
+    call .component
+    ex de,hl
+    pop af
+    ld c,a
+    ld a,0
+    adc a,0
+    ld (.up+1),a
+    pop af
+    ex de,hl
+    call c,negHL
+    ld (speedX),hl
+    ld a,90
+    sub c
+    call .component
+.up: ld a,0
+    or a
+    call nz,negHL
+    ld (speedY),hl
+    xor a
+    ld (windFraction),a
+    ret
+.component:
+    ld e,a
+    ld d,0
+    ld hl,degreeSine
+    add hl,de
+    ld e,(hl)
+    ld hl,64
+    push bc
+    ; B хранит модуль скорости вызывающего обработчика.
+    ld a,b
+    or a
+    jp z,.scaled
+.mul:
+    add hl,de
+    dec b
+    jp nz,.mul
+.scaled:
+    add hl,hl
+    ld l,h
+    ld h,0
+    pop bc
+    ret
+negHL:
+    xor a
+    sub l
+    ld l,a
+    ld a,0
+    sbc a,h
+    ld h,a
     ret
 
 ; Продвинуть активный снаряд на кадр без ожидания и вывода. A=0/Z — полёт,
@@ -115,6 +212,7 @@ shotAdvance:
     ld hl,(speedY)
     inc hl
     ld (speedY),hl
+    call windAccelerate
     xor a
     ret
 
@@ -234,9 +332,21 @@ testGround:
     ld a,h
     sub MASK_OFFSET
     ld d,a
+    ld a,(deadMask)
+    ld hl,playerNumber
+    and (hl)
+    jp nz,.other
     ld hl,tankPage
     call .tank
     jp nz,.hit
+.other:
+    ld a,(deadMask)
+    ld hl,otherTank+playerNumber-tankPage
+    and (hl)
+    jp z,.live
+    xor a
+    ret
+.live:
     ld hl,otherTank
     call .tank
     ret z
@@ -269,18 +379,37 @@ testGround:
     jp c,.barrel
     cp 252
     jp c,.clear
+    push af
+    push hl
+    cpl
+    ld l,a
+    ld h,0
     ld a,e
     cp 16
-    jp nz,.clear
+    jp nz,.below
+    push de
+    ld de,tankHull
+    add hl,de
+    pop de
+    ld a,c
+    and (hl)
+    jp z,.below
+    pop hl
+    pop af
     ld a,1
     or a
     ret
+.below:
+    pop hl
+    pop af
+    and 15
 .barrel:
     or e
     push de
     ld d,a
     inc hl
     ld a,(hl)
+    add a,9
     add a,a
     ld l,a
     ld h,0
@@ -312,7 +441,9 @@ testGround:
     xor a
     ret
 
-; Нарисовать белую точку на местном фоне. Сохранить исходный байт для снятия.
+; Вход: pixelX в пределах экрана, pixelY знаковый. На поле рисуется белая точка,
+; поверх интерфейса инвертируется бит. Выход: сохранены байт и цвет для снятия,
+; shotVisible установлен для видимой строки. AF/BC/DE/HL меняются.
 shotDraw:
     xor a
     ld (shotVisible),a
@@ -321,15 +452,19 @@ shotDraw:
     or a
     ret nz
     ld a,l
-    cp HUD_END
-    ret c
     ld hl,(pixelX)
     call pixelAddress
     ld b,a
     ld (shotAddr),hl
     ld a,(hl)
     ld (underShot),a
-    call sceneAttr
+    call shotUnderInk
+    ld (underShotInk),a
+    ld c,a
+    ld a,(hl)
+    or a
+    jp nz,.invert              ; На декоре и буквах меняется только бит снаряда.
+    ld a,c
     IF HAS_COLOR_BG
     and 15
     or SHOT_INK
@@ -338,7 +473,13 @@ shotDraw:
     ENDIF
     SET_INK
     ld a,b
-    or (hl)
+    jp .write
+.invert:
+    ld a,c
+    SET_INK
+    ld a,b
+    xor (hl)
+.write:
     ld (hl),a
     ld a,1
     ld (shotVisible),a
@@ -348,14 +489,102 @@ shotErase:
     ld a,(shotVisible)
     or a
     ret z
+    xor a
+    ld (shotVisible),a
     ld hl,(shotAddr)
-    call sceneInk
+    ld a,(underShotInk)
+    SET_INK
     ld a,(underShot)
     ld (hl),a
     call refreshNearTank
     call swapTanks
     call refreshNearTank
     jp swapTanks
+
+underShotInk: DB 0
+
+; Вход: HL — адрес экранного байта. Выход: A — его цвет до выстрела.
+; Для надписей учитываются границы строк и активный игрок. BC/DE/HL сохранены.
+shotUnderInk:
+    ld a,l
+    cp HUD_END
+    jp nc,sceneAttr
+    cp 8
+    jp c,.panelArea
+    ld a,h
+    sub SCREEN_FIRST_PAGE+13
+    cp 22
+    jp nc,.panelArea
+    ld a,l
+    cp 16
+    jp nc,sceneAttr
+    ld a,(hintVisible)
+    or a
+    ret nz
+    jp sceneAttr
+.panelArea:
+    IF !HAS_COLOR_BG
+    ld a,(weather)
+    cp 3
+    ld a,INACTIVE_INK           ; Вся панель на светлой туче печатается инверсно.
+    ret z
+    ENDIF
+    push bc
+    ld a,h
+    sub SCREEN_FIRST_PAGE
+    ld c,1
+    cp PANEL_WIDTH
+    jp c,.panel
+    sub SCREEN_COLUMNS-PANEL_WIDTH
+    jp c,.center
+    inc c
+.panel:
+    cp 8
+    jp c,.label
+    ld a,l
+    cp 8
+    jp c,.sky
+.label:
+    ld a,(playerNumber)
+    cp c
+    ld a,INACTIVE_INK
+    jp nz,.ink
+.active:
+    ld a,(playerNumber)
+    cp 2
+    ld a,(playerOneInk)
+    jp nz,.ink
+    ld a,(playerTwoInk)
+.ink:
+    IF HAS_COLOR_BG
+    and 0F0h
+    ld c,a
+    ld a,(panelBg)
+    or c
+    ENDIF
+    pop bc
+    ret
+.center:
+    ld a,l
+    cp 8
+    jp c,.aim
+    cp 16
+    jp nc,.sky
+    jp .sky
+.aim:
+    ld a,h
+    sub SCREEN_FIRST_PAGE+POWER_COL
+    jp nc,.offset
+    add a,POWER_COL-ANGLE_COL
+.offset:
+    cp 5
+    jp c,.active
+    jp z,.sky
+    cp 9
+    jp c,.active
+.sky:
+    pop bc
+    jp sceneAttr
 
 ; Если байт снаряда содержал часть танка, восстановить и её цвет.
 refreshNearTank:

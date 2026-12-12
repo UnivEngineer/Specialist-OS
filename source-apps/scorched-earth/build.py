@@ -16,7 +16,7 @@ PROFILES = {
     "ramfos": ("ShorchRF.exe", 4),
     "std":    ("ScorchMN.exe", 2),
 }
-TABLE_RADIUS = 24
+TABLE_RADIUS = 8
 sys.path.insert(0, str(ROOT / "scripts/images"))
 from executable import Image, decode, encode
 
@@ -39,7 +39,7 @@ def barrel_stamp(dx, rise):
     masks = {}
     for _ in range(major+1):
         # Старшая тетрада выбирает одну из трёх полос, младшая — высоту над шарниром.
-        cell = ((1 + x0//8) << 4) | -y0
+        cell = ((1 + x0//8) << 4) | (-y0 & 15)
         masks[cell] = masks.get(cell, 0) | (128 >> (x0 % 8))
         error -= minor
         advance = error < 0
@@ -90,12 +90,13 @@ def tables():
             lines.append("    DB " + ",".join(map(str, values[i:i + 20])))
 
     angles = [math.radians(degrees) for degrees in range(0, 91, 5)]
-    aim = [math.radians(degrees) for degrees in range(-90, 91, 5)]
-    barrels = [(round(9*math.sin(a)), round(9*math.cos(a))) for a in aim]
+    aim = [math.radians(degrees) for degrees in range(-135, 136, 5)]
+    barrels = [(round(5*math.sin(a)), round(5*math.cos(a))) for a in aim]
     data("barrelX", [x & 255 for x, _ in barrels])
-    data("barrelY", [y for _, y in barrels])
-    lines.append("barrelTable: DW " + ",".join(f"barrel{i}" for i in range(len(barrels))))
-    for i, (x, y) in enumerate(barrels):
+    data("barrelY", [y & 255 for _, y in barrels])
+    unique = list(dict.fromkeys(barrels))
+    lines.append("barrelTable: DW " + ",".join(f"barrel{unique.index(v)}" for v in barrels))
+    for i, (x, y) in enumerate(unique):
         data(f"barrel{i}", barrel_stamp(x, y))
     lines.append("burstFrames:")
     for frame, ink in enumerate(("WHITE", "YELLOW", "WHITE", "YELLOW", "RED", "YELLOW", "RED", "RED")):
@@ -103,13 +104,34 @@ def tables():
     lines.append("    DW 0")
     for frame in range(8):
         data(f"burst{frame}", burst_stamp(frame))
-    data("sineSpeed", [round(64 * power / 100 * math.sin(a))
+    data("sineSpeed", [round((64 * power / 100 + max(0, power-60)*0.6) * math.sin(a))
                        for power in range(10, 101, 5) for a in angles])
-    # 20 периодов между соседними настройками; в обратную сторону читаем с конца.
-    data("powerEnvelope", [round((2_000_000 / (2 * 26 * (10 + i/4)) - 55) / 15)
-                           for i in range(361)])
-    lines.append("powerPitch: DW " + ",".join(f"powerEnvelope+{20*i}" for i in range(19)))
-    lines.append("distSquares: DW " + ",".join(str(i*i) for i in range(121)))
+    data("beamSlope", [min(255,round(256*math.tan(math.radians(i/2)))) for i in range(91)])
+    data("degreeSine", [round(128*math.sin(math.radians(i))) for i in range(91)])
+    data("powerSpeed", [round(64*p/100+max(0,p-60)*0.6) for p in range(10,101,5)])
+    # Заголовок двойного размера в экранном порядке: восемь строк полосы, при выводе строки удваиваются.
+    font = (ROOT / "assets/system-rom/fonts/6x8-KOI8.pf").read_bytes()
+    packed = []
+    for char in range(32, 127):
+        value = 0
+        for row in font[8*char:8*char+8]:
+            assert row < 32
+            value = (value << 5) | row
+        packed.extend(value.to_bytes(5, "big"))
+    data("packedFont", packed)
+    title = "Srorched Earth"
+    width = (len(title)*12 + 7)//8
+    logo = bytearray(width*8)
+    for i, char in enumerate(title):
+        for y, row in enumerate(font[8*ord(char):8*(ord(char)+1)]):
+            for x in range(5):
+                if row & (16 >> x):
+                    for px in (12*i+2*x, 12*i+2*x+1):
+                        logo[8*(px//8)+y] |= 128 >> (px%8)
+    lines.append(f"TITLE_COLS = {width}")
+    lines.append("    MACRO TITLE_BITMAP")
+    data("titleLogo", logo)
+    lines.append("    ENDM")
     landscape_tables(lines, data)
     lines.append(f"TABLE_RADIUS = {TABLE_RADIUS}")
     lines.append("circleTable: DW " + ",".join(f"octant{r}" for r in range(TABLE_RADIUS + 1)))
@@ -131,11 +153,14 @@ def tables():
             extent[y] = max(extent[y], x)
             extent[x] = max(extent[x], y)
         widths.append(extent)
-    lines.append("    IF HAS_COLOR_BG")
     lines.append("rimTable: DW " + ",".join(f"rim{r}" for r in range(TABLE_RADIUS + 1)))
     for radius, extent in enumerate(widths):
         data(f"rim{radius}", [*extent, 255])
-    lines.append("    ENDIF")
+    small = [0]*73
+    for radius in (3,6,9,12):
+        for dy in range(radius+1):
+            small[5*radius+dy] = round(math.sqrt(radius**2-dy**2))
+    data("smallWidths", small)
     return "\n".join(lines) + "\n"
 
 
@@ -172,5 +197,5 @@ if __name__ == "__main__":
     outputs += [(DIST / PROFILES[p][0]).with_suffix(".rks") for p in ("std", "ramfos")]
     outputs += [OUT / f"sc-earth-{p}.{ext}" for p in PROFILES for ext in ("i80", "lst", "sym")]
     sys.exit(cached(__file__, "Scorched Earth", build, asm=[HERE / "game.asm"],
-                    inputs=[__file__, HERE / "landscape.py", ROOT / "scripts/images/executable.py", ROOT / "scripts/images/cpu.py"],
+                    inputs=[__file__, HERE / "landscape.py", ROOT / "assets/system-rom/fonts/6x8-KOI8.pf", ROOT / "scripts/images/executable.py", ROOT / "scripts/images/cpu.py"],
                     outputs=[*outputs, OUT / PROFILES["mx"][0], OUT / "tables.inc"]))

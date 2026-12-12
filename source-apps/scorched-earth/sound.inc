@@ -48,31 +48,63 @@ ratchet:
 ; Звук шага мощности. Вход: CF=1 при уменьшении, 0 при увеличении.
 ; Выход: PC5 сброшен, AF/BC/DE меняются. Частота меняется за 20 периодов.
 powerBeep:
+    ; Старые 20 значений огибающей вычисляются до включения звука.
+    ; Для n=40+i задержка точно равна floor((61538-n)/(6*n))-3.
     push af
     ld a,(powerIndex)
     add a,a
-    ld e,a
-    ld d,0
-    ld hl,powerPitch
-    add hl,de
-    ld e,(hl)
-    inc hl
-    ld d,(hl)
-    ex de,hl
+    add a,a
+    ld l,a
+    ld h,0
+    ld b,h
+    ld c,l
+    add hl,hl
+    add hl,hl
+    add hl,bc
     pop af
-    ld de,-19
-    ld a,023h                  ; INC HL, частота растёт.
-    jp nc,.start
-    ld de,19
-    ld a,02Bh                  ; DEC HL, частота падает.
-.start:
+    ld de,21
+    ld a,00Bh                  ; DEC BC: частота повышается, n растёт.
+    jp nc,.direction
+    ld de,59
+    ld a,003h                  ; INC BC.
+.direction:
     ld (.step),a
     add hl,de
+    xor a
+    sub l
+    ld c,a
+    ld a,0
+    sbc a,h
+    ld b,a
+    ld hl,wideOctant
+.sample:
+    push hl
+    ld h,b
+    ld l,c
+    add hl,hl
+    add hl,bc
+    add hl,hl
+    ex de,hl
+    ld hl,61538
+    add hl,bc
+    ld a,-4
+.divide:
+    inc a
+    add hl,de
+    jp c,.divide
+    pop hl
+    ld (hl),a
+    inc l
+.step: dec bc
+    ld a,l
+    cp 20
+    jp nz,.sample
+    ld l,0
     ld c,20
 .period:
     ld e,(hl)
     call pulse
-.step: inc hl
+    inc l
     dec c
     jp nz,.period
     ret
@@ -145,3 +177,62 @@ shotNoise: DW 0ADEDh
 blastSound:
     ld hl,13500
     jp toneStart
+
+; Звук луча «Бурана» (0342h..035Ch). Как в C170h Монитора-2,
+; H задаёт число периодов, L — задержку в каждом полупериоде.
+satelliteSound:
+    ld hl,0101h
+.down:
+    ld a,h
+    cp 16
+    call z,beamAdvance
+    call .note
+    inc h
+    inc l
+    inc l
+    ld a,l
+    cp 60
+    jp c,.down
+.up:
+    ld a,h
+    cp 16
+    call z,beamAdvance
+    call .note
+    dec h
+    dec l
+    dec l
+    jp p,.up
+    ret
+.note:
+    ld c,h
+.period:
+    ld a,PC5_HIGH
+    ld (PC5_MODE),a
+    call .delay
+    ld a,PC5_LOW
+    ld (PC5_MODE),a
+    call .delay
+    dec c
+    jp nz,.period
+    ret
+.delay:
+    ld b,l
+.wait:
+    dec b
+    jp nz,.wait
+    ret
+
+; Во время ядерной вспышки растровые проходы задают темп динамика сами.
+; Выходной уровень держится до следующего участка окружности или грунта.
+; AF меняется, остальные регистры сохраняются.
+nukePulse:
+    ld a,(noiseState)
+    rrca
+    jp nc,.out
+    xor 038h
+.out:
+    ld (noiseState),a
+    and 1
+    or PC5_LOW
+    ld (PC5_MODE),a
+    ret

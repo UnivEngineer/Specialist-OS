@@ -4,10 +4,25 @@
 ; восстановлен. Выход: растр и порядок игроков сохранены, маска сброшена.
 ; Оба танка используют общие кадровые часы. Все регистры меняются.
 ;---------------------------------------------------------------------------
+deploymentBurst:
+    ld hl,(pixelY)
+    ld a,h
+    or a
+    ret nz
+    ld a,l
+    cp HUD_END
+    ret c
+    ld a,1
+    ld (deployBurst),a
+    call animateTankBursts.frames
+    xor a
+    ld (deployBurst),a
+    ret
 animateTankBursts:
     ld a,(burstPending)
     or a
     ret z
+.frames:
     ld hl,burstFrames
 .frame:
     ld e,(hl)
@@ -35,10 +50,24 @@ animateTankBursts:
     pop hl
     jp .frame
 .done:
+    ld a,(deployBurst)
+    or a
+    ret nz
     ld (burstPending),a
     ret
 
 burstBoth:
+    ld a,(deployBurst)
+    or a
+    jp z,.tanks
+    ld hl,(pixelX)
+    ld a,(pixelY)
+    call pixelAddress
+    ld b,h
+    dec b
+    ld c,l
+    jp burstTank.draw
+.tanks:
     call burstTank
     call swapTanks
     call burstTank
@@ -58,6 +87,7 @@ burstTank:
     ld a,(tankY)
     add a,4
     ld c,a
+.draw:
     ld hl,(burstData)
     ex de,hl
 .byte:
@@ -117,3 +147,5 @@ burstData:    DW 0
 burstInk:     DB 0
 burstVisible: DB 0
 burstPending: DB 0
+
+deployBurst: DB 0

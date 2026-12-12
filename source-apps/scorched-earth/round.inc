@@ -84,6 +84,8 @@ blastHits:
     ld a,(playerNumber)
     or (hl)
     ld (hl),a
+    ld hl,(tankPage)
+    ld (wreckPage),hl
     ld hl,burstPending
     ld a,(playerNumber)
     or (hl)
@@ -92,15 +94,15 @@ blastHits:
     ld (needsSeat),a
     ret
 square:
-    add a,a
     ld e,a
     ld d,0
-    ld hl,distSquares
+    ld hl,0
+    or a
+    ret z
+.times:
     add hl,de
-    ld e,(hl)
-    inc hl
-    ld d,(hl)
-    ex de,hl
+    dec a
+    jp nz,.times
     ret
 
 ;---------------------------------------------------------------------------
@@ -117,8 +119,25 @@ drawPanels:
     ld de,scoreRight
     call drawPanel
     IF !HAS_COLOR_BG
+    ld a,(weather)
+    cp 3
+    ret nz
+    ld hl,SCREEN_BASE+8*256
+    ld de,SCREEN_BASE+(SCREEN_COLUMNS-PANEL_WIDTH+8)*256
+    ld a,(playerNumber)
+    cp 1
+    jp z,.mark
+    ex de,hl
+.mark:
+    ld b,8
     ld a,0FFh
-    ld (hudText.pattern+1),a
+.clear:
+    ld (de),a
+    inc e
+    dec b
+    jp nz,.clear
+    ld de,turnMarker
+    jp panelText
     ENDIF
     ret
 
@@ -131,33 +150,38 @@ drawPanel:
     ld a,(playerNumber)
     cp b
     jp nz,.inactive
-    IF !HAS_COLOR_BG
-    ld a,0FFh
-    ld (hudText.pattern+1),a
-    ENDIF
     ld a,b
     call colorForPlayer
     jp .name
 .inactive:
-    IF !HAS_COLOR_BG
-    ld a,0EEh
-    ld (hudText.pattern+1),a
-    ENDIF
     ld a,INACTIVE_INK
-    call setSkyInk
+    call setPanelInk
 .name:
     push hl
     ld de,panelName
-    call hudText
+    call panelText
     pop hl
     ld l,8
     push hl
-    ld de,weaponName
-    call hudText
+    ld a,(panelName+7)
+    sub '0'
+    ld b,a
+    ld a,(playerNumber)
+    cp b
+    ld a,(weaponIndex)
+    jp z,.weapon
+    ld a,(otherTank+weaponIndex-tankPage)
+.weapon:
+    push hl
+    ld hl,weaponNames
+    call weaponPointer
+    ex de,hl
+    pop hl
+    call panelText
     pop hl
     ld l,16
     pop de
-    jp hudText
+    jp panelText
 
 ;---------------------------------------------------------------------------
 ; Завершить раунд. Вход: A=маска погибших 1/2/3, поле после осыпания.
@@ -179,16 +203,24 @@ roundResult:
     call addPoint
     call drawPanels
     pop af
-    call colorForPlayer
-    HUD_AT (SCREEN_COLUMNS-WINNER_WIDTH)/2,(SCREEN_HEIGHT-8)/2
     ld de,winnerName
+    ld b,1
     jp .print
 .draw:
-    COLOR HUD_COLOR
-    HUD_AT (SCREEN_COLUMNS-DRAW_WIDTH)/2,(SCREEN_HEIGHT-8)/2
     ld de,drawLabel
+    ld b,6
 .print:
-    call hudText
+    push bc
+    push de
+    HUD_AT 16,118
+    ld bc,16*256+20
+    ld a,HUD_COLOR
+    call menuBox
+    pop de
+    pop bc
+    ld c,6
+    ld a,HUD_COLOR
+    call menuText
     ld b,35
 .pause:
     push bc
@@ -197,7 +229,15 @@ roundResult:
     pop bc
     dec b
     jp nz,.pause
+    ld a,(playerNumber)
+    xor 3                      ; После завершающего выстрела ход переходит сопернику.
+    ld (roundStarter),a
     jp newRound
+
+    IF !HAS_COLOR_BG
+turnMarker:   DB "<",0
+    ENDIF
+roundStarter: DB 1
 
 ; Четыре десятичных разряда, насыщение на 9999.
 addPoint:
@@ -231,8 +271,7 @@ addPoint:
 
 deadMask:   DB 0
 panelName:  DB "PLAYER 1",0
-weaponName: DB "WEAPON: GUN",0
-PANEL_WIDTH = $-weaponName-1
+PANEL_WIDTH = 11
 scoreLeft:  DB "SCORE: "
 scoreOne:   DB "   0",0
     ASSERT $-scoreLeft-1 == PANEL_WIDTH

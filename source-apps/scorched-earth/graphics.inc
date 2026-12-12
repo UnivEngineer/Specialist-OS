@@ -10,11 +10,19 @@ pixelAddress:
     rrca
     rrca
     ld h,a
-    ld d,HIGH xPages
-    ld a,(de)
+    ld a,e
+    rrca
+    rrca
+    rrca
+    and 31
     add a,h
+    add a,SCREEN_FIRST_PAGE
     ld h,a
-    dec d
+    ld a,e
+    and 7
+    add a,LOW xMasks
+    ld e,a
+    ld d,HIGH xMasks
     ld a,(de)
     ret
 pointXor:
@@ -339,6 +347,9 @@ circleClear:
 .draw:
     ld c,0
 .next:
+.noise: ld a,0
+    or a
+    call nz,nukePulse
     ld b,(hl)
     ld a,b
     cp 255
@@ -391,13 +402,14 @@ circlePair:
     ld h,a
 clearRingBit:
     inc d
+    ld a,h
+    or a                       ; Нулевая страница отмечает точки за экраном.
+    ret z
     ld a,(de)
     and (hl)
     ld (hl),a
     IF !HAS_COLOR_BG
     ld a,h
-    cp HIGH circleSink
-    ret z
     sub MASK_OFFSET
     ld h,a
     ld a,(de)
@@ -418,13 +430,11 @@ clearRingBit:
 makeOctant:
     ld b,a
     ld c,0
-    IF HAS_COLOR_BG
     inc a
     ld e,a
     ld d,HIGH wideWidths
     ld a,255
     ld (de),a
-    ENDIF
     ld a,1
     sub b
     ld l,a
@@ -435,13 +445,11 @@ makeOctant:
     ld e,c
     ld a,b
     ld (de),a
-    IF HAS_COLOR_BG
     ld d,HIGH wideWidths
     ld (de),a
     ld e,b
     ld a,c
     ld (de),a
-    ENDIF
     inc c
     ld a,h
     or a
@@ -468,26 +476,252 @@ makeOctant:
     ld hl,wideOctant
     ret
 
-; Графика взрыва. prepareRings: HL=X, A=Y, B=радиус всей серии.
-; drawRing: A=очередной радиус. finishRings возвращает временные биты неба.
-; Все регистры меняются. Записи в экран во время серии принадлежат эффекту.
-    IF HAS_COLOR_BG
     INCLUDE "rim.inc"
-
 drawRing = animationRing
-    ELSE
-prepareRings = circleCenter
-drawRing     = circleClear
-    ENDIF
 
-; Вернуть пейзаж из маски и рисунков после временной вспышки.
+; Стираем теми же круглыми сечениями. Для общего краевого байта отдельно
+; определяем маску ещё светящейся части, затем возвращаем атрибут пейзажа.
 finishRings:
-    ld a,(firstPage)
-    ld h,a
-    ld a,(lastPage)
-    ld d,a
-    ld a,(topRow)
+    ld a,(ringRadius)
+    call makeOctant
+    ld hl,wideWidths
+    ld de,fullWidths
+.copy:
+    ld a,(hl)
+    ld (de),a
+    inc hl
+    inc de
+    inc a
+    jp nz,.copy
+    ld hl,animationRing.restoreBounds
+    ld (animationRing.boundsHook+1),hl
+    ld hl,eraseFlashByte
+    ld (blastPlot+1),hl
+    ld a,(flashKind)
+    cp 15
+    ld a,1
+    jp nz,.mode
+    inc a
+.mode:
+    ld (eraseMode),a
+    dec a
+    ld a,(ringRadius)
+    jp nz,.nuke
+    ld a,(ringRadius)
+    cp 40
+    ld a,1
+    jp c,.stride
+    ld a,4
+.stride:
+    ld (eraseStride),a
+    xor a
+.outward:
+    push af
+    call eraseBand
+.outerStep:
+    pop af
+    ld hl,ringRadius
+    cp (hl)
+    jp z,.done
+    ld hl,eraseStride
+    add a,(hl)
+    ld hl,ringRadius
+    cp (hl)
+    jp c,.outward
+    ld a,(hl)
+    jp .outward
+.nuke:
+    ld hl,eraseStride
+    ld (hl),4
+.inward:
+    push af
+    call eraseBand
+.innerStep:
+    pop af
+    or a
+    jp z,.done
+    ld hl,eraseStride
+    sub (hl)
+    jp nc,.inward
+    xor a
+    jp .inward
+.done:
+    xor a
+    ld (eraseMode),a
+    ld hl,animationRing.boundsReady
+    ld (animationRing.boundsHook+1),hl
+    ld hl,blastByte
+    ld (blastPlot+1),hl
+    ret
+
+eraseBand:
+    push af
     ld b,a
-    ld a,(lastRow)
-    ld c,a
-    jp paintRect
+    ld hl,eraseStride
+    sub (hl)
+    jp nc,.inner
+    xor a
+    ld hl,prevWidth
+    inc b
+.zero:
+    ld (hl),a
+    inc hl
+    dec b
+    jp nz,.zero
+    ld a,255
+    ld (eraseInner),a
+    jp .center
+.inner:
+    ld (eraseInner),a
+    call makeOctant
+    ld hl,wideWidths
+    ld de,prevWidth
+.copy:
+    ld a,(hl)
+    cp 255
+    jp z,.tail
+    ld (de),a
+    inc hl
+    inc de
+    jp .copy
+.tail:
+    ld a,(eraseStride)
+    ld b,a
+    xor a
+.pad:
+    ld (de),a
+    inc de
+    dec b
+    jp nz,.pad
+.center:
+    pop af
+    or a
+    jp nz,.octant
+    ld hl,prevWidth
+    ld (hl),0
+    ld hl,rim0
+    jp animationRing.widths
+.octant:
+    call makeOctant
+    ld hl,wideWidths
+    jp animationRing.widths
+
+; C=смещение строки, L=полуширина предыдущего кольца.
+eraseBounds:
+    push hl
+    ld a,(eraseMode)
+    dec a
+    jp nz,.inner
+    ld b,0
+    ld hl,fullWidths
+    add hl,bc
+    ld a,(hl)
+    jp .bounds
+.inner:
+    ld a,(eraseInner)
+    cp 255
+    jp z,.empty
+    cp c
+    ld a,l
+    jp nc,.bounds
+.empty:
+    ld a,255
+    ld (remainLeft),a
+    pop hl
+    ret
+.bounds:
+    add a,a
+    ld e,a
+    ld d,HIGH rimLeft
+    ld a,(de)
+    ld (remainLeft),a
+    inc e
+    ld a,(de)
+    ld (remainLM),a
+    inc d
+    ld a,(de)
+    ld (remainRM),a
+    dec e
+    ld a,(de)
+    ld (remainRight),a
+    pop hl
+    ret
+eraseFlashByte:
+    ld e,a
+    ld a,(remainLeft)
+    cp h
+    jp z,.left
+    jp nc,paintByte
+    xor a
+    jp .right
+.left:
+    ld a,(remainLM)
+.right:
+    ld d,a
+    ld a,(remainRight)
+    cp h
+    jp c,paintByte
+    jp nz,.mask
+    ld a,(remainRM)
+    or d
+    ld d,a
+.mask:
+    ld a,(eraseMode)
+    dec a
+    ld a,d
+    jp nz,.plot
+    ld a,e
+    cpl
+    or d
+.plot:
+sceneFlashByte:
+    cp 255
+    jp z,paintByte
+    ; Третий цвет в одном байте не помещается. Если видны и земля, и небо,
+    ; сохраняем атрибут пейзажа и биты за пределами вспышки.
+    ld d,a
+    ld a,h
+    add a,MASK_OFFSET
+    ld h,a
+    ld a,(hl)
+    and d
+    push af
+    ld a,h
+    sub MASK_OFFSET
+    ld h,a
+    pop af
+    jp z,.flash
+    cp d
+    jp z,.flash
+    push bc
+    push de
+    call sceneSample
+    ld b,a
+    ld a,e
+    SET_INK
+    pop de
+    ld a,d
+    IF HAS_COLOR_BG
+    and b
+    ELSE
+    cpl
+    or b
+    ENDIF
+    ld (hl),a
+    pop bc
+    ret
+.flash:
+    ld a,d
+    IF HAS_COLOR_BG
+    jp blastByte
+    ELSE
+    jp blastByte.restoring
+    ENDIF
+eraseMode: DB 0
+eraseInner: DB 0
+eraseStride: DB 1
+remainLeft: DB 0
+remainRight: DB 0
+remainLM: DB 0
+remainRM: DB 0
+fullWidths: DS MAX_RADIUS+2

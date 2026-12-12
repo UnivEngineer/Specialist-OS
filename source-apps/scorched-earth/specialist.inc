@@ -4,7 +4,7 @@
 MX                = 1
 STD               = 2
 RF                = 4
-APP_ORIGIN        = 01000h
+APP_ORIGIN        = 00400h
 APP_LIMIT         = 08000h
 SCREEN_BASE       = MX_SCREEN_BASE
 SCREEN_WIDTH      = 384
@@ -36,9 +36,11 @@ keyScan = mon2_keyScan
 FIELD_COLOR  = 090h            ; Восьмицветный «М-К», зелёный на чёрном.
 P1_COLOR     = 010h            ; Жёлтый.
 P2_COLOR     = 040h            ; Фиолетовый.
-INACTIVE_INK = 000h            ; Белые точки разреженного шрифта «М-К».
+INACTIVE_INK = 000h            ; Белый шрифт неактивной панели «М-К».
 SPARK_WHITE  = 000h
+HINT_INK     = 010h            ; Жёлтый текст на чёрном фоне.
 SPARK_YELLOW = 010h
+SPARK_GREEN  = 090h
 SPARK_RED    = 050h
 STD_KEYB_C   = 0FF02h
 PC5_MODE     = 0FF03h
@@ -50,7 +52,9 @@ P1_COLOR     = 0E1h
 P2_COLOR     = 0D1h
 INACTIVE_INK = 070h
 SPARK_WHITE  = 0F0h
+HINT_INK     = 0E1h            ; Жёлтый текст на тёмно-синей полосе.
 SPARK_YELLOW = 0E0h
+SPARK_GREEN  = 0A0h
 SPARK_RED    = 0C0h
 PC5_MODE     = IO_KEYB_MODE
 HUD_COLOR    = 0F1h
@@ -67,19 +71,29 @@ SHOT_INK   = 000h
 ; Две палитры на материал (чётная и нечётная строки), в порядке MAT_* из landscape.py.
 ; На М-К указан цвет единиц. У MX старшая тетрада окрашивает единицы, младшая — нули.
         IF HAS_COLOR_BG
-rockEdgeInks:    DB 07Ah,072h,07Eh,076h,07Fh
+playerPairs:  DB 0E0h,0D0h,0B0h,0C0h,0B0h,0D0h,0C0h,0B0h
+              DB 0E0h,0B0h,0D0h,0C0h,0B0h,0D0h,0C0h,0D0h
+              DB 0D0h,0B0h,0B0h,0D0h,0B0h,0D0h,0D0h,0B0h
+              DB 0B0h,0D0h,0D0h,0A0h,0B0h,0D0h,0D0h,0B0h
+              DB 0E0h,0C0h,0D0h,0C0h,0D0h,0A0h,0C0h,0D0h
+rockEdgeInks:    DB 07Ah,072h,08Eh,07Eh,08Fh
 materialInks:    DB 0A2h,02Ah,0A6h,0E6h,0E4h,064h,07Eh,0FBh,0B7h,078h,087h,078h
-materialOddInks: DB 0A0h,026h,0A2h,0E7h,06Ch,062h,07Fh,0F7h,0B9h,070h,080h,070h
+materialOddInks: DB 0A0h,026h,0A2h,0E7h,0E6h,062h,07Fh,0F7h,0B9h,070h,080h,070h
 skyDayPens:      DB 0,0E0h,0F0h,0F0h,070h
 skyNightPens:    DB 0,0E0h,0F0h,070h,070h
-skyColors:       DB 0,9,1
+skyColors:       DB 0,9,12,1
         ELSE
+playerPairs:  DB 010h,040h,080h,040h,080h,040h,010h,040h
+              DB 010h,040h,080h,040h,080h,040h,010h,040h
+              DB 040h,080h,040h,080h,040h,080h,040h,080h
+              DB 080h,040h,040h,080h,040h,080h,040h,080h
+              DB 010h,040h,040h,050h,040h,050h,040h,050h
 rockEdgeInks:    DB 000h,000h,000h,000h,080h
 materialInks:    DB 090h,090h,010h,010h,010h,050h,000h,000h,080h,000h,000h,080h
-materialOddInks: DB 090h,090h,090h,010h,050h,010h,000h,000h,000h,000h,000h,080h
+materialOddInks: DB 090h,090h,010h,010h,010h,050h,000h,000h,080h,000h,000h,080h
 skyDayPens:      DB 0,010h,000h,000h,080h
 skyNightPens:    DB 0,010h,000h,080h,000h
-skyColors:       DB 0,0,0
+skyColors:       DB 0,0,0,0
         ENDIF
     ENDM
     MACRO SET_INK

@@ -1,7 +1,7 @@
 ; На ячейку 8×8 приходятся два независимых номера рисунков земли и неба.
 ; Вход: terrainMask заполнена, seed ненулевой. Выход: оформленная VRAM.
 ; Все регистры меняются. Тема и время суток выбираются для каждого раунда.
-sceneNew:
+sceneMaterials:
 .theme:
     call random
     and 7
@@ -18,13 +18,16 @@ sceneNew:
     ld hl,themes
     add hl,de
     ld (themeTable),hl
+    ld a,(hl)
+    call materialColor
+    and 0F0h
+    ld (surfaceInk),a
+    ld a,12
+    call setFlash
 .weather:
     call random
-    ld a,l                     ; Другие разряды генератора, чем у номера грунта.
-    rlca
-    rlca
     and 3
-    cp 3
+    cp 2
     jp z,.weather
     ld hl,weather
     cp (hl)
@@ -36,6 +39,14 @@ sceneNew:
     add hl,de
     ld a,(hl)
     ld (skyInk),a
+    ld c,a
+    ld a,e
+    cp 3
+    ld a,c
+    jp nz,.panel
+    ld a,8                     ; Серый фон приборов внутри тучи MX.
+.panel:
+    ld (panelBg),a
     ld a,e
     or a
     ld hl,skyDayPens
@@ -43,95 +54,174 @@ sceneNew:
     ld hl,skyNightPens
 .pens:
     ld (initTileInks.pens+1),hl
+    ld a,(sceneTheme)
+    add a,a
+    add a,a
+    add a,e
+    ld l,a
+    ld h,0
+    add hl,hl
+    ld de,playerPairs
+    add hl,de
+    ld a,(hl)
+    ld (playerOneInk),a
+    inc hl
+    ld a,(hl)
+    ld (playerTwoInk),a
     call initTileInks
     call random
-    and 63
-    ld (scenePhase),a
+    ld (rockPhase),a
     ld hl,sceneTiles
     ld b,HIGH terrainMask
 .column:
     push hl
-    ld h,b
-    ld l,HUD_END
-.surface:
-    ld a,(hl)
-    or a
-    jp nz,.height
-    inc l
-    jp nz,.surface
-    dec l
-.height:
-    ld a,l
-    rrca
-    rrca
-    rrca
-    and 31
-    ld c,a
-    ld a,(scenePhase)
+    ld a,(rockPhase)
     inc a
     and 63
-    ld (scenePhase),a
+    ld (rockPhase),a
     ld e,a
     ld d,0
-    ld hl,surfaceDepth
+    ld hl,rockFaces
     add hl,de
     ld a,(hl)
-    add a,c
-    ld (.skin+1),a
-    add a,6
-    ld (.subsoil+1),a
-    ld hl,rockTop
-    add hl,de
-    ld a,(hl)
-    ld (.rock+1),a
-    ld hl,rockCrest
-    add hl,de
-    ld a,(hl)
-    add a,ROCK_EDGE
-    ld (.crest+1),a
-    ld hl,rockFoot
-    add hl,de
-    ld a,(hl)
+    and 15
     add a,ROCK_EDGE
     ld (.foot+1),a
-    ld hl,rockEnd
+    ld a,(hl)
+    rrca
+    rrca
+    rrca
+    rrca
+    and 15
+    add a,ROCK_EDGE
+    ld (.crest+1),a
+    ld hl,rockSpan
     add hl,de
     ld a,(hl)
-    ld (.rockEnd+1),a
+    and 15
+    ld (.end+1),a
     dec a
-    ld (.footRow+1),a
+    ld (.last+1),a
+    ld a,(hl)
+    rrca
+    rrca
+    rrca
+    rrca
+    and 15
+    ld (.top+1),a
     pop hl
+    ld d,0
     ld c,0
 .tile:
     ld a,c
     and 15
-.rock: cp 0
+.top: cp 0
     jp c,.layer
-.rockEnd: cp 0
+.end: cp 0
     jp nc,.layer
-    ld a,(.rock+1)
     ld e,a
-    ld a,c
-    and 15
+    ld a,(.top+1)
     cp e
-    jp z,.crest
-.footRow: cp 0
-    jp z,.foot
+.crest: ld a,0
+    jp z,.store
+    ld a,e
+.last: cp 0
+.foot: ld a,0
+    jp z,.store
+    ld a,(.last+1)
+    sub e
+    cp 1
+    ld a,FADE_BASE+1
+    jp z,.rockFade
+    ld a,(.top+1)
+    inc a
+    cp e
+    ld a,FADE_BASE
+    jp z,.rockFade
     ld e,3
     jp .material
-.crest: ld a,0
-    jp .store
-.foot: ld a,0
-    jp .store
+.rockFade:
+    ld e,3
+    jp .fade
 .layer:
+    ; По обе стороны скола оставляем чистую краску грунта.
+    ld a,(.top+1)
+    ld e,a
+    ld a,(.end+1)
+    cp e
+    jp z,.depth
     ld a,c
-.skin: cp 0
+    and 15
+    ld e,a
+    ld a,(.top+1)
+    dec a
+    cp e
+    jp z,.contactSoil
+    ld a,(.end+1)
+    cp e
+    jp nz,.depth
+.contactSoil:
     ld e,0
-    jp c,.material
-.subsoil: cp 0
+    ld a,c
+    cp 22
+    jp c,.solid
     inc e
-    jp c,.material
+    cp 29
+    jp c,.solid
     inc e
+    jp .solid
+.depth:
+    ld e,0
+    ld a,c
+    cp 22
+    jp c,.upper
+    jp z,.join
+    inc e
+    cp 29
+    jp c,.middle
+    jp z,.join
+    inc e
+    cp 30
+    jp z,.fadeIn
+    jp .material
+.upper:
+    cp 16
+    jp c,.solid
+    jp z,.fadeIn
+    cp 19
+    jp c,.material
+    jp z,.fadeOut
+    jp .solid
+.middle:
+    cp 25
+    jp c,.solid
+    jp z,.fadeIn
+    cp 27
+    jp c,.material
+    jp z,.fadeOut
+.solid:
+    push hl
+    ld hl,(themeTable)
+    add hl,de
+    ld a,(hl)
+    rrca
+    add a,SOLID_BASE
+    jp .restore
+.join:
+    ld a,e
+    add a,SOIL_JOIN
+    jp .store
+.fadeIn:
+    ld a,FADE_BASE
+    jp .fade
+.fadeOut:
+    ld a,FADE_BASE+1
+.fade:
+    push hl
+    ld hl,(themeTable)
+    add hl,de
+    add a,(hl)
+    jp .restore
 .material:
     push hl
     ld hl,(themeTable)
@@ -141,6 +231,7 @@ sceneNew:
     xor c
     and 1
     or e
+.restore:
     pop hl
 .store:
     ld (hl),a
@@ -154,17 +245,23 @@ sceneNew:
     cp HIGH workEnd
     jp c,.column
 
+    ret
+
+; Вход: подготовлены тема, погода, маска и карта материалов.
+; Выход: оформлена VRAM, меняются все регистры.
+sceneSky:
     ld hl,skyTiles
-    ld c,SCREEN_COLUMNS*32/256
-    ld b,0
+    ld b,SCREEN_COLUMNS
     xor a
-.clearSky:
+.skyColumn:
+    ld c,32
+.skyRow:
     ld (hl),a
     inc hl
-    inc b
-    jp nz,.clearSky
     dec c
-    jp nz,.clearSky
+    jp nz,.skyRow
+    dec b
+    jp nz,.skyColumn
     ld a,(weather)
     or a
     jp nz,.day
@@ -179,7 +276,6 @@ sceneNew:
     ld b,a
 .starY:
     call random
-    ld a,h
     and 31
     cp 25
     jp nc,.starY
@@ -204,6 +300,8 @@ sceneNew:
     ld de,moonStamp
     jp .body
 .day:
+    cp 3
+    jp z,.storm
     ld de,sunStamp
 .body:
     call random
@@ -241,6 +339,56 @@ sceneNew:
     ld c,a
     ld de,cloudWisp
     call putStamp
+    jp .paint
+.storm:
+    ld b,0
+    ld c,4                     ; Высота подошвы в ячейках, 3..7.
+.bank:
+    push bc
+    ld c,0
+    call stampAddress
+    pop bc
+    ld d,c
+    ld a,(storm0+2)
+.fill:
+    ld (hl),a
+    inc hl
+    dec d
+    jp nz,.fill
+    push hl
+    call random
+    and 3
+    ld e,a
+    pop hl
+    jp nz,.rise
+    ld a,c
+    cp 7
+    jp nc,.flat
+    inc c
+    ld a,(storm1+2)
+    jp .lip
+.rise:
+    dec e
+    jp nz,.flat
+    ld a,c
+    cp 3
+    jp z,.flat
+    dec c
+    dec hl
+    ld a,(storm2+2)
+    jp .lip
+.flat:
+    ld a,e
+    and 1
+    ld a,(storm3+2)
+    jp z,.lip
+    ld a,(storm4+2)
+.lip:
+    ld (hl),a
+    inc b
+    ld a,b
+    cp SCREEN_COLUMNS
+    jp c,.bank
 .paint:
     ld a,1                    ; Невыровненная строка исключает совпадение старой ячейки.
     ld (selectTile.lastY+1),a
@@ -393,22 +541,74 @@ selectTile:
     ld l,a
     ld h,HIGH tileInks
     ld a,(hl)
+    IF HAS_COLOR_BG
+    ld e,a
+    ld a,l
+    cp ROCK_EDGE
+    jp c,.normalInk
+    cp FIRST_SKY_TILE
+    jp nc,.normalInk
+    ; Для кровли серая краска общая, цвет почвы зависит от глубины контакта.
+    ld a,(.lastY+1)
+    ld l,0
+    cp 22*8
+    jp c,.contact
+    inc l
+    cp 29*8
+    jp c,.contact
+    inc l
+.contact:
+    ld h,0
+    push de
+    ex de,hl
+    ld hl,(themeTable)
+    add hl,de
+    ld a,(hl)
+    call materialColor
+    pop de
+    rrca
+    rrca
+    rrca
+    rrca
+    and 15
+    ld d,a
+    ld a,e
+    and 0F0h
+    or d
+    ld e,a
+.normalInk:
+    ld a,e
+    ENDIF
     ld (sceneSample.fullInk+1),a
     IF HAS_COLOR_BG
     and 0F0h
-    ld hl,skyInk
-    or (hl)
+    ld e,a
+    ld a,(skyInk)
+    or e
     ENDIF
     ld (sceneSample.edgeInk+1),a
+    ld a,(skyInk)
     ld (sceneSample.emptyInk+1),a
     ld hl,blankTile
     ld (sceneSample.skyBits+1),hl
     pop af
     ld d,a
-    or 080h
+    cpl                        ; Нечётные палитры грунта идут от конца страницы.
     ld l,a
     ld h,HIGH tileInks
     ld a,(hl)
+    IF HAS_COLOR_BG
+    ld e,a
+    ld a,d
+    cp ROCK_EDGE
+    jp c,.oddReady
+    cp FIRST_SKY_TILE
+    jp nc,.oddReady
+    ld a,(sceneSample.fullInk+1)
+    ld e,a
+.oddReady:
+    ld a,e
+    ENDIF
     ld (sceneSample.oddInk+1),a
     ld a,d
     call .bits
@@ -436,7 +636,50 @@ initTileInks:
     cp FIRST_SKY_TILE
     jp nc,.sky
     cp ROCK_EDGE
+    jp nc,.edge
+    cp SOIL_JOIN
+    jp nc,.join
+    cp SOLID_BASE
+    jp c,.texture
+    sub SOLID_BASE
+    add a,a
+    call materialColor
+    jp .same
+.texture:
+    cp FADE_BASE
     jp c,.soil
+    sub FADE_BASE
+    jp .soil
+.join:
+    sub SOIL_JOIN
+    ld e,a
+    ld d,0
+    ld hl,(themeTable)
+    add hl,de
+    ld a,(hl)
+    inc hl
+    push hl
+    call materialColor
+    ld c,a
+    pop hl
+    ld a,(hl)
+    call materialColor
+    IF HAS_COLOR_BG
+    and 0F0h
+    ld e,a
+    ld a,c
+    rrca
+    rrca
+    rrca
+    rrca
+    and 15
+    or e
+    jp .same
+    ELSE
+    ; Пары строк используют краски соседних слоёв на чёрном фоне.
+    jp .store
+    ENDIF
+.edge:
     ld a,(sceneTheme)
     ld e,a
     ld d,0
@@ -458,6 +701,12 @@ initTileInks:
     ld hl,skyPens
     add hl,de
     ld e,(hl)
+    IF HAS_COLOR_BG
+    ld a,(weather)
+    cp 3
+    ld a,081h                  ; Серая туча на тёмно-синем небе.
+    jp z,.same
+    ENDIF
 .pens: ld hl,skyDayPens
     add hl,de
     ld a,(skyInk)
@@ -470,9 +719,12 @@ initTileInks:
     ld (hl),c
     ld e,a
     ld a,b
-    or 080h
+    cp FIRST_SKY_TILE
+    jp nc,.nextId
+    cpl
     ld l,a
     ld (hl),e
+.nextId:
     inc b
     ld a,b
     cp TILE_COUNT
@@ -537,10 +789,16 @@ ringTileInk:
     call cellTile
 .index:
     pop af
-    or (hl)
+    or a
+    ld a,(hl)
+    jp z,.ink
+    cp FIRST_SKY_TILE
+    jp nc,.ink
+    cpl
     ELSE
     call cellTile
     ENDIF
+.ink:
     ld l,a
     ld h,HIGH tileInks
     ld a,(hl)
@@ -618,5 +876,7 @@ starTypes:    DB STAR_ID0,STAR_ID1,STAR_ID0,STAR_ID1,STAR_ID2,STAR_ID2,STAR_ID3,
 themeTable:   DW themes
 sceneTheme:   DB 255
 weather:      DB 255
-scenePhase:   DB 0
 skyInk:       DB 0
+panelBg:      DB 0
+
+rockPhase: DB 0

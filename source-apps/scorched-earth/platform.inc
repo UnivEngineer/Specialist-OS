@@ -244,50 +244,90 @@ platformExit:
     ENDIF
 
 ; Вывести ASCII-строку из DE в экран с HL (адрес начального байта).
-; Шрифт Монитора-2 5x7 встроен для всех сред. Все регистры меняются.
+; Шрифт 6×8 KOI8 встроен для всех сред. Все регистры меняются.
+; panelText: та же строка внутри HUD. На туче STD чёрные буквы на светлом фоне.
+panelText:
+    IF !HAS_COLOR_BG
+    ld a,(weather)
+    cp 3
+    jp nz,hudText
+    ld a,INACTIVE_INK
+    SET_INK
+    ld a,0FFh
+    ld b,255
+    jp textMode
+    ENDIF
 hudText:
+    ld b,255
+boundedText:                   ; B — максимум символов (1..255).
+    IF !HAS_COLOR_BG
+    xor a
+textMode:
+    ld (textNext.inverse+1),a
+    ENDIF
+textNext:
     ld a,(de)
     or a
     ret z
     inc de
+    push bc
     push de
     push hl
     ex de,hl
+    cp 32
+    jp c,.unknown
+    cp 127
+    jp c,.glyphIndex
+.unknown:
+    ld a,'?'
+.glyphIndex:
     sub ' '
     ld l,a
     ld h,0
+    ld b,h
+    ld c,l
     add hl,hl
     add hl,hl
-    add hl,hl
-    ld bc,loader_font
     add hl,bc
-    ld b,8
-    IF !HAS_COLOR_BG
-.pattern: ld c,0FFh             ; Маска штрихов неактивной таблички STD.
-    ENDIF
+    ld bc,packedFont
+    add hl,bc
+    ld bc,0880h                ; Восемь строк, маркер конца входного байта.
 .glyph:
+    push de
+    ld de,0500h
+.bit:
+    ld a,c
+    add a,a
+    ld c,a
+    jp nz,.have
     ld a,(hl)
+    inc hl
+    rla
+    ld c,a
+.have:
+    ld a,e
+    rla
+    ld e,a
+    dec d
+    jp nz,.bit
+    pop de
     add a,a
     IF !HAS_COLOR_BG
-    and c
+.inverse: xor 0
     ENDIF
     ld (de),a
-    IF !HAS_COLOR_BG
-    ld a,c
-    rlca
-    ld c,a
-    ENDIF
-    inc hl
     inc e
     dec b
     jp nz,.glyph
     pop hl
     pop de
+    pop bc
     inc h
-    jp hudText
+    dec b
+    jp nz,textNext
+    ret
 
     INCLUDE "sound.inc"
-    INCLUDE "../../source/monitor2/font.inc"
 
 noiseState: DB 0A7h
 pitActive:  DB 0

@@ -1,9 +1,12 @@
 ;---------------------------------------------------------------------------
-; ГПСЧ Галуа с полиномом B400h. Ненулевое состояние, период 65535.
+; ГПСЧ Галуа с полиномом B400h. Восемь сдвигов за выборку сохраняют период 65535.
 ; Входа нет. Выход A=смешанные байты состояния, HL=состояние. BC/DE сохранены.
 ;---------------------------------------------------------------------------
 random:
     ld hl,(seed)
+    push bc
+    ld b,8
+.step:
     ld a,h
     or a
     rra
@@ -16,6 +19,9 @@ random:
     xor 0B4h
     ld h,a
 .store:
+    dec b
+    jp nz,.step
+    pop bc
     ld (seed),hl
     ld a,h
     xor l
@@ -43,16 +49,16 @@ terrainNew:
     ld hl,terrainMask
     call clearScreen.at
     call random
-    and 7
-    add a,SCREEN_FIRST_PAGE+2
+    and 15
+    add a,SCREEN_FIRST_PAGE+1
     ld (tankPage),a
-    ld a,h                     ; Второй танк в правой четверти, X=304..367.
-    and 7
-    add a,SCREEN_END_PAGE-10
+    call random                ; Между площадками остаётся не меньше 15 полос.
+    and 15
+    add a,SCREEN_END_PAGE-17
     ld (otherTank),a
     call random
     and 63
-    add a,112
+    add a,128
     ld l,a
     ld h,0
     add hl,hl
@@ -61,7 +67,35 @@ terrainNew:
     ld (ridge),hl
     xor a
     ld (slope),a
+    call random
+    and 1
     ld b,HIGH terrainMask
+    ld c,080h
+    ld d,00Fh                  ; RRCA обходит точки от левого края.
+    ld e,1
+    or a
+    jp z,.order
+    ld b,HIGH workEnd-1
+    ld c,1
+    ld d,007h                  ; RLCA обходит точки от правого края.
+    ld e,255
+    ld a,(SCREEN_FIRST_PAGE+SCREEN_END_PAGE-1) & 255
+    ld hl,otherTank
+    sub (hl)
+    ld c,a
+    ld a,(SCREEN_FIRST_PAGE+SCREEN_END_PAGE-1) & 255
+    ld hl,tankPage
+    sub (hl)
+    ld (hl),c
+    ld (otherTank),a
+    ld c,1
+.order:
+    ld a,c
+    ld (.firstBit+1),a
+    ld a,d
+    ld (.shift),a
+    ld a,e
+    ld (.stride+1),a
 .column:
     call random
     and 7
@@ -85,7 +119,7 @@ terrainNew:
     ld a,16
 .speedOk:
     ld (slope),a
-    ld c,080h
+.firstBit: ld c,080h
 .pixel:
     ld hl,(ridge)
     ld a,(slope)
@@ -120,9 +154,10 @@ terrainNew:
     or (hl)
     ld (hl),a
     ld a,c
-    rrca
+.shift: rrca
     ld c,a
     jp nc,.pixel
+    ld h,b
     ld l,0
     ld e,32
     xor a
@@ -134,11 +169,37 @@ terrainNew:
     EDUP
     dec e
     jp nz,.fill
-    inc b
     ld a,b
-    cp HIGH workEnd
+.stride: add a,1
+    ld b,a
+    sub HIGH terrainMask
+    cp SCREEN_COLUMNS
     jp c,.column
-    jp sceneNew
+    call sceneMaterials
+    ld a,(playerNumber)
+    or a
+    jp z,sceneSky
+    ld a,(tankPage)
+    call cutPad
+    ld a,(otherTank)
+    call cutPad
+    jp sceneSky
+
+;---------------------------------------------------------------------------
+; Вход: A — экранная полоса танка на новой карте. Срезать склон до нижней
+; точки под обеими гусеницами. Выход: обновлена маска, AF/HL меняются.
+cutPad:
+    add a,MASK_OFFSET
+    ld h,a
+    ld l,HUD_END
+.cut:
+    ld a,(hl)
+    cp 255
+    ret z
+    ld (hl),0
+    inc l
+    jp nz,.cut
+    ret
 
 ; Поменять местами две записи танков, включая срез ствола и личный прицел.
 ; Вход: заполненные tankPage и otherTank. Выход: AF/BC/DE/HL меняются.
@@ -167,14 +228,14 @@ playerColor:
     ld a,(playerNumber)
 colorForPlayer:
     cp 2
-    ld a,P1_COLOR
-    jp nz,setSkyInk
-    ld a,P2_COLOR
-setSkyInk:
+    ld a,(playerOneInk)
+    jp nz,setPanelInk
+    ld a,(playerTwoInk)
+setPanelInk:
     IF HAS_COLOR_BG
     and 0F0h
     push hl
-    ld hl,skyInk
+    ld hl,panelBg
     or (hl)
     pop hl
     ENDIF
@@ -260,12 +321,18 @@ drawTank:
     ld h,a
     ld a,(tankY)
     ld l,a
-    call playerColor           ; Корпус перекрывает в том числе звёзды.
-    DUP 4
+    ld de,tankHull
+    ld b,4
+.hull:
     inc l
-    ld (hl),255
-    EDUP
+    call tankInk
+    ld a,(de)
+    ld (hl),a
+    inc de
+    dec b
+    jp nz,.hull
     ld a,(angleIndex)
+    add a,9
     ld e,a
     ld d,0
     ld hl,barrelY
@@ -287,6 +354,8 @@ drawTank:
     ld hl,drawBarrelByte
     jp barrelStamp
 
+tankHull: DB 03Ch,0FFh,0FFh,07Eh
+
 ; Снять корпус и ствол, восстановив под каждым затронутым байтом пейзаж.
 eraseTank:
     ld a,(tankPage)
@@ -302,6 +371,7 @@ eraseTank:
 barrelStamp:
     ld (.action+1),hl
     ld a,(angleIndex)
+    add a,9
     add a,a
     ld e,a
     ld d,0
@@ -321,6 +391,8 @@ barrelStamp:
     ret z
     ld h,a
     and 15
+    xor 8
+    sub 8
     ld l,a
     ld a,c
     sub l
@@ -339,8 +411,28 @@ barrelStamp:
     inc de
     jp .barrel
 
-; A=маска ствола, HL=экран. В пустом небе ствол имеет цвет местного
-; материала. На склоне сохраняется вторая краска грунта. BC/DE/HL сохранены.
+; Задать цвет игрока на фоне однородного неба. Вход: активная запись танка.
+; Выход: изменён цвет записи, AF меняется, остальные регистры сохранены.
+tankInk:
+    IF HAS_COLOR_BG
+    push de
+    ld a,(skyInk)
+    ld e,a
+    ld a,(playerNumber)
+    cp 2
+    ld a,(playerOneInk)
+    jp nz,.ink
+    ld a,(playerTwoInk)
+.ink:
+    or e
+    SET_INK
+    pop de
+    ret
+    ELSE
+    jp playerColor
+    ENDIF
+
+; A=маска ствола, HL=экран. В пустом небе ствол имеет цвет игрока. На склоне сохраняется вторая краска грунта. BC/DE/HL сохранены.
 drawBarrelByte:
     push af
     call sceneInk
@@ -353,16 +445,23 @@ drawBarrelByte:
     jp nz,.ground
     sub MASK_OFFSET
     ld h,a
-    ld a,(sceneSample.edgeInk+1)
-    SET_INK
+    call tankInk
     pop af
-    or (hl)
     ld (hl),a
     ret
 .ground:
+    pop af
+    push bc
+    ld b,a
+    ld a,(hl)
+    cpl
+    and b                      ; Ствол виден только в свободной части байта.
+    ld b,a
+    ld a,h
     sub MASK_OFFSET
     ld h,a
-    pop af
+    ld a,b
+    pop bc
     xor (hl)
     ld (hl),a
     ret
@@ -521,6 +620,105 @@ findFallTops:
     inc h
     jp .page
 
+; За кадр пиксель падает максимум на 16 строк и останавливается на опоре.
+; Полоса собирается в свободной странице и выводится только по изменениям.
+settleNuke:
+    call findFallTops
+.frame:
+    xor a
+    ld (anyFall),a
+    ld a,(firstPage)
+.page:
+    ld l,a
+    ld h,HIGH fallTops
+    ld a,(hl)
+    or a
+    jp z,.nextPage
+    ld (.top+1),a
+    ld a,l
+    add a,MASK_OFFSET
+    ld h,a
+    ld a,(lastRow)
+    ld c,a
+    ld d,HIGH circlePages
+    ld e,c
+.clear:
+    xor a
+    ld (de),a
+    ld a,e
+    dec e
+    cp HUD_END
+    jp nz,.clear
+    ld b,128
+.bit:
+    ld a,(lastRow)
+    ld c,a                     ; Следующее свободное место снизу.
+    ld l,a
+.scan:
+    ld a,(hl)
+    and b
+    jp z,.above
+    ld a,l
+    add a,16
+    jp c,.land
+    cp c
+    jp nc,.land
+    ld e,a
+    ld a,1
+    ld (anyFall),a
+    jp .store
+.land:
+    ld e,c
+.store:
+    ld a,(de)
+    or b
+    ld (de),a
+    ld c,e
+    dec c
+.above:
+    ld a,l
+    dec l
+.top: cp 0
+    jp nz,.scan
+    ld a,b
+    rrca
+    ld b,a
+    jp nc,.bit
+    inc l
+    ld e,l
+.emit:
+    ld a,(de)
+    cp (hl)
+    jp z,.same
+    ld (hl),a
+    call paintMaskByte
+    call nukePulse
+.same:
+    ld a,(lastRow)
+    cp l
+    jp z,.emitted
+    inc e
+    inc l
+    jp .emit
+.emitted:
+    ld a,h
+    sub MASK_OFFSET
+    ld l,a
+.nextPage:
+    ld a,(lastPage)
+    cp l
+    jp z,.frameDone
+    ld a,l
+    inc a
+    jp .page
+.frameDone:
+    ld a,(anyFall)
+    or a
+    jp nz,.frame
+    ld a,PC5_LOW
+    ld (PC5_MODE),a
+    jp placeBoth
+
 ; Один кадр осыпания. У каждой единицы без опоры сдвиг строго на строку;
 ; обход снизу вверх. Восемь независимых проверок на байт, запись только
 ; окончательных байтов маски и их рисунка. Вход: границы terrainOpen. Выход A=число движущихся полос,
@@ -602,3 +800,6 @@ fallStep:
     ld a,(anyFall)
     or a
     ret
+
+playerOneInk: DB P1_COLOR
+playerTwoInk: DB P2_COLOR

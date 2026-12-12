@@ -11,24 +11,35 @@ MAX_RADIUS    = 120
 start:
     call platformInit
     COLOR FIELD_COLOR
-    call clearScreen
-    COLOR HUD_COLOR
-    HUD_AT 0,4
-    ld de,title
-    call hudText
-titlePoll:
-    call random                 ; Зерно зависит от момента нажатия пробела.
-    call keyScan
-    cp ' '
-    jp z,newRound
-    cp KEY_EXIT
-    jp z,platformExit
-    jp titlePoll
+    ; Содержимое экрана загрузчика примешивается до первого вывода.
+    ld hl,(seed)
+    ex de,hl
+    ld hl,SCREEN_BASE
+.seed:
+    ld a,d
+    rlca
+    xor (hl)
+    add a,e
+    ld d,e
+    ld e,a
+    inc hl
+    ld a,h
+    cp SCREEN_END_PAGE
+    jp nz,.seed
+    ex de,hl
+    ld a,h
+    or l
+    jp nz,.ready
+    inc hl
+.ready:
+    ld (seed),hl
+    jp titleScreen
 
 newRound:
     xor a
     ld (deadMask),a
     ld (burstPending),a
+    ld (spentMask),a
     ld hl,initialTanks
     ld de,tankPage
     ld b,TANK_SIZE*2
@@ -40,22 +51,29 @@ newRound:
     dec b
     jp nz,.init
     call terrainNew
+    call windNew
     call placeBoth
+    ld a,(roundStarter)
+    cp 2
+    call z,swapTanks
 showTurn:
     call drawPanels
     call playerColor
     HUD_AT ANGLE_COL,0
     ld de,angleLabel
-    call hudText
+    call panelText
     HUD_AT POWER_COL,0
     ld de,powerLabel
-    call hudText
+    call panelText
     call showValues
+    call aimHints
 controls:
+    call frameBegin
+    call windMove
     call keyScan
     ld hl,lastKey
     cp (hl)
-    jp z,controls
+    jp z,controlIdle
     ld (hl),a
     cp ' '
     jp z,fire
@@ -69,26 +87,117 @@ controls:
     jp z,powerDown
     cp KEY_EXIT
     jp z,platformExit
+    sub '0'
+    cp 10
+    jp nc,controlIdle
+selectWeapon:
+    ld (weaponIndex),a
+    cp 6
+    jp z,.panels
+    call aimMagnitude
+    ld c,0
+    jp nc,.check
+    inc c
+.check:
+    cp 91
+    jp c,.panels
+    ld a,90
+    call setAim
+    call showValues
+.panels:
+    call aimHints
+    call drawPanels
+    jp controls
+controlIdle:
+    call frameWait
     jp controls
 angleDown:
-    ld a,(angleIndex)
-    or a
-    jp z,controls
-    dec a
-    jp changeAngle
+    ld e,-1
+    jp angleStep
 angleUp:
-    ld a,(angleIndex)
-    cp 36
-    jp z,controls
+    ld e,1
+angleStep:
+    ld b,135
+    ld a,(weaponIndex)
+    cp 6
+    jp z,.modifier
+    ld b,90
+.modifier:
+    ld a,(PC5_MODE-2)
+    and 2
+    jp z,.fine
+    ld a,e
+    add a,a
+    add a,a
+    add a,e
+    ld e,a
+.fine:
+    push bc
+    call aimMagnitude
+    pop bc
+    ld c,0
+    jp nc,.step
+    inc c
+    ld d,a
+    xor a
+    sub e
+    ld e,a
+    ld a,d
+.step:
+    add a,e
+    cp 251
+    jp c,.limit
+    cpl
     inc a
-changeAngle:
     push af
-    call eraseTank
+    ld a,c
+    xor 1
+    ld c,a
     pop af
-    ld (angleIndex),a
-    call drawTank
+.limit:
+    cp b
+    jp c,.bounded
+    ld a,b
+.bounded:
+    call setAim
     call ratchet
     jp updateHud
+
+; A=отклонение от вертикали 0..135, C=1 при наклоне влево.
+setAim:
+    push af
+    push bc
+    call eraseTank
+    pop bc
+    pop af
+    ld b,-1
+.divide:
+    inc b
+    sub 5
+    jp nc,.divide
+    add a,5
+    ld d,a
+    ld a,c
+    or a
+    ld a,d
+    jp z,.right
+    or a
+    jp z,.left
+    ld a,5
+    sub d
+    inc b
+.left:
+    ld (angleFine),a
+    ld a,18
+    sub b
+    jp .store
+.right:
+    ld (angleFine),a
+    ld a,b
+    add a,18
+.store:
+    ld (angleIndex),a
+    jp drawTank
 powerDown:
     ld a,(powerIndex)
     or a
@@ -113,30 +222,29 @@ updateHud:
 ; шириной перезаписываются независимо от остального поля. Все регистры меняются.
 showValues:
     call playerColor
-    ld a,(angleIndex)
-    sub 18
-    ld d,'+'
-    jp p,.angle
+    call aimMagnitude
+    ld b,a
+    ld a,90
+    sub b
+    push af
+    jp nc,.angle
     cpl
     inc a
-    ld d,'-'
 .angle:
-    call timesFive
     call formatDecimal
+    pop af
+    jp nc,.print
     ld hl,digits+1
     ld a,(hl)
     cp ' '
-    jp z,.oneDigit
+    jp z,.minus
     dec hl
-.oneDigit:
-    ld a,(angleIndex)
-    cp 18
-    jp z,.print
-    ld (hl),d
+.minus:
+    ld (hl),'-'
 .print:
     HUD_AT ANGLE_COL+6,0
     ld de,digits
-    call hudText
+    call panelText
     ld a,(powerIndex)
     call timesFive
     add a,10
@@ -144,7 +252,52 @@ showValues:
     call decimal
     ret
 
+; Под ANGLE и POWER помещается одна строка из 22 знаков.
+aimHints:
+    ld a,(weaponIndex)
+    cp 6
+    jp nz,clearHint
+    ld de,preciseHint
+hintText:
+    HUD_AT 13,8
+    ld a,HINT_INK
+    ld (hintVisible),a
+    SET_INK
+    jp hudText
+clearHint:
+    xor a
+    ld (hintVisible),a
+    ld h,SCREEN_FIRST_PAGE+13
+    ld d,SCREEN_FIRST_PAGE+34
+    ld bc,8*256+15
+    jp paintRect
+preciseHint: DB "HOLD SHIFT FOR PRECISE",0
+hintVisible: DB 0
+
 ; Умножить A (0..18) на пять. Выход A, B и флаги меняются.
+aimMagnitude:
+    call aimDegrees
+    ld c,a
+    ld a,(angleIndex)
+    or a
+    jp m,.left
+    cp 18
+    jp c,.left
+    ld a,c
+    sub 90
+    or a
+    ret
+.left:
+    ld a,90
+    sub c
+    scf
+    ret
+aimDegrees:
+    ld a,(angleIndex)
+    call timesFive
+    ld hl,angleFine
+    add a,(hl)
+    ret
 timesFive:
     ld b,a
     add a,a
@@ -156,7 +309,7 @@ timesFive:
 decimal:
     call formatDecimal
     ld de,digits
-    jp hudText
+    jp panelText
 formatDecimal:
     ld b,' '
     cp 100
@@ -184,10 +337,12 @@ formatDecimal:
     ret
 
     INCLUDE "platform.inc"
+    INCLUDE "menu.inc"
     INCLUDE "graphics.inc"
     INCLUDE "terrain.inc"
     INCLUDE "scene.inc"
     INCLUDE "round.inc"
+    INCLUDE "wind.inc"
     INCLUDE "shot.inc"
     INCLUDE "effects.inc"
     INCLUDE "tank-burst.inc"
@@ -195,7 +350,6 @@ formatDecimal:
     SCENE_PALETTES
 
 
-title:       DB "SC-EARTH   SPACE START/FIRE",0
 angleLabel:  DB "ANGLE",0
 powerLabel:  DB "POWER",0
 digits:      DB "   ",0
@@ -211,10 +365,14 @@ muzzleX:      DW 0
 muzzleY:      DB 0
 playerNumber: DB 0
 needsSeat:    DB 0
+weaponIndex:  DB 1
+angleFine:    DB 0
+wreckPage:    DB 0
+wreckY:       DB 0
 TANK_SIZE     = $-tankPage
 otherTank:    DS TANK_SIZE
-initialTanks: DB 0,0,27,10,0,0,0,1,1
-              DB 0,0,9,10,0,0,0,2,1
+initialTanks: DB 0,0,27,10,0,0,0,1,1,1,0,0,0
+              DB 0,0,9,10,0,0,0,2,1,1,0,0,0
     ASSERT $-initialTanks == TANK_SIZE*2
 pivotX:      DW 0
 lastKey:     DB ' '
@@ -226,7 +384,10 @@ pixelX:      DW 0
 pixelY:      DW 0
 launchX:     DW 0
 launchY:     DB 0
+windFraction: DB 0             ; Доля ускорения принадлежит конкретному снаряду.
 SHOT_STATE_BYTES = $-shotX
+PIECE_SIZE = SHOT_STATE_BYTES+6
+    ASSERT 4*PIECE_SIZE <= 256 && 5*FX_SIZE <= 256
 impactX:     DW 0
 circleY:     DB 0
 firstPage:   DB 0
@@ -235,30 +396,121 @@ topRow:      DB 0
 lastRow:     DB 0
 anyFall:     DB 0
 
+    ALIGN 8
+xMasks: DB 080h,040h,020h,010h,008h,004h,002h,001h
     ALIGN 256
-xMasks:
-    DUP 32
-    DB 080h,040h,020h,010h,008h,004h,002h,001h
-    EDUP
-xPages:
-pageIndex = 0
-    DUP 32
-    DS 8,SCREEN_FIRST_PAGE+pageIndex
-pageIndex = pageIndex+1
-    EDUP
-circlePages: DS 256
-circleMasks: DS 256
+; После заставки эти две страницы занимают таблицы взрыва.
+flightSlots:
+circlePages:
+titleScreen:
+    xor a
+    ld (playerNumber),a
+    call terrainNew
+    ld a,HUD_COLOR
+    call setPanelInk
+    IF !HAS_COLOR_BG
+    ld a,(weather)
+    cp 3
+    ld a,0
+    jp nz,.logoInk
+    SET_INK
+    cpl                        ; Тёмные буквы на светлом навесе STD.
+.logoInk:
+    ld (.invert+1),a
+    ENDIF
+    ld hl,titleLogo
+    ld de,SCREEN_BASE+(SCREEN_COLUMNS-TITLE_COLS)/2*256+8
+    ld b,TITLE_COLS
+.logo:
+    ld c,8
+.row:
+    ld a,(hl)
+    IF !HAS_COLOR_BG
+.invert: xor 0
+    ENDIF
+    ld (de),a
+    inc e
+    ld (de),a
+    inc e
+    inc hl
+    dec c
+    jp nz,.row
+    ld e,8
+    inc d
+    dec b
+    jp nz,.logo
+    HUD_AT 9,99
+    ld bc,30*256+72
+    ld a,HUD_COLOR
+    call menuBox
+    ld hl,titleControls
+    ld c,9
+    call titlePair
+    ld hl,titleControls+4
+    ld c,21
+    call titlePair
+    ld hl,titleControls+8
+    ld c,33
+    call titlePair
+    ld bc,1*256+45
+    ld de,titleWeapon
+    ld a,HUD_COLOR
+    call menuText
+    ld bc,4*256+59
+    ld de,titleStart
+    ld a,P1_COLOR
+    call menuText
+    ld hl,0
+    ld (titleDelay),hl
+titlePoll:
+    call random                 ; Зерно зависит от момента нажатия пробела.
+    call keyScan
+    cp ' '
+    jp z,newRound
+    cp KEY_EXIT
+    jp z,platformExit
+    ld hl,(titleDelay)
+    inc hl
+    ld (titleDelay),hl
+    ld a,h
+    cp 16                      ; При ожидании показываем следующий пейзаж.
+    jp nz,titlePoll
+    jp titleScreen
+
+; HL — пара указателей, C — отступ по Y. Общие колонки подсказок заставки.
+titlePair:
+    ld b,1
+    ld a,HUD_COLOR
+    ld d,16
+    jp menuPair
+
+titleControls: DW titleAngle,titleAim,titlePower,titleForce,titleSpace,titleFire
+titleWeapon:   DB "0...9  choose weapon",0
+titleAngle:    DB "Left / Right",0
+titleAim:      DB "Change angle",0
+    DS 256-($-circlePages)
+effectsList:
+circleMasks:
+    TITLE_BITMAP
+titlePower:    DB "Up / Down",0
+titleForce:    DB "Change power",0
+titleSpace:    DB "Space",0
+titleFire:     DB "Fire",0
+titleStart:    DB "Press space to start!",0
+titleDelay:  DW 0
+    DS 256-($-circleMasks)
 wideOctant:  DS MAX_RADIUS+2
     DS SCREEN_FIRST_PAGE-($-wideOctant)
 fallTops:    DS SCREEN_COLUMNS
+flakes:       DS 8*8          ; Координаты, фаза, выдержка и адрес видимой точки.
     ALIGN 256
-circleSink:  DS 256
-    IF HAS_COLOR_BG
+circleSink = 0                         ; Признак отсечённой полосы, не адрес буфера.
+lineBits:
 rimLeft:     DS 256
+lineDirty:
 rimRight:    DS 256
 wideWidths:  DS MAX_RADIUS+2
 prevWidth:   DS MAX_RADIUS+1
-    ENDIF
     ALIGN 256
 gameEnd:
 sceneTiles    = gameEnd                 ; Один номер рисунка на ячейку 8×8.
@@ -269,7 +521,7 @@ MASK_OFFSET   = HIGH terrainMask-SCREEN_FIRST_PAGE
 workEnd       = terrainMask+SCREEN_COLUMNS*SCREEN_HEIGHT
     ASSERT LOW terrainMask == 0
     ASSERT workEnd <= APP_LIMIT
-    ASSERT LOW xMasks == 0 && xPages == xMasks+256
+    ASSERT LOW xMasks <= 248
     ASSERT LOW circlePages == 0 && circleMasks == circlePages+256
     ASSERT LOW wideOctant == 0 && LOW circleSink == 0
     ASSERT MAX_RADIUS <= 126 && NORMAL_RADIUS <= MAX_RADIUS

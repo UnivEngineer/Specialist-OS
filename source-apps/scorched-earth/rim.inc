@@ -72,6 +72,7 @@ prepareRings:
     pop bc
     push bc
     ld a,b
+    ld (ringRadius),a
     call prepareRimColumns
     pop bc
     inc b
@@ -105,6 +106,9 @@ animationRing:
     ld de,prevWidth
     ld c,0
 .row:
+.noise: ld a,0
+    or a
+    call nz,nukePulse
     ld a,(hl)
     cp 255
     ret z
@@ -114,6 +118,14 @@ animationRing:
     ld b,a
     ld a,(de)
     ld l,a
+.boundsHook: jp .boundsReady
+.restoreBounds:
+    push bc
+    push de
+    call eraseBounds
+    pop de
+    pop bc
+.boundsReady:
     ld a,b
     ld (de),a
     add a,a
@@ -173,9 +185,9 @@ blastRow:
     ld d,a
     ld a,(rightMask)
     or d
-    jp blastByte
+    jp blastPlot
 .left:
-    call blastByte
+    call blastPlot
 .next:
     ld a,(oldLeft)
     cp h
@@ -191,15 +203,18 @@ blastRow:
     ld a,b
     cp h
     ld a,(rightMask)
-    jp z,blastByte
+    jp z,blastPlot
     xor a
-    call blastByte
+    call blastPlot
     jp .next
+
+blastPlot: jp blastByte
 
 ; A=маска снаружи диска, HL=экран. Внутри диска фон красный. В краевом
 ; байте два доступных цвета: сохраняем фон неба или основной цвет пейзажа.
 ; Входной BC и HL сохранены, AF/DE меняются.
 blastByte:
+    IF HAS_COLOR_BG
     ld d,a
     ld a,h
     add a,MASK_OFFSET
@@ -215,8 +230,8 @@ blastByte:
     cpl
     and d
     jp z,.earth
-    ld e,d
     ld a,(skyInk)
+    ld e,d
     rlca
     rlca
     rlca
@@ -230,11 +245,50 @@ blastByte:
     call ringTileInk
 .ink:
     and 0F0h
-    or BLAST_BG
+.tint: or 12
     SET_INK
 .write:
     ld (hl),e
     ret
+    ELSE
+    ld e,a
+    ld a,(eraseMode)
+    or a
+    ld a,e
+    jp nz,.restoring
+    cpl
+    or (hl)
+    jp .bits
+.restoring:
+    push bc
+    push af
+    call sceneSample
+    ld b,a
+    pop af
+    cpl
+    or b
+    pop bc
+.bits:
+    ld e,a
+    ld a,(flashColor)
+    cp 15
+    ld a,SPARK_WHITE
+    jp z,.color
+    ld a,(flashColor)
+    cp 10
+    ld a,090h
+    jp z,.color
+    ld a,(flashColor)
+    cp 12
+    ld a,SPARK_RED
+    jp z,.color
+    ld a,SPARK_YELLOW
+.color:
+    SET_INK
+.write:
+    ld (hl),e
+    ret
+    ENDIF
 
 leftPage:       DB 0
 rightPage:      DB 0
