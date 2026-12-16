@@ -78,6 +78,9 @@ Exolon/EXSTDBW.RKS            games/families/exolon/builds/Exolon-std-bw.rks    
 Exolon/EXSTD8.RKS             games/families/exolon/builds/Exolon-std-8color.rks          MODE=STD
 Exolon/EXRF.BAT               games/families/exolon/Exolon-ramfos.bat
 
+# Black Hole
+BlkHole/BLKHOLE.EXE           ../bin/BLKHOLE.EXE                                          MODE=NATIVE
+
 # Scorched Earth
 Scorch/ScorchMX.exe           games/families/scorched-earth/builds/ScorchMX.exe           MODE=NATIVE
 Scorch/ShorchRF.exe           games/families/scorched-earth/builds/ShorchRF.exe           MODE=RF

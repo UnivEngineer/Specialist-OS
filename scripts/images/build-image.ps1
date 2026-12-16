@@ -34,6 +34,11 @@ if ($Target -eq 'MxRamfos32') {
 }
 $assetDirectory = Join-Path $repositoryRoot "assets"
 $imageDirectory = Join-Path $repositoryRoot "images"
+if ($Target -eq 'Games2M' -and -not $ManifestFile -and -not $Prebuilt -and -not $RunBuild) {
+    $gameFlags = if ($Force) { @('--force') } else { @() }
+    & python -X utf8 (Join-Path $repositoryRoot 'source-apps/blackhole/game.py') @gameFlags
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+}
 if ($Target -eq 'MxRom32' -and -not $Prebuilt -and -not $RunBuild) {
     $packFlags = if ($Force) { @('--force') } else { @() }
     & python -X utf8 (Join-Path $repositoryRoot 'scripts/build/build-mx-monitors.py') @packFlags
