@@ -142,6 +142,44 @@ windHide:
     jp nz,.next
     ret
 
+; Точка прогноза перекрыла снежинку. Перед записью вернуть байт фона,
+; иначе windHide позже сотрёт и пунктир. Под уже нарисованные точки
+; flakeAdvance новые снежинки не ставит. Вход HL=VRAM, A=фон, меняется DE.
+clearPathFlake:
+    push af
+    push bc
+    ld a,(flakeCount)
+    or a
+    jp z,.done
+    ld b,a
+    ld de,flakes+5
+.next:
+    ld a,(de)
+    cp l
+    jp nz,.skip
+    inc de
+    ld a,(de)
+    cp h
+    jp z,.found
+    dec de
+.skip:
+    ld a,e
+    add a,8
+    ld e,a                     ; Все восемь записей лежат в одной странице.
+    dec b
+    jp nz,.next
+.done:
+    pop bc
+    pop af
+    ret
+.found:
+    xor a
+    ld (de),a
+    pop bc
+    pop af
+    ld (hl),a
+    ret
+
 ; HL — источник, DE — приёмник восьми байтов. Оба указателя продвигаются, AF/C меняются.
 flakeCopy:
     ld c,8
@@ -235,10 +273,7 @@ flakeAdvance:
     push hl
     call pixelAddress
     ld b,a
-    ld a,h
-    add a,MASK_OFFSET
-    ld h,a
-    ld a,(hl)
+    call groundBits
     and b
     jp nz,.land
     pop hl
@@ -277,12 +312,13 @@ flakeAdvance:
     or a
     ld a,e
     jp nz,.ink
-    IF HAS_COLOR_BG
+    SKIP8 .flake8
     and 15
     or 0F0h
-    ELSE
+    jp .flake8End
+.flake8:
     ld a,INACTIVE_INK
-    ENDIF
+.flake8End:
 .ink:
     SET_INK
     ld a,c

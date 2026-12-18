@@ -1,19 +1,17 @@
 ; Пересечение круга взрыва с прямоугольником корпуса 8×4. Координаты
 ; танка берутся до осыпания. DX и DY — расстояния до ближайшей точки корпуса.
 blastHits:
+    ld a,(ringRadius)
+blastAt:
+    ld (.width+1),a
+    ld (.radius+1),a
     ld a,(playerNumber)
     or a
     ret z
     ld hl,deadMask
     and (hl)
     ret nz
-    ld a,(tankPage)
-    sub SCREEN_FIRST_PAGE
-    ld l,a
-    ld h,0
-    add hl,hl
-    add hl,hl
-    add hl,hl
+    call tankLeftX
     ex de,hl
     ld hl,(impactX)
     ld a,l
@@ -43,7 +41,7 @@ blastHits:
     ld a,h
     or a
     ret nz
-    ld a,(ringRadius)
+.width: ld a,0
     cp l
     ret c
     ld b,l
@@ -61,7 +59,7 @@ blastHits:
     add a,2
 .dy:
     ld c,a
-    ld a,(ringRadius)
+.radius: ld a,0
     cp c
     ret c
     call square
@@ -80,20 +78,56 @@ blastHits:
     ld a,h
     sbc a,d
     ret c
-; Отметить поражение активного игрока. Корпус останется на экране до посадки.
-; Вход: playerNumber=1/2. Выход: deadMask, burstPending и needsSeat обновлены, AF/HL меняются.
+    ld hl,hitBits
+    ld a,(playerNumber)
+    or (hl)
+    ld (hl),a
+    jp damageBlast
+; Снять погибший танк с проверки опоры и перерисовки поверх сферы.
+; При прямом ударе сразу убрать весь силуэт. Оставить в очереди только
+; более мощный заряд. Вход — активная запись, все регистры меняются.
 markTankHit:
+    xor a
+    ld (needsSeat),a
     ld hl,deadMask
     ld a,(playerNumber)
     or (hl)
     ld (hl),a
-    ld hl,burstPending
+    ld a,(directHit)
+    ld hl,playerNumber
+    cp (hl)
+    ret nz
+    call eraseTank
+    call currentStock
+    jp z,.skip
+    ld a,c
+    or a
+    ld b,76
+    jp z,.compare
+    cp 2
+    jp z,.heavy
+    cp 9
+    jp nz,.skip
+.heavy:
+    ld b,38
+.compare:
+    ld a,(ringRadius)
+    cp b
+    jp nc,.skip
+    ld a,(playerNumber)
+    ld hl,primed
+    or (hl)
+    ld (hl),a
+    ld a,2
+    ld (fuseTicks),a
+    ret
+.skip:
+    ld hl,spentMask
     ld a,(playerNumber)
     or (hl)
     ld (hl),a
-    ld a,1
-    ld (needsSeat),a
     ret
+primed: DB 0
 square:
     ld e,a
     ld d,0
@@ -107,102 +141,214 @@ square:
     ret
 
 ;---------------------------------------------------------------------------
-; Вывести обе таблички. Вход: playerNumber=1/2, scoreOne/Two — по четыре
-; знака. Выход: имя, оружие и счёт каждого игрока, меняются все регистры.
-;---------------------------------------------------------------------------
+; Вывести обе таблички. Вход: активный танк и запас обоих игроков.
+; Выход: порядок записей сохранён, AF/BC/DE/HL меняются.
 drawPanels:
-    ld a,1
-    HUD_AT 0,0
-    ld de,scoreLeft
+    call playerColor
     call drawPanel
-    ld a,2
-    HUD_AT SCREEN_COLUMNS-PANEL_WIDTH,0
-    ld de,scoreRight
-    call drawPanel
-    IF !HAS_COLOR_BG
-    ld a,(weather)
-    cp 3
-    ret nz
-    ld hl,SCREEN_BASE+8*256
-    ld de,SCREEN_BASE+(SCREEN_COLUMNS-PANEL_WIDTH+8)*256
-    ld a,(playerNumber)
-    cp 1
-    jp z,.mark
-    ex de,hl
-.mark:
-    ld b,8
-    ld a,0FFh
-.clear:
-    ld (de),a
-    inc e
-    dec b
-    jp nz,.clear
-    ld de,turnMarker
-    jp panelText
-    ENDIF
-    ret
-
-; A=номер, HL=левый край таблички, DE=строка счёта. Все регистры меняются.
-drawPanel:
-    push de
-    ld b,a
-    add a,'0'
-    ld (panelName+7),a
-    ld a,(playerNumber)
-    cp b
-    jp nz,.inactive
-    ld a,b
-    call colorForPlayer
-    jp .name
-.inactive:
+    call swapTanks
     ld a,INACTIVE_INK
     call setPanelInk
+    call drawPanel
+    jp swapTanks
+
+; Вход HL=строка, DE=приёмник, B=длина. Выход HL и DE за строкой,
+; B=0, AF меняется.
+copyPanelText:
+    ld a,(hl)
+    ld (de),a
+    inc hl
+    inc de
+    dec b
+    jp nz,copyPanelText
+    ret
+
+; Сформировать строку из 13 знаков. В магазине заряды выдаются пачкой
+; до пяти, бесконечный запас занимает те же две позиции, что и «5x».
+panelLoadout:
+    call currentStock
+    ld hl,INFINITY_LEFT+256*INFINITY_RIGHT
+    cp 255
+    jp z,.name
+    add a,'0'
+    ld l,a
+    ld h,'x'
 .name:
-    push hl
+    ld (panelWeapon),hl
+    ld a,' '
+    ld (panelWeapon+2),a
+    ld a,(weaponIndex)
+    call itemName
+    inc hl
+    inc hl
+    ld de,panelWeapon+3
+    ld b,10
+    call copyPanelText
+    ld a,(playerNumber)
+    cp 2
+    ret nz
+    ; Сдвинуть короткое имя вправо, сохраняя край у борта экрана.
+.align:
+    ld hl,panelWeapon+12
+    ld a,(hl)
+    cp ' '
+    ret nz
+    ld b,12
+.shift:
+    dec hl
+    ld a,(hl)
+    inc hl
+    ld (hl),a
+    dec hl
+    dec b
+    jp nz,.shift
+    ld (hl),' '
+    jp .align
+
+; Вход: текущая запись танка, цвет уже выставлен. Выход: три строки HUD,
+; запас в порядке 1..9, 0 с подчёркиванием выбора. AF/BC/DE/HL меняются.
+drawPanel:
+    ld a,(playerNumber)
+    call wallet
+    add a,'0'
+    ld (panelName+7),a
+    call formatCash
+    call panelLoadout
+    ld hl,panelGear
+    ld a,(tankChute)
+    ld b,ICON_BASE+9
+    call .gear
+    ld a,(shield)
+    inc b
+    call .gear
+    ld a,(computer)
+    ld b,ICON_BASE+12
+    call .gear
+    ld de,panelStock
+    ld a,1
+.slot:
+    call stock
+    ld a,(hl)
+    ld b,ICON_BASE
+    call .icon
+    ld (de),a
+    inc de
+    ld a,c
+    or a
+    jp z,.print
+    inc a
+    cp 10
+    jp c,.slot
+    xor a
+    jp .slot
+.print:
+    ld a,(health)
+    call formatDecimal
+    ld a,(playerNumber)
+    cp 2
+    jp z,.right
+    ld hl,digits
+.leftHP:
+    ld a,(hl)
+    cp ' '
+    jp nz,.left
+    ld a,(digits+1)
+    ld (hl),a
+    ld a,(digits+2)
+    ld (digits+1),a
+    ld a,' '
+    ld (digits+2),a
+    jp .leftHP
+.left:
+    HUD_AT 0,0
     ld de,panelName
     call panelText
-    pop hl
-    ld l,8
-    push hl
-    ld a,(panelName+7)
-    sub '0'
-    ld b,a
-    ld a,(playerNumber)
-    cp b
-    ld a,(weaponIndex)
-    jp z,.weapon
-    ld a,(otherTank+weaponIndex-tankPage)
-.weapon:
-    push hl
-    ld hl,weaponNames
-    call weaponPointer
-    ex de,hl
-    pop hl
+    HUD_AT 10,0
+    ld de,cashLabel
     call panelText
-    pop hl
-    ld l,16
-    pop de
-    jp panelText
+    HUD_AT 20,0
+    ld de,panelGear
+    call panelText
+    HUD_AT 0,HINT_Y
+    ld de,digits
+    call panelText
+    HUD_AT 0,WEAPON_Y
+    ld de,panelWeapon
+    call panelText
+    HUD_AT 13,WEAPON_Y
+    jp .slots
+.right:
+    HUD_AT 40,0
+    ld de,panelName
+    call panelText
+    HUD_AT 33,0
+    ld de,cashLabel
+    call panelText
+    HUD_AT 25,0
+    ld de,panelGear
+    call panelText
+    HUD_AT 45,HINT_Y
+    ld de,digits
+    call panelText
+    HUD_AT 35,WEAPON_Y
+    ld de,panelWeapon
+    call panelText
+    HUD_AT 25,WEAPON_Y
+.slots:
+    ld de,panelStock
+    call panelText
+    ; Пустая строка под рисунком даёт фон и при инверсии на туче STD.
+    dec h
+    ld l,WEAPON_Y+7
+    ld a,(hl)
+    inc l
+    ld b,10
+.clear:
+    ld (hl),a
+    dec h
+    dec b
+    jp nz,.clear
+    ld a,(weaponIndex)
+    or a
+    jp nz,.index
+    ld a,10
+.index:
+    add a,h
+    ld h,a
+    ld a,(hl)
+    xor 07Eh
+    ld (hl),a
+    ; К концу отрисовки ВИ53 уже принял начальное значение счётчика.
+    jp alarmPoll
+.gear:
+    ld c,a
+    call .icon
+    ld (hl),a
+    inc hl
+    ret
+.icon:
+    or a
+    ld a,' '
+    ret z
+    ld a,c
+    add a,b
+    ret
 
 ;---------------------------------------------------------------------------
 ; Завершить раунд. Вход: A=маска погибших 1/2/3, поле после осыпания.
-; Выход: выжившему добавлено очко, при ничьей счёт прежний. После показа
+; Выход: выплаты учтены в момент урона. После показа
 ; результата в центре экрана переходит на новую карту. Все регистры меняются.
 ;---------------------------------------------------------------------------
 roundResult:
+    push af
+    call drawPanels
+    pop af
     cp 3
     jp z,.draw
     xor 3
     push af
     add a,'0'
     ld (winnerName+7),a
-    ld hl,scoreOne+3
-    cp '1'
-    jp z,.award
-    ld hl,scoreTwo+3
-.award:
-    call addPoint
-    call drawPanels
     pop af
     ld de,winnerName
     ld b,1
@@ -233,52 +379,30 @@ roundResult:
     ld a,(playerNumber)
     xor 3                      ; После завершающего выстрела ход переходит сопернику.
     ld (roundStarter),a
+    ; Сохраняем личный выбор по номеру игрока, уже после списания заряда.
+    dec a
+    call z,swapTanks
+    ld a,(weaponIndex)
+    ld (initialTanks+weaponIndex-tankPage),a
+    ld a,(otherTank+weaponIndex-tankPage)
+    ld (initialTanks+TANK_SIZE+weaponIndex-tankPage),a
+    ld a,(tankChute)
+    ld (initialTanks+tankChute-tankPage),a
+    ld a,(otherTank+tankChute-tankPage)
+    ld (initialTanks+TANK_SIZE+tankChute-tankPage),a
+    ld hl,(shield)
+    ld (initialTanks+shield-tankPage),hl
+    ld hl,(otherTank+shield-tankPage)
+    ld (initialTanks+TANK_SIZE+shield-tankPage),hl
     jp newRound
 
-    IF !HAS_COLOR_BG
-turnMarker:   DB "<",0
-    ENDIF
 roundStarter: DB 1
-
-; Четыре десятичных разряда, насыщение на 9999.
-addPoint:
-    push hl
-    ld b,4
-.carry:
-    ld a,(hl)
-    cp ' '
-    jp nz,.digit
-    ld (hl),'0'
-.digit:
-    inc (hl)
-    ld a,(hl)
-    cp '9'+1
-    jp c,.done
-    ld (hl),'0'
-    dec hl
-    dec b
-    jp nz,.carry
-    pop hl
-    ld b,4
-.max:
-    ld (hl),'9'
-    dec hl
-    dec b
-    jp nz,.max
-    ret
-.done:
-    pop hl
-    ret
 
 deadMask:   DB 0
 panelName:  DB "PLAYER 1",0
-PANEL_WIDTH = 11
-scoreLeft:  DB "SCORE: "
-scoreOne:   DB "   0",0
-    ASSERT $-scoreLeft-1 == PANEL_WIDTH
-scoreRight: DB "SCORE: "
-scoreTwo:   DB "   0",0
-    ASSERT $-scoreRight-1 == PANEL_WIDTH
+panelWeapon: DB "1x           ",0
+panelGear:  DB "   ",0
+panelStock: DS 11
 winnerName: DB "PLAYER 1 WIN!",0
 WINNER_WIDTH = $-winnerName-1
 drawLabel:  DB "DRAW",0

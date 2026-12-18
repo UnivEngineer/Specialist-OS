@@ -16,12 +16,7 @@ flowEffect:
     ld (ringRadius),a
     call flowHits
     ld a,(firstPage)
-    sub SCREEN_FIRST_PAGE
-    ld l,a
-    ld h,0
-    DUP 3
-    add hl,hl
-    EDUP
+    call pageLeftX
     ld (flowStart),hl
     ld a,(impactX)
     sub l
@@ -70,6 +65,11 @@ flowEffect:
     ld a,(hl)
     cp HUD_END+5+FLOW_FILM
     jp c,tanksFall
+    push af
+    push hl
+    call groundImpact
+    pop hl
+    pop af
     inc h
     sub FLOW_FILM
     ld (hl),a
@@ -103,9 +103,13 @@ flowEffect:
     push af
     call frameBegin
     call flowDraw
-    call redrawAffected
 .pooled:
     call frameWait
+    call fuseStep
+    jp nz,.continue
+    pop af
+    jp cookOff
+.continue:
     pop af
     or a
     jp nz,.batch
@@ -116,7 +120,6 @@ flowEffect:
     ld hl,flowPhase
     inc (hl)
     call flowDraw
-    call redrawAffected
 .lit:
     call napalmHiss
     pop bc
@@ -357,7 +360,7 @@ flowByte:
     ld a,d
     or e
     jp z,paintByte
-    IF HAS_COLOR_BG
+    SKIP8 .edge
     inc a
     jp nz,.edge
     ld a,SPARK_YELLOW | BLAST_BG
@@ -365,7 +368,6 @@ flowByte:
     ld (hl),e
     ret
 .edge:
-    ENDIF
     push bc
     ld b,SPARK_RED
     ld a,e
@@ -381,7 +383,7 @@ flowByte:
     ld b,SPARK_YELLOW
     ld d,e
 .selected:
-    IF HAS_COLOR_BG
+    SKIP8 .flame8
     push hl
     ld a,h
     add a,MASK_OFFSET
@@ -406,9 +408,10 @@ flowByte:
 .sky:
     ld a,(skyInk)
     or b
-    ELSE
+    jp .flame8End
+.flame8:
     ld a,b
-    ENDIF
+.flame8End:
     SET_INK
     ld a,d
 .store:

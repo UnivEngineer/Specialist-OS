@@ -27,28 +27,30 @@ random:
     xor l
     ret
 
-; Очистить 48 байтовых столбцов с текущим цветом. Все регистры меняются.
-clearScreen:
-    ld hl,SCREEN_BASE
-.at:
-    ld b,0
+;---------------------------------------------------------------------------
+; Очистить маску рельефа. Входа нет, выход: 48 полос по 256 нулей.
+; Меняются AF/BC/HL, DE сохранён.
+;---------------------------------------------------------------------------
+clearTerrain:
+    ld hl,terrainMask
+    ld bc,12
     xor a
 .loop:
-    DUP SCREEN_COLUMNS
+    DUP SCREEN_COLUMNS/12
     ld (hl),a
     inc hl
     EDUP
     dec b
     jp nz,.loop
+    dec c
+    jp nz,.loop
     ret
 
 ; Новая карта. Случайное изменение наклона раз в восемь пикселей, высота Q8.3.
-; Вход: ненулевой seed, активен первый игрок. Выход: маска, VRAM и полосы танков.
+; Вход: ненулевой seed. Выход: целый склон в маске и VRAM, выбраны полосы танков.
 ; Все регистры меняются.
 terrainNew:
-    call soilReset
-    ld hl,terrainMask
-    call clearScreen.at
+    call clearTerrain
     call random
     and 15
     add a,SCREEN_FIRST_PAGE+1
@@ -177,30 +179,7 @@ terrainNew:
     cp SCREEN_COLUMNS
     jp c,.column
     call sceneMaterials
-    ld a,(playerNumber)
-    or a
-    jp z,sceneSky
-    ld a,(tankPage)
-    call cutPad
-    ld a,(otherTank)
-    call cutPad
     jp sceneSky
-
-;---------------------------------------------------------------------------
-; Вход: A — экранная полоса танка на новой карте. Срезать склон до нижней
-; точки под обеими гусеницами. Выход: обновлена маска, AF/HL меняются.
-cutPad:
-    add a,MASK_OFFSET
-    ld h,a
-    ld l,HUD_END
-.cut:
-    ld a,(hl)
-    cp 255
-    ret z
-    ld (hl),0
-    inc l
-    jp nz,.cut
-    ret
 
 ; Поменять местами две записи танков, включая срез ствола и личный прицел.
 ; Вход: заполненные tankPage и otherTank. Выход: AF/BC/DE/HL меняются.
@@ -233,13 +212,13 @@ colorForPlayer:
     jp nz,setPanelInk
     ld a,(playerTwoInk)
 setPanelInk:
-    IF HAS_COLOR_BG
+    SKIP8 .panelReady
     and 0F0h
     push hl
     ld hl,panelBg
     or (hl)
     pop hl
-    ENDIF
+.panelReady:
     SET_INK
     ret
 
@@ -270,32 +249,26 @@ liftTank:
     ld (needsSeat),a
     ret
 
-; Поставить снятый или новый танк на опору. Вход: его активная запись.
-; Выход: needsSeat=0, срез ствола обновлён при отрисовке. AF/BC/DE/HL меняются.
+; После вывода карты вырезать площадку в полосе активного танка.
+; Обновляем только непустые строки над первой полной опорой. Вход — tankPage.
+; Выход — маска и экран согласованы, танк установлен. Все регистры меняются.
 placeTank:
-    ld a,(playerNumber)
-    ld hl,deadMask
-    and (hl)
-    ret nz
-    ld a,(needsSeat)
-    or a
-    ret z
     xor a
     ld (needsSeat),a
-    call seatTank
-    jp drawTank
-
-; Найти верхнюю опору под 8-пиксельным корпусом. Даже на пустом столбце
-; дно экрана служит упором. Выход tankY=Y шарнира, AF/HL меняются.
-seatTank:
     ld a,(tankPage)
     add a,MASK_OFFSET
     ld h,a
-    ld l,HUD_END
+    ld l,MASK_TOP
 .scan:
     ld a,(hl)
+    cp 255
+    jp z,.found
     or a
-    jp nz,.found
+    jp z,.next
+    xor a
+    ld (hl),a
+    call paintMaskByte
+.next:
     inc l
     jp nz,.scan
     dec l
@@ -303,20 +276,50 @@ seatTank:
     ld a,l
     sub 5
     ld (tankY),a
+    jp drawTank
+
+; Вход — активный танк. Выход HL=X центра, AF меняется.
+tankCenterX:
+    call tankLeftX
+    inc l
+    inc l
+    inc l
     ret
 
-; Нарисовать корпус поверх пейзажа и ствол под текущим углом.
-; Вход tankPage, tankY, angleIndex. Выход muzzleX/Y. Все регистры меняются.
-drawTank:
+; Левый X активного танка или экранной полосы A. Выход HL=X, меняется AF.
+tankLeftX:
     ld a,(tankPage)
+pageLeftX:
     sub SCREEN_FIRST_PAGE
     ld l,a
     ld h,0
     add hl,hl
     add hl,hl
     add hl,hl
-    ld de,3
-    add hl,de
+    ret
+
+; Вход A=индекс угла 0..54. Выход HL=штамп ствола, меняются AF/BC.
+barrelPointer:
+    ld hl,barrelTable
+    ld c,a
+    ld b,0
+    add hl,bc
+    ld c,(hl)
+    add hl,bc
+    ld bc,barrel0-barrelTable
+    add hl,bc
+    ret
+
+;---------------------------------------------------------------------------
+; Нарисовать щит, корпус и ствол. Вход: активная запись размещённого танка.
+; Выход: экран обновлён, в muzzleX/Y записан срез. Все регистры и флаги меняются.
+;---------------------------------------------------------------------------
+drawTank:
+    ld hl,shield
+    ld a,(hl)
+    or a
+    call nz,shieldUpdate
+    call tankCenterX
     ld (pivotX),hl
     ld a,(tankPage)
     ld h,a
@@ -324,9 +327,9 @@ drawTank:
     ld l,a
     ld de,tankHull
     ld b,4
+    call tankInk
 .hull:
     inc l
-    call tankInk
     ld a,(de)
     ld (hl),a
     inc de
@@ -334,15 +337,13 @@ drawTank:
     jp nz,.hull
     ld a,(angleIndex)
     add a,9
-    ld e,a
-    ld d,0
-    ld hl,barrelY
-    add hl,de
+    ; Перед каждым уникальным штампом хранятся смещения среза X и Y.
+    call barrelPointer
+    dec hl
     ld a,(tankY)
     sub (hl)
     ld (muzzleY),a
-    ld hl,barrelX
-    add hl,de
+    dec hl
     ld e,(hl)
     ld a,e
     add a,a
@@ -355,10 +356,15 @@ drawTank:
     ld hl,drawBarrelByte
     jp barrelStamp
 
-tankHull: DB 03Ch,0FFh,0FFh,07Eh
-
-; Снять корпус и ствол, восстановив под каждым затронутым байтом пейзаж.
+;---------------------------------------------------------------------------
+; Вход eraseTank: активный танк до смены координат или угла. Вход barrelStamp:
+; HL=обработчик экранного байта ствола. Выход: восстановлен пейзаж под танком
+; или обработаны байты ствола. Все регистры и флаги меняются.
+;---------------------------------------------------------------------------
 eraseTank:
+    ld a,(shield)
+    or a
+    call nz,eraseShield
     ld a,(tankPage)
     ld d,a
     ld h,a
@@ -373,19 +379,15 @@ barrelStamp:
     ld (.action+1),hl
     ld a,(angleIndex)
     add a,9
-    add a,a
-    ld e,a
-    ld d,0
-    ld hl,barrelTable
-    add hl,de
-    ld e,(hl)
-    inc hl
-    ld d,(hl)
-    ld a,(tankPage)
+    call barrelPointer
+    ex de,hl
+    ld hl,tankPage
+.stamp:
+    ld a,(hl)
     dec a
     ld b,a
-    ld a,(tankY)
-    ld c,a
+    inc hl
+    ld c,(hl)
 .barrel:
     ld a,(de)
     cp 255
@@ -412,10 +414,170 @@ barrelStamp:
     inc de
     jp .barrel
 
+;---------------------------------------------------------------------------
+; Обновить дугу после отскока либо при рисовании танка. Вход shieldUpdate:
+; HL указывает на shield любой из двух записей, нуль снимает дугу.
+; eraseShield снимает дугу активного танка. Выход: изменены экран и цвет,
+; все регистры и флаги меняются. Запоминаем границу каждой половины,
+; чтобы после изменения рельефа снять только ранее нарисованные пиксели.
+;---------------------------------------------------------------------------
+eraseShield:
+    ld hl,shield
+    jp shieldUpdate.clear
+shieldUpdate:
+    ld a,(hl)
+    or a
+    jp z,.clear
+    call shieldColor
+    ld (shieldByte.ink+1),a
+    ld a,1
+    jp .stamp
+.clear:
+    xor a
+.stamp:
+    ld (.draw+1),a
+    push hl
+    ld de,tankPage-shield
+    add hl,de
+    ld d,(hl)
+    inc hl
+    ld a,(hl)
+    sub 6
+    ld l,a
+    ld h,d
+    ld a,(.draw+1)
+    or a
+    ld a,255
+    jp z,.restore
+    call shieldByte
+    jp .sides
+.restore:
+    call paintByte
+.sides:
+    ex de,hl
+    pop hl
+    ld bc,shieldLeft-shield
+    add hl,bc
+    ex de,hl
+    push hl
+    push de
+    dec h
+    scf
+    call .side
+    pop de
+    pop hl
+    inc de
+    inc h
+    or a
+.side:
+    ld a,(de)
+    ld b,a
+    push de
+    ld de,shieldWest
+    jp c,.west
+    ld de,shieldEast
+.west:
+    ld c,0
+.draw: ld a,0
+    or a
+    jp z,.end
+.next:
+    inc l
+    jp z,.end
+    call groundBits
+    ex de,hl
+    and (hl)
+    ex de,hl
+    jp nz,.blocked
+    ld a,(de)
+    call shieldByte
+    inc de
+    inc c
+    ld a,c
+    cp shieldEast-shieldWest
+    jp nz,.next
+    jp .end
+.blocked:
+    dec l
+.end:
+    pop de
+    ld a,c
+    ld (de),a
+    sub b
+    ret nc
+    ld b,a
+.erase:
+    inc l
+    ret z
+    call paintByte
+    inc b
+    jp nz,.erase
+    ret
+
+; Вход: HL указывает на тип щита, A=1/2. Выход: A=атрибут дуги,
+; HL сохранён, AF/BC меняются. Пороги округлены вверх в шкале 0..250.
+shieldColor:
+    dec a
+    ld b,SPARK_WHITE
+    jp z,.level
+    IF HAS_COLOR_BG
+    ld b,0B0h
+    ELSE
+    ld b,080h
+    ENDIF
+.level:
+    inc hl
+    ld a,(hl)
+    dec hl
+    SKIP8 .level8
+    cp 188
+    jp nc,.ready
+    ld b,SPARK_YELLOW
+    cp 125
+    jp nc,.ready
+    ld b,SPARK_RED
+    cp 63
+    jp nc,.ready
+    ld b,040h
+    jp .ready
+.level8:
+    cp 165
+    jp nc,.ready
+    ld b,SPARK_YELLOW
+    cp 83
+    jp nc,.ready
+    ld b,SPARK_RED
+.ready:
+    ld a,(skyInk)
+    or b
+    ret
+
+; Вход: HL=адрес экрана, A=маска дуги. На склоне сохраняется цвет грунта.
+; Выход: байт экрана обновлён, AF меняется, BC/DE/HL сохранены.
+shieldByte:
+    push af
+    ld a,l
+    cp MASK_TOP
+    jp c,.ink
+    ld a,h
+    add a,MASK_OFFSET
+    ld h,a
+    ld a,(hl)
+    or a
+    jp nz,drawBarrelByte.ground
+    ld a,h
+    sub MASK_OFFSET
+    ld h,a
+.ink: ld a,0
+    SET_INK
+    pop af
+    ld (hl),a
+    ret
+
 ; Задать цвет игрока на фоне однородного неба. Вход: активная запись танка.
 ; Выход: изменён цвет записи, AF меняется, остальные регистры сохранены.
 tankInk:
-    IF HAS_COLOR_BG
+    SKIP8 playerColor
     push de
     ld a,(skyInk)
     ld e,a
@@ -429,9 +591,6 @@ tankInk:
     SET_INK
     pop de
     ret
-    ELSE
-    jp playerColor
-    ENDIF
 
 ; A=маска ствола, HL=экран. В пустом небе ствол имеет цвет игрока. На склоне сохраняется вторая краска грунта. BC/DE/HL сохранены.
 drawBarrelByte:
@@ -445,6 +604,20 @@ drawBarrelByte:
     jp nz,.ground
     sub MASK_OFFSET
     ld h,a
+    ; На соседней полосе срез ствола может делить байт с дугой.
+    ld a,(shield)
+    or a
+    jp z,.single
+    ld a,h
+    sub b
+    dec a
+    jp z,.single
+    call tankInk
+    pop af
+    or (hl)
+    ld (hl),a
+    ret
+.single:
     call tankInk
     pop af
     ld (hl),a
@@ -495,8 +668,6 @@ terrainOpen:
 ;---------------------------------------------------------------------------
 terrainClose:
     call findFallTops
-    ld a,SOIL_SLOTS
-    ld (soilSlots),a
 .fall:
     call pollExit
     call fallStep
@@ -506,13 +677,13 @@ terrainClose:
     call redrawAffected
     jp .fall
 .rest:
-    call soilCacheEnd
     ld a,PC5_LOW
     ld (PC5_MODE),a
     jp tanksFall
 
 ; После последней осыпи танки падают одновременно, каждый до своей опоры.
 tanksFall:
+    call drawRewards
     call redrawAffected
 .frame:
     call frameBegin
@@ -522,10 +693,12 @@ tanksFall:
     call forLiftedTanks
     ld a,(tankMoved)
     or a
-    jp z,animateTankBursts
+    ret z
     call frameWait
     jp .frame
 
+; Во время роста и стирания вспышек корпус закрыт эффектом. Возвращаем
+; уцелевшие танки только при осыпании грунта и перед проверкой опоры.
 redrawAffected:
     ld hl,drawTank
     ; Переход к обходу обеих записей.
@@ -552,8 +725,11 @@ forLiftedTanks:
 .invoke:
     jp (hl)
 
-; Опустить танк на одну строку, если под корпусом пусто. На дне
-; действует тот же упор, что в seatTank. Рисует новое положение на этот кадр.
+;---------------------------------------------------------------------------
+; Вход: текущий танк с needsSeat после осыпи. Выход: при падении на одну
+; строку tankMoved=1, на опоре учтены защита и урон. Купол снимается
+; целиком только при посадке. AF/BC/DE/HL меняются.
+;---------------------------------------------------------------------------
 fallTankFrame:
     ld a,(tankY)
     cp 250
@@ -566,15 +742,23 @@ fallTankFrame:
     ld a,(hl)
     or a
     jp nz,.landed
-    call eraseTank
+    call clearFallEdges
     ld a,2
     ld (needsSeat),a
     ld hl,tankY
     inc (hl)
+    ld hl,fallDistance
+    inc (hl)
     ld a,1
     ld (tankMoved),a
-    jp drawTank
+    call drawTank
+    ld hl,shieldByte
+    jp tankCanopy
 .landed:
+    ld a,(fallDistance)
+    or a
+    ld hl,paintByte
+    call nz,tankCanopy
     ld a,(playerNumber)
     ld hl,deadMask
     and (hl)
@@ -582,26 +766,134 @@ fallTankFrame:
     ld a,(needsSeat)
     cp 2
     jp nz,.rest
+    ld a,(protectedFall)
+    or a
+    jp nz,.rest
     ld a,(tankChute)
     or a
-    jp z,.fatalFall
-    xor a
-    ld (tankChute),a
+    jp z,.impact
 .rest:
     xor a
+    ld (protectedFall),a
+    ld (fallDistance),a
     ld (needsSeat),a
     ret
-.fatalFall:
-    call markTankHit
+.impact:
+    ld a,(tankY)
+    ld (rewardTop),a
+    ld a,(fallDistance)
+    cp 50
+    jp c,.short
+    ld a,50
+.short:
+    add a,a
+    call damageTank
+    ld a,(health)
+    or a
+    jp nz,.rest
 .destroy:
     xor a
     ld (needsSeat),a
-    jp eraseTank               ; Обе вспышки далее привязаны к этому положению.
+    jp eraseTank
+
+; При сдвиге вниз на строку корпус и непрерывные участки рисунка
+; перезаписываются следующим кадром. Восстанавливаем только верх каждого
+; участка и штамп ствола. Вход — старая позиция. Все регистры меняются.
+clearFallEdges:
+    ld a,(shield)
+    or a
+    jp z,.chute
+    ld hl,(tankPage)           ; L=полоса, H=строка.
+    ld a,h
+    ld h,l
+    sub 6
+    ld l,a
+    call paintByte
+    inc l
+    dec h
+    ld de,shieldLeft
+    call .side
+    inc h
+    inc h
+    inc de
+    call .side
+.chute:
+    ld a,(fallDistance)
+    or a
+    ld hl,0
+    call nz,tankCanopy
+    ld hl,paintByte
+    jp barrelStamp
+.side:
+    ld a,(de)
+    or a
+    ret z
+    dec a                      ; Остаток прежней дуги начинается на строку ниже.
+    ld (de),a
+    jp paintByte
+
+;---------------------------------------------------------------------------
+; Вход: HL=shieldByte для показа купола, paintByte для снятия целиком,
+; ноль для очистки верхних кромок. Выход: купол виден при падении с парашютом.
+; Защищённое падение его не раскрывает. AF/BC/DE/HL меняются.
+;---------------------------------------------------------------------------
+tankCanopy:
+    ld a,(protectedFall)
+    or a
+    ret nz
+    ld a,(tankChute)
+    or a
+    ret z
+    ld de,tankSilk
+    ld a,h
+    or a
+    jp nz,.stamp
+    ld hl,paintByte
+    ld de,silkEdges
+.stamp:
+    ld (barrelStamp.action+1),hl
+    ld a,(skyInk)
+    or SPARK_WHITE
+    ld (shieldByte.ink+1),a
+    ld a,(tankPage)
+    dec a
+    ld b,a
+    ld a,(tankY)
+    sub 10
+    ld c,a
+    call barrelStamp.barrel
+    ; Без дуги продолжаем стропы до башни. Повторный XOR возвращает ствол.
+    ld a,(shield)
+    or a
+    ret nz
+    ld h,b
+    inc h
+    ld a,c
+    add a,4
+    ld l,a
+    call tankInk
+    ld b,7
+.cords:
+    ld a,042h
+    xor (hl)
+    ld (hl),a
+    inc l
+    dec b
+    jp nz,.cords
+    ret
+
+; Верхние байты четырёх непрерывных участков tankSilk для сдвига вниз.
+silkEdges: DB 004h,0,024h,0,016h,0,01Eh,0,0FFh
+; Купол шириной 16 точек и стропы до верхней границы щита.
+tankSilk:
+    DB 016h,07Eh,015h,0FFh,004h,003h,014h,0DBh,024h,0C0h
+    DB 003h,007h,013h,0DBh,023h,0E0h,002h,00Fh,012h,0FFh,022h,0F0h
+    DB 001h,004h,021h,020h,000h,002h,020h,040h,00Fh,001h,02Fh,080h
+    DB 01Eh,081h,01Dh,042h,0FFh
 
 tankMoved: DB 0
 
-; Расставить снятые танки, оставив активную запись на месте. Вход — needsSeat
-; каждого танка и устойчивый грунт. Все регистры меняются.
+; Установить танки на готовой карте, сохранив порядок записей. Все регистры меняются.
 placeBoth:
     call placeTank
     call swapTanks
@@ -620,7 +912,7 @@ findFallTops:
     ld a,h
     add a,MASK_OFFSET
     ld h,a
-    ld l,HUD_END
+    ld l,MASK_TOP
 .top:
     ld a,l
     cp d
@@ -650,13 +942,11 @@ findFallTops:
     inc h
     jp .page
 
-; За кадр пиксель падает максимум на 16 строк и останавливается на опоре.
-; Полоса собирается в свободной странице и выводится только по изменениям.
+; За кадр пиксель падает максимум на 8 строк и останавливается на опоре.
+; Физика идёт по вертикалям, экран обновляется по строкам снизу вверх.
 settleNuke:
     call findFallTops
-    ld a,NUKE_SOIL_SLOTS
-    ld (soilSlots),a
-    ld a,16
+    ld a,8
     ld (fallMultiStep.stride+1),a
 .frame:
     call pollExit
@@ -665,7 +955,6 @@ settleNuke:
     call redrawAffected
     pop af
     jp nz,.frame
-    call soilCacheEnd
     ld a,PC5_LOW
     ld (PC5_MODE),a
     jp tanksFall
@@ -673,7 +962,13 @@ settleNuke:
 ; Один укрупнённый шаг. Пока очередная точка помещается выше заполненной
 ; части, она проходит не более заданного числа строк. Вход — fallTops и lastRow.
 fallMultiStep:
+    ; После стирания сферы страницы кромок свободны. Ноль означает чистую строку.
+    ld hl,rimLeft+MASK_TOP
     xor a
+.reset:
+    ld (hl),a
+    inc l
+    jp nz,.reset
     ld (anyFall),a
     ld a,(firstPage)
 .page:
@@ -687,10 +982,6 @@ fallMultiStep:
     ld (.clearTop+1),a
     ld (.bulkTop+1),a
     ld (.emitTop+1),a
-    push hl
-    ld a,l
-    call soilOpen
-    pop hl
     ld a,l
     add a,MASK_OFFSET
     ld h,a
@@ -733,7 +1024,24 @@ fallMultiStep:
     jp z,.clearStart
     ld (.top+1),a              ; Пласт выше накопленного числа пустых байтов падает целиком.
     ld (.bulk+1),a
-    jp .clearStart
+    ; Если нижние восемь строк пусты, весь пласт сдвигается целиком.
+    ; Очищаем лишь освободившуюся верхушку, не разбирая байты на биты.
+    ld a,e
+    sub l
+    inc a
+    ld b,a
+    ld a,(.stride+1)
+    cp b
+    jp nz,.clearStart
+    ld d,HIGH circlePages
+    ld e,c
+    xor a
+.blank:
+    ld (de),a
+    inc e
+    dec b
+    jp nz,.blank
+    jp .bulk
 .up:
     ld a,l
     dec l
@@ -760,7 +1068,7 @@ fallMultiStep:
     and b
     jp z,.above
     ld a,l
-.stride: add a,16
+.stride: add a,8
     jp c,.land
     cp c
     jp nc,.land
@@ -772,14 +1080,6 @@ fallMultiStep:
     ld e,c
 .store:
     ld a,(de)
-    or a
-    jp nz,.merge
-    inc d                      ; Первая занятая точка слева выбирает общий материал.
-    ld a,l
-    ld (de),a
-    dec d
-    xor a
-.merge:
     or b
     ld (de),a
     ld c,e
@@ -807,10 +1107,7 @@ fallMultiStep:
     ld (de),a
     or b
     ld b,a
-    inc d
     ld a,l
-    ld (de),a
-    dec d
     dec e
     dec l
 .bulkTop: cp 0
@@ -823,51 +1120,23 @@ fallMultiStep:
 .bottomEmit: ld a,0
     ld l,a
     ld e,a
-    ld c,255                   ; Верхняя строка материала не пересекает нижнюю.
-    ld b,0                     ; Изменилось ли оформление полосы.
 .emit:
-    ld a,l
-    cp SOIL_TOP
-    jp c,.geometry
-    push hl
-.material: ld h,HIGH soilRows
-    ld a,(de)
-    or a
-    ld a,(hl)
-    jp z,.bound
-    inc d
-    ld a,(de)
-    dec d
-    cp SOIL_TOP
-    jp nc,.source
-    ld a,SOIL_TOP
-.source:
-    ld l,a
-    ld a,(hl)
-    ld l,e
-.bound:
-    cp c
-    jp c,.ordered
-    ld a,c
-.ordered:
-    ld c,a
-    cp (hl)
-    jp z,.unchanged
-    ld (hl),a
-    ld b,1
-    pop hl
-    ld a,(de)
-    jp .paint
-.unchanged:
-    pop hl
-.geometry:
     ld a,(de)
     cp (hl)
     jp z,.same
 .paint:
     ld (hl),a
-    call paintMaskByte
-    call nukePulse
+    ; Полосы идут слева направо. Запоминаем первую и последнюю для каждой строки.
+    ld d,HIGH rimLeft
+    ld a,(de)
+    or a
+    ld a,h
+    jp nz,.right
+    ld (de),a
+.right:
+    inc d
+    ld (de),a
+    ld d,HIGH circlePages
 .same:
 .emitTop: ld a,0
     cp l
@@ -876,23 +1145,42 @@ fallMultiStep:
     dec l
     jp .emit
 .complete:
-    ld a,b
-    or a
-    jp z,.emitted
-    push hl
-    call soilSave
-    pop hl
-.emitted:
     ld a,h
     sub MASK_OFFSET
     ld l,a
 .nextPage:
     ld a,(lastPage)
     cp l
-    jp z,.frameDone
+    jp z,.flush
     ld a,l
     inc a
     jp .page
+.flush:
+    ld a,(lastRow)
+    cp MASK_TOP
+    jp c,.frameDone
+    ld l,a
+.row:
+    ld h,HIGH rimLeft
+    ld a,(hl)
+    or a
+    jp z,.aboveRow
+    inc h
+    ld b,(hl)
+    ld h,a
+.span:
+    ld a,(hl)
+    call paintMaskByte
+    call nukePulse
+    ld a,h
+    inc h
+    cp b
+    jp nz,.span
+.aboveRow:
+    dec l
+    ld a,l
+    cp MASK_TOP
+    jp nc,.row
 .frameDone:
     ld a,(anyFall)
     or a
@@ -943,83 +1231,7 @@ fallStep:
     cpl
     and (hl)
     jp z,.noTransfer
-    push af
-    ld a,e
-    or a
-    jp nz,.opened
-    push bc
-    push de
-    push hl
-    ld a,h
-    sub MASK_OFFSET
-    call soilOpen
-    pop hl
-    pop de
-    pop bc
     ld e,1
-.opened:
-    pop af
-    cp 255
-    jp nz,.mixed
-    ld a,l
-    cp SOIL_TOP
-    jp c,.fullSlow
-    push de
-    ld d,h
-.fullPage: ld h,HIGH soilRows
-    ld b,l
-    ld a,(hl)
-    inc l
-    ld (hl),a
-    rrca
-    rrca
-    rrca
-    and 63
-    add a,32
-    ld l,a
-.palette: ld h,HIGH wideOctant
-    ld a,(hl)
-    SET_INK
-    ld a,d
-    sub MASK_OFFSET
-    ld h,a
-    ld l,b
-    ld a,(hl)                  ; Весь байт падает вместе с узором без растеризации.
-    inc l
-    ld (hl),a
-    ld h,d
-    ld (hl),255
-    dec l
-    pop de
-    ld b,255
-    xor a
-    ld c,a
-    dec d
-    jp nz,.row
-    jp .paintTop
-.fullSlow:
-    ld a,255
-.mixed:
-    push af
-    cp c                       ; При общей палитре решает крайняя левая точка.
-    jp c,.transfer
-    ld a,l
-    cp SOIL_TOP
-    jp c,.transfer
-    push hl
-.material: ld h,HIGH soilRows
-    ld a,(hl)
-    inc l
-    cp (hl)
-    ld (hl),a
-    pop hl
-    jp z,.transfer
-    pop af
-    push af
-    or c
-    jp .paint
-.transfer:
-    pop af
 .noTransfer:
     push af                    ; Перенос в нижнюю строку.
     or c
@@ -1039,7 +1251,6 @@ fallStep:
     jp nz,.row
     cp b
     jp z,.topReady
-.paintTop:
     ld (hl),a
     call paintMaskByte
 .topReady:
@@ -1060,7 +1271,6 @@ fallStep:
     pop hl
 .save:
     push hl
-    call soilSave
     call nukePulse
     pop hl
     ld a,(anyFall)

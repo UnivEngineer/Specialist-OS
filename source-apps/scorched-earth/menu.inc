@@ -99,24 +99,19 @@ menuText:
     pop af
     ld b,a
     pop af
-    IF HAS_COLOR_BG
+    SKIP8 .textInk
     and 0F0h
     ld c,a
     ld a,(menuInk)
     and 15
     or c
-    ENDIF
+.textInk:
     SET_INK
     push bc
     push hl
     xor a
 .clear:
-    push hl
-    DUP 8
-    ld (hl),a
-    inc l
-    EDUP
-    pop hl
+    call fillGlyph
     inc h
     dec b
     jp nz,.clear
@@ -193,3 +188,17 @@ menuWidth:  DB 0
 menuHeight: DB 0
 menuInk:    DB 0
 menuDash:   DB " - ",0
+
+
+;---------------------------------------------------------------------------
+; Заполнить знакоместо 8×8. Вход: HL — верхний байт экрана, A — узор.
+; Выход: восемь байтов записаны с текущим цветом. Регистры и флаги сохранены.
+;---------------------------------------------------------------------------
+fillGlyph:
+    push hl
+    DUP 8
+    ld (hl),a
+    inc l
+    EDUP
+    pop hl
+    ret

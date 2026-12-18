@@ -330,17 +330,16 @@ circleCenter:
 ; Отсечение по Y защищает верхний индикатор. Все регистры меняются.
 ;---------------------------------------------------------------------------
 circleClear:
-    IF !HAS_COLOR_BG
+    SKIP16 maskCircle
     ld hl,circleRows           ; Отдельный вызов также очищает видимый контур STD.
     jp circleSelect
-    ENDIF
 maskCircle:
     ld hl,circleRows
     ld b,a
     ld a,(circleY)
     sub b
     jp c,.ready
-    cp HUD_END
+    cp MASK_TOP
     jp c,.ready
     ld a,(circleY)
     add a,b
@@ -351,21 +350,7 @@ maskCircle:
 circleSelect:
     ld (circleSelect.row1+1),hl
     ld (circleSelect.row2+1),hl
-    cp TABLE_RADIUS+1
-    jp c,.table
     call makeOctant
-    jp .draw
-.table:
-    add a,a
-    ld e,a
-    ld d,0
-    ld hl,circleTable
-    add hl,de
-    ld e,(hl)
-    inc hl
-    ld d,(hl)
-    ex de,hl
-.draw:
     ld c,0
 .next:
 .noise: ld a,0
@@ -439,7 +424,7 @@ circleRows:
     sub c
     ret c
 circlePair:
-    cp HUD_END
+    cp MASK_TOP
     ret c
     ld l,a
     ld d,HIGH circlePages
@@ -466,7 +451,7 @@ clearRingBit:
     ld a,(de)
     and (hl)
     ld (hl),a
-    IF !HAS_COLOR_BG
+    SKIP16 .cleared
     ld a,h
     sub MASK_OFFSET
     ld h,a
@@ -479,11 +464,10 @@ clearRingBit:
     ld a,(de)
     and (hl)
     ld (hl),a
-    ENDIF
+.cleared:
     ret
 
-; Для больших окружностей на лету строит один октант и ширины строк по тому
-; же целочисленному алгоритму, что и сборщик малых таблиц. Вход A=радиус.
+; Строит октант и ширины строк за один проход. Вход A=радиус.
 ; Выход HL=wideOctant с терминатором 255. AF/BC/DE меняются.
 makeOctant:
     or a
@@ -583,11 +567,10 @@ finishRings:
     xor a
 .outward:
     push af
-    IF !HAS_COLOR_BG
+    SKIP16 .phaseReady
     call nextFlashPhase
-    ENDIF
+.phaseReady:
     call eraseBand
-    call redrawAffected
 .outerStep:
     pop af
     ld hl,ringRadius
@@ -605,11 +588,10 @@ finishRings:
     ld (hl),4
 .inward:
     push af
-    IF !HAS_COLOR_BG
+    SKIP16 .nextRing
     call nextFlashPhase
-    ENDIF
+.nextRing:
     call eraseBand
-    call redrawAffected
 .innerStep:
     pop af
     or a
@@ -688,9 +670,7 @@ eraseBand:
     or a
     jp nz,.octant
     ld hl,prevWidth
-    ld (hl),0
-    ld hl,rim0
-    jp animationRing.widths
+    ld (hl),a
 .octant:
     call makeOctant
     ld hl,wideWidths
@@ -767,22 +747,14 @@ eraseFlashByte:
 sceneFlashByte:
     cp 255
     jp z,paintByte
-    IF !HAS_COLOR_BG
+    SKIP16 .restorePair
     jp blastByte.restoring
-    ELSE
+.restorePair:
     ; Третий цвет в одном байте не помещается. Если видны и земля, и небо,
     ; сохраняем атрибут пейзажа и биты за пределами вспышки.
     ld d,a
-    ld a,h
-    add a,MASK_OFFSET
-    ld h,a
-    ld a,(hl)
+    call groundBits
     and d
-    push af
-    ld a,h
-    sub MASK_OFFSET
-    ld h,a
-    pop af
     jp z,.flash
     cp d
     jp z,.flash
@@ -801,7 +773,6 @@ sceneFlashByte:
 .flash:
     ld a,d
     jp blastByte
-    ENDIF
 eraseMode: DB 0
 eraseInner: DB 0
 eraseStride: DB 1

@@ -81,10 +81,10 @@ beamEffect:
 .ink:
     ld hl,beamColor
     ld (hl),b
-    IF HAS_COLOR_BG
+    SKIP8 .beamReady
     ld hl,skyInk
     or (hl)
-    ENDIF
+.beamReady:
     ld (beamLine.ink+1),a
     ld hl,beamEnds
     ld (beamCursor),hl

@@ -1,18 +1,6 @@
 ; Таблицы содержат по одному входу на каждую цифровую клавишу.
-weaponShots: DW nukeShot,basicShot,heavyShot,clusterShot,rollerShot,fireShot,laserShot,scatterShot,salvoShot,chuteShot
-warheads:    DW nukeBlast,normalBlast,heavyBlast,clusterBurst,rollerBlast,fireTrail,spentLaser,scatterBlast,rocketBurstScript,heavyBlast
-weaponNames: DW name0,name1,name2,name3,name4,name5,name6,name7,name8,name9
-name0: DB "0 NUKE     ",0
-name1: DB "1 SHELL    ",0
-name2: DB "2 HEAVY    ",0
-name3: DB "3 CLUSTER  ",0
-name4: DB "4 ROLLER   ",0
-name5: DB "5 NAPALM   ",0
-name6: DB "6 LASER    ",0
-name7: DB "7 SCATTER  ",0
-name8: DB "8 MLRS     ",0
-name9: DB "9 PARACHUTE",0
-
+weaponShots: DW nukeShot,basicShot,heavyShot,scatterShot,fireShot,clusterShot,rollerShot,laserShot,salvoShot,chuteShot
+warheads:    DW nukeBlast,normalBlast,heavyBlast,scatterBlast,fireTrail,clusterBurst,rollerBlast,spentLaser,rocketBurstScript,heavyBlast
 heavyShot:   DW ballisticEffect,heavyBlast
 clusterShot: DW splitEffect
 rollerShot:  DW ballisticEffect,rollContact
@@ -34,16 +22,15 @@ rollerBlast: DW ringEffect
              DB 19,0
 rocketBurstScript: DW rocketBurst
 clusterBurst: DW splitFromTank
-spentLaser:  DW spentLaserEnd
-spentLaserEnd: ret
+spentLaser:  DW animateTankBursts
 fireTrail:   DW flowEffect
 flashKind:   DB 12             ; Штатный цвет определяет режим ядерной анимации.
 flashColor:  DB 12             ; Цвет вспышки после проверки контраста.
-surfaceInk:  DB 255            ; Цвет единиц верхнего материала карты.
+surfaceInk:  DB 255            ; Цвет грунта на всей карте.
 spentMask:   DB 0
 splitArmed:  DB 0
 
-; Вход A=клавиша 0..9, HL=таблица слов. Выход HL=адрес, AF/BC меняются.
+; Вход A=индекс 0..127, HL=таблица слов. Выход HL=адрес, AF/BC меняются.
 weaponPointer:
     add a,a
     ld c,a
@@ -55,9 +42,11 @@ weaponPointer:
     ld l,a
     ret
 
-; Сначала заканчивается исходный выстрел. Каждый погибший танк выпускает
-; свой заряд один раз, включая потери от вторичного взрыва. Сохраняет очередь.
+; Каждый погибший танк обрабатывается один раз, включая потери от детонации.
+; Вход — маски погибших и обработанных. Выход — порядок танков сохранён.
 cookOff:
+    xor a
+    ld (primed),a
     call .one
     call swapTanks
     call .one
@@ -75,18 +64,22 @@ cookOff:
     ld hl,playerNumber
     and (hl)
     ret z
+    ; Прямой удар уже снял корпус до первого кольца.
+    ld a,(fuseTicks)
+    or a
+    call z,eraseTank
+    xor a
+    ld (fuseTicks),a
+    ld a,(playerNumber)
+.detonate:
     ld hl,spentMask
     or (hl)
     ld (hl),a
-    ld a,(tankPage)
-    sub SCREEN_FIRST_PAGE
-    ld l,a
-    ld h,0
-    add hl,hl
-    add hl,hl
-    add hl,hl
-    ld de,3
-    add hl,de
+    call currentStock
+    jp z,animateTankBursts
+    call attackOwner
+    call spendRound            ; Вторичный подрыв расходует один оставшийся заряд.
+    call tankCenterX
     ex de,hl
     ld a,(weaponIndex)
     ld hl,warheads
@@ -116,6 +109,9 @@ setFlash:
     ld hl,flashPens
     add hl,de
     ld a,(surfaceInk)
+    SKIP8 .compare
+    or 080h                    ; Светлый и тёмный оттенки одного цвета близки.
+.compare:
     cp (hl)
     ld a,(flashKind)
     jp nz,.chosen
@@ -129,9 +125,9 @@ setFlash:
     pop de
     pop hl
     ld (flashColor),a
-    IF HAS_COLOR_BG
+    SKIP8 .flashReady
     ld (blastByte.tint+1),a
-    ENDIF
+.flashReady:
     ret
 flashPens: DB SPARK_GREEN,0,SPARK_RED,0,SPARK_YELLOW,SPARK_WHITE
 
@@ -205,6 +201,7 @@ rollerEffect:
     ld a,c
 .place:
     ld (pixelY),a
+    call groundImpact
 .frame:
     call .touch
     jp nz,.blast
@@ -212,7 +209,7 @@ rollerEffect:
     call shotDraw
     call windMove
 .visible:
-    ld b,13                     ; Прежний шаг в пиксель, три шага за старый кадр.
+    ld b,13                     ; Период шага в миллисекундах.
     xor a
     call intervalNoiseWait
     call windHide
@@ -285,13 +282,20 @@ rollerEffect:
     sbc a,0                     ; Опора Y → Y-1, сквозной столбец → 255, край → 0.
     ret
 .touch:
+    ; Касание щита на грунте завершает качение без повторного полёта.
+    ld a,1
+    ld (rolling),a
     ld hl,(pixelX)
     ld a,(pixelY)
     call pixelAddress
     ld b,l
     ld c,a
     ld d,h
-    jp testGround.tanks
+    call testGround.tanks
+    ld a,0                     ; Сохраняем Z от проверки контакта.
+    ld (rolling),a
+    ret
+rolling: DB 0
 
 ; Снижение компоненты скорости осколка CLUSTER с округлением до ближайшего.
 dampSpeed:
@@ -338,7 +342,7 @@ groupOpen:
     jp c,.hits
     ld (hl),a
 .hits:
-    jp flowHits
+    ret
 groupLeft: DB 0
 groupRight: DB 0
 groupBottom: DB 0
@@ -357,16 +361,45 @@ piecesFlying: DB 0
 
     INCLUDE "napalm.inc"
 
+;---------------------------------------------------------------------------
+; Обработать попадание до разрушения грунта. Вход: круг и обе записи танков.
+; Выход: погибшие исключены из перерисовки, порядок игроков
+; сохранён, directHit сброшен. Все регистры и флаги меняются.
+;---------------------------------------------------------------------------
 flowHits:
-    call blastHits
+    xor a
+    ld (hitBits),a
+    ld a,(ringRadius)
+; A — видимый радиус. В hitBits отмечаем даже поглощённый щитом контакт.
+; Полный радиус нужен для величины урона, прямое касание ствола действует сразу.
+contactHits:
+    ld (contactRadius),a
+    call .one
     call swapTanks
-    call blastHits
+    call .one
+    xor a
+    ld (directHit),a
     jp swapTanks
+.one:
+    ld a,(playerNumber)
+    ld hl,hitBits
+    and (hl)
+    ret nz
+    ld a,(directHit)
+    ld hl,playerNumber
+    cp (hl)
+    ld a,(contactRadius)
+    jp nz,.test
+    ld a,(ringRadius)
+.test:
+    jp blastAt
+hitBits:       DB 0
+contactRadius: DB 0
 
 ; HL=X, выход A=Y поверхности. CF=1 при пустой полосе (255) или за краем (0).
 ; BC/HL сохранены.
 surfaceHeight:
-    ld a,HUD_END
+    ld a,MASK_TOP
 .fromRow:                       ; A=первая строка поиска, BC/HL сохранены.
     ld e,a
     ld a,h
@@ -542,12 +575,13 @@ canopyDraw:
     inc hl
     ld (canopyEnd),hl
     ld a,c
-    IF HAS_COLOR_BG
+    SKIP8 .piece8
     and 15
     or SHOT_INK
-    ELSE
+    jp .piece8End
+.piece8:
     ld a,SHOT_INK
-    ENDIF
+.piece8End:
     SET_INK
     ld a,(de)
     xor b

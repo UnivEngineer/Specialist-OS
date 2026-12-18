@@ -81,7 +81,7 @@ splitFlight:
 
 splitPieces:
     push af
-    ld a,3
+    ld a,WPN_CLUSTER
     call beginVolley
     pop af
     ld e,a
@@ -101,7 +101,7 @@ splitPieces:
 scatterEffect:
     push af
     push de
-    ld a,7
+    ld a,WPN_SCATTER
     call beginVolley
     pop de
     pop af
@@ -129,7 +129,7 @@ scatterEffect:
 
 beginVolley:
     ld (groupKind),a
-    cp 3
+    cp WPN_CLUSTER
     ld a,3
     jp z,.count
     inc a
@@ -142,6 +142,7 @@ beginVolley:
     ld (groupBottom),a
     ld (effectCount),a
     ld (salvoClock),a
+clearVolleyRows:
     ld l,SCREEN_FIRST_PAGE
 .clear:
     ld h,HIGH lineDirty
@@ -201,7 +202,7 @@ seedPieces:
     pop de
     ld (speedX),hl
     ld a,(groupKind)
-    cp 7
+    cp WPN_SCATTER
     jp nz,.next
     ld a,b
     cp 2
@@ -280,7 +281,6 @@ seedPieces:
     jp nz,.piece
     call updateFlashes
     call renderFlashes
-    call redrawAffected
     call drawDeployment
     ld hl,flightSlots
     ld a,(pieceCount)
@@ -330,13 +330,11 @@ seedPieces:
 .wait:
     ; При ВИ53 вычитается прошедшее время. На STD вычитаем измеренную
     ; стоимость шести малых шагов каждого снаряда и строк активных вспышек.
-    IF HAS_PIT
     ld a,(pitActive)
     or a
     jp z,.software
     dec b
     jp .timed
-    ENDIF
 .software:
     ld a,(frameCost)
     ld c,a
@@ -388,6 +386,8 @@ seedPieces:
     xor a
     ld (shotVisible),a
     call eraseDeployment
+    call fuseStep
+    call z,volleyBlast
     ld a,(deployBurst)
     or a
     jp nz,.frame
@@ -407,6 +407,61 @@ seedPieces:
     ld a,(groupBottom)
     ld (lastRow),a
     jp terrainClose
+
+; Между кадрами залпа сохраняем полёты и вспышки за таблицами границ
+; максимальной детонации R=76. После неё продолжаем тот же залп и общий кратер.
+; Вход — маска primed. Выход — владелец выстрела восстановлен. Меняются все пары.
+volleyBlast:
+    ld hl,flightSlots
+    ld de,rimLeft+160
+    call .save
+    ld hl,(attacker)
+    push hl
+    call .one
+    call swapTanks
+    call .one
+    call swapTanks
+    pop hl
+    ld (attacker),hl
+    ld hl,rimLeft+160
+    ld de,flightSlots
+    call .save
+    xor a
+    ld (primed),a
+    jp clearVolleyRows
+.one:
+    ld a,(playerNumber)
+    ld hl,primed
+    and (hl)
+    ret z
+    jp cookOff.detonate
+.save:
+    ld b,2
+.copy:
+    push hl
+    push de
+    ld c,4*PIECE_SIZE
+    call copyFlight.byte
+    pop de
+    pop hl
+    inc h
+    inc d
+    dec b
+    jp nz,.copy
+    ret
+
+; Z только на втором кадре после прямого удара. Меняются AF и HL.
+fuseStep:
+    ld hl,fuseTicks
+    ld a,(hl)
+    or a
+    jp nz,.tick
+    inc a
+    ret
+.tick:
+    dec (hl)
+    ret
+fuseTicks: DB 0
 
 ; DE=X, A=Y, B=конечный радиус. Координаты фиксируются до вызовов графики.
 newFlash:
@@ -442,7 +497,19 @@ newFlash:
     ld (hl),b
     inc l
     ld (hl),a
-    jp groupOpen
+    ; Параллельно 7-байтовым дескрипторам храним маски уже задетых танков.
+    ld a,l
+    add a,5*FX_SIZE-6
+    ld l,a
+    push hl
+    call groupOpen
+    xor a
+    ld (hitBits),a
+    call contactHits
+    pop hl
+    ld a,(hitBits)
+    ld (hl),a
+    ret
 
 updateFlashes:
     xor a
@@ -495,6 +562,10 @@ updateFlashes:
     dec l
 .save:
     ld (hl),a
+    dec l
+    cp (hl)
+    inc l
+    call nc,volleyHits
     ld a,(frameCost)
     add a,10
     ld (frameCost),a
@@ -550,12 +621,47 @@ updateFlashes:
     jp nz,.next
     ret
 
+;---------------------------------------------------------------------------
+; Проверить только растущую сферу. Вход: HL=адрес текущего радиуса, C=предел.
+; Выход: обновлены маска контактов сферы и танки, HL/BC сохранены, AF/DE меняются.
+;---------------------------------------------------------------------------
+volleyHits:
+    push hl
+    push bc
+    ld a,c
+    ld (ringRadius),a
+    ld b,(hl)
+    dec l
+    dec l
+    ld a,(hl)
+    ld (circleY),a
+    dec l
+    ld d,(hl)
+    dec l
+    ld e,(hl)
+    ld a,l
+    add a,5*FX_SIZE
+    ld l,a
+    ld a,(hl)
+    ld (hitBits),a
+    push hl
+    ex de,hl
+    ld (impactX),hl
+    ld a,b
+    call contactHits
+    pop hl
+    ld a,(hitBits)
+    ld (hl),a
+    pop bc
+    pop hl
+    ret
+
 ; Сначала объединяем горизонтальные сечения всех сфер в маске строки.
 ; Прошлый радиус отмечает байты для восстановления, новый задаёт цвет и выемку.
 renderFlashes:
-    IF !HAS_COLOR_BG
+    SKIP16 .phaseReady
     call nextFlashPhase
-    ENDIF
+.phaseReady:
     ld a,(dirtyTop)
     ld hl,dirtyBottom
     cp (hl)
@@ -628,6 +734,9 @@ renderFlashes:
     jp z,.restore
     cpl
     ld c,a
+    ld a,l
+    cp MASK_TOP
+    jp c,.sky
     ld a,h
     add a,MASK_OFFSET
     ld h,a
@@ -637,6 +746,7 @@ renderFlashes:
     ld a,h
     sub MASK_OFFSET
     ld h,a
+.sky:
     ld a,c
     call sceneFlashByte
     jp .painted

@@ -31,6 +31,139 @@ noiseBurst:
     ld (PC5_MODE),a
     ret
 
+; Вход A=номер оружия. Три цикла сирены NUKE. При наличии ВИ53
+; возвращаемся сразу, без него воспроизводим сигнал через PC5.
+; Выход PC5=0, все регистры меняются.
+weaponSound:
+    or a
+    jp nz,boltSound
+nukeAlarm:
+    ld a,(pitActive)
+    or a
+    jp z,.software
+    ld a,255
+    ld (alarmLast),a
+    xor a
+    call alarmDivider
+    jp toneStart
+.software:
+    call .pair
+    call .pair
+    jp .cycle
+.pair:
+    call .cycle
+    ld b,53                    ; Около 102 мс тишины на PC5.
+    ld c,0
+.pause:
+    dec c
+    jp nz,.pause
+    dec b
+    jp nz,.pause
+    ret
+.cycle:
+    ld hl,alarmPulses
+    ld d,ALARM_STEPS
+.step:
+    ld e,(hl)
+    inc hl
+    ld c,(hl)
+    inc hl
+.period:
+    call pulse
+    dec c
+    jp nz,.period
+    dec d
+    jp nz,.step
+    ret
+
+; Старший байт CH2 убывает каждые 25,6 мс. Пауза между циклами — 4 шага.
+ALARM_STEPS  = 20
+ALARM_PERIOD = ALARM_STEPS+4
+    ASSERT alarmPulses-alarmDividers == ALARM_STEPS
+    ASSERT tankHull-alarmPulses == ALARM_STEPS*2
+; alarmPoll меняет AF/HL, alarmTick принимает HL=CH2 и меняет только AF.
+alarmLast: DB 0
+alarmPoll:
+    ld a,(alarmLast)
+    or a
+    ret z
+    call counterRead
+alarmTick:
+    ld a,(alarmLast)
+    cp h
+    ret c
+    ret z
+    ld a,h
+    ld (alarmLast),a
+    cpl
+    cp 2*ALARM_PERIOD+ALARM_STEPS
+    jp nc,toneStop
+.phase:
+    sub ALARM_PERIOD
+    jp nc,.phase
+    add a,ALARM_PERIOD
+    cp ALARM_STEPS
+    jp nc,toneStop.mute
+    push hl
+    call alarmDivider
+    call toneStart.tune
+    pop hl
+    ret
+
+; A=номер шага, HL=делитель CH0 в тактах 2 МГц. Меняются AF и HL.
+alarmDivider:
+    ld hl,alarmDividers
+    add a,l
+    ld l,a
+    jp nc,.read
+    inc h
+.read:
+    ld l,(hl)
+    ld h,0
+    DUP 5
+    add hl,hl
+    EDUP
+    ret
+
+; Два удара затвора. Входа нет. Выход PC5=0, изменены шум и все регистры.
+boltSound:
+    call toneStop
+    ld c,52
+    call noiseBurst
+    ld b,19
+.gap:
+    ld c,0
+.pause:
+    dec c
+    jp nz,.pause
+    dec b
+    jp nz,.gap
+    ld de,3*256+16
+    ld c,9
+    call chirp
+    ld c,29
+    jp noiseBurst
+
+; Окно открывается с повышением тона, закрывается с понижением.
+; Входа нет. PC5 сброшен, AF/BC/DE меняются. ВИ53 продолжает отсчёт.
+windowOpenSound:
+    ld de,0FE00h+87           ; Шаг −2, последняя задержка 37.
+    jp windowSweep
+windowCloseSound:
+    ld de,2*256+37
+windowSweep:
+    ld c,26
+    jp chirp
+
+; Щелчок только при смене строки. Сохраняет A и HL, меняет BC/DE.
+cursorSound:
+    push af
+    ld de,3*256+34
+    ld c,6
+    call chirp
+    pop af
+    ret
+
 ; Короткий двойной щелчок храповика. Входа нет. AF/BC/DE меняются.
 ratchet:
     ld e,12
@@ -51,16 +184,12 @@ powerBeep:
     ; Старые 20 значений огибающей вычисляются до включения звука.
     ; Для n=40+i задержка точно равна floor((61538-n)/(6*n))-3.
     push af
-    ld a,(powerIndex)
-    add a,a
-    add a,a
+    ld a,(powerPct)
+    sub 10
     ld l,a
     ld h,0
-    ld b,h
-    ld c,l
     add hl,hl
     add hl,hl
-    add hl,bc
     pop af
     ld de,21
     ld a,00Bh                  ; DEC BC: частота повышается, n растёт.
@@ -108,6 +237,13 @@ powerBeep:
     dec c
     jp nz,.period
     ret
+
+; Рикошет от щита. Быстрый спад частоты от высокого свиста к низкому.
+; Входа нет. PC5 сброшен, AF/BC/DE меняются.
+reflectSound:
+    ld de,2*256+18
+    ld c,56
+    jp chirp
 
 ; Тон с меняющимся периодом. Вход: C=число периодов, E=полупериод,
 ; D=приращение E после каждого периода. Выход: PC5 сброшен, AF/BC/E меняются.
@@ -197,6 +333,13 @@ impactAttack:
     call blastSound
     ld c,61                    ; Первый интервал старого HEAVY: 5×12 + (12−1)/8 отсчётов.
     jp noiseBurst
+;---------------------------------------------------------------------------
+; Короткий удар ROLLER и NAPALM о грунт. Вход: нет.
+; Выход: PC5 сброшен, тон выключен, noiseState обновлён, AF/BC/DE/HL меняются.
+;---------------------------------------------------------------------------
+groundImpact:
+    call impactAttack
+    jp toneStop
 impactSound:
     call impactAttack
     ld c,92

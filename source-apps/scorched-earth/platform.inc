@@ -1,70 +1,20 @@
 ;---------------------------------------------------------------------------
 ; Реализация ввода, вывода, звука, часов и возврата в ОС «Специалиста».
 ;---------------------------------------------------------------------------
-    IF HAS_PIT
-    MACRO PIT_WRITE proc,reg
-        IF PROFILE == MX
-            call proc
-        ELSE
-            ld (reg),a
-        ENDIF
-    ENDM
-    ENDIF
-
-; Входа нет. Настроить единые часы 10 кГц, проверить движение счётчика.
-; При отсутствии тиков включается программная задержка. Все регистры меняются.
-platformInit:
-    IF !HAS_PIT
-    ret
-    ELSE
-    IF PROFILE == MX
-    ld a,TIMER_RAW
-    MXOS_CALL_REGS MXOS_DOS_TIMER
-    ret c
-    ld a,1
-    ld (pitOwned),a
-    call pitTimerBindWrites
-    ENDIF
-    ld a,036h
-    PIT_WRITE pitTimerWriteControl,IO_PIT_CONTROL
-    ld a,074h
-    PIT_WRITE pitTimerWriteControl,IO_PIT_CONTROL
-    ld a,200
-    PIT_WRITE pitTimerWriteCh1,IO_PIT_CH1
-    xor a
-    PIT_WRITE pitTimerWriteCh1,IO_PIT_CH1
-    call clockRestart
-    call counterRead
-    ld e,l
-    ld b,0
-.probe:
-    call counterRead
-    ld a,l
-    sub e
-    jp nz,.ready
-    dec b
-    jp nz,.probe
-    ret
-.ready:
-    ld a,1
-    ld (pitActive),a
-    ret
-
 ; Сброс отсчёта с OUT2=0: открывает выход несущей на время эффекта.
 ; Входа нет, AF меняется. Старые отметки кадра после этого недействительны.
 clockRestart:
     ld a,0B0h
-    PIT_WRITE pitTimerWriteControl,IO_PIT_CONTROL
+    call pitTimerWriteControl
     xor a
-    PIT_WRITE pitTimerWriteCh2,IO_PIT_CH2
-    PIT_WRITE pitTimerWriteCh2,IO_PIT_CH2
+    call pitTimerWriteCh2
+    call pitTimerWriteCh2
     ret
 
 ; Выход HL=защёлкнутое значение CH2. AF меняется, BC и DE сохранены.
 counterRead:
-    IF PROFILE == MX
-    jp io_pitRead
-    ELSE
+    jp readDirect
+readDirect:
     ld a,080h
     ld (IO_PIT_CONTROL),a
     ld a,(IO_PIT_CH2)
@@ -72,19 +22,15 @@ counterRead:
     ld a,(IO_PIT_CH2)
     ld h,a
     ret
-    ENDIF
-    ENDIF
 
 ; Начать отсчёт кадра перед рисованием. Входа нет, AF/HL меняются.
 frameBegin:
     call pollExit
-    IF HAS_PIT
     ld a,(pitActive)
     or a
     ret z
     call counterRead
     ld (frameStart),hl
-    ENDIF
     ret
 
 ; frameWait и frameNoiseWait завершают обычный кадр (40 мс).
@@ -115,7 +61,6 @@ intervalNoiseWait:
     and 31
     ld e,a
     add hl,de                  ; 5*мс + (мс-1)/8, при 40 мс ровно 204 кванта.
-    IF HAS_PIT
     ld a,b
     cp 40
     jp nc,.budget              ; У обычного кадра сохраняем весь звук выстрела или осыпи.
@@ -149,7 +94,6 @@ intervalNoiseWait:
     jp nc,.budget
     ld hl,1                     ; У просроченного кадра остаётся один шумовой отсчёт.
 .budget:
-    ENDIF
     ld a,h
     or a
     jp nz,.fit
@@ -170,7 +114,6 @@ intervalNoiseWait:
     call nz,noiseBurst
     pop hl
     pop bc
-    IF HAS_PIT
     ld a,(pitActive)
     or a
     jp z,.software
@@ -188,6 +131,7 @@ intervalNoiseWait:
     ex de,hl
 .wait:
     call counterRead
+    call alarmTick
     ld a,e
     sub l
     ld l,a
@@ -200,7 +144,6 @@ intervalNoiseWait:
     cp c
     jp c,.wait
     ret
-    ENDIF
 .software:
     ld a,h
     or l
@@ -228,61 +171,101 @@ intervalNoiseWait:
 ; Вход HL=делитель низкого тона ВИ53 под шумовой атакой.
 ; Эффект запускается до frameBegin. AF меняется, в STD работает один PC5.
 toneStart:
-    IF HAS_PIT
     ld a,(pitActive)
     or a
     ret z
     call clockRestart
     ld a,036h
-    PIT_WRITE pitTimerWriteControl,IO_PIT_CONTROL
+    call pitTimerWriteControl
+.tune:
     ld a,l
-    PIT_WRITE pitTimerWriteCh0,IO_PIT_CH0
+    call pitTimerWriteCh0
     ld a,h
-    PIT_WRITE pitTimerWriteCh0,IO_PIT_CH0
-    ENDIF
+    call pitTimerWriteCh0
     ret
 
 ; Выключить несущую. AF меняется.
 toneStop:
-    IF HAS_PIT
+    xor a
+    ld (alarmLast),a
     ld a,(pitActive)
     or a
     ret z
+.mute:
     ld a,036h
-    PIT_WRITE pitTimerWriteControl,IO_PIT_CONTROL
-    ENDIF
+    call pitTimerWriteControl
     ret
 
-; Завершить игру, освободить таймер MXOS и вернуть управление загрузчику.
+; Опрос общей матрицы ВВ55. Входа нет. Выход A=клавиша либо FFh.
+; Восстанавливаем режим 82h. BC/DE/HL сохранены, AF меняется.
 gameKey:
-    call keyScan
-    IF PROFILE == RF
-    ; Нижний Esc матрицы MX читается как дополнительный пробел таблицей RAMFOS.
-    cp ' '
-    jp nz,.code
-    ld a,0FFh
-    ld (IO_KEYB_A),a
+keyScan:
     ld a,(IO_KEYB_B)
-    and 4
-    jp z,.space
-    ld a,0BFh                  ; PA6 × PB2, настоящий пробел находится на PA5.
-    ld (IO_KEYB_A),a
-    ld a,(IO_KEYB_B)
-    and 4
-    jp z,platformExit
-.space:
-    xor a
-    ld (IO_KEYB_A),a           ; Вернуть обычный выбор всех колонок.
-    ld a,' '
-.code:
-    ENDIF
-    cp KEY_CLEAR
-    jp z,platformExit
-    cp KEY_EXIT
-    jp z,platformExit
+    or 3
+    cp 255
+    ret z
+    push bc
+    push hl
+    cpl
+    ld b,a
+    ld a,091h
+    ld (IO_KEYB_MODE),a
+    ld a,(IO_KEYB_A)
+    cpl
+    ld l,a
+    ld a,(IO_KEYB_C)
+    cpl
+    and 15
+    ld h,a
+    ld a,082h
+    ld (IO_KEYB_MODE),a
+    ld c,0
+    ld a,b
+    rrca
+    rrca
+.row:
+    rrca
+    jp c,.found
+    push af
+    ld a,c
+    add a,12
+    ld c,a
+    pop af
+    jp .row
+.found:
+    ld b,12
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+.col:
+    add hl,hl
+    jp c,.read
+    inc c
+    dec b
+    jp nz,.col
+    ld a,255
+    jp .done
+.read:
+    ld b,0
+    ld hl,keys
+    add hl,bc
+    ld a,(hl)
+.done:
+    pop hl
+    pop bc
     ret
+; Столбцы PC3..PC0, PA7..PA0. Обе позиции I (ЙЦУКЕН и QWERTY).
+keys:
+    DB 255,255,KEY_UP,KEY_DOWN,KEY_TAB,KEY_EXIT,32,KEY_LEFT,255,KEY_RIGHT,255,13
+    DB 255,255,255,255,'I',255,255,255,255,255,255,255
+    DS 12,255
+    DB 255,255,255,255,255,255,255,'I',255,255,255,255
+    DB 255,"1234567890",255
+    DB KEY_EXIT,255,255,255,255,255,255,255,255,255,255,KEY_EXIT
 
-; Клавиша выхода действует и внутри анимации. Сохранить регистры кадра.
+; Внутри анимации запомнить запрос меню до ближайшего прицеливания.
+; Входа нет. Сохраняет регистры и флаги. Повтор удерживаемого Esc подавлен.
 pollExit:
     push af
     ld a,(PC5_MODE-2)          ; В режиме 82h все строки отпущены при PB2..PB7=1.
@@ -293,6 +276,13 @@ pollExit:
     push de
     push hl
     call gameKey
+    cp KEY_EXIT
+    jp nz,.restore
+    ld hl,lastKey
+    cp (hl)
+    jp z,.restore
+    ld (menuPending),a
+.restore:
     pop hl
     pop de
     pop bc
@@ -306,65 +296,94 @@ platformExit:
     ld (PC5_MODE),a
     call toneStop
     COLOR EXIT_COLOR
-    IF PROFILE == MX
     ld a,(pitOwned)
     or a
-    ret z
+    jp z,.return
     ld a,TIMER_RELEASE
     MXOS_CALL_REGS MXOS_DOS_TIMER
-    ret
-    ELSE
-    IF PROFILE == RF
-    jp bios_reboot
-    ELSE
+.return:
     jp mon2_reboot
-    ENDIF
-    ENDIF
+toCaller:
+    ret
 
-    IF PROFILE == MX
     DEFINE TIMING_PIT_WRITES_ONLY
     INCLUDE "../../sdk/asm/lib/timing-pit.inc"
-    ENDIF
+    INCLUDE "machine.inc"
 
-; Вывести ASCII-строку из DE в экран с HL (адрес начального байта).
-; Шрифт 6×8 KOI8 встроен для всех сред. Все регистры меняются.
-; panelText: та же строка внутри HUD. На туче STD чёрные буквы на светлом фоне.
+;---------------------------------------------------------------------------
+; Вход hudText/panelText: DE — строка ASCII со значками 127..140 и нулём,
+; HL — первый байт экрана, цвет задан, строка помещается на экране.
+; boundedText/panelField дополнительно
+; принимают B=лимит 1..255. panelText/panelField инвертируют текст на туче STD.
+; Выход: DE указывает за последним выведенным знаком, H на следующую полосу,
+; L сохранён. AF/BC меняются. Точки шрифта 6×8 занимают знакоместо 8×8.
+;---------------------------------------------------------------------------
 panelText:
-    IF !HAS_COLOR_BG
+    ld b,255
+panelField:
+    SKIP16 boundedText
     ld a,(weather)
     cp 3
-    jp nz,hudText
+    jp nz,boundedText
     ld a,INACTIVE_INK
     SET_INK
     ld a,0FFh
-    ld b,255
     jp textMode
-    ENDIF
+
 hudText:
     ld b,255
 boundedText:                   ; B — максимум символов (1..255).
-    IF !HAS_COLOR_BG
     xor a
 textMode:
-    ld (textNext.inverse+1),a
-    ENDIF
+    ld (textNext.evenInk+1),a
+    ld (textNext.oddInk+1),a
+    ld (textNext.blankInk+1),a
+    ld (textNext.symbolInk+1),a
+    push hl
+    call alarmPoll
+    pop hl
 textNext:
     ld a,(de)
     or a
     ret z
     inc de
+    cp 32
+    jp z,.blank
     push bc
     push de
     push hl
     ex de,hl
+    cp INFINITY_LEFT
+    ld hl,infinityBits
+    jp z,.half
+    cp INFINITY_RIGHT
+    jp nz,.ascii
+    ld hl,infinityBits+8
+.half:
+    ld b,8
+.symbol:
+    ld a,(hl)
+.symbolInk: xor 0
+    ld (de),a
+    inc hl
+    inc e
+    dec b
+    jp nz,.symbol
+    jp .advance
+.ascii:
     cp 32
     jp c,.unknown
-    cp 127
+    cp ICON_BASE
+    jp c,.glyphIndex
+    ld hl,nukeIcon
+    jp z,.half
+    dec a                      ; Знак радиации хранится вне упакованной таблицы.
+    cp ICON_END-1
     jp c,.glyphIndex
 .unknown:
     ld a,'?'
 .glyphIndex:
-    sub ' '
+    sub 33
     ld l,a
     ld h,0
     ld b,h
@@ -374,41 +393,52 @@ textNext:
     add hl,bc
     ld bc,packedFont
     add hl,bc
-    ld bc,0880h                ; Восемь строк, маркер конца входного байта.
-.glyph:
-    push de
-    ld de,0500h
-.bit:
+    ld c,(hl)                  ; Восемь крайних битов, старший идёт первым.
+    ld b,4
+.pair:
+    inc hl
     ld a,c
     add a,a
     ld c,a
-    jp nz,.have
     ld a,(hl)
-    inc hl
-    rla
-    ld c,a
-.have:
-    ld a,e
-    rla
-    ld e,a
-    dec d
-    jp nz,.bit
-    pop de
+    rra                        ; Старшая тетрада с битом слева.
+    rrca
+    rrca
+    and 03Eh
+.evenInk: xor 0
+    ld (de),a
+    inc e
+    ld a,c
     add a,a
-    IF !HAS_COLOR_BG
-.inverse: xor 0
-    ENDIF
+    ld c,a
+    ld a,(hl)
+    rla                        ; Младшая тетрада с битом справа.
+    add a,a
+    and 03Eh
+.oddInk: xor 0
     ld (de),a
     inc e
     dec b
-    jp nz,.glyph
+    jp nz,.pair
+.advance:
     pop hl
     pop de
     pop bc
+.next:
     inc h
     dec b
     jp nz,textNext
     ret
+.blank:
+.blankInk: ld a,0
+    call fillGlyph
+    jp .next
+
+; Две половины знака бесконечности для столбцов Pack и Own.
+INFINITY_LEFT  = 1
+INFINITY_RIGHT = 2
+infinityBits: DB 0,038h,046h,041h,041h,046h,038h,0
+              DB 0,01Ch,062h,082h,082h,062h,01Ch,0
 
     INCLUDE "sound.inc"
 

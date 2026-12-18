@@ -1,8 +1,18 @@
 ; Scorched Earth для «Специалиста», Intel 8080.
     INCLUDE "specialist.inc"
-HUD_END       = 24
-ANGLE_COL     = 13
-POWER_COL     = 25
+WEAPON_Y      = 9
+HINT_Y        = 18
+ELEVATION_Y   = 27
+POWER_Y       = 36
+HUD_END       = 44
+AIM_WIDTH     = 14
+AIM_DIGITS    = AIM_WIDTH-3
+MASK_TOP      = 68             ; Первые 28 строк маски отведены небу.
+WPN_SCATTER   = 3
+WPN_NAPALM    = 4
+WPN_CLUSTER   = 5
+WPN_ROLLER    = 6
+WPN_LASER     = 7
 NORMAL_RADIUS = 24
 MAX_RADIUS    = 120
     ORG APP_ORIGIN
@@ -12,9 +22,7 @@ start:
     ld hl,0
     add hl,sp
     ld (platformExit.stack+1),hl
-    IF PROFILE != MX
     ld sp,gameStack            ; Стек оригинального монитора может лежать внутри маски.
-    ENDIF
     call platformInit
     COLOR FIELD_COLOR
     ; Содержимое экрана загрузчика примешивается до первого вывода.
@@ -41,11 +49,14 @@ start:
     ld (seed),hl
     jp titleScreen
 
-newRound:
+; Подготовить обе записи до генерации карты, которая выберет позиции танков.
+initTanks:
     xor a
     ld (deadMask),a
-    ld (burstPending),a
+    ld (primed),a
+    ld (fuseTicks),a
     ld (spentMask),a
+    ld (rewardCount),a
     ld hl,initialTanks
     ld de,tankPage
     ld b,TANK_SIZE*2
@@ -56,7 +67,12 @@ newRound:
     inc de
     dec b
     jp nz,.init
+    ret
+
+newRound:
+    call initTanks
     call terrainNew
+beginRound:
     call windNew
     call placeBoth
     ld a,(roundStarter)
@@ -64,35 +80,57 @@ newRound:
     call z,swapTanks
 showTurn:
     call drawPanels
+    ld a,(playerNumber)
+    xor 3
+    call clearAim
+showAim:
+    xor a
+    ld (menuChoice),a
     call playerColor
-    HUD_AT ANGLE_COL,0
+    call aimAddress
+    push hl
     ld de,angleLabel
     call panelText
+    pop hl
+    ld l,POWER_Y
     ld a,(weaponIndex)
-    cp 6
-    jp nz,.power
-    ld h,SCREEN_FIRST_PAGE+POWER_COL
-    ld d,SCREEN_FIRST_PAGE+POWER_COL+8
-    ld bc,7
-    call paintRect
-    jp .values
-.power:
-    HUD_AT POWER_COL,0
+    cp WPN_LASER
     ld de,powerLabel
+    jp nz,.print
+    ld de,blankAim
+.print:
     call panelText
-.values:
     call showValues
     call aimHints
+    call showPath
 controls:
     call frameBegin
     call windMove
+    call blinkAmmo
+    ld a,(menuPending)
+    or a
+    jp nz,openMenu
+    call testArsenal
     call gameKey
     ld hl,lastKey
     cp (hl)
     jp z,controlIdle
     ld (hl),a
+    or a
+    jp z,controlIdle
+    cp 255
+    jp z,controlIdle
+    push af
+    call hidePath
+    pop af
+    cp KEY_EXIT
+    jp z,pauseMenu
+    cp 13
+    jp z,shop
+    cp 'I'
+    jp z,inventory
     cp ' '
-    jp z,fire
+    jp z,tryFire
     cp KEY_LEFT
     jp z,angleDown
     cp KEY_RIGHT
@@ -101,12 +139,72 @@ controls:
     jp z,powerUp
     cp KEY_DOWN
     jp z,powerDown
+    cp KEY_TAB
+    jp z,cycleWeapon
     sub '0'
     cp 10
-    jp nc,controlIdle
+    jp nc,refreshPath
+    call stock
+    ld a,(hl)
+    or a
+    jp z,unavailable
+chooseWeapon:
+    ld a,c
+    call selectWeapon
+    jp showAim
+
+; Вход — активный танк. Перебираем 1..9, 0 с переходом через пустые слоты.
+; SHELL доступен всегда. Выход через обычный выбор, все регистры меняются.
+cycleWeapon:
+    ld a,(weaponIndex)
+.next:
+    inc a
+    cp 10
+    jp c,.test
+    xor a
+.test:
+    call stock
+    ld a,(hl)
+    or a
+    ld a,c
+    jp z,.next
+    jp chooseWeapon
+unavailable:
+    call rejectSound
+    jp refreshPath
+
+; Короткий нисходящий отказ. Входа нет, выход PC5=0, AF/BC/DE меняются.
+rejectSound:
+    ld de,2*256+94
+    ld c,32
+    call chirp
+    ld e,199
+    ld c,27
+    jp chirp
+
+; При пустом магазине ход и снаряжение сохраняются. Вход: активный танк.
+; Выход через прицеливание или штатный выстрел. Регистры и флаги меняются.
+tryFire:
+    call currentStock
+    jp nz,fire
+    ld de,7*256+22
+    ld c,5
+    call chirp
+    jp showAim
+
+;---------------------------------------------------------------------------
+; Выбрать оружие и сразу обновить обе таблички.
+; Вход: A=доступный слот 0..9 активного игрока. Выход: weaponIndex обновлён,
+; для нелазерного оружия угол ограничен горизонтом. Все регистры меняются.
+;---------------------------------------------------------------------------
 selectWeapon:
-    ld (weaponIndex),a
-    cp 6
+    ld hl,weaponIndex
+    cp (hl)
+    ld (hl),a
+    push af
+    call nz,weaponSound
+    pop af
+    cp WPN_LASER
     jp z,.panels
     call aimMagnitude
     ld c,0
@@ -118,10 +216,23 @@ selectWeapon:
     ld a,90
     call setAim
 .panels:
-    jp showTurn
+    jp drawPanels
+refreshPath:
+    call showPath
 controlIdle:
     call frameWait
     jp controls
+; Вход E=±1. Без Shift увеличить шаг в пять раз. AF и E меняются.
+aimStep:
+    ld a,(PC5_MODE-2)
+    and 2
+    ret z
+    ld a,e
+    add a,a
+    add a,a
+    add a,e
+    ld e,a
+    ret
 angleDown:
     ld e,-1
     jp angleStep
@@ -130,19 +241,11 @@ angleUp:
 angleStep:
     ld b,135
     ld a,(weaponIndex)
-    cp 6
+    cp WPN_LASER
     jp z,.modifier
     ld b,90
 .modifier:
-    ld a,(PC5_MODE-2)
-    and 2
-    jp z,.fine
-    ld a,e
-    add a,a
-    add a,a
-    add a,e
-    ld e,a
-.fine:
+    call aimStep
     push bc
     call aimMagnitude
     pop bc
@@ -210,29 +313,62 @@ setAim:
     ld (angleIndex),a
     jp drawTank
 powerDown:
-    ld a,(powerIndex)
-    or a
-    jp z,controls
-    dec a
+    ld e,-1
     jp changePower
 powerUp:
-    ld a,(powerIndex)
-    cp 18
-    jp z,controls
-    inc a
+    ld e,1
 changePower:
-    ld b,a
     ld a,(weaponIndex)
-    cp 6
+    cp WPN_LASER
     jp z,controls
-    ld a,b
-    ld hl,powerIndex
+    call aimStep
+    ld hl,powerPct
+    ld a,(hl)
+    add a,e
+    cp 10
+    jp nc,.min
+    ld a,10
+.min:
+    cp 101
+    jp c,.store
+    ld a,100
+.store:
     cp (hl)
+    jp z,refreshPath
     ld (hl),a
     call powerBeep
 updateHud:
     call showValues
+    call showPath
     jp controls
+
+; Вход A=номер игрока. Снять обе настройки при смене хода и входе в магазин.
+; Все регистры меняются. Фон панели однотонный, включая инверсию на туче.
+clearAim:
+    call aimAddress.side
+    push hl
+    ld de,blankAim
+    call panelText
+    pop hl
+    ld l,POWER_Y
+    ld de,blankAim
+    jp panelText
+
+; Выход HL=начало строки угла. Меняются AF и HL.
+aimAddress:
+    ld a,(playerNumber)
+.side:
+    cp 2
+    HUD_AT 0,ELEVATION_Y
+    ret nz
+    ld h,SCREEN_END_PAGE-AIM_WIDTH
+    ret
+aimDigits:
+    call aimAddress
+    ld a,h
+    add a,AIM_DIGITS
+    ld h,a
+    ret
 
 ; Показать угол в градусах и силу в процентах. Две области по три байта
 ; шириной перезаписываются независимо от остального поля. Все регистры меняются.
@@ -258,40 +394,77 @@ showValues:
 .minus:
     ld (hl),'-'
 .print:
-    HUD_AT ANGLE_COL+6,0
+    call aimDigits
     ld de,digits
     call panelText
     ld a,(weaponIndex)
-    cp 6
+    cp WPN_LASER
     ret z
-    ld a,(powerIndex)
-    call timesFive
-    add a,10
-    HUD_AT POWER_COL+6,0
-    call decimal
-    ret
+    call aimDigits
+    ld l,POWER_Y
+    ld a,(powerPct)
+    jp decimal
 
-; Под ANGLE и POWER помещается одна строка из 22 знаков.
+;---------------------------------------------------------------------------
+; aimHints выбирает подсказку активного оружия. blinkAmmo вызывается раз за
+; кадр прицеливания. hintText принимает DE=строка из 22 знаков с нулём.
+; Выход: подсказка на фоне панели, hintVisible хранит цвет для снаряда.
+; Все регистры и флаги меняются. Нулевой счётчик отключает мигание.
+;---------------------------------------------------------------------------
+blinkAmmo:
+    ld hl,blinkTicks
+    ld a,(hl)
+    or a
+    ret z
+    dec (hl)
+    ret nz
+    ld (hl),12
+    ld a,(hintVisible)
+    or a
+    jp nz,clearHint
+    jp showEmpty
 aimHints:
+    xor a
+    ld (blinkTicks),a
+    call currentStock
+    jp nz,.loaded
+    call clearHint
+    ld a,12
+    ld (blinkTicks),a
+    jp showEmpty
+.loaded:
     ld a,(weaponIndex)
-    cp 6
+    cp WPN_LASER
     jp nz,clearHint
     ld de,preciseHint
 hintText:
-    HUD_AT 13,8
-    ld a,HINT_INK
+    HUD_AT 13,HINT_Y
+    jp printHint
+showEmpty:
+    ld de,emptyHint
+    HUD_AT 20,HINT_Y
+printHint:
+    SKIP8 .hint8
+    ld a,(panelBg)
+    or SPARK_YELLOW
+    jp .hint8End
+.hint8:
+    ld a,SPARK_YELLOW
+.hint8End:
     ld (hintVisible),a
     SET_INK
-    jp hudText
+    jp panelText
 clearHint:
     xor a
     ld (hintVisible),a
     ld h,SCREEN_FIRST_PAGE+13
     ld d,SCREEN_FIRST_PAGE+34
-    ld bc,8*256+15
+    ld bc,HINT_Y*256+HINT_Y+7
     jp paintRect
+emptyHint:   DB "NO AMMO",0
 preciseHint: DB "HOLD SHIFT FOR PRECISE",0
 hintVisible: DB 0
+blinkTicks:  DB 0
 
 ; Умножить A (0..18) на пять. Выход A, B и флаги меняются.
 aimMagnitude:
@@ -357,11 +530,13 @@ formatDecimal:
 
     INCLUDE "platform.inc"
     INCLUDE "menu.inc"
+    INCLUDE "main-menu.inc"
     INCLUDE "graphics.inc"
-    INCLUDE "soil-fall.inc"
+
     INCLUDE "terrain.inc"
     INCLUDE "scene.inc"
     INCLUDE "round.inc"
+    INCLUDE "shop.inc"
     INCLUDE "wind.inc"
     INCLUDE "shot.inc"
     INCLUDE "effects.inc"
@@ -370,8 +545,9 @@ formatDecimal:
     SCENE_PALETTES
 
 
-angleLabel:  DB "ANGLE",0
-powerLabel:  DB "POWER",0
+angleLabel:  DB "Elevation: ",0
+powerLabel:  DB "Power:     ",0
+blankAim:    DB "              ",0
 digits:      DB "   ",0
 seed:        DW 0A73Dh
 ridge:       DW 0
@@ -380,7 +556,7 @@ slope:       DB 0
 tankPage:     DB 0
 tankY:        DB 0
 angleIndex:   DB 0
-powerIndex:   DB 0
+powerPct:     DB 60
 muzzleX:      DW 0
 muzzleY:      DB 0
 playerNumber: DB 0
@@ -388,13 +564,21 @@ needsSeat:    DB 0
 weaponIndex:  DB 1
 angleFine:    DB 0
 tankChute:    DB 0             ; Спасательный парашют танка, отдельно от боеприпаса.
+health:       DB 100
+shield:       DB 0             ; 1 — Absorb, 2 — Reflect.
+shieldPower:  DB 0             ; 250 единиц по 2 HP либо по 1/50 отражения, 255 — чит.
+computer:     DB 0
+protectedFall: DB 0
+fallDistance: DB 0
+shieldLeft:   DB 0             ; Видимая длина каждой стороны дуги до грунта.
+shieldRight:  DB 0
 TANK_SIZE     = $-tankPage
 otherTank:    DS TANK_SIZE
-initialTanks: DB 0,0,27,10,0,0,0,1,1,1,0,0
-              DB 0,0,9,10,0,0,0,2,1,1,0,0
+initialTanks: DB 0,0,27,60,0,0,0,1,1,1,0,0,100,0,0,0,0,0,0,0
+              DB 0,0,9,60,0,0,0,2,1,1,0,0,100,0,0,0,0,0,0,0
     ASSERT $-initialTanks == TANK_SIZE*2
 pivotX:      DW 0
-lastKey:     DB ' '
+lastKey:     DB 0
 shotX:       DW 0
 shotY:       DW 0
 speedX:      DW 0
@@ -404,9 +588,12 @@ pixelY:      DW 0
 launchX:     DW 0
 launchY:     DB 0
 windFraction: DB 0             ; Доля ускорения принадлежит конкретному снаряду.
+shieldPass:   DB 0             ; Полоса купола, из которого снаряд выходит без повторного удара.
 SHOT_STATE_BYTES = $-shotX
 PIECE_SIZE = SHOT_STATE_BYTES+6
-    ASSERT 4*PIECE_SIZE <= 256 && 5*FX_SIZE <= 256
+    ASSERT 160+4*PIECE_SIZE <= 256 && 5*(FX_SIZE+1) <= 4*PIECE_SIZE
+    ASSERT effectsList == flightSlots+256 && rimRight == rimLeft+256
+    ASSERT munition == attacker+1
 impactX:     DW 0
 circleY:     DB 0
 firstPage:   DB 0
@@ -414,11 +601,13 @@ lastPage:    DB 0
 topRow:      DB 0
 lastRow:     DB 0
 anyFall:     DB 0
+; Отработавший пролог запуска больше не исполняется. После первого
+; выстрела его 48 байтов занимают записи выплат, число задаёт rewardCount.
+rewards     = start
+rewardLimit = rewards+12*4
+    ASSERT rewardLimit <= initTanks
+codeEnd:
 
-; В рабочей полосе нужны лишь строки 96..255. Они занимают хвост страницы.
-soilRows = (($+(256-SOIL_TOP)+255) & ~255)-256
-    DS soilRows+SOIL_TOP-$
-    DS 256-SOIL_TOP
     ALIGN 256
 ; После заставки эти две страницы занимают таблицы взрыва.
 flightSlots:
@@ -426,12 +615,15 @@ fullWidths:                    ; Таблица X окружности своб�
 flowFloor:
 circlePages:
 titleScreen:
+    call initTanks
     xor a
     ld (playerNumber),a
     call terrainNew
     ld a,HUD_COLOR
     call setPanelInk
-    IF !HAS_COLOR_BG
+    xor a
+    ld (.invert+1),a
+    SKIP16 .logoReady
     ld a,(weather)
     cp 3
     ld a,0
@@ -440,7 +632,7 @@ titleScreen:
     cpl                        ; Тёмные буквы на светлом навесе STD.
 .logoInk:
     ld (.invert+1),a
-    ENDIF
+.logoReady:
     ld hl,titleLogo
     ld de,SCREEN_BASE+(SCREEN_COLUMNS-TITLE_COLS)/2*256+8
     ld b,TITLE_COLS
@@ -448,9 +640,7 @@ titleScreen:
     ld c,8
 .row:
     ld a,(hl)
-    IF !HAS_COLOR_BG
 .invert: xor 0
-    ENDIF
     ld (de),a
     inc e
     ld (de),a
@@ -462,45 +652,19 @@ titleScreen:
     inc d
     dec b
     jp nz,.logo
-    HUD_AT 9,99
-    ld bc,30*256+72
-    ld a,HUD_COLOR
-    call menuBox
-    ld hl,titleControls
-    ld c,9
-    call titlePair
-    ld hl,titleControls+4
-    ld c,21
-    call titlePair
-    ld hl,titleControls+8
-    ld c,33
-    call titlePair
-    ld bc,1*256+45
-    ld de,titleWeapon
-    ld a,HUD_COLOR
-    call menuText
-    ld bc,4*256+59
-    ld de,titleStart
-    ld a,P1_COLOR
-    call menuText
-titlePoll:
-    call random                 ; Зерно зависит от момента нажатия пробела.
-    call gameKey
-    cp ' '
-    jp z,newRound
-    jp titlePoll
+    jp mainMenu
 
-; HL — пара указателей, C — отступ по Y. Общие колонки подсказок заставки.
-titlePair:
-    ld b,1
-    ld a,HUD_COLOR
-    ld d,16
-    jp menuPair
-
-titleControls: DW titleAngle,titleAim,titlePower,titleForce,titleSpace,titleFire
-titleWeapon:   DB "0...9  choose weapon",0
-titleAngle:    DB "Left / Right",0
-titleAim:      DB "Change angle",0
+; Маска, декор, цвета и позиции уже готовы. Этот вход нужен только до
+; первого выстрела, затем его страницу занимают таблицы траекторий.
+firstRound:
+    call eraseMenu
+    ld h,SCREEN_FIRST_PAGE+(SCREEN_COLUMNS-TITLE_COLS)/2
+    ld d,SCREEN_FIRST_PAGE+(SCREEN_COLUMNS-TITLE_COLS)/2+TITLE_COLS-1
+    ld bc,8*256+23
+    call paintRect
+    ld a,1
+    ld (playerNumber),a
+    jp beginRound
     DS 256-($-circlePages)
 effectsList:
 canopySave:                    ; Купол снимается до подготовки первого кольца.
@@ -516,21 +680,16 @@ flowPhase     = flowRemaining+1
     ASSERT (2*(FLOW_VOLUME/FLOW_FILM)+16) < LOW flowStart
     ASSERT HIGH flowLevel == HIGH flowFloor+1
     TITLE_BITMAP
-titlePower:    DB "Up / Down",0
-titleForce:    DB "Change power",0
-titleSpace:    DB "Space",0
-titleFire:     DB "Fire",0
-titleStart:    DB "Press space to start!",0
     DS 256-($-circleMasks)
 wideOctant:  DS MAX_RADIUS+2
     ALIGN 8
 xMasks: DB 080h,040h,020h,010h,008h,004h,002h,001h
-fadeRaster: DS 8
     DS SCREEN_FIRST_PAGE-($-wideOctant)
 fallTops:    DS SCREEN_COLUMNS
 flakes:       DS 8*8          ; Координаты, фаза, выдержка и адрес видимой точки.
     ALIGN 256
 circleSink = 0                         ; Признак отсечённой полосы, не адрес буфера.
+colorPatch:
 lineBits:
 rimLeft:     DS 256
 lineDirty:
@@ -539,36 +698,15 @@ wideWidths:  DS MAX_RADIUS+2
 prevWidth:   DS MAX_RADIUS+1
     ALIGN 256
 gameEnd:
-sceneTiles    = gameEnd                 ; Один номер рисунка на ячейку 8×8.
-    IF HAS_COLOR_BG
-FIRST_SOIL_ROW = 12                     ; Верхняя точка рельефа — Y=96.
-SOIL_ROWS      = 32-FIRST_SOIL_ROW
-soilNodes      = sceneTiles+SCREEN_COLUMNS*SOIL_ROWS
-subsoilNodes   = soilNodes+SCREEN_COLUMNS+1
-roofNodes      = subsoilNodes+SCREEN_COLUMNS+1
-floorNodes     = roofNodes+SCREEN_COLUMNS+1
-seamRaster     = (floorNodes+SCREEN_COLUMNS+8) & ~7
-rockRaster     = seamRaster+8
-SKY_ROWS       = 28                     ; Последняя возможная звезда в строке 27.
-skyTail        = rockRaster+8
-    ELSE
 SKY_ROWS      = 28
-skyTail       = sceneTiles+SCREEN_COLUMNS*32
-    ENDIF
-skyEnd        = skyTail+SCREEN_COLUMNS*(SKY_ROWS-HUD_END)
-    IF PROFILE == MX
-tileInks      = (skyEnd+255) & ~255
-    ELSE
-gameStack     = skyEnd+128              ; Собственный стек MON/RF в свободной области после тайлов.
-tileInks      = (gameStack+255) & ~255
-    ENDIF
+gameStack     = gameEnd+256
+tileInks      = gameStack
 terrainMask   = tileInks+256
 MASK_OFFSET   = HIGH terrainMask-SCREEN_FIRST_PAGE
 maskEnd       = terrainMask+SCREEN_COLUMNS*SCREEN_HEIGHT
-soilTouched   = maskEnd                 ; Признаки изменённых полос карты.
-soilStreams   = soilTouched+SCREEN_COLUMNS
-workEnd       = soilStreams+SCREEN_COLUMNS*SOIL_RECORD
-    ASSERT SKY_ROWS-HUD_END == 4
+workEnd       = maskEnd
+    ASSERT TILE_COUNT <= 256 && SKY_ROWS <= MASK_TOP
+
     ASSERT LOW terrainMask == 0
     ASSERT workEnd <= APP_LIMIT
     ASSERT LOW xMasks <= 248

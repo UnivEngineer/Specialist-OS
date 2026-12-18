@@ -8,6 +8,8 @@ SMALL_BLAST_MAX = 12
 ; Начать ход из среза активного ствола. Только этот уровень передаёт ход.
 fire:
     call windHide
+    call beginAttack
+    call spendRound
     ld hl,(muzzleX)
     ex de,hl
     ld a,(muzzleY)
@@ -18,6 +20,7 @@ fire:
     pop af
     call runEffect
     call cookOff
+    call finishRewards
     ld a,(deadMask)
     or a
     jp nz,roundResult
@@ -68,10 +71,8 @@ ringEffect:
     ex de,hl
     ld (impactX),hl
     call openCrater
-    call blastHits
-    call swapTanks
-    call blastHits
-    call swapTanks
+    xor a
+    ld (hitBits),a
     ld a,(ringRadius)
     cp SMALL_BLAST_MAX+1
     jp c,.kind
@@ -121,14 +122,16 @@ ringEffect:
     call circleClear
     jp .drawn
 .visible:
-    IF !HAS_COLOR_BG
+    SKIP16 .phaseReady
     push af
     call nextFlashPhase
     pop af
-    ENDIF
+.phaseReady:
+    push af
+    call contactHits
+    pop af
     call drawRing
 .drawn:
-    call redrawAffected
     pop bc
     ld a,(ringPeriod)
     or a
@@ -139,17 +142,6 @@ ringEffect:
     call intervalNoiseWait
     pop bc
 .advance:
-    ld a,b
-    cp NORMAL_RADIUS
-    jp nz,.fade
-    ld a,(flashKind)
-    cp 14
-    jp nz,.fade
-    xor a                      ; У HEAVY и PARACHUTE длина шума такая же, как у SHELL.
-    ld (animationRing.noise+1),a
-    ld a,PC5_LOW
-    ld (PC5_MODE),a
-.fade:
     ld a,c
     sub 6
     jp nc,.volume
@@ -158,7 +150,14 @@ ringEffect:
     ld c,a
     ld a,b
     cp 3
-    call z,toneStop
+    jp nz,.next
+    call toneStop
+    ; Первые четыре кольца целиком попадут внутрь более мощного заряда.
+    ; Его проход завершит выемку и осыпание без стирания первой вспышки.
+    ld a,(fuseTicks)
+    or a
+    jp nz,cookOff
+.next:
     ld a,(ringRadius)
     cp b
     jp z,.ringsDone
@@ -171,11 +170,14 @@ ringEffect:
     ld (animationRing.noise+1),a
     ld a,PC5_LOW
     ld (PC5_MODE),a
+    xor a
+    ld (circleSelect.noise+1),a
+    ld a,(primed)              ; Внутри залпа осыпание общее для всех сфер.
+    or a
+    jp nz,groupOpen
     ld a,(flashKind)
     cp 15
     jp nz,terrainClose
-    xor a
-    ld (circleSelect.noise+1),a
     jp settleNuke
 
 ; Открыть видимую часть квадрата вокруг impactX/circleY с радиусом ringRadius.

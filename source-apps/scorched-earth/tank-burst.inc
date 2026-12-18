@@ -1,9 +1,3 @@
-;---------------------------------------------------------------------------
-; Показать вспышку и разлёт осколков на месте каждого погибшего корпуса.
-; Вход: burstPending — маска новых потерь, танки сняты, растр кратера уже
-; восстановлен. Выход: растр и порядок игроков сохранены, маска сброшена.
-; Оба танка используют общие кадровые часы. Все регистры меняются.
-;---------------------------------------------------------------------------
 deploymentBurst:
     ld a,96                    ; Шум отыгрывается в паузе первого кадра полёта.
     ld (deployNoise),a
@@ -17,6 +11,7 @@ deploymentBurst:
     ld hl,(pixelX)
     call pixelAddress
     dec h
+.start:
     ld (deployPos),hl
     ld hl,burstFrames
     ld (deployNext),hl
@@ -61,69 +56,32 @@ deploymentFrame:
     ld c,l
     jp burstTank.draw
 
+;---------------------------------------------------------------------------
+; Для лазера и пустого магазина используем те же кадры, что при разделении.
+; Вход — активная запись погибшего танка. Выход — растр восстановлен.
+; Все регистры и флаги меняются.
+;---------------------------------------------------------------------------
 animateTankBursts:
-    ld a,(burstPending)
-    or a
-    ret z
-.frames:
-    ld hl,burstFrames
-.frame:
-    ld e,(hl)
-    inc hl
-    ld d,(hl)
-    inc hl
-    ld a,d
-    or e
-    jp z,.done
-    ld a,(hl)
-    ld (burstInk),a
-    inc hl
-    push hl
-    ex de,hl
-    ld (burstData),hl
-    call frameBegin
-    ld a,1
-    ld (burstVisible),a
-    call burstBoth
-    ld hl,(burstData)
-    ld de,burst0
-    ld a,h
-    cp d
-    jp nz,.visible
-    ld a,l
-    cp e
-    call z,impactSound
-.visible:
-    call frameWait
-    xor a
-    ld (burstVisible),a
-    call burstBoth
-    pop hl
-    jp .frame
-.done:
-    ld (burstPending),a
-    ret
-
-burstBoth:
-    call burstTank
-    call swapTanks
-    call burstTank
-    jp swapTanks
-
-; Вход: запись активного танка и адрес кадра в burstData. Пары координаты
-; и маски описывают только затронутые байты. Повторный XOR снимает рисунок.
-; В чистом небе искры имеют цвет кадра, в грунте обращаются только их биты.
-burstTank:
-    ld a,(playerNumber)
-    ld hl,burstPending
-    and (hl)
-    ret z
     ld a,(tankPage)
     dec a
-    ld b,a
+    ld h,a
     ld a,(tankY)
     add a,4
-    ld c,a
+    ld l,a
+    call deploymentBurst.start
+    call impactSound
+.frame:
+    call frameBegin
+    call drawDeployment
+    ld a,(deployBurst)
+    or a
+    ret z
+.visible:
+    call frameWait
+    call eraseDeployment
+    jp .frame
+
+burstTank:
 .draw:
     ld hl,(burstData)
     ex de,hl
@@ -158,16 +116,17 @@ burstTank:
     ld a,(hl)
     or a
     jp nz,.field
-    IF HAS_COLOR_BG
+    SKIP8 .burst8
     call sceneAttr
     and 15
     push hl
     ld hl,burstInk
     or (hl)
     pop hl
-    ELSE
+    jp .burst8End
+.burst8:
     ld a,(burstInk)
-    ENDIF
+.burst8End:
     SET_INK
     jp .xor
 .field:
@@ -183,7 +142,6 @@ burstTank:
 burstData:    DW 0
 burstInk:     DB 0
 burstVisible: DB 0
-burstPending: DB 0
 
 deployNoise: DB 0
 deployBurst: DB 0

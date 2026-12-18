@@ -84,9 +84,7 @@ BlkHole/BLKHOLMN.EXE          ../bin/blackhole/BLKHOLMN.EXE                     
 BlkHole/BLKHOLRF.EXE          ../bin/blackhole/BLKHOLRF.EXE                               MODE=RF
 
 # Scorched Earth
-Scorch/ScorchMX.exe           games/families/scorched-earth/builds/ScorchMX.exe           MODE=NATIVE
-Scorch/ShorchRF.exe           games/families/scorched-earth/builds/ShorchRF.exe           MODE=RF
-Scorch/ScorchMN.exe           games/families/scorched-earth/builds/ScorchMN.exe           MODE=STD
+Scorch/Scorch.exe             games/families/scorched-earth/builds/Scorch.exe             MODE=MXOS
 
 # Шашки и шахматы
 Chess/CHECKERS.RKS            games/std/Checkers.rks                                     MODE=STD

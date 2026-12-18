@@ -87,21 +87,8 @@ prepareRings:
 ; A=радиус. Новые обе кромки, прежние кромки и байты между ними
 ; пересчитываются по логическому растру. Готовая середина остаётся на экране.
 animationRing:
-    push af
     call maskCircle
-    pop af
-    cp TABLE_RADIUS+1
     ld hl,wideWidths
-    jp nc,.widths
-    add a,a
-    ld e,a
-    ld d,0
-    ld hl,rimTable
-    add hl,de
-    ld e,(hl)
-    inc hl
-    ld d,(hl)
-    ex de,hl
 .widths:
     ld de,prevWidth
     ld c,0
@@ -214,14 +201,19 @@ blastPlot: jp blastByte
 ; байте два доступных цвета: сохраняем фон неба или основной цвет пейзажа.
 ; Входной BC и HL сохранены, AF/DE меняются.
 blastByte:
-    IF HAS_COLOR_BG
+    SKIP8 .mk
     ld d,a
+    ld a,l
+    cp MASK_TOP
+    ld e,0
+    jp c,.air
     ld a,h
     add a,MASK_OFFSET
     ld h,a
     ld e,(hl)
     sub MASK_OFFSET
     ld h,a
+.air:
     ld a,d
     or a
     jp z,.inside
@@ -250,10 +242,10 @@ blastByte:
 .write:
     ld (hl),e
     ret
-    ELSE
+.mk:
     ; Снаружи нового кольца уже находится фон предыдущего кадра.
     or a
-    jp z,.inside
+    jp z,.fill8
     ld d,a
     and (hl)
     ld e,a
@@ -262,19 +254,19 @@ blastByte:
     or e
     ld e,a
     and d
-    jp z,.tint
+    jp z,.tint8
     ld a,(flashPhase)
     xor l
     rrca
-    jp c,.tint
+    jp c,.tint8
     call ringTileInk
     jp .color
-.inside:
+.fill8:
     ld e,255
-    jp .tint
+    jp .tint8
 .restoring:
     or a
-    jp z,.inside
+    jp z,.fill8
     ld d,a
     push bc
     push de
@@ -291,14 +283,14 @@ blastByte:
     or a
     ld a,c
     pop bc
-    jp z,.tint
+    jp z,.tint8
     ld d,a
     ld a,(flashPhase)
     xor l
     rrca
     ld a,d
     jp nc,.color
-.tint:
+.tint8:
     ld a,(flashColor)
     cp 15
     ld a,SPARK_WHITE
@@ -314,7 +306,7 @@ blastByte:
     ld a,SPARK_YELLOW
 .color:
     SET_INK
-.write:
+.write8:
     ld (hl),e
     ret
 
@@ -325,7 +317,6 @@ nextFlashPhase:
     pop hl
     ret
 flashPhase: DB 0
-    ENDIF
 
 leftPage:       DB 0
 rightPage:      DB 0
