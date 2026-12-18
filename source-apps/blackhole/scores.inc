@@ -1,110 +1,25 @@
-; Десять записей. Первый байт равен числу поглощений плюс один,
+; Десять записей. Первый байт равен числу очков плюс один,
 ; нулевой байт обозначает свободное место даже при результате 0.
 NAME_LEN    = 12
 ROW_LEN     = NAME_LEN+1
 SCORE_BYTES = 4+10*ROW_LEN
 ; В игре свободны хвосты страниц индексов и указателей групп.
 fileBuffer  = 3470h
-scorePath   = 3580h
 board       = 3720h
 rows        = board+4
 remember    = 37B0h
 scoreIO     = 37C0h
 entry       = PREVIOUS
 flHandle    = 38C0h
+    ASSERT BH_GROUP_Y+2*BH_K <= board && board+SCORE_BYTES <= remember
+    IF IS_MXOS
     DEFINE FILE_IO_EXTERNAL_HANDLE
     INCLUDE "../../sdk/asm/lib/file-io.inc"
     ASSERT BH_INDEX_X+2*(BH_N+1) <= fileBuffer && fileBuffer+SCORE_BYTES <= BH_INDEX_Y
-    ASSERT BH_INDEX_Y+2*(BH_N+1) <= scorePath && scorePath+MAX_PATH <= BH_ROWS
-    ASSERT BH_GROUP_Y+2*BH_K <= board && board+SCORE_BYTES <= remember
     ASSERT remember+NAME_LEN <= scoreIO && scoreIO+FILE_PATH_IO <= PREVIOUS
-    ASSERT entry+ROW_LEN+1 <= squares && flHandle+FILE_HANDLE <= initial
+    ASSERT PREVIOUS+BH_N*4 <= flHandle && flHandle+FILE_HANDLE <= glintBits
 
-;----------------------------------------------------------------------------
-; вход: MAIN, prepare завершена. Таймер свободен.
-; выход: десять записей в board, пустые при первом старте. При недоступном
-;        диске или чужом файле запись отключена. Регистры и флаги меняются.
-;----------------------------------------------------------------------------
-loadScores:
-    ld hl,board
-    ld b,SCORE_BYTES
-    xor a
-.zero:
-    ld (hl),a
-    inc hl
-    dec b
-    jp nz,.zero
-    ld hl,signature
-    ld de,board
-    ld bc,4
-    call copyBytes
-    ld c,MEM_RAMDISK_STATUS
-    ld a,MEM_OP_RAMDISK
-    MXOS_CALL_REGS MXOS_DOS_MEMORY
-    ret c
-    ld a,c
-    cp 1
-    ret nz
-    ld a,e
-    add a,'A'
-    ld (scorePath),a
-    ld hl,pathTail
-    ld de,scorePath+1
-    ld bc,pathEnd-pathTail
-    call copyBytes
-    ld hl,scorePath
-    ld (scoreIO),hl
-    ld hl,fileBuffer
-    ld (scoreIO+2),hl
-    ld hl,SCORE_BYTES
-    ld (scoreIO+4),hl
-    ld hl,scoreIO
-    call fileReadAll
-    jp nc,.read
-    cp DOS_ERR_NOT_FOUND
-    ret nz
-    jp .enable
-.read:
-    ld hl,(scoreIO+6)
-    ld a,h
-    or a
-    ret nz
-    ld a,l
-    cp SCORE_BYTES
-    ret nz
-    ld hl,fileBuffer
-    ld de,board
-    ld b,4
-.check:
-    ld a,(de)
-    cp (hl)
-    ret nz
-    inc hl
-    inc de
-    dec b
-    jp nz,.check
-    push hl
-    ld bc,ROW_LEN
-    ld d,10
-.validate:
-    ld a,(hl)
-    cp BH_N+2
-    jp nc,.invalid
-    add hl,bc
-    dec d
-    jp nz,.validate
-    pop hl
-    call importScores
-.enable:
-    ld a,1
-    ld (writable),a
-    ret
-.invalid:
-    pop hl
-    ret
-signature: db "BH",1,BH_N
-pathTail:  db ":",5Ch,"BLKHOLE.HI",0
-pathEnd:
+scorePath: db "A:",5Ch,"BLKHOLE.HI",0
 writable:  db 0
 
 ;----------------------------------------------------------------------------
@@ -133,6 +48,10 @@ importScores:
     dec b
     jp nz,.loop
     ret
+
+    ELSE
+    ASSERT PREVIOUS+BH_N*4+96 <= STACK_TOP && STACK_TOP == glintBits
+    ENDIF
 
 ;----------------------------------------------------------------------------
 ; вход: entry — очки+1 и 12 символов, таблица упорядочена по убыванию.
@@ -168,6 +87,7 @@ insertScore:
     jp nz,.found
     ret
 
+    IF IS_MXOS
 ;----------------------------------------------------------------------------
 ; вход: board — таблица после вставки. Таймер свободен.
 ; выход: при отказе записи таблица остаётся в ОЗУ до выхода.
@@ -228,86 +148,39 @@ menuKey:
     pop af
     ret
 
+    ELSE
+    INCLUDE "monitor.inc"
+    ENDIF
+
 ;----------------------------------------------------------------------------
 ; Выбор строки и ввод имени на одном экране.
-; вход: раунд закончен, ВИ53 занят игрой.
-; выход: таймер освобождён. Новый раунд через takeTimer или выход в NC.
+; вход: раунд закончен, стек игры активен.
+; выход: в MXOS2 таймер освобождён. Новый раунд через takeTimer или выход.
 ;        Меняются все регистры и флаги.
 ;----------------------------------------------------------------------------
 roundOver:
+    IF IS_MXOS
     ld a,TIMER_RELEASE
     MXOS_CALL_REGS MXOS_DOS_TIMER
-chooseSlot:
+    ENDIF
     call showScores
+    call diskField
+    call flowPixels
+    call pairTables
     ld a,(score)
     call formatScore
-    ld (hintScore),hl
-    ld hl,51*256+226
+    ld (hintScore),a
+    ld (hintScore+1),hl
+    ld a,(timeBonus)
+    call formatScore
+    ld (hintTime),hl
+    ld a,(fullBonus)
+    call formatScore
+    ld (hintFull),hl
+    ld hl,54*256+226
     ld de,chooseText
     call labelAt
 slotHint:
-    call slotState
-    ld de,keepText
-    jp c,drawHint
-    ld de,emptyText
-    jp z,drawHint
-    ld de,overwriteText
-drawHint:
-    ld a,0B0h
-    ld (IO_COLOR),a
-    ld hl,45*256+240
-    call labelAt
-slotKey:
-    call menuKey
-    cp 1Bh
-    jp z,gameReturn
-    cp 13
-    jp z,.select
-    cp ' '
-    jp z,.skip
-    ld hl,slot
-    cp 19h
-    jp z,.up
-    cp 1Ah
-    jp nz,slotKey
-    inc (hl)
-    ld a,(hl)
-    cp 10
-    jp c,.move
-    ld (hl),0
-    jp .move
-.up:
-    dec (hl)
-    jp p,.move
-    ld (hl),9
-.move:
-    call drawCursor
-    jp slotHint
-.skip:
-    call slotState
-    ld a,(hl)
-    or a
-    jp z,flyScores
-    inc hl
-    ld de,remember
-    ld bc,NAME_LEN
-    call copyBytes
-    jp flyScores
-.select:
-    call slotState
-    jp c,slotKey
-    jp z,editName
-    inc hl
-    ld de,entry+1
-    ld bc,NAME_LEN
-    call copyBytes
-    jp saveSlot
-editName:
-    ld de,editText
-    ld hl,45*256+240
-    call labelAt
-    ld a,0F0h
-    ld (IO_COLOR),a
     xor a
     ld (length),a
     ld hl,entry+1
@@ -318,34 +191,43 @@ editName:
     dec b
     jp nz,.clear
     ld (hl),0
-.edit:
-    ld a,(length)
-    cp NAME_LEN
-    jp nz,.cursor
-    call .full
-    jp nameKey
-.cursor:
-    add a,low entry+1
-    ld l,a
-    ld h,high entry
-    ld (hl),'_'
-    push hl
-    call .full
-    pop hl
-    ld (hl),' '
-    jp nameKey
-.full:
-    call rowY
-    ld l,a
-    ld h,72
-    ld de,entry+1
-    jp labelAt
-nameKey:
+    call slotState
+    ld de,keepText
+    jp c,drawHint
+    ld de,overwriteText
+    jp nz,drawHint
+    call editName
+    ld de,emptyText
+drawHint:
+    ld a,CYAN
+    ld (INK_PORT),a
+    ld hl,45*256+240
+    call labelAt
+slotKey:
     call menuKey
     cp 1Bh
-    jp z,chooseSlot
+    jp z,.escape
+    cp 1Fh                     ; СТР отменяет ввод или выходит, как Esc.
+    jp z,.escape
+    cp 19h
+    jp z,.up
+    cp 1Ah
+    jp z,.down
     cp 13
-    jp z,.accept
+    jp z,.select
+    cp ' '
+    jp nz,.input
+    ld a,(length)
+    or a
+    jp z,.skip
+    ld a,' '
+.input:
+    push af
+    call slotState
+    ld a,(hl)
+    or a
+    jp nz,.ignore
+    pop af
     cp 7Fh
     jp z,.back
     cp 18h
@@ -353,50 +235,126 @@ nameKey:
     cp 8
     jp z,.back
     cp 32
-    jp c,nameKey
-    jp nz,.type
-    ld a,(length)
-    or a
-    jp z,nameKey
-    ld a,32
-.type:
+    jp c,slotKey
     ld b,a
     ld a,(length)
     cp NAME_LEN
-    jp nc,nameKey
+    jp nc,slotKey
     inc a
-    ld (length),a
     ld l,a
     ld h,high entry
     ld (hl),b
-    jp editName.edit
+    jp .edit
+.ignore:
+    pop af
+    jp slotKey
 .back:
     ld a,(length)
     or a
-    jp z,nameKey
+    jp z,slotKey
     ld l,a
     ld h,high entry
     ld (hl),' '
     dec a
+.edit:
     ld (length),a
-    jp editName.edit
-.accept:
+    call editName
+    jp slotKey
+.escape:
     ld a,(length)
     or a
-    jp z,nameKey
-saveSlot:
-    call replaceSlot
-    call showScores
-    ld hl,30*256+232
-    ld de,againText
-    call labelAt
-scoreKey:
-    call menuKey
-    cp 1Bh
     jp z,gameReturn
-    cp 13
-    jp nz,scoreKey
+    jp slotHint
+.up:
+    ld b,9
+    jp .move
+.down:
+    ld b,1
+.move:
+    push bc
+    call slotState
+    ld a,(hl)
+    or a
+    call z,clearEntry
+    pop bc
+    ld a,(slot)
+    add a,b
+    cp 10
+    jp c,.set
+    sub 10
+.set:
+    ld (slot),a
+    call drawCursor
+    jp slotHint
+.skip:
+    call slotState
+    ld a,(hl)
+    or a
+    call nz,rememberSlot
+    jp resumeGame
+.select:
+    call slotState
+    jp c,.protected
+    jp nz,.overwrite
+    ld a,(length)
+    or a
+    jp z,slotKey
+    ; Снять только подчёркивание. Имена остаются на месте до начала полёта.
+    call printEntry
+    jp .save
+.protected:
+    call rememberSlot
     jp flyScores
+.overwrite:
+    inc hl
+    ld de,entry+1
+    ld bc,NAME_LEN
+    call copyBytes
+.save:
+    call replaceSlot
+    jp flyScores
+
+;----------------------------------------------------------------------------
+; вход: HL — занятая запись таблицы.
+; выход: имя скопировано в remember до следующего выбора. Меняются AF, BC, DE, HL.
+;----------------------------------------------------------------------------
+rememberSlot:
+    inc hl
+    ld de,remember
+    ld bc,NAME_LEN
+    jp copyBytes
+
+;----------------------------------------------------------------------------
+; вход: slot — свободная строка, entry+1 — 12 символов и ноль, length 0..12.
+; выход: editName ставит курсор после имени, printEntry печатает без него,
+;        clearEntry возвращает точку. Меняются AF, DE, HL. BC сохранён.
+;----------------------------------------------------------------------------
+editName:
+    ld a,(length)
+    cp NAME_LEN
+    jp z,printEntry
+    inc a
+    ld l,a
+    ld h,high entry
+    ld (hl),'_'
+    push hl
+    call printEntry
+    pop hl
+    ld (hl),' '
+    ret
+clearEntry:
+    ld de,dot
+    ld a,CYAN
+    jp printEntry.label
+printEntry:
+    ld de,entry+1
+    ld a,WHITE
+.label:
+    ld (INK_PORT),a
+    call rowY
+    ld l,a
+    ld h,72
+    jp labelAt
 
 ;----------------------------------------------------------------------------
 ; вход: выбранная строка slot, имя в entry+1, очки в score.
@@ -432,8 +390,12 @@ replaceSlot:
     ld a,(score)
     inc a
     ld (entry),a
+    IF IS_MXOS
     call insertScore
     jp writeScores
+    ELSE
+    jp insertScore
+    ENDIF
 
 ;----------------------------------------------------------------------------
 ; вход: slot от 0 до 9, score — результат раунда.
@@ -499,31 +461,28 @@ findPlayer:
     ret
 
 ;----------------------------------------------------------------------------
-; вход: A — результат. Выход: L — десятки или пробел, H — единицы. AF меняется.
+; вход: A — результат 0..254.
+; выход: A, L, H — сотни, десятки и единицы в ASCII, включая ведущие нули.
+;        Меняются флаги, BC и DE сохранены.
 ;----------------------------------------------------------------------------
 formatScore:
-    add a,low decimal
-    ld l,a
-    ld h,high decimal
-    ld a,(hl)
-    and 15
-    add a,'0'
-    push af
-    ld a,(hl)
-    rrca
-    rrca
-    rrca
-    rrca
-    and 15
-    jp z,.space
-    add a,'0'
-    jp .put
-.space:
-    ld a,' '
-.put:
-    ld l,a
-    pop af
-    ld h,a
+    ld h,'0'-1
+.hundreds:
+    inc h
+    sub 100
+    jp nc,.hundreds
+    add a,100
+    ld l,'0'-1
+.tens:
+    inc l
+    sub 10
+    jp nc,.tens
+    add a,'0'+10
+    push de
+    ld d,a
+    ld a,h
+    ld h,d
+    pop de
     ret
 
 ;----------------------------------------------------------------------------
@@ -533,21 +492,25 @@ formatScore:
 showScores:
     call clearScreen
     xor a
+    ld (xorColumn.base+1),a
     ld (flash),a
-    ld (titlePlot.x+1),a
-    ld (titlePlot.y+1),a
-    ld a,98h
-    ld (titlePlot.column+1),a
-    ld a,SCORE_DOTS
-    ld (titlePlot.count+1),a
-    ld hl,scoreTitle
-    ld de,TITLE_X+256
-    ld bc,SCORE_DOTS
-    call copyBytes
-    ld de,TITLE_Y+256
-    ld bc,SCORE_DOTS
-    call copyBytes
-    call titlePlot
+    ld c,0
+.heading:
+    ld l,c
+    ld h,0
+    ld de,scoreTitle
+    add hl,de
+    ld a,(hl)
+    ld de,SCORE_DOTS
+    add hl,de
+    ld l,(hl)
+    call letterAddress
+    call letterColor
+    call xorDot
+    inc c
+    ld a,c
+    cp SCORE_DOTS
+    jp nz,.heading
     ld hl,rows
     ld bc,10*256+54
 .loop:
@@ -557,9 +520,10 @@ showScores:
     jp z,.empty
     dec a
     call formatScore
-    ld (points),hl
-    ld a,0E0h
-    ld (IO_COLOR),a
+    ld (points),a
+    ld (points+1),hl
+    ld a,YELLOW
+    ld (INK_PORT),a
     ld h,112
     ld l,c
     ld de,points
@@ -573,13 +537,13 @@ showScores:
     call copyBytes
     pop bc
     ld de,playerName
-    ld a,0F0h
+    ld a,WHITE
     jp .label
 .empty:
     ld de,dot
-    ld a,0B0h
+    ld a,CYAN
 .label:
-    ld (IO_COLOR),a
+    ld (INK_PORT),a
     ld h,72
     ld l,c
     call labelAt
@@ -598,8 +562,8 @@ showScores:
     ld (screenX),hl
     call positionCursor
     call drawRing
-    ld a,0B0h
-    ld (IO_COLOR),a
+    ld a,CYAN
+    ld (INK_PORT),a
     ret
 
 ;----------------------------------------------------------------------------
@@ -642,19 +606,20 @@ positionCursor:
 length:     db 0
 slot:       db 0
 cursorY:    db 0
-dot:        db ".",0
+dot:        db ".           ",0
 playerName: defs NAME_LEN+1
-points:     db "00",0
-chooseText: db "Your score: "
-hintScore:  db "00. Choose a slot.",0
-; Все подсказки занимают 34 символа, чтобы стирать предыдущую целиком.
-emptyText:     db " Press ENTER to enter your name.  ",0
+points:     db "000",0
+chooseText: db "Score "
+hintScore:  db "000  Time +"
+hintTime:   db "00  All +"
+hintFull:   db "00",0
+
+emptyText:     db "         Enter your name          ",0
 overwriteText: db "    Press ENTER to overwrite.     ",0
-keepText:      db "Record kept. SPACE to play again. ",0
-editText:      db "   Type a name and press ENTER.   ",0
-againText:  db "Press ENTER to play again. Press ESC to exit.",0
+keepText:      db " Record kept. ENTER to continue.  ",0
 scoreTitle:
     INCBIN "../../bin/blackhole/scores.bin"
 SCORE_DOTS  = ($-scoreTitle)/2
     ASSERT SCORE_DOTS < 256
     INCLUDE "fly.inc"
+    INCLUDE "pairs.inc"

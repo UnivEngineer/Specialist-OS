@@ -80,6 +80,8 @@ Exolon/EXRF.BAT               games/families/exolon/Exolon-ramfos.bat
 
 # Black Hole
 BlkHole/BLKHOLE.EXE           ../bin/BLKHOLE.EXE                                          MODE=NATIVE
+BlkHole/BLKHOLMN.EXE          ../bin/blackhole/BLKHOLMN.EXE                               MODE=STD
+BlkHole/BLKHOLRF.EXE          ../bin/blackhole/BLKHOLRF.EXE                               MODE=RF
 
 # Scorched Earth
 Scorch/ScorchMX.exe           games/families/scorched-earth/builds/ScorchMX.exe           MODE=NATIVE

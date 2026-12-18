@@ -1,32 +1,29 @@
-; Одноразовые данные и код. После заставки их заменяют игровые массивы.
-TITLE_VX     = 3A00h
-TITLE_VY     = 3C00h
-TITLE_FIELD  = 4000h
-titlePoints:
-    INCBIN "../../bin/blackhole/title.bin"
-titleEnd:
-TITLE_COUNT  = (titleEnd-titlePoints)/2
+TITLE_CX    = 384/2
+TITLE_CY    = 256/2
+PROMPT_LEFT = (48-PROMPT_COLS)/2
 
 ;----------------------------------------------------------------------------
-; вход: MAIN, обычный стек игры, видеопамять доступна. До prepare.
+; вход: MAIN, скорости в titleVelocity, обычный стек игры, видеопамять доступна.
 ; выход: после двух отдельных нажатий клавиатура отпущена, phaseSeed
 ;        установлен. Изменены экран, временные массивы и все регистры.
 ;----------------------------------------------------------------------------
 splash:
+    ld hl,extraImages
+    ld de,solarField
+    ld bc,imageEnd-extraImages
+    call copyBytes
     ld a,82h
-    ld (IO_KEYB_MODE),a
+    ld (KEY_MODE),a
     xor a
-    ld (IO_KEYB_A),a
-    ld (IO_KEYB_C),a
-    ld hl,small+13
-    ld de,dotBits
-    ld bc,16
+    ld (KEY_A),a
+    ld (KEY_C),a
+    call diskField
+    ld hl,titlePoints+TITLE_COUNT
+    ld de,TITLE_Y+256
+    ld bc,TITLE_COUNT
     call copyBytes
     ld hl,titlePoints
     ld de,TITLE_X+256
-    ld bc,TITLE_COUNT
-    call copyBytes
-    ld de,TITLE_Y+256
     ld bc,TITLE_COUNT
     call copyBytes
     ld hl,TITLE_X
@@ -34,97 +31,149 @@ splash:
     xor a
 .zero:
     ld (hl),a
-    inc h
-    inc h
+    ld h,high TITLE_Y
     ld (hl),a
-    dec h
-    dec h
+    ld h,high TITLE_X
     inc l
     dec b
     jp nz,.zero
     ld hl,titleVelocity
-    DUP 4, page
-        ld de,TITLE_VX+256*page
-        ld bc,TITLE_COUNT
-        call copyBytes
-    EDUP
-    call titleField
-    ld hl,195*128
+    ld de,TITLE_VX
+    ld bc,1024
+    call copyBytes
+    ; По X заранее известны и экранная колонка, и маска точки.
+    ld c,0
+.columns:
+    ld a,c
+    call letterAddress
+    ld a,h
+    ld h,high TITLE_COL
+    ld l,c
+    ld (hl),a
+    inc h
+    ld (hl),e
+    inc c
+    jp nz,.columns
+    ld hl,TITLE_CX*128
     ld (screenX),hl
-    ld hl,148*128
+    ld hl,TITLE_CY*128
     ld (screenY),hl
-    ld hl,compactRing+5*54
-    ld (drawRing.base+1),hl
+    ld a,31
+    call setSize
     call clearScreen
-    call titleDraw
+    call drawRing
+    call protectRing
+    call drawStars
+    ld c,0
+.letters:
+    ld l,c
+    ld h,high TITLE_X+1
+    ld d,(hl)
+    ld h,high TITLE_Y+1
+    ld e,(hl)
+    call letterColor
+    call titleXor
+    inc c
+    ld a,c
+    cp TITLE_COUNT
+    jp nz,.letters
+    call titlePrompt
     call titleRelease
 titleWait:
     ld hl,phaseSeed
     inc (hl)
+    call z,idleRing
     call titleKey
     jp z,titleWait
+    call titlePrompt
     ; Первое нажатие запускает движение сразу. Второе принимаем
     ; только после отпускания первого.
 titleFrame:
     call titleMove
-    call titleErase
-    call titleDraw
-    call titleKey
-    jp nz,.down
-    ld a,1
-    ld (released),a
+    jp c,titleRelease
+    call starColors
     jp titleFrame
-.down:
-    ld a,(released)
-    or a
-    jp z,titleFrame
-titleRelease:
-    call titleKey
-    jp nz,titleRelease
+
+;----------------------------------------------------------------------------
+; вход: MAIN, ожидание первой клавиши, каждые 256 опросов. Параметров нет.
+; выход: каждый восьмой вызов меняет кадр диска. Меняются AF, BC, DE, HL.
+;----------------------------------------------------------------------------
+idleRing:
+    ld hl,idleDivider
+    inc (hl)
+    ld a,(hl)
+    and 7
+    ret nz
+    jp animateRing
+idleDivider: db 0
+
+;----------------------------------------------------------------------------
+; вход: MAIN, неподвижная заставка, стек игры. Параметров нет.
+; выход: первый вызов выводит подсказку, второй восстанавливает фон
+;        до движения букв. Меняются цвет, AF, B, DE, HL.
+;----------------------------------------------------------------------------
+titlePrompt:
+    ld a,CYAN
+    ld (INK_PORT),a
+    ld de,startPrompt
+    ld h,high FIELD+PROMPT_LEFT
+.column:
+    ld l,233
+    ld b,7
+.line:
+    ld a,(de)
+    xor (hl)
+    ld (hl),a
+    inc de
+    inc l
+    dec b
+    jp nz,.line
+    inc h
+    ld a,h
+    cp high FIELD+PROMPT_LEFT+PROMPT_COLS
+    jp c,.column
     ret
 
 ;----------------------------------------------------------------------------
-; вход: все колонки выбраны в режиме 82h. Параметров нет.
-; выход: Z при отпущенных клавишах. Меняются AF.
+; вход: заставка в MAIN после движения букв, стек игры. В stars восемь
+;       групп по восемь адресов. В байтах кольца маски звёзд и ЧД различны.
+; выход: восстановлен синий цвет звёзд, освободившихся от точек надписи.
+;        Биты VRAM прежние. AF, B, HL меняются, SP восстановлен.
 ;----------------------------------------------------------------------------
-titleKey:
-    ld a,(IO_KEYB_B)
-    cpl
-    and 0FCh
-    ret
-
-    ; Скорость и координата 8.8. BC содержит индекс в C, B свободен.
-    MACRO TITLE_AXIS coord, vel
-        ld h,high vel
-        ld l,c
-        ld a,(hl)
-        add a,e
-        ld (hl),a
-        ld e,a
-        inc h
-        ld a,(hl)
-        adc a,d
-        ld (hl),a
-        ld d,a
-        ld h,high coord
-        ld a,(hl)
-        add a,e
-        ld (hl),a
-        inc h
-        ld a,(hl)
-        adc a,d
-        ld (hl),a
-    ENDM
-
-;----------------------------------------------------------------------------
-; вход: DI, координаты и скорости 8.8. Поле по центрам ячеек 4×4.
-; выход: шаг Эйлера с обновлением скорости до координат. Y=0 выключает
-;        точку. SP восстановлен, регистры и флаги меняются.
-;----------------------------------------------------------------------------
-titleMove:
+starColors:
+    ld a,BLUE
+    ld (INK_PORT),a
     ld hl,0
     add hl,sp
     ld (.restore+1),hl
+    ld sp,stars
+    ld b,128
+.group:
+    DUP 8
+        pop hl
+        ld a,(hl)
+        cp b
+        jp nz,$+4
+        ld (hl),b
+    EDUP
+    ld a,b
+    rrca
+    ld b,a
+    jp nc,.group
+.restore:
+    ld sp,0
+    ret
+
+    ASSERT titleEnd-titlePoints == 2*TITLE_COUNT
+
+;----------------------------------------------------------------------------
+; вход: DI, стек игры. Координаты и скорости букв 8.8. Поле по ячейкам 4×4.
+; выход: для каждой буквы обновлена одна точка за раз. Y=0 выключает точку.
+;        CY при новом нажатии, остальные флаги и регистры меняются, SP сохранён.
+;----------------------------------------------------------------------------
+titleMove:
+    call animateRing
+    call scaleDisk
     ld c,0
 .loop:
     ld h,high TITLE_Y+1
@@ -132,132 +181,68 @@ titleMove:
     ld a,(hl)
     or a
     jp z,.next
-    rrca
-    rrca
-    and 3Fh
-    or high TITLE_FIELD
-    ld b,a
+    ld e,a
     ld h,high TITLE_X+1
-    ld a,(hl)
-    and 0FCh
-    ld l,a
-    ld h,b
-    ld sp,hl
+    ld d,(hl)
+    push de
+    call diskStep
     pop de
-    ld a,d
-    cp 80h
-    jp z,.remove
-    TITLE_AXIS TITLE_X,TITLE_VX
-    cp 253
-    jp nc,.remove
-    or a
-    jp z,.remove
-    pop de
-    TITLE_AXIS TITLE_Y,TITLE_VY
-    cp 235
-    jp c,.next
-.remove:
+    call titleXor
     ld h,high TITLE_Y+1
     ld l,c
-    ld (hl),0
+    ld a,(hl)
+    or a
+    jp z,.next
+    ld e,a
+    ld h,high TITLE_X+1
+    ld d,(hl)
+    call letterColor
+    call titleXor
 .next:
     inc c
     ld a,c
+    and 15
+    jp nz,.test
+    call animationKey
+    ret c
+.test:
+    ld a,c
     cp TITLE_COUNT
     jp nz,.loop
-.restore:
-    ld sp,0
     ret
 
 ;----------------------------------------------------------------------------
-; вход: до prepare, четверть таблицы проекции X в titleProjection.
-; выход: 64×64 пары ускорений 8.8. Метка 8000h вместо ускорения внутри
-;        дыры. Меняются AF, BC, DE, HL.
+; вход: MAIN, D,E — целые X,Y надписи BLACK HOLE в системе поля.
+;       X от 1 до 254, Y от 1 до 254. Маска кольца готова.
+; выход: точка снята или поставлена. AF, DE, HL меняются, BC сохранён.
 ;----------------------------------------------------------------------------
-titleField:
-    ld hl,titleProjection
-    ld bc,TITLE_FIELD+2080h
-.cell:
-    ld e,(hl)
-    inc hl
-    ld d,0
-    ld a,e
-    cp 255
-    jp nz,.mirror
-    ld e,(hl)
-    inc hl
+titleXor:
+    ld h,high TITLE_COL
+    ld l,d
     ld d,(hl)
-    inc hl
-.mirror:
-    ; Слева ускорение положительно, справа знак меняется.
-    ld a,c
-    xor 0FCh
-    ld c,a
-    DUP 2, side
-        DUP 2
-            ld a,e
-            ld (bc),a
-            inc c
-            ld a,d
-            ld (bc),a
-            dec c
-            ld a,b
-            xor 3Fh
-            ld b,a
-        EDUP
-        IF side == 0
-            ld a,c
-            xor 0FCh
-            ld c,a
-            xor a
-            sub e
-            ld e,a
-            ld a,0
-            sbc a,d
-            ld d,a
-        ENDIF
-    EDUP
-    ld a,c
-    add a,4
-    ld c,a
-    jp nz,.cell
-    ld c,128
-    inc b
-    ld a,b
-    cp 80h
-    jp c,.cell
-    ; ay(x,y) = ax(y,x). Внутри строки источник движется по столбцу.
-    ld bc,TITLE_FIELD+2
-.row:
-    ld a,b
-    add a,a
-    add a,a
+    inc h
+    ld a,e
+    ld e,(hl)
     ld l,a
-    ld h,high TITLE_FIELD
-.transpose:
-    ld a,(hl)
-    ld (bc),a
+    ld h,d
+    ; У букв Y от 1 до 254. Кроме четырёх колонок кольца обе строки
+    ; можно рисовать сразу, не проверяя границы и размер точки.
+    ld a,h
+    sub high FIELD+(TITLE_CX-11)/8
+    cp 4
+    jp c,.guard
+    ld a,e
+    xor (hl)
+    ld (hl),a
     inc l
-    inc c
-    ld a,(hl)
-    ld (bc),a
+    ld a,e
+    xor (hl)
+    ld (hl),a
+    dec e
+    ret nz
     dec l
     inc h
-    inc c
-    inc c
-    inc c
-    ld a,h
-    cp 80h
-    jp c,.transpose
-    inc b
-    ld a,b
-    cp 80h
-    jp c,.row
-    ret
-
-released: db 0
-titleVelocity:
-    INCBIN "../../bin/blackhole/velocity.bin"
-titleProjection:
-    INCBIN "../../bin/blackhole/projection.bin"
-    ASSERT TITLE_COUNT < 256 && TITLE_COUNT*2 == titleEnd-titlePoints
+    ld e,80h
+.guard:
+    ld d,2
+    jp xorColumn

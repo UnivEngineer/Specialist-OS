@@ -73,15 +73,30 @@ def start(m, nc, index, play=False):
         if state["registers"]["pc"]["dec"] == sym["titleWait"]:
             if m.read(0, 6) == (ROOT / "bin/BLKHOLE.i80").read_bytes()[:6]:
                 print("START", index, "top", hex(word(m, sym["availableTop"])), flush=True)
+                assert word(m, sym["screenX"]) == 192*128
+                assert word(m, sym["screenY"]) == 128*128
+                assert m.read(0x9de9, 7) == (OUT / "start.bin").read_bytes()[:7]
                 m.call("emu_speed", factor=32)
                 m.screenshot(LOG / f"title{index}.png")
                 if play:
                     return
+                assert m.read(sym["solarField"], 800) == (OUT / "solar.bin").read_bytes()
+                if index == 1:
+                    frames = set()
+                    for phase in range(8):
+                        m.call("bp_clear")
+                        m.call("emu_run_for", ms=8)
+                        at(m, sym["ringGlints.restore"])
+                        assert m.read(sym["ringPhase"], 1)[0] == phase
+                        frames.add(m.read(0xa678, 3*256+18))
+                        m.screenshot(LOG / f"ring-{phase}.png")
+                    assert len(frames) == 8
                 m.call("bp_clear")
                 m.call("kbd_send", keys=["space"], action="press")
                 m.call("emu_run_for", ms=600)
                 at(m, sym["titleFrame"])
                 assert not m.read(sym["released"], 1)[0]
+                assert m.read(0x9de9, 7) == bytes(7)
                 m.call("kbd_send", keys=["space"], action="release")
                 m.call("bp_clear")
                 m.call("emu_run_for", ms=420)
@@ -96,7 +111,10 @@ def start(m, nc, index, play=False):
                     for _ in range(2):
                         m.call("emu_run_for", ms=5000)
                     at(m, sym["titleFrame"])
-                    assert sum(map(bool, m.read(sym["TITLE_Y"]+256, sym["TITLE_COUNT"]))) > 69
+                    alive = sum(map(bool, m.read(sym["TITLE_Y"]+256, sym["TITLE_COUNT"])))
+                    taken = word(m, sym["diskMass"])-sym["DISK_MASS"]
+                    assert 0 < taken <= sym["TITLE_COUNT"]-alive and alive > 40
+                    print("title", alive, "active", taken, "captured", flush=True)
                     m.screenshot(LOG / "disk.png")
                 m.stop_at(sym["frame"])
                 m.tap("a")
@@ -190,7 +208,7 @@ def test(m, nc):
     m.screenshot(LOG / "reset.png")
     if n == 40:
         assert m.read(0x3000, 0x400) != opening
-    assert m.read(sym["score"], 3) == bytes([0, n, 0])
+    assert m.read(sym["eaten"], 3) == bytes([0, n, 0])
     # Передвигаем игрока к дальней границе через обычный опрос клавиатуры.
     m.call("bp_clear")
     m.call("kbd_send", keys=["right", "down"], action="press")
@@ -209,17 +227,24 @@ def test(m, nc):
         m.write(sym["speedX"], bytes(2))
     place([(597+i%7, 578+i//7) for i in range(n)])
     result["dense"] = measure(m)
-    place([(600, 560)]*(n-2) + [(847, 635), (580, 600)])
-    m.write(0x3200+2*(n-2), struct.pack("<h", 192))
+    place([(600, 560)]*(n-5) + [(847, 635), (550, 525), (560, 530), (635, 600), (580, 600)])
+    m.write(0x3200+2*(n-5), struct.pack("<h", 192))
     result["burst"] = measure(m)
     m.screenshot(LOG / "grown.png")
-    assert m.read(sym["score"], 3) == bytes([n-2, 1, 1])
-    result["last"] = measure(m)
-    m.write(0x3000+2*(n-1), struct.pack("<H", 600*64))
-    m.write(0x3100+2*(n-1), struct.pack("<H", 560*64))
+    for alive in (4, 3, 2, 1):
+        assert m.read(sym["eaten"], 3) == bytes([n-alive-1, alive, 1])
+        result[f"left{alive}"] = measure(m)
+        assert m.read(sym["fineCount"], 1)[0] == (alive if alive <= 3 else 0)
+        i = 2*(n-alive)
+        m.write(0x3000+i, struct.pack("<H", 600*64))
+        m.write(0x3100+i, struct.pack("<H", 560*64))
+        if alive > 1:
+            measure(m)
+    m.call("emu_speed", factor=1)
     last = at(m, sym["finalFrame"])
     m.screenshot(LOG / "final.png")
     result["finalTicks"] = at(m, sym["roundOver"], 2500)-last
+    m.call("emu_speed", factor=32)
     print("final hold", result["finalTicks"], flush=True)
     # Первый отсчёт может прийти сразу после чтения ВИ53 (100 тактов на тик).
     assert 3000000-100 <= result["finalTicks"] < 3001000
@@ -231,128 +256,231 @@ def test(m, nc):
     assert m.read(sym["slot"], 1)[0] == 9
     m.tap("down")
     assert m.read(sym["slot"], 1)[0] == 0
-    m.stop_at(sym["nameKey"])
-    m.tap("enter")
-    m.until(sym["nameKey"], 10, page=0)
-    assert m.read(sym["score"], 3) == bytes([n-1, 0, 1])
-    m.call("bp_clear")
-    m.call("emu_run_for", ms=200)
+    assert m.read(sym["eaten"], 3) == bytes([n-1, 0, 1])
+    m.tap("x")
+    assert m.read(sym["length"], 1) == b"\1"
+    m.tap("left")
+    assert not m.read(sym["length"], 1)[0]
+    for key in ("esc", "clear"):
+        m.tap("x")
+        m.tap("y")
+        assert m.read(sym["length"], 1)[0] == 2
+        m.tap(key)
+        assert m.read(sym["length"], 1)[0] == 0
+        assert m.read(sym["entry"]+1, 12) == b" "*12
     for ch in "nova":
         m.tap(ch)
-    def stable_screen():
-        before = m.read(0x9000, 0x3000)
-        for _ in range(5):
-            m.call("emu_run_for", ms=230)
-            assert m.read(0x9000, 0x3000) == before
-    stable_screen()
     m.screenshot(LOG / "name.png")
-    print("entry", m.read(sym["entry"], 13), "ram", m.read(sym["writable"], 1), flush=True)
-    m.stop_at(sym["scoreKey"])
-    m.tap("enter")
-    m.until(sym["scoreKey"], 40, page=0)
-    assert any(m.read(0x9000+256*i+12, 19) != bytes(19) for i in range(48))
-    m.call("bp_clear")
-    m.call("emu_run_for", ms=200)
-    stable_screen()
-    m.screenshot(LOG / "table.png")
-    first = m.read(sym["rows"], 13)
-    print("table", first, "ram", m.read(sym["writable"], 1), flush=True)
+    assert m.read(sym["entry"]+1, 12).strip().lower() == b"nova"
     if nc.get("banked"):
         assert m.read(sym["writable"], 1)[0], m.read(sym["scorePath"], 16)
-    assert first[0] == n and first[1:].strip().lower() == b"nova"
-    m.call("bp_clear")
-    m.call("emu_run_for", ms=350)
-    m.stop_at(sym["flyFrame"])
-    m.tap("enter")
-    m.until(sym["flyFrame"], 30, page=0)
-    dots = m.read(sym["flyMove.count"]+1, 1)[0] or 256
-    print("fly", dots, flush=True)
-    m.screenshot(LOG / "fly.png")
-    m.call("bp_clear")
-    m.call("emu_run_for", ms=650)
-    at(m, sym["flyFrame"])
-    m.screenshot(LOG / "fly2.png")
-    at(m, sym["frame"], 5000)
-    assert m.read(0x8000, 2048) == bytes(2048)
-    assert motion(m) == [744*64, 648*64, 0, 0]
+
+    def replay(label, key="a"):
+        before = m.read(0x9000, 0x3000)
+        m.stop_at(sym["flyFrame"])
+        m.tap("enter")
+        m.until(sym["flyFrame"], 40, page=0)
+        dots = m.read(sym["stream.last"]+1, 1)[0]+1
+        assert word(m, sym["diskMass"]) == sym["DISK_MASS"]
+        print("fly", label, dots, flush=True)
+        m.screenshot(LOG / f"{label}-fly.png")
+        first_frame = m.read(0x9000, 0x3000)
+        expected = sum(b.bit_count() for i in range(17, 48) for b in first_frame[256*i+47:256*i+200])
+        original = expected+sym["SCORE_DOTS"]
+        assert dots == min(original, sym["FLOW_LIMIT"])
+        for i in range(0, 0x3000, 256):
+            assert not any(first_frame[i+216:i+256])
+            # Заголовок остаётся целиком, в имени снимается подчёркивание.
+            assert first_frame[i:i+40] == before[i:i+40]
+        m.call("bp_clear")
+        if label == "full":
+            assert original > 2000 and dots == 256
+            stamp = m.call("cpu_state")["cpu_ticks"]
+            m.call("emu_run_for", ms=50)
+            sweep_ticks = at(m, sym["flyFrame"], 4500)-stamp
+            print("full sweep", sweep_ticks, flush=True)
+            assert not m.read(sym["trimPending"], 1)[0]
+            m.screenshot(LOG / "full-first.png")
+            m.call("bp_clear")
+            m.call("emu_run_for", ms=30)
+            m.screenshot(LOG / "full-progress.png")
+            steady_ticks = at(m, sym["flyFrame"])-stamp-sweep_ticks
+            print("full steady", steady_ticks, flush=True)
+            assert 0 < steady_ticks < sweep_ticks
+            m.call("bp_clear")
+            m.call("emu_run_for", ms=1800)
+            m.screenshot(LOG / "full-early.png")
+            for _ in range(2):
+                m.call("emu_run_for", ms=5000)
+            at(m, sym["stream.poll"])
+            started = at(m, sym["stream"])
+        else:
+            m.call("emu_run_for", ms=2400)
+            at(m, sym["flyFrame"])
+        assert m.read(0x9000, 0x3000) != first_frame
+        m.screenshot(LOG / f"{label}-disk.png")
+        if label == "full":
+            taken = word(m, sym["diskMass"])-sym["DISK_MASS"]
+            active = sum(map(bool, m.read(sym["TITLE_Y"]+256, dots)))
+            assert 0 < taken <= dots-active and active > 0
+            print("full", active, "active", taken, "captured", flush=True)
+            # Нажатие сразу после опроса. Ждать конца прохода не требуется.
+            m.call("kbd_send", keys=[key], action="press")
+            delay = at(m, sym["resumeGame"], 100)-started
+            m.call("kbd_send", keys=[key], action="release")
+            print("full key", delay, flush=True)
+            assert 0 < delay < 100000
+            result["full"] = dict(original=original, dots=dots, sweep_ticks=sweep_ticks,
+                                  steady_ticks=steady_ticks, key_ticks=delay, taken=taken, active=active)
+            m.stop_at(sym["frame"])
+        else:
+            m.stop_at(sym["frame"])
+            m.tap(key)
+        m.until(sym["frame"], 30, page=0)
+        assert not any(m.read(0x8000, sym["ringBits"]-0x8000))
+        assert motion(m) == [744*64, 648*64, 0, 0]
+
+    previous = m.read(sym["score"], 1)[0]
+    assert previous == 2*(n-1)+m.read(sym["timeBonus"], 1)[0]
+    replay("nova")
+    first = m.read(sym["rows"], 13)
+    assert first[0] == previous+1 and first[1:].strip().lower() == b"nova"
+    if n == 40:
+        assert m.read(sym["mapIndex"], 1)[0] == 2
+        assert word(m, sym["holeMass"]) == 1000
+        assert m.read(sym["collect.limit"]+1, 1)[0] == 26
+        m.screenshot(LOG / "solar.png")
+        result["solar"] = measure(m)
+        m.call("bp_clear")
+        m.call("emu_run_for", ms=3500)
+        at(m, sym["frame"])
+        m.screenshot(LOG / "solar-late.png")
+        assert m.read(sym["remaining"], 1)[0] == 40
+        # Звезда, планета и астероид одновременно у ЧД.
+        place([(600, 560)]*2+[(490, 480)]*7+[(600, 560)]+[(490, 480)]*(n-10))
+        at(m, sym["frameReady"])
+        assert word(m, sym["holeMass"]) == 2002
+        assert m.read(sym["eaten"], 3) == bytes([3, n-3, 0])
+        at(m, sym["frame"])
+
     def finish_round(points, expected):
         # Одна частица у ЧД. Реальный захват завершает раунд.
         place([(600, 560)]+[(0, 0)]*(n-1))
-        m.write(sym["score"], bytes([points-1, 1, n-points]))
+        m.write(sym["eaten"], bytes([0, 1, n-1, points-2]))
+        m.write(sym["timeBonus"], bytes(1))
         at(m, sym["slotKey"], 3500)
         assert m.read(sym["slot"], 1)[0] == expected
         m.call("bp_clear")
         m.call("emu_run_for", ms=300)
 
-    def save_and_replay(index, name):
-        m.stop_at(sym["scoreKey"])
-        m.tap("enter")
-        m.until(sym["scoreKey"], 40, page=0)
-        assert m.read(sym["slot"], 1)[0] == index
-        assert m.read(sym["rows"]+13*index+1, 12).strip().lower() == name
-        m.screenshot(LOG / f"slot{index}.png")
-        m.call("bp_clear")
-        m.call("emu_run_for", ms=300)
-        m.stop_at(sym["frame"])
-        m.tap("enter")
-        m.until(sym["frame"], 60, page=0)
-
-    def blocked(label):
-        before = m.read(sym["board"], 134)
-        view = m.read(0x9000, 0x3000)
-        m.tap("enter")
-        m.call("emu_run_for", ms=300)
-        assert before == m.read(sym["board"], 134)
-        assert view == m.read(0x9000, 0x3000)
+    def hint(label):
         m.screenshot(LOG / f"{label}.png")
+        view = m.read(0x9000, 0x3000)
         return b"".join(view[i+233:i+241] for i in range(0, 0x3000, 256))
 
     finish_round(7, 0)
-    protected = blocked("lower")
+    protected = hint("lower")
+    replay("lower", "space")
+    if n == 40:
+        assert m.read(sym["mapIndex"], 1)[0] == 3
+        assert word(m, sym["holeMass"]) == 25
+        m.screenshot(LOG / "twin.png")
+        result["twin"] = measure(m)
+        m.call("bp_clear")
+        m.call("emu_run_for", ms=3500)
+        at(m, sym["frame"])
+        m.screenshot(LOG / "twin-late.png")
+        assert m.read(sym["remaining"], 1)[0] == 40
+    assert m.read(sym["rows"], 13) == first
+    finish_round(7, 0)
     m.tap("down")
-    m.tap("enter")
+    assert hint("empty") != protected
     for ch in "io":
         m.tap(ch)
-    save_and_replay(1, b"io")
+    replay("io", "esc")
+    if n == 40:
+        assert m.read(sym["mapIndex"], 1)[0] == 4
+        assert word(m, sym["holeMass"]) == 1000
+        m.screenshot(LOG / "binary.png")
+        result["binary"] = measure(m)
+        m.call("bp_clear")
+        m.call("emu_run_for", ms=3500)
+        at(m, sym["frame"])
+        m.screenshot(LOG / "binary-late.png")
+        assert m.read(sym["remaining"], 1)[0] == 40
+        place([(490, 480), (600, 560)]+[(465, 500)]*(n-2))
+        at(m, sym["frameReady"])
+        assert word(m, sym["holeMass"]) == 2000
+        assert m.read(sym["eaten"], 3) == bytes([1, 39, 0])
+        m.screenshot(LOG / "binary-white.png")
+        at(m, sym["frame"])
+        for label in ("peak", "cyan", "fade", "normal"):
+            measure(m)
+            m.screenshot(LOG / f"binary-{label}.png")
     finish_round(7, 1)
-    assert blocked("equal") == protected
+    assert hint("equal") == protected
+    two = m.read(sym["board"], 134)
+    replay("equal", "right")
+    assert m.read(sym["mapIndex"], 1)[0] == 0
+    assert two == m.read(sym["board"], 134)
+    finish_round(7, 1)
     m.stop_at(sym["frame"])
     m.tap("space")
     m.until(sym["frame"], 60, page=0)
+    assert two == m.read(sym["board"], 134)
     finish_round(9, 1)
-    m.screenshot(LOG / "overwrite.png")
+    assert hint("overwrite") != protected
     view = m.read(0x9000, 0x3000)
-    hint = b"".join(view[i+233:i+241] for i in range(0, 0x3000, 256))
-    assert hint != protected
     m.tap("up")
-    assert blocked("protected") == protected
+    assert hint("protected") == protected
     m.tap("down")
     assert m.read(0x9000, 0x3000) == view
-    save_and_replay(1, b"io")
+    replay("overwrite")
     assert m.read(sym["rows"], 13) == first
-    finish_round(n, 1)
-    save_and_replay(0, b"io")
+    assert m.read(sym["rows"]+13, 1)[0] == 10
+    # Полная зачистка в дальней зоне. Оба бонуса и все захваты считает игра.
+    place([(720, 624)]*n)
+    for address, coord in (("PLAYER_X", 720), ("PLAYER_Y", 624)):
+        m.write(sym[address], struct.pack("<H", coord*64))
+    at(m, sym["slotKey"], 3500)
+    top = min(254, 4*n+90)
+    assert m.read(sym["score"], 1)[0] == top and m.read(sym["slot"], 1)[0] == 1
+    m.screenshot(LOG / "perfect.png")
+    m.call("bp_clear")
+    m.call("emu_run_for", ms=300)
+    replay("top")
     saved = m.read(sym["rows"], 39)
-    assert saved[0] == n+1 and saved[13:26] == first and saved[26] == 0
+    assert saved[0] == top+1 and saved[1:13].strip().lower() == b"io"
+    assert saved[13:26] == first and saved[26] == 0
     print("overwrite", saved, flush=True)
     for run in (1, 2):
         m.call("emu_speed", factor=1)
         # Адрес mainLoop в NC также исполняется внутри gravityStep. Ставим
-        # эту точку лишь после отпускания Esc, иначе она прервёт нажатие.
+        # эту точку лишь после отпускания клавиши выхода.
         if run == 2:
             m.call("emu_speed", factor=32)
             finish_round(3, 0)
             if m.read(sym["rows"], 1)[0]:
-                blocked("restored")
+                assert hint("restored") == protected
+            m.stop_at(sym["frame"])
+            m.tap("space")
+            m.until(sym["frame"], 60, page=0)
+            # Временные записи только в MAIN. Все десять результатов защищены.
+            full = b"".join(bytes([201-i])+b"MMMMMMMMMMMM" for i in range(10))
+            m.write(sym["rows"], full)
+            finish_round(3, 0)
+            replay("full")
+            assert m.read(sym["rows"], len(full)) == full
             m.call("emu_speed", factor=1)
         leave = sym["gameRelease" if run == 1 else "gameReturn"]
         m.stop_at(leave)
-        m.tap("esc")
+        key = "esc" if run == 1 else "clear"
+        m.tap(key)
         m.until(leave, 2)
         m.stop_at(nc["mainLoop"])
         wait_nc(m, nc)
         m.screenshot(LOG / f"return{run}.png")
-        print("returned", run, flush=True)
+        print("returned", run, key, flush=True)
         if run == 1:
             start(m, nc, 2)
             if nc.get("banked") or m.read(sym["writable"], 1)[0]:

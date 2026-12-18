@@ -1,11 +1,17 @@
+HUD_MAP     = CYAN
+HUD_LEFT    = WHITE
+HUD_EATEN   = GREEN
+HUD_LOST    = MAGENTA
+HUD_SCORE   = YELLOW
+
 ;----------------------------------------------------------------------------
-; Очистка перед раундом, вводом имени или показом рекордов.
+; Очистка перед раундом, заставкой или показом рекордов.
 ; вход: MAIN, стек игры, параметров нет.
 ; выход: очищена видеопамять. Меняются AF и HL.
 ;----------------------------------------------------------------------------
 clearScreen:
-    ld a,70h
-    ld (IO_COLOR),a
+    ld a,DEFAULT_INK
+    ld (INK_PORT),a
     ld hl,FIELD
     xor a
 .clear:
@@ -17,27 +23,59 @@ clearScreen:
     ret
 
 ;----------------------------------------------------------------------------
-; вход: стек игры, текущие счётчики. Начало раунда.
-; выход: очищен экран, выведена панель. Все регистры меняются.
+; вход: стек игры, mapIndex от 0 до MAP_COUNT−1 и текущие счётчики.
+; выход: экран очищен, выведены имя карты и счётчики. Меняются AF, BC, DE, HL.
 ;----------------------------------------------------------------------------
 drawHud:
     call clearScreen
-    ld de,headerBits
-    ld h,high FIELD
+    ld hl,PREVIOUS
+    ld b,4*BH_N
+.clear:
+    ld (hl),0
+    inc l
+    dec b
+    jp nz,.clear
+    ld hl,headerBits
+    ld de,12*7
+    ld a,(mapIndex)
+    or a
+    jp z,.start
+.name:
+    add hl,de
+    dec a
+    jp nz,.name
+.start:
+    ex de,hl
+    ld hl,FIELD+13
+    ld a,CYAN
+    ld (INK_PORT),a
+    ld (hl),0FFh
+    inc h
 .column:
     ld a,h
-    cp 0A8h
-    ld a,0B0h
+    cp high FIELD+13
+    jp nz,.labels
+    ld de,headerBits+MAP_COUNT*12*7
+.labels:
+    ld a,HUD_MAP
     jp c,.ink
     ld a,h
-    cp 0B2h
-    ld a,0F0h
+    cp high FIELD+21
+    ld a,HUD_LEFT
     jp c,.ink
-    ld a,70h
+    ld a,h
+    cp high FIELD+30
+    ld a,HUD_EATEN
+    jp c,.ink
+    ld a,h
+    cp high FIELD+38
+    ld a,HUD_LOST
+    jp c,.ink
+    ld a,HUD_SCORE
 .ink:
-    ld (IO_COLOR),a
-    ld l,0
-    ld b,13
+    ld (INK_PORT),a
+    ld l,3
+    ld b,7
 .line:
     ld a,(de)
     ld (hl),a
@@ -45,8 +83,9 @@ drawHud:
     inc l
     dec b
     jp nz,.line
-    ld a,0B0h
-    ld (IO_COLOR),a
+    ld a,CYAN
+    ld (INK_PORT),a
+    ld l,13
     ld (hl),0FFh
     inc h
     ld a,h
@@ -55,24 +94,37 @@ drawHud:
     jp drawScore
 
 ;----------------------------------------------------------------------------
-; вход: три двоичных счётчика 0..BH_N, стек игры.
-; выход: обновлены три пары цифр в панели. Все регистры меняются.
+; вход: три счётчика 0..BH_N, очки 0..254, стек игры.
+; выход: обновлены четыре поля панели. Все регистры меняются.
 ;----------------------------------------------------------------------------
 drawScore:
-    ld a,0F0h
-    ld (IO_COLOR),a
-    ld h,0A5h
+    ld a,HUD_LEFT
+    ld (INK_PORT),a
+    ld h,high FIELD+19
     ld a,(remaining)
     call .pair
-    ld a,0B0h
-    ld (IO_COLOR),a
-    ld h,0AFh
-    ld a,(score)
+    ld a,HUD_EATEN
+    ld (INK_PORT),a
+    ld h,high FIELD+28
+    ld a,(eaten)
     call .pair
-    ld a,0E0h
-    ld (IO_COLOR),a
-    ld h,0B8h
+    ld a,HUD_LOST
+    ld (INK_PORT),a
+    ld h,high FIELD+36
     ld a,(lost)
+    call .pair
+    ld a,HUD_SCORE
+    ld (INK_PORT),a
+    ld a,(score)
+    call formatScore
+    ld b,l
+    ld c,h
+    ld h,high FIELD+45
+    call .digit
+    ld a,b
+    call .digit
+    ld a,c
+    jp .digit
 .pair:
     add a,low decimal
     ld l,a
@@ -157,97 +209,112 @@ camera:
     ret
 
 ;----------------------------------------------------------------------------
-; вход: экранный центр ЧД и PREVIOUS, в адресах стрелок снят бит 15.
-; выход: стёрты точки, стрелки и только вышедшие из нового прямоугольника
-;        полосы старого кольца. Регистры и флаги меняются.
+; вход: экранный центр ЧД и oldRing. Видеопамять доступна.
+; выход: стёрты только полосы старого кольца за пределами нового.
+;        Меняются AF, BC, DE и HL.
 ;----------------------------------------------------------------------------
 eraseField:
-    ld a,70h                    ; После вывода цифр фон снова чёрный.
-    ld (IO_COLOR),a
+    ld a,DEFAULT_INK
+    ld (INK_PORT),a
     call ringPosition
-    call trimRing
-    ld d,b
-    ld e,c
-    ; Читаем список старых адресов по два байта за команду POP HL.
+    jp trimRing
+
+;----------------------------------------------------------------------------
+; вход: камера обновлена. В PREVIOUS на тело четыре байта — Y, колонка,
+;       маска и цвет. Бит 6 колонки отмечает точку 1×1. У стрелок снят
+;       бит 7, вместо маски записано смещение в странице arrows.
+; выход: каждое тело заменено на месте. После кольца восстановлены биты
+;        пересечений, затем звёзды. Меняются AF, BC, DE и HL.
+;----------------------------------------------------------------------------
+drawField:
     ld hl,0
     add hl,sp
     ld (.restore+1),hl
-    ld sp,PREVIOUS
-    ld b,BH_N
-.erase:
-    pop hl
-    ld a,h
-    or a
-    jp z,.skip
-    jp p,.arrow
-    ; Байты внутри будущего спрайта заменит копировщик. Если обе
-    ; строки точки лежат внутри него, не стираем затронутую колонку.
-    ld a,h
-    sub d
-    inc a
-    cp 5
-    jp nc,.ordinary
-    ld a,l
-    sub e
-    cp 17
-    jp nc,.ordinary
-    ld a,h
-    sub d
-    cp 3
-    jp c,.skip
-    jp z,.last
-    xor a
-    ld (hl),a
-    inc l
-    ld (hl),a
-    jp .skip
-.last:
-    inc l
-    jp .nextColumn
-.ordinary:
-    xor a
-    ld (hl),a
-    inc l
-    ld (hl),a
-.nextColumn:
-    ld a,h
-    cp 0BFh
-    jp z,.skip
-    xor a
-    inc h
-    ld (hl),a
-    dec l
-    ld (hl),a
-.skip:
-    dec b
-    jp nz,.erase
-    jp .restore
-.arrow:
-    or 80h
-    ld h,a
-    xor a
-    DUP 5
-        ld (hl),a
-        inc l
-    EDUP
-    jp .skip
-.restore:
-    ld sp,0
-    ret
-
-;----------------------------------------------------------------------------
-; вход: камера обновлена. Скрытые слоты имеют нулевые координаты.
-; выход: PREVIOUS, oldRing, flash, экран обновлены. Все регистры меняются.
-;----------------------------------------------------------------------------
-drawField:
-    call drawStars
-    call drawRing
+    ld sp,PREVIOUS+4*BH_N
+    IF BH_N == 40
+        ld a,(starBytes)
+        ld (.stars+1),a
+        add a,16
+        ld (.planets+1),a
+        cp 16
+        ld hl,.large
+        jp z,.target
+        ld hl,.solar
+.target:
+        ld (.paint+1),hl
+    ENDIF
     ld a,(cameraX)
     ld (.cx+1),a
     ld a,(cameraY)
     ld (.cy+1),a
-    ld bc,BH_N*256
+    ; Идём с конца, чтобы PUSH записал новый адрес точно поверх старого.
+    ld c,2*(BH_N-1)
 .dot:
+    ld a,c
+    add a,a
+    ld l,a
+    ld h,high PREVIOUS
+    ld e,(hl)
+    inc l
+    ld d,(hl)
+    ld a,d
+    or a
+    jp z,.locate
+    inc l
+    or a
+    ld a,(hl)
+    ex de,hl
+    jp p,.removeArrow
+    cpl
+    ld e,a
+    ld a,h
+    and 40h
+    jp nz,.removePixel
+    ld a,e
+    and (hl)
+    ld (hl),a
+    inc l
+    ld a,e
+    and (hl)
+    ld (hl),a
+    ld a,e
+    cp 0FEh
+    jp nz,.locate
+    ld a,h
+    cp 0BFh
+    jp z,.locate
+    inc h
+    ld a,(hl)
+    and 7Fh
+    ld (hl),a
+    dec l
+    ld a,(hl)
+    and 7Fh
+    ld (hl),a
+    jp .locate
+.removePixel:
+    ld a,h
+    and 0BFh
+    ld h,a
+    ld a,e
+    and (hl)
+    ld (hl),a
+    jp .locate
+.removeArrow:
+    ld e,a
+    ld d,high arrows
+    ld a,h
+    or 80h
+    ld h,a
+    DUP 5
+        ld a,(de)
+        cpl
+        and (hl)
+        ld (hl),a
+        inc e
+        inc l
+    EDUP
+.locate:
     ld h,high BH_X
     ld l,c
     inc l
@@ -256,19 +323,17 @@ drawField:
     jp z,.empty
 .cx:
     sub 0
-    jp c,.left
     cp 96
-    jp nc,.right
+    jp nc,.outsideX
     ld d,a
     inc h
     ld a,(hl)
 .cy:
     sub 0
-    jp c,.top
+    cp 64
+    jp nc,.outsideY
     cp 4
     jp c,.top
-    cp 64
-    jp nc,.bottom
     add a,a
     add a,a
     ld e,a
@@ -284,71 +349,115 @@ drawField:
 .inside:
     ld e,a
     dec h
-    ld a,(hl)
-    rlca
-    rlca
-    and 3
-    ld l,a
     ld a,d
+    rrca
+    ld b,a
+    ld a,(hl)
     rra
+    rlca
+    rlca
+    rlca
+    and 7
+    ld l,a
+    ld a,b
     and 7Fh
     add a,high FIELD
-    ld h,a
-    ld a,d
-    and 1
-    add a,a
-    add a,a
-    or l
+    ld d,a
+    IF BH_N == 40
+.paint:
+        jp .large
+.solar:
+        ld a,c
+.planets:
+        cp 18
+        jp c,.planet
+        ld a,l
+        add a,low pixelBits
+        ld l,a
+        ld h,high pixelBits
+        ld l,(hl)
+        ld a,d
+        or 40h
+        ld d,a
+        ld a,CYAN
+        ld (INK_PORT),a
+        ld h,a
+        push hl
+        push de
+        ex de,hl
+        jp .pixel
+.planet:
+        ld a,l
+        add a,a
+        add a,low dotBits
+        ld l,a
+        ld h,high dotBits
+        ld l,(hl)
+        ld a,c
+.stars:
+        cp 2
+        ld a,YELLOW
+        jp c,.wide
+        ld a,WHITE
+        jp .wide
+    ENDIF
+.large:
+    ld a,l
     add a,a
     add a,low dotBits
-    ld d,h
-    ld l,c
-    ld h,high PREVIOUS
-    ld (hl),e
-    inc l
-    ld (hl),d
-    ex de,hl
-    ld e,a
-    ld d,high dotBits
+    ld l,a
+    ld h,high dotBits
+    ld l,(hl)
     ld a,c
     and 4
-    ld a,0B0h
-    jp z,.color
-    ld a,0F0h
-.color:
-    ld (IO_COLOR),a
-    ld a,(de)
+    ld a,CYAN
+    jp z,.wide
+    ld a,WHITE
+.wide:
+    ld (INK_PORT),a
+    ld h,a
+    push hl
+    push de
+    ex de,hl
+    ld a,e
     or (hl)
     ld (hl),a
     inc l
-    ld a,(de)
+    ld a,e
     or (hl)
     ld (hl),a
-    inc e
-    ld a,(de)
-    or a
-    jp z,.done
+    ld a,e
+    cp 1
+    jp nz,.done
     ld a,h
     cp 0BFh
     jp z,.done
-    ld a,(de)
     inc h
-    or (hl)
+    ld a,(hl)
+    or 80h
     ld (hl),a
     dec l
-    ld a,(de)
+    ld a,(hl)
+    or 80h
+    ld (hl),a
+    jp .done
+.pixel:
+    ld a,h
+    and 0BFh
+    ld h,a
+    ld a,e
     or (hl)
     ld (hl),a
-.done:
-    inc c
-    inc c
-    dec b
-    jp nz,.dot
-    ret
-.empty:
-    ld h,high PREVIOUS
-    ld (hl),0
     jp .done
+.empty:
+    ld hl,0
+    push hl
+    push hl
+    jp .done
+.outsideY:
+    ld a,(cameraY)
+    cp (hl)
+    jp c,.bottom
 .top:
     ld e,16
     ld hl,arrows
@@ -363,7 +472,10 @@ drawField:
     add a,high FIELD
     ld d,a
     jp .mark
-.left:
+.outsideX:
+    ld a,(cameraX)
+    cp (hl)
+    jp c,.right
     ld de,900Ah
     jp .side
 .right:
@@ -410,25 +522,53 @@ drawField:
     add hl,de
     pop de
 .mark:
-    push hl
-    ld h,high PREVIOUS
-    ld l,c
-    ld (hl),e
-    inc l
     ld a,d
     and 7Fh
-    ld (hl),a
-    pop hl
-    ld a,0D0h
-    ld (IO_COLOR),a
+    ld d,a
+    ld a,ARROW_INK
+    ld (INK_PORT),a
+    ld h,a
+    push hl
+    push de
+    ex de,hl
+    ld a,h
+.paintArrow:
+    or 80h
+    ld h,a
+    ld d,high arrows
     DUP 5
         ld a,(de)
         or (hl)
-        ld (de),a
-        inc hl
+        ld (hl),a
         inc e
+        inc l
     EDUP
-    jp .done
+.done:
+    dec c
+    dec c
+    jp p,.dot
+.restore:
+    ld sp,0
+    call drawRing
+    ; Восемь кадров за 16 шагов игры, независимо от движения камеры.
+    ld a,(frames)
+    rrca
+    call ringGlints
+    ld hl,PREVIOUS
+    ld b,BH_N
+    call repairDots
+    jp drawStars
+
+    ALIGN 64
+squares:
+    DUP 13, idx
+        db (idx-6)*(idx-6)
+    EDUP
+dotBits:
+    DUP 8, idx
+        db (0C000h >> idx) >> 8, (0C000h >> idx) & 255
+    EDUP
+    ALIGN 64
 arrows:
     db 018h,03Ch,07Eh,018h,018h
     db 018h,018h,07Eh,03Ch,018h
@@ -530,20 +670,12 @@ trimRing:
 ;        между LD SP,HL и восстановлением SP. Регистры и флаги меняются.
 ;----------------------------------------------------------------------------
 drawRing:
-    ld a,(flash)
-    or a
-    ld a,0E0h
-    jp z,.ring
-    ld a,(flash)
-    dec a
-    ld (flash),a
-    ld a,0F0h
-.ring:
-    ld (IO_COLOR),a
+    call ringInk
     call ringPosition
     add hl,hl
     ld a,h
     and 7
+    ld (ringShift),a
     ld l,a
     ld h,0
     add hl,hl
@@ -583,30 +715,128 @@ drawRing:
     ret
 
 
-;----------------------------------------------------------------------------
-; вход: MAIN, параметров нет. На заставке и в игре один звёздный фон.
-; выход: добавлены точки без сброса уже зажжённых битов. Меняются AF, B, HL.
-;----------------------------------------------------------------------------
-drawStars:
-    ld a,090h
-    ld (IO_COLOR),a
-    INCLUDE "../../bin/blackhole/stars.inc"
-    ret
-
+    INCLUDE "glints.inc"
 
 ;----------------------------------------------------------------------------
-; вход: HL — адрес экранного байта, A — номер пикселя 0..7 слева.
-;       Цвет уже установлен. Допускается наложение нескольких точек.
-; выход: установлен один бит. Меняются AF и DE, сохранены BC и HL.
+; вход: HL — список четырёхбайтовых записей, B — их число, 0 означает 256.
+; выход: дорисованы только недостающие биты, если предыдущее место другой
+;        точки или кольцо задело новое. SP и DI сохранены, меняются AF, BC, DE, HL.
 ;----------------------------------------------------------------------------
-plotPixel:
-    add a,low pixelBits
-    ld e,a
-    ld d,high pixelBits
+repairDots:
+    ex de,hl
+    ld hl,0
+    add hl,sp
+    ld (.restore+1),hl
+    ex de,hl
+    ld sp,hl
+.loop:
+    pop hl
+    pop de
+    ld a,h
+    or a
+    jp z,.next
+    jp p,.arrow
+    and 40h
+    jp nz,.pixel
+.rows:
+    ld a,(hl)
+    inc l
+    and (hl)
+    and e
+    cp e
+    jp z,.skip
+    ld a,d
+    ld (INK_PORT),a
+    ld a,(hl)
+    or e
+    ld (hl),a
+    dec l
+    ld a,(hl)
+    or e
+    ld (hl),a
+    inc l
+.skip:
+    ld a,e
+    cp 1
+    jp nz,.next
+    ld a,h
+    cp 0BFh
+    jp z,.next
+    inc h
+    dec l
+    ld e,80h
+    jp .rows
+.pixel:
+    ld a,h
+    and 0BFh
+    ld h,a
+    ld a,(hl)
+    or e
+    cp (hl)
+    jp z,.next
+    ld a,d
+    ld (INK_PORT),a
+    ld a,(hl)
+    or e
+    ld (hl),a
+    jp .next
+.arrow:
+    or 80h
+    ld h,a
+    ld a,d
+    ld (INK_PORT),a
+    ld d,high arrows
+    ld c,5
+.line:
     ld a,(de)
     or (hl)
+    cp (hl)
+    jp z,.same
     ld (hl),a
+.same:
+    inc e
+    inc l
+    dec c
+    jp nz,.line
+.next:
+    dec b
+    jp nz,.loop
+.restore:
+    ld sp,0
     ret
+
+;----------------------------------------------------------------------------
+; вход: MAIN, DI, стек игры. На заставке и в игре один звёздный фон.
+; выход: добавлены звёзды только в пустые экранные байты, чтобы сохранить
+;        цвет переднего плана. SP восстановлен. Меняются AF, B, HL.
+;----------------------------------------------------------------------------
+drawStars:
+    ld a,BLUE
+    ld (INK_PORT),a
+    ld hl,0
+    add hl,sp
+    ld (.restore+1),hl
+    ld sp,stars
+    ld b,128
+.group:
+    DUP 8
+        pop hl
+        ld a,(hl)
+        or a
+        jp nz,$+4
+        ld (hl),b
+    EDUP
+    ld a,b
+    rrca
+    ld b,a
+    jp nc,.group
+.restore:
+    ld sp,0
+    ret
+stars:
+    INCBIN "../../bin/blackhole/stars.bin"
+
+
     ALIGN 8
 pixelBits:
     DUP 8, bit

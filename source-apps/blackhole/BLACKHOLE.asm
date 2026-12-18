@@ -1,74 +1,119 @@
-; Black Hole. MXOS2, Специалист-MX, единственная страница ДОЗУ занята DOS.
+; Black Hole для MXOS2, Монитора-2 и RAMFOS.
     INCLUDE "../../sdk/asm/mxos.inc"
     INCLUDE "../../sdk/asm/hardware/spec_mx.inc"
     INCLUDE "../../bin/blackhole/config.inc"
-IMAGE_FLAGS         = IMAGE_FLAG_MAIN
-IMAGE_MEMORY_POLICY = IMAGE_POLICY_EXCLUSIVE
-IMAGE_MEM_END       = 8A00h
-IMAGE_COMPAT_MODE   = IMAGE_MODE_MXOS
+    INCLUDE "platform.inc"
 PLAYER_X            = 3000h+2*BH_COUNT
 PLAYER_Y            = 3100h+2*BH_COUNT
 PREVIOUS            = 3800h
 FIELD               = MX_SCREEN_BASE
 FRAME_TICKS         = 20000/20        ; Шаг ВИ53 при частоте счётчика 20 кГц.
+BONUS_TICKS         = 2*20000         ; Одно очко за каждые две сэкономленные секунды.
+TIME_MAX            = 50
+PERFECT             = 40
 
-    ORG 0
+    ORG APP_ORIGIN
 ;----------------------------------------------------------------------------
-; вход: запуск MAIN, стек возврата загрузчика. Входных параметров нет.
-; выход: RET с исходным стеком, ВИ53 освобождён, регистры и флаги меняются.
+; вход: запуск в MAIN, стек загрузчика, параметров нет.
+; выход: в MXOS2 возврат со старым SP и свободным ВИ53, в остальных
+;        средах переход в монитор. Меняются регистры и флаги.
 ;----------------------------------------------------------------------------
 gameStart:
     di
     ld hl,0
     add hl,sp
-    ld (gameReturn+1),hl
+    ld (restoreSP+1),hl
+    IF IS_MXOS
     call mx_getMemTop
     ld (availableTop),hl
     ld de,IMAGE_MEM_END-1
     call mon2_cmp_hl_de
     ret c
-    ld sp,IMAGE_MEM_END
+    ENDIF
+    ld sp,STACK_TOP
     call splash
-    call prepare
     call loadScores
+    call prepare
 takeTimer:
+    IF IS_MXOS
     ld a,TIMER_RAW
     MXOS_CALL_REGS MXOS_DOS_TIMER
     jp c,gameReturn
     ld hl,100
     call pitTimerInitDivisor
     jp c,gameRelease
+    ELSEIF IS_RF
+    call startClock
+    ENDIF
     jp newGame
 
     INCLUDE "orbit.inc"
+    INCLUDE "solar.inc"
+    INCLUDE "solo.inc"
+    IF IS_MXOS
     INCLUDE "../../sdk/asm/lib/timing-pit.inc"
+    ENDIF
     ASSERT PLAYER_X == BH_X+2*BH_N && PLAYER_Y == BH_Y+2*BH_N
 
 ;----------------------------------------------------------------------------
-; вход: ВИ53 захвачен, стек игры активен. Перезапуск сбрасывает облако и счёт.
-; выход: переход к кадрам до пробела или Esc. Все регистры и флаги меняются.
+; вход: часы настроены, стек игры активен. newGame сбрасывает защёлку
+;       пробела. resetScene сохраняет её при ручном перезапуске.
+; выход: новая карта и нулевой счёт, переход к кадрам до пробела, Esc или СТР.
+;        На 40 телах карты чередуются. Все регистры и флаги меняются.
 ;----------------------------------------------------------------------------
 newGame:
     xor a
     ld (restartHeld),a
 resetScene:
-    ld hl,initial
-    ld de,BH_X
-    ld bc,0400h
-    call copyBytes
     IF BH_N == 40
+        ld a,(mapIndex)
+        inc a
+        cp MAP_COUNT
+        jp c,.map
+        xor a
+.map:
+        ld (mapIndex),a
         call chooseCloud
+    ELSE
+        ld hl,initial
+        DUP 4, axis
+            ld de,BH_X+256*axis
+            ld bc,2*BH_N+2
+            call copyBytes
+        EDUP
     ENDIF
     ld hl,groupSeed
     ld de,BH_GROUP_X
     ld bc,16+2*BH_K
     call copyBytes
+    ld hl,CLOUD_MASS
+    ld b,BH_K
+    IF BH_N == 40
+        ld a,(starBytes)
+        or a
+        jp z,.mass
+        ld hl,STAR_MASS
+        ld b,SOLAR_SCALE
+.mass:
+    ENDIF
+    ld (holeMass),hl
+    ld a,b
+    ld (massUnit),a
     xor a
+    ld (massRest),a
+    ld hl,0
+    ld (solarRest),hl
+    ld (fineCount),a
     ld (flash),a
     ld (lost),a
+    ld (eaten),a
     ld (score),a
-    call setSize
+    ld (fullBonus),a
+    call captureSize
+    ld a,TIME_MAX
+    ld (timeBonus),a
     ld hl,0
+    ld (elapsed),hl
     ld a,BH_N
     ld (remaining),a
     ld a,104
@@ -82,8 +127,11 @@ resetScene:
     call camera
     call drawHud
     call drawField
-    call io_pitRead
+startFrameClock:
+    IF !IS_STD
+    call readClock
     ld (clockBase),hl
+    ENDIF
 frame:
     call controls
     call gravityStep
@@ -100,13 +148,24 @@ frameReady:
     ld a,(remaining)
     or a
     jp z,finalFrame
+    IF !IS_MXOS
+    IF IS_RF
+    ld a,(clockActive)
+    or a
+    jp nz,.timer
+    ENDIF
+    call softwareFrame
+    jp frame
+    ENDIF
+    IF !IS_STD
+.timer:
     ; Убывающий счётчик 20 кГц. Переносим фазу кадра через переполнение.
     ld hl,(clockBase)
     ld de,-FRAME_TICKS
     add hl,de
     ex de,hl
 .wait:
-    call io_pitRead
+    call readClock
     ld a,e
     sub l
     ld a,d
@@ -121,48 +180,126 @@ frameReady:
     jp nc,.save
     ex de,hl
 .save:
+    call trackTime
     ld (clockBase),hl
     jp frame
 
 ;----------------------------------------------------------------------------
-; Последний кадр уже на экране. Ждём 1,5 с с учётом переполнения ВИ53.
-; вход: таймер игры на 20 кГц, стек игры, параметров нет.
+; вход: HL — новый отсчёт убывающего таймера. clockBase — предыдущий.
+; выход: обновлены остаток тиков и бонус. HL сохранён, AF, BC, DE меняются.
+;----------------------------------------------------------------------------
+trackTime:
+    ld a,(timeBonus)
+    or a
+    ret z
+    push hl
+    ex de,hl
+    ld hl,(clockBase)
+    ld a,l
+    sub e
+    ld e,a
+    ld a,h
+    sbc a,d
+    ld d,a
+    ld hl,(elapsed)
+    add hl,de
+    ld bc,-BONUS_TICKS
+    jp c,.wrap
+    add hl,bc
+    jp c,.tick
+    ld bc,BONUS_TICKS
+    add hl,bc
+    jp .save
+.wrap:
+    add hl,bc
+.tick:
+    ld a,(timeBonus)
+    dec a
+    ld (timeBonus),a
+.save:
+    ld (elapsed),hl
+    pop hl
+    ret
+    ENDIF
+
+;----------------------------------------------------------------------------
+; Последний кадр уже на экране. Ждём 1,5 с по ВИ53 или программно.
+; вход: часы игры настроены, стек игры, параметров нет.
 ; выход: переход к таблице рекордов. Меняются AF, HL и DE.
 ;----------------------------------------------------------------------------
 finalFrame:
-    call io_pitRead
+    IF !IS_MXOS
+    IF IS_RF
+    ld a,(clockActive)
+    or a
+    jp nz,.timer
+    ENDIF
+    ld b,30
+.hold:
+    push bc
+    ld a,250
+    call pauseSlices
+    pop bc
+    dec b
+    jp nz,.hold
+    jp roundOver
+    ENDIF
+    IF !IS_STD
+.timer:
+    call readClock
     ld de,-30000
     add hl,de
     ex de,hl
 .wait:
-    call io_pitRead
+    call readClock
     ld a,e
     sub l
     ld a,d
     sbc a,h
     jp m,.wait
     jp roundOver
+    ENDIF
 
 ;----------------------------------------------------------------------------
-; вход: выход по Esc или ошибка запуска таймера. Активен стек игры.
-; выход: ожидание отпускания Esc, восстановление цвета, ВИ53 и стека, RET.
-;        Регистры и флаги не сохраняются.
+; вход: gameExit по Esc или СТР, выбрана колонка нажатой клавиши.
+;       gameRelease при отказе таймера MXOS2, gameReturn из меню или после
+;       освобождения таймера. Стек игры в MAIN.
+; выход: gameExit ждёт отпускания клавиши. В MXOS2 освобождён ВИ53 и выполнен RET.
+;        В остальных средах очищен экран и выполнен переход в монитор.
+;        Меняются AF, BC, DE, HL.
 ;----------------------------------------------------------------------------
 gameExit:
-    ld a,(IO_KEYB_B)
-    and 4
-    jp z,gameExit
+    IF IS_MXOS
+    ld a,(KEY_B)
+    cpl
+    and 84h                    ; PB7 — СТР, PB2 — Esc.
+    jp nz,gameExit
     xor a
-    ld (IO_KEYB_A),a
-    ld (IO_KEYB_C),a
-    ld a,70h
-    ld (IO_COLOR),a
+    ld (KEY_A),a
+    ld (KEY_C),a
+    ld a,DEFAULT_INK
+    ld (INK_PORT),a
 gameRelease:
     ld a,TIMER_RELEASE
     MXOS_CALL_REGS MXOS_DOS_TIMER
 gameReturn:
+restoreSP:
     ld sp,0
     ret
+    ELSE
+gameReturn:
+    ld a,82h
+    ld (KEY_MODE),a
+    call titleRelease
+    call clearScreen
+restoreSP:
+    ld sp,0
+    IF IS_STD
+    jp mon2_reboot
+    ELSE
+    jp bios_reboot
+    ENDIF
+    ENDIF
 
 ;----------------------------------------------------------------------------
 ; вход: HL — источник, DE — приёмник, BC — ненулевая длина.
@@ -234,23 +371,38 @@ copyBytes:
     ENDM
 
 ;----------------------------------------------------------------------------
-; вход: стек игрового цикла. PB2 активен низким уровнем, читаем оси независимо.
-; выход: изменены скорости и позиция дыры. Esc выходит, пробел начинает заново.
+; вход: стек игрового цикла. PB2 и PB7 активны низким уровнем, оси независимы.
+; выход: изменены скорости и позиция дыры. Esc и СТР завершают игру,
+;        пробел меняет карту.
 ;        Все регистры и флаги меняются. Линии A/C возвращаются в 0.
 ;----------------------------------------------------------------------------
 controls:
     ld a,82h
-    ld (IO_KEYB_MODE),a
+    ld (KEY_MODE),a
+    ; СТР — PA0 × PB7. На STD и RAMFOS также выбираем верхний Esc (PC3).
+    IF IS_MXOS
     ld a,0Fh
-    ld (IO_KEYB_C),a
+    ELSE
+    ld a,7
+    ENDIF
+    ld (KEY_C),a
+    ld a,0FEh
+    ld (KEY_A),a
+    ld a,(KEY_B)
+    or a
+    jp p,gameExit
+    IF !IS_MXOS
+    ld a,0Fh
+    ld (KEY_C),a
+    ENDIF
     ld a,0BFh
-    ld (IO_KEYB_A),a
-    ld a,(IO_KEYB_B)
+    ld (KEY_A),a
+    ld a,(KEY_B)
     and 4
     jp z,gameExit
     ld a,0DFh
-    ld (IO_KEYB_A),a
-    ld a,(IO_KEYB_B)
+    ld (KEY_A),a
+    ld a,(KEY_B)
     cpl
     and 4
     ld b,a
@@ -260,44 +412,50 @@ controls:
     ld a,b
     ld (restartHeld),a
     jp z,.play
-    ld sp,IMAGE_MEM_END
+    ld sp,STACK_TOP
     xor a
-    ld (IO_KEYB_A),a
-    ld (IO_KEYB_C),a
-    call io_pitRead
+    ld (KEY_A),a
+    ld (KEY_C),a
+    IF !IS_MXOS
+    ld a,(phaseSeed)
+    ld hl,frames
+    xor (hl)
+    ELSE
+    call readClock
     xor h
+    ENDIF
     ld (phaseSeed),a
     jp resetScene
 .play:
     ld a,0FBh
-    ld (IO_KEYB_A),a
-    ld a,(IO_KEYB_B)
+    ld (KEY_A),a
+    ld a,(KEY_B)
     and 4
     ld b,a
     ld a,0EFh
-    ld (IO_KEYB_A),a
-    ld a,(IO_KEYB_B)
+    ld (KEY_A),a
+    ld a,(KEY_B)
     and 4
     sub b
     ld c,a
     MOVE_HOLE speedX, PLAYER_X, 44, 212
     ld a,0FFh
-    ld (IO_KEYB_A),a
+    ld (KEY_A),a
     ld a,0Eh
-    ld (IO_KEYB_C),a
-    ld a,(IO_KEYB_B)
+    ld (KEY_C),a
+    ld a,(KEY_B)
     and 4
     ld b,a
     ld a,0Dh
-    ld (IO_KEYB_C),a
-    ld a,(IO_KEYB_B)
+    ld (KEY_C),a
+    ld a,(KEY_B)
     and 4
     sub b
     ld c,a
     MOVE_HOLE speedY, PLAYER_Y, 44, 212
     xor a
-    ld (IO_KEYB_A),a
-    ld (IO_KEYB_C),a
+    ld (KEY_A),a
+    ld (KEY_C),a
     ret
 
     INCLUDE "cloud.inc"
@@ -306,9 +464,13 @@ controls:
 
 availableTop: dw 0
 clockBase:    dw 0
-score:        db 0
+elapsed:      dw 0
+timeBonus:    db 0
+fullBonus:    db 0
+eaten:        db 0
 remaining:    db 0
 lost:         db 0
+score:        db 0
 frames:       dw 0
 speedX:       db 0
 speedY:       db 0
@@ -330,8 +492,45 @@ groupSeed:
     EDUP
     INCLUDE "phases.inc"
     INCLUDE "splash.inc"
+    INCLUDE "probes.inc"
     INCLUDE "startup.inc"
+    IF !IS_MXOS
+    INCLUDE "clock.inc"
+    ENDIF
+    ASSERT $ <= BH_X
+    defs BH_X-$
+titleVelocity:
+    DUP 4, page
+        INCBIN "../../bin/blackhole/velocity.bin", page*TITLE_COUNT, TITLE_COUNT
+        defs 256-TITLE_COUNT
+    EDUP
+titlePoints:
+    INCBIN "../../bin/blackhole/title.bin"
+titleEnd:
+startPrompt:
+    INCBIN "../../bin/blackhole/start.bin"
+    ASSERT $-startPrompt == PROMPT_COLS*7
+    ; После заставки этот код уступает место рабочим данным раунда.
     INCLUDE "title.inc"
+    ASSERT $ <= glintBits
+    defs glintBits-$
+    INCBIN "../../bin/blackhole/glints.bin"
+    ASSERT $-glintBits == 6*8*10
+    defs digitBits-$
+    INCBIN "../../bin/blackhole/digits.bin"
+    ASSERT $ == titleProjection
+    INCBIN "../../bin/blackhole/projection.bin"
+diskRates:
+    INCBIN "../../bin/blackhole/rates.bin"
+    ; До развёртки поля эти данные переносятся выше кэша кольца.
+    ; В файле не приходится хранить пустую область.
+extraImages:
+    INCBIN "../../bin/blackhole/solar.bin"
+    ASSERT $-extraImages == headerBits-solarField
+    INCBIN "../../bin/blackhole/header.bin"
 imageEnd:
-    ASSERT imageEnd <= squares
-IMAGE_BSS_SIZE = 8800h-imageEnd
+    ASSERT imageEnd-extraImages == 800+(MAP_COUNT*12+35)*7
+    ASSERT solarField+imageEnd-extraImages <= IMAGE_MEM_END
+    IF IS_MXOS
+IMAGE_BSS_SIZE = CLEAR_END-imageEnd
+    ENDIF

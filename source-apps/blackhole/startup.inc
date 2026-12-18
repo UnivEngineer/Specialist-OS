@@ -1,26 +1,28 @@
-ringBits    = 2280h
-squares     = 3860h
-dotBits     = 3880h
-initial     = 3900h
-headerBits  = 3D00h
-digitBits   = 3F70h
-    ASSERT ringBits+6*576 <= BH_X
-    ASSERT $ <= ringBits
+glintBits       = 3900h
+digitBits       = 3B00h
+titleProjection = 3B50h
+headerBits      = solarField+800
+    ; Максимальный индекс живого тела равен (105−10)×97. Пустой индекс
+    ; не служит целью. Даже от самой дальней клетки кольцо недостижимо.
+    ASSERT BH_CENTER+83*97 < ringBits && ringBits+576 <= solarField
+    ASSERT CLEAR_END >= ringBits && CLEAR_END <= solarField
 
 ;----------------------------------------------------------------------------
-; вход: MAIN, прерывания выключены, стек игры 8800h–89FFh, параметров нет.
-; выход: таблицы и графика готовы, BH_X временно занят. Все регистры меняются.
-;        Начальный снимок облака и группы устанавливаются кодом resetScene.
+; Восстановление поля после обеих симуляций в HIGH SCORES и на заставке.
+; вход: MAIN, DI, стек игры, параметров нет.
+; выход: восстановлено поле от BH_FORCE до ringBits. SP сохранён, AF, BC, DE, HL меняются.
 ;----------------------------------------------------------------------------
-prepare:
+gameField:
+    ld a,low (compactRing+1)
+    ld (setSize.last+1),a
     ld hl,0
     add hl,sp
     ld (.stack+1),hl
-    ld sp,8800h
+    ld sp,CLEAR_END
     ld hl,0
     ld b,0
 .clear:
-    DUP 44
+    DUP (CLEAR_END-BH_FORCE)/512
         push hl
     EDUP
     dec b
@@ -34,50 +36,15 @@ prepare:
     ld bc,quadrant
     ld hl,BH_CENTER
     ld de,-96
-    call half
-    ; Смещения строк с учётом сдвига начала координат на (10,10).
-    ld hl,96-970
-    ld bc,BH_ROWS+2
-    ld de,96
-.rows:
-    ld a,l
-    ld (bc),a
-    inc c
-    ld a,h
-    ld (bc),a
-    inc c
-    add hl,de
-    ld a,c
-    or a
-    jp nz,.rows
-    ld hl,small
-    ld de,squares
-    ld bc,13
-    call copyBytes
-    ld de,dotBits
-    ld bc,16
-    call copyBytes
-    ld de,headerBits
-    ld bc,704
-    call copyBytes
-    DUP 4, axis
-        ld de,initial+256*axis
-        ld bc,2*BH_N+2
-        call copyBytes
-    EDUP
-    ; Сохраняем исходники до того, как кадры перекроют хвост файла.
-    ld de,BH_X
-    ld bc,6*54
-    call copyBytes
+    jp half
+
+;----------------------------------------------------------------------------
+; вход: HL — исходная маска размера, DE — ringBits.
+; выход: восемь сдвигов текущего кольца. Меняются AF, BC, DE, HL.
+;----------------------------------------------------------------------------
 ringStart:
-    ld hl,BH_X
-    ld de,ringBits
-    ld a,6
-.size:
-    push af
     ld bc,54
     call copyBytes
-    push hl
     xor a
     ld b,18
 .pad:
@@ -125,10 +92,6 @@ ringStart:
     pop af
     dec a
     jp nz,.shift
-    pop hl
-    pop af
-    dec a
-    jp nz,.size
     ret
 
 ;----------------------------------------------------------------------------
@@ -165,20 +128,120 @@ half:
     dec a
     jp nz,.row
     ret
-    ASSERT $ <= ringBits
 quadrant:
     INCBIN "../../bin/blackhole/q.bin"
-small:
-    DUP 13, idx
-        db (idx-6)*(idx-6)
-    EDUP
-    DUP 8, idx
-        db (0C000h >> idx) >> 8, (0C000h >> idx) & 255
-    EDUP
-    INCBIN "../../bin/blackhole/header.bin"
-    INCBIN "../../bin/blackhole/digits.bin"
-    INCBIN "../../bin/blackhole/compact-cloud.bin"
 compactRing:
     INCBIN "../../bin/blackhole/compact-ring.bin"
     defs 18
     ASSERT $ <= BH_X
+
+;----------------------------------------------------------------------------
+; вход: MAIN, после заставки до prepare. Таймер свободен.
+; выход: десять записей в board, пустые при первом старте. При недоступном
+;        диске или чужом файле запись отключена. Регистры и флаги меняются.
+;----------------------------------------------------------------------------
+loadScores:
+    xor a
+    ld (remember),a
+    ld hl,board
+    ld b,SCORE_BYTES
+    xor a
+.zero:
+    ld (hl),a
+    inc hl
+    dec b
+    jp nz,.zero
+    ld hl,signature
+    ld de,board
+    ld bc,4
+    call copyBytes
+    IF IS_MXOS
+    ld c,MEM_RAMDISK_STATUS
+    ld a,MEM_OP_RAMDISK
+    MXOS_CALL_REGS MXOS_DOS_MEMORY
+    ret c
+    ld a,c
+    cp 1
+    ret nz
+    ld a,e
+    add a,'A'
+    ld (scorePath),a
+    ld hl,scorePath
+    ld (scoreIO),hl
+    ld hl,fileBuffer
+    ld (scoreIO+2),hl
+    ld hl,SCORE_BYTES
+    ld (scoreIO+4),hl
+    ld hl,scoreIO
+    call fileReadAll
+    jp nc,.read
+    cp DOS_ERR_NOT_FOUND
+    ret nz
+    jp .enable
+.read:
+    ld hl,(scoreIO+6)
+    ld a,h
+    or a
+    ret nz
+    ld a,l
+    cp SCORE_BYTES
+    ret nz
+    ld hl,fileBuffer
+    ld de,board
+    ld b,4
+.check:
+    ld a,(de)
+    cp (hl)
+    ret nz
+    inc hl
+    inc de
+    dec b
+    jp nz,.check
+    IF 4*BH_N+TIME_MAX+PERFECT < 254
+        ld bc,ROW_LEN
+        ld d,10
+.validate:
+        ld a,(hl)
+        cp 4*BH_N+TIME_MAX+PERFECT+2
+        ret nc
+        add hl,bc
+        dec d
+        jp nz,.validate
+    ENDIF
+    call importScores
+.enable:
+    ld a,1
+    ld (writable),a
+    ENDIF
+    ret
+signature: db "BH",1,BH_N
+
+;----------------------------------------------------------------------------
+; вход: MAIN, DI, стек игры после заставки.
+; выход: поле игры и смещения строк готовы. Меняются AF, BC, DE, HL.
+;----------------------------------------------------------------------------
+prepare:
+    call gameField
+;----------------------------------------------------------------------------
+; вход: MAIN после заставки или таблицы рекордов. Параметров нет.
+; выход: на месте таблицы скоростей восстановлены индексы. Меняются AF, BC, DE, HL.
+;----------------------------------------------------------------------------
+prepareRows:
+    ld hl,0
+    ld (BH_ROWS),hl
+    ; Смещения строк с учётом сдвига начала координат на (10,10).
+    ld hl,96-970
+    ld bc,BH_ROWS+2
+    ld de,96
+.rows:
+    ld a,l
+    ld (bc),a
+    inc c
+    ld a,h
+    ld (bc),a
+    inc c
+    add hl,de
+    ld a,c
+    or a
+    jp nz,.rows
+    ret

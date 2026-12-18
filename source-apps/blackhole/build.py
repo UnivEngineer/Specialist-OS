@@ -22,6 +22,9 @@ def main():
             raise RuntimeError("Для сверки запустите Python без -O")
         import check_game
         check_game.check(args.ticks)
+        if args.count == 40:
+            for profile in game.LEGACY:
+                check_game.check(args.ticks, profile)
 
 
 if __name__ == "__main__":
