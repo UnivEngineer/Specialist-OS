@@ -8525,7 +8525,137 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType80" Mounting="Through" Width="359.0551" Height="803.1496" Orientation="0" LockTypeChange="Y" Type="Lines" Float1="100" Float2="299.2126" Float3="0" Int1="2" Int2="16">
+<Pattern PatternStyle="PatType80" Mounting="Through" Width="359.0551" Height="1023.622" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Name>DIP-20</Name>
+<Name_Unique>DIP-20</Name_Unique>
+<Category Index="6">
+<Name>DIP</Name>
+<CategoryTypes>
+<CategoryType>
+<Type Index="0">Pitch 2.54mm</Type>
+</CategoryType>
+<CategoryType>
+<Type Index="1">Row Spacing 300mil</Type>
+</CategoryType>
+<CategoryType>
+<Type Index="2">Leads Output - Side</Type>
+</CategoryType>
+</CategoryTypes>
+</Category>
+<Origin X="0" Y="0" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
+<DefPad Style="PadT2"/>
+<Pads>
+<Pad Id="1" Style="PadT1" X="-150" Y="450" Angle="1.5708" Locked="N" Side="Top">
+<Number>1</Number>
+</Pad>
+<Pad Id="2" Style="PadT2" X="-150" Y="350" Angle="1.5708" Locked="N" Side="Top">
+<Number>2</Number>
+</Pad>
+<Pad Id="3" Style="PadT2" X="-150" Y="250" Angle="1.5708" Locked="N" Side="Top">
+<Number>3</Number>
+</Pad>
+<Pad Id="4" Style="PadT2" X="-150" Y="150" Angle="1.5708" Locked="N" Side="Top">
+<Number>4</Number>
+</Pad>
+<Pad Id="5" Style="PadT2" X="-150" Y="49.9987" Angle="1.5708" Locked="N" Side="Top">
+<Number>5</Number>
+</Pad>
+<Pad Id="6" Style="PadT2" X="-150" Y="-50.0013" Angle="1.5708" Locked="N" Side="Top">
+<Number>6</Number>
+</Pad>
+<Pad Id="7" Style="PadT2" X="-150" Y="-150" Angle="1.5708" Locked="N" Side="Top">
+<Number>7</Number>
+</Pad>
+<Pad Id="8" Style="PadT2" X="-150" Y="-250.0013" Angle="1.5708" Locked="N" Side="Top">
+<Number>8</Number>
+</Pad>
+<Pad Id="9" Style="PadT2" X="-150" Y="-350.0013" Angle="1.5708" Locked="N" Side="Top">
+<Number>9</Number>
+</Pad>
+<Pad Id="10" Style="PadT2" X="-150" Y="-450" Angle="1.5708" Locked="N" Side="Top">
+<Number>10</Number>
+</Pad>
+<Pad Id="11" Style="PadT2" X="150" Y="449.9987" Angle="1.5708" Locked="N" Side="Top">
+<Number>20</Number>
+</Pad>
+<Pad Id="12" Style="PadT2" X="150" Y="349.9987" Angle="1.5708" Locked="N" Side="Top">
+<Number>19</Number>
+</Pad>
+<Pad Id="13" Style="PadT2" X="150" Y="249.9987" Angle="1.5708" Locked="N" Side="Top">
+<Number>18</Number>
+</Pad>
+<Pad Id="14" Style="PadT2" X="150" Y="150" Angle="1.5708" Locked="N" Side="Top">
+<Number>17</Number>
+</Pad>
+<Pad Id="15" Style="PadT2" X="150" Y="49.9987" Angle="1.5708" Locked="N" Side="Top">
+<Number>16</Number>
+</Pad>
+<Pad Id="16" Style="PadT2" X="150" Y="-50.0013" Angle="1.5708" Locked="N" Side="Top">
+<Number>15</Number>
+</Pad>
+<Pad Id="17" Style="PadT2" X="150" Y="-150" Angle="1.5708" Locked="N" Side="Top">
+<Number>14</Number>
+</Pad>
+<Pad Id="18" Style="PadT2" X="150" Y="-250.0013" Angle="1.5708" Locked="N" Side="Top">
+<Number>13</Number>
+</Pad>
+<Pad Id="19" Style="PadT2" X="150" Y="-350.0013" Angle="1.5708" Locked="N" Side="Top">
+<Number>12</Number>
+</Pad>
+<Pad Id="20" Style="PadT2" X="150" Y="-450" Angle="1.5708" Locked="N" Side="Top">
+<Number>11</Number>
+</Pad>
+</Pads>
+<Shapes>
+<Shape Id="1" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="102.3661" Y="511.811"/>
+<Point X="102.3661" Y="-511.811"/>
+</Points>
+</Shape>
+<Shape Id="2" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-102.3661" Y="-511.811"/>
+<Point X="102.3661" Y="-511.811"/>
+</Points>
+</Shape>
+<Shape Id="3" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-102.3661" Y="511.811"/>
+<Point X="-102.3661" Y="-511.811"/>
+</Points>
+</Shape>
+<Shape Id="4" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-102.3661" Y="511.811"/>
+<Point X="-23.626" Y="511.811"/>
+</Points>
+</Shape>
+<Shape Id="5" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="102.3661" Y="511.811"/>
+<Point X="23.626" Y="511.811"/>
+</Points>
+</Shape>
+<Shape Id="6" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-23.626" Y="511.811"/>
+<Point X="0" Y="488.2677"/>
+<Point X="23.626" Y="511.811"/>
+</Points>
+</Shape>
+</Shapes>
+<Model3D Mirror="N" NoSearch="N" Units="mm" IPC_XOff="0" IPC_YOff="0" AutoHeight="0" AutoColor="4934475" Type="File" KeepPins="N">
+<Filename>
+<Path>dip-20.step</Path>
+<Var>dip-20.step</Var>
+</Filename>
+<Rotate X="0" Y="0" Z="0"/>
+<Offset X="0" Y="0" Z="78.7402"/>
+<Zoom X="1" Y="1" Z="1"/>
+</Model3D>
+</Pattern>
+<Pattern PatternStyle="PatType81" Mounting="Through" Width="359.0551" Height="803.1496" Orientation="0" LockTypeChange="Y" Type="Lines" Float1="100" Float2="299.2126" Float3="0" Int1="2" Int2="16">
 <Name>DIP-16</Name>
 <Name_Unique>DIP-16</Name_Unique>
 <Category Index="6">
@@ -8643,7 +8773,7 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType81" Mounting="Through" Width="359.0551" Height="771.6535" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType82" Mounting="Through" Width="359.0551" Height="771.6535" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>DIP-14</Name>
 <Name_Unique>DIP-14</Name_Unique>
 <Category Index="6">
@@ -8755,7 +8885,105 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType82" Mounting="Through" Width="142.6772" Height="100" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType83" Mounting="Through" Width="354.3307" Height="679.1339" Orientation="90" LockTypeChange="N" Type="Lines" Float1="98.4252" Float2="295.2756" Float3="0" Int1="2" Int2="14">
+<Name>DIP_14_MM</Name>
+<Category Index="0"/>
+<Origin X="-147.6378" Y="300.1969" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
+<DefPad Style="PadT4"/>
+<Pads>
+<Pad Id="1" Style="PadT1" X="-147.6378" Y="300.1969" Angle="0" Locked="N" Side="Top">
+<Number>1</Number>
+</Pad>
+<Pad Id="2" Style="PadT4" X="-147.6378" Y="201.7717" Angle="1.5708" Locked="N" Side="Top">
+<Number>2</Number>
+</Pad>
+<Pad Id="3" Style="PadT4" X="-147.6378" Y="103.3465" Angle="1.5708" Locked="N" Side="Top">
+<Number>3</Number>
+</Pad>
+<Pad Id="4" Style="PadT4" X="-147.6378" Y="4.9213" Angle="1.5708" Locked="N" Side="Top">
+<Number>4</Number>
+</Pad>
+<Pad Id="5" Style="PadT4" X="-147.6378" Y="-93.5039" Angle="1.5708" Locked="N" Side="Top">
+<Number>5</Number>
+</Pad>
+<Pad Id="6" Style="PadT4" X="-147.6378" Y="-191.9291" Angle="1.5708" Locked="N" Side="Top">
+<Number>6</Number>
+</Pad>
+<Pad Id="7" Style="PadT4" X="-147.6378" Y="-290.3543" Angle="1.5708" Locked="N" Side="Top">
+<Number>7</Number>
+</Pad>
+<Pad Id="8" Style="PadT4" X="147.6378" Y="-290.3543" Angle="1.5708" Locked="N" Side="Top">
+<Number>8</Number>
+</Pad>
+<Pad Id="9" Style="PadT4" X="147.6378" Y="-191.9291" Angle="1.5708" Locked="N" Side="Top">
+<Number>9</Number>
+</Pad>
+<Pad Id="10" Style="PadT4" X="147.6378" Y="-93.5039" Angle="1.5708" Locked="N" Side="Top">
+<Number>10</Number>
+</Pad>
+<Pad Id="11" Style="PadT4" X="147.6378" Y="4.9213" Angle="1.5708" Locked="N" Side="Top">
+<Number>11</Number>
+</Pad>
+<Pad Id="12" Style="PadT4" X="147.6378" Y="103.3465" Angle="1.5708" Locked="N" Side="Top">
+<Number>12</Number>
+</Pad>
+<Pad Id="13" Style="PadT4" X="147.6378" Y="201.7717" Angle="1.5708" Locked="N" Side="Top">
+<Number>13</Number>
+</Pad>
+<Pad Id="14" Style="PadT4" X="147.6378" Y="300.1969" Angle="1.5708" Locked="N" Side="Top">
+<Number>14</Number>
+</Pad>
+</Pads>
+<Shapes>
+<Shape Id="1" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-98.4331" Y="339.5669"/>
+<Point X="-98.4331" Y="-339.5669"/>
+</Points>
+</Shape>
+<Shape Id="2" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-98.4331" Y="-339.5669"/>
+<Point X="98.4331" Y="-339.5669"/>
+</Points>
+</Shape>
+<Shape Id="3" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="98.4331" Y="-339.5669"/>
+<Point X="98.4331" Y="339.5669"/>
+</Points>
+</Shape>
+<Shape Id="4" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-98.4331" Y="339.5669"/>
+<Point X="-23.622" Y="339.5669"/>
+</Points>
+</Shape>
+<Shape Id="5" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="23.622" Y="339.5669"/>
+<Point X="98.4331" Y="339.5669"/>
+</Points>
+</Shape>
+<Shape Id="6" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-23.622" Y="339.5669"/>
+<Point X="0" Y="315.9449"/>
+<Point X="23.622" Y="339.5669"/>
+</Points>
+</Shape>
+</Shapes>
+<Model3D Mirror="N" NoSearch="N" Units="mm" IPC_XOff="0" IPC_YOff="4.9213" AutoHeight="0" AutoColor="4934475" Type="File" KeepPins="N">
+<Filename>
+<Path>C:\Program Files\DipTrace\models3d\DIP\dip-14.step</Path>
+<Var>C:\Program Files\DipTrace\models3d\DIP\dip-14.step</Var>
+</Filename>
+<Rotate X="0" Y="0" Z="0"/>
+<Offset X="147.6378" Y="-295.2756" Z="86.6142"/>
+<Zoom X="0.9843" Y="0.9843" Z="0.9843"/>
+</Model3D>
+</Pattern>
+<Pattern PatternStyle="PatType84" Mounting="Through" Width="142.6772" Height="100" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>Solder_JMP_1_Bridged</Name>
 <Category Index="3">
 <Name>Others</Name>
@@ -8804,7 +9032,7 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType83" Mounting="Through" Width="460" Height="100" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType85" Mounting="Through" Width="460" Height="100" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>IND_400</Name>
 <Category Index="4">
 <Name>Two-Terminals</Name>
@@ -8866,7 +9094,7 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType84" Mounting="Through" Width="201.4951" Height="167.3176" Orientation="90" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType86" Mounting="Through" Width="201.4951" Height="167.3176" Orientation="90" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>TO-92</Name>
 <PossibleNames>
 <PossibleName>TO-226AA,</PossibleName>
@@ -8927,7 +9155,7 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType85" Mounting="SMD" Width="148.8189" Height="91.3386" Orientation="0" LockTypeChange="Y" Type="IPC-7351" Float1="0" Float2="0" Float3="0" Int1="1" Int2="0">
+<Pattern PatternStyle="PatType87" Mounting="SMD" Width="148.8189" Height="91.3386" Orientation="0" LockTypeChange="Y" Type="IPC-7351" Float1="0" Float2="0" Float3="0" Int1="1" Int2="0">
 <Name>RES_0805_M</Name>
 <Name_Unique>RES_0805_INCH</Name_Unique>
 <Category Index="0">
@@ -9065,7 +9293,7 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType86" Mounting="-1" Width="800" Height="100" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType88" Mounting="-1" Width="800" Height="100" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>PLS_8</Name>
 <Origin X="0" Y="0" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
 <DefPad Style="PadT0"/>
@@ -9131,7 +9359,7 @@
 <Zoom X="0.39" Y="0.39" Z="0.39"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType87" Mounting="-1" Width="100" Height="100" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType89" Mounting="-1" Width="100" Height="100" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>PLS_1</Name>
 <Origin X="0" Y="0" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
 <DefPad Style="PadT19"/>
@@ -9176,7 +9404,7 @@
 <Zoom X="0.39" Y="0.39" Z="0.39"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType88" Mounting="Through" Width="1200" Height="100" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType90" Mounting="Through" Width="1200" Height="100" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>HDR-1x12</Name>
 <Name_Unique>HDR-1x12</Name_Unique>
 <Category Index="1">
@@ -9277,7 +9505,7 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType89" Mounting="Through" Width="2000" Height="100" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType91" Mounting="Through" Width="2000" Height="100" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>HDR-1x20</Name>
 <Name_Unique>HDR-1x20</Name_Unique>
 <Category Index="1">
@@ -9402,7 +9630,7 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType90" Mounting="-1" Width="800.0002" Height="354.3308" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType92" Mounting="-1" Width="800.0002" Height="354.3308" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>DS1013_10</Name>
 <Origin X="-0.9606" Y="-2.6325" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
 <AddFields>
@@ -9911,7 +10139,7 @@
 <Zoom X="0.39" Y="0.39" Z="0.39"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType91" Mounting="Through" Width="1550" Height="375" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType93" Mounting="Through" Width="1550" Height="375" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>SL-26</Name>
 <Name_Unique>HDRF-2x13</Name_Unique>
 <Category Index="1">
@@ -10046,7 +10274,7 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType92" Mounting="Through" Width="300" Height="100" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType94" Mounting="Through" Width="300" Height="100" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>JUMPER_3</Name>
 <Origin X="0" Y="0" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
 <AddFields>
@@ -29311,7 +29539,7 @@
 </Points>
 </Shape>
 </Shapes>
-<Pattern Style="PatType79"/>
+<Pattern Style="PatType80"/>
 </Part>
 <Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="725" Height="1200" LockTypeChange="N">
 <PartName>Part 1</PartName>
@@ -29511,7 +29739,7 @@
 </Points>
 </Shape>
 </Shapes>
-<Pattern Style="PatType79"/>
+<Pattern Style="PatType80"/>
 </Part>
 <Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="725" Height="1200" LockTypeChange="N">
 <PartName>Part 1</PartName>
@@ -29696,7 +29924,7 @@
 </Points>
 </Shape>
 </Shapes>
-<Pattern Style="PatType80"/>
+<Pattern Style="PatType81"/>
 </Part>
 <Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="700" Height="1300" LockTypeChange="N">
 <PartName>Part 1</PartName>
@@ -29876,7 +30104,7 @@
 </Points>
 </Shape>
 </Shapes>
-<Pattern Style="PatType80"/>
+<Pattern Style="PatType81"/>
 </Part>
 <Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="700" Height="1600" LockTypeChange="N">
 <PartName>Part 1</PartName>
@@ -30079,7 +30307,7 @@
 </Points>
 </Shape>
 </Shapes>
-<Pattern Style="PatType81"/>
+<Pattern Style="PatType82"/>
 </Part>
 <Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="300" Height="300" LockTypeChange="N">
 <PartName>Part 2</PartName>
@@ -30336,7 +30564,7 @@
 </Points>
 </Shape>
 </Shapes>
-<Pattern Style="PatType81"/>
+<Pattern Style="PatType82"/>
 </Part>
 <Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="300" Height="300" LockTypeChange="N">
 <PartName>Part 2</PartName>
@@ -30536,6 +30764,263 @@
 </Part>
 </Component>
 <Component ComponentStyle="CompType103">
+<Part RefDes="DD" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="300" Height="300" LockTypeChange="N">
+<Name>К155ЛИ1</Name>
+<PartName>Part 1</PartName>
+<Value>ЛИ1</Value>
+<Origin X="0" Y="0"/>
+<SpiceModel Type="SubCkt"/>
+<Pins>
+<Pin X="-150" Y="100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="1" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>A</Name>
+<PadNumber>1</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="-100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="2" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>B</Name>
+<PadNumber>2</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="150" Y="0" Locked="N" Type="Default" ElectricType="Output" Orientation="180" PadId="3" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>O</Name>
+<PadNumber>3</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+</Pins>
+<Shapes>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="-150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="-150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="150" Y="150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Text" Locked="N" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="8388608" LineSpacing="1.2" TextShow="Any Text" FontName="Arial" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left">
+<TextLines>
+<TextLine>&amp;</TextLine>
+</TextLines>
+<Points>
+<Point X="-31.8911" Y="100"/>
+</Points>
+</Shape>
+</Shapes>
+<Pattern Style="PatType83"/>
+</Part>
+<Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="300" Height="300" LockTypeChange="N">
+<PartName>Part 2</PartName>
+<Value>ЛИ1</Value>
+<Origin X="0" Y="0"/>
+<SpiceModel Type="SubCkt"/>
+<Pins>
+<Pin X="-150" Y="100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="4" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>A</Name>
+<PadNumber>4</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="-100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="5" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>B</Name>
+<PadNumber>5</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="150" Y="0" Locked="N" Type="Default" ElectricType="Output" Orientation="180" PadId="6" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>O</Name>
+<PadNumber>6</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+</Pins>
+<Shapes>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="-150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="-150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="150" Y="150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Text" Locked="N" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="8388608" LineSpacing="1.2" TextShow="Any Text" FontName="Arial" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left">
+<TextLines>
+<TextLine>&amp;</TextLine>
+</TextLines>
+<Points>
+<Point X="-31.8911" Y="100"/>
+</Points>
+</Shape>
+</Shapes>
+</Part>
+<Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="300" Height="300" LockTypeChange="N">
+<PartName>Part 3</PartName>
+<Value>ЛИ1</Value>
+<Origin X="0" Y="0"/>
+<SpiceModel Type="SubCkt"/>
+<Pins>
+<Pin X="150" Y="0" Locked="N" Type="Default" ElectricType="Output" Orientation="180" PadId="8" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>O</Name>
+<PadNumber>8</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="9" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>A</Name>
+<PadNumber>9</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="-100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="10" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>B</Name>
+<PadNumber>10</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+</Pins>
+<Shapes>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="-150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="-150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="150" Y="150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Text" Locked="N" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="8388608" LineSpacing="1.2" TextShow="Any Text" FontName="Arial" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left">
+<TextLines>
+<TextLine>&amp;</TextLine>
+</TextLines>
+<Points>
+<Point X="-31.8911" Y="100"/>
+</Points>
+</Shape>
+</Shapes>
+</Part>
+<Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="300" Height="300" LockTypeChange="N">
+<PartName>Part 4</PartName>
+<Value>ЛИ1</Value>
+<Origin X="0" Y="0"/>
+<SpiceModel Type="SubCkt"/>
+<Pins>
+<Pin X="150" Y="0" Locked="N" Type="Default" ElectricType="Output" Orientation="180" PadId="11" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>O</Name>
+<PadNumber>11</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="12" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>A</Name>
+<PadNumber>12</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="-100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="13" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>B</Name>
+<PadNumber>13</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+</Pins>
+<Shapes>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="-150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="-150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="150" Y="150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Text" Locked="N" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="8388608" LineSpacing="1.2" TextShow="Any Text" FontName="Arial" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left">
+<TextLines>
+<TextLine>&amp;</TextLine>
+</TextLines>
+<Points>
+<Point X="-31.8911" Y="100"/>
+</Points>
+</Shape>
+</Shapes>
+</Part>
+<Part PartType="Power" Type="Free" Int1="0" Int2="0" Width="288.7139" Height="200" LockTypeChange="N">
+<PartName>VCC &amp; GND</PartName>
+<Origin X="0" Y="0"/>
+<SpiceModel Type="SubCkt"/>
+<Pins>
+<Pin X="-144.357" Y="50" Locked="N" Type="Default" ElectricType="Power" Orientation="0" PadId="14" Length="150" ShowName="Y" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>VCC</Name>
+<PadNumber>14</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-144.357" Y="-50" Locked="N" Type="Default" ElectricType="Power" Orientation="0" PadId="7" Length="150" ShowName="Y" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>GND</Name>
+<PadNumber>7</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+</Pins>
+<Shapes>
+<Shape Type="Rectangle" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-144.357" Y="100"/>
+<Point X="144.357" Y="-100"/>
+</Points>
+</Shape>
+</Shapes>
+</Part>
+</Component>
+<Component ComponentStyle="CompType104">
 <Part RefDes="GND" PartType="Power" ShowNumbers="Hide" Type="Free" Int1="0" Int2="0" Width="200" Height="118.1102" LockTypeChange="Y">
 <Name>GND</Name>
 <PartName>Part 1</PartName>
@@ -30558,7 +31043,7 @@
 </Shapes>
 </Part>
 </Component>
-<Component ComponentStyle="CompType104">
+<Component ComponentStyle="CompType105">
 <Part RefDes="J" PartType="Normal" ShowNumbers="Hide" Type="Free" Int1="0" Int2="0" Width="118.1102" Height="118.1102" LockTypeChange="Y">
 <Name>Solder_JMP_1_Bridged</Name>
 <PartName>Part 1</PartName>
@@ -30621,10 +31106,10 @@
 </Points>
 </Shape>
 </Shapes>
-<Pattern Style="PatType82"/>
+<Pattern Style="PatType84"/>
 </Part>
 </Component>
-<Component ComponentStyle="CompType105">
+<Component ComponentStyle="CompType106">
 <Part RefDes="L" PartType="Normal" ShowNumbers="Hide" Type="Free" Int1="0" Int2="0" Width="400" Height="118.1102" LockTypeChange="Y">
 <Name>IND</Name>
 <PartName>Part 1</PartName>
@@ -30717,10 +31202,10 @@
 </Points>
 </Shape>
 </Shapes>
-<Pattern Style="PatType83"/>
+<Pattern Style="PatType85"/>
 </Part>
 </Component>
-<Component ComponentStyle="CompType106">
+<Component ComponentStyle="CompType107">
 <Part RefDes="NetPort" PartType="Net Port" ShowNumbers="Hide" Type="Free" Int1="0" Int2="0" Width="150" Height="118.1102" LockTypeChange="Y">
 <Name>GND_ANALOG</Name>
 <PartName>Part 1</PartName>
@@ -30753,7 +31238,7 @@
 </Shapes>
 </Part>
 </Component>
-<Component ComponentStyle="CompType107">
+<Component ComponentStyle="CompType108">
 <Part RefDes="NetPort" PartType="Net Port" ShowNumbers="Hide" Type="Free" Int1="0" Int2="0" Width="200" Height="118.1102" LockTypeChange="Y">
 <Name>VSS</Name>
 <PartName>Part 1</PartName>
@@ -30784,7 +31269,7 @@
 </Shapes>
 </Part>
 </Component>
-<Component ComponentStyle="CompType108">
+<Component ComponentStyle="CompType109">
 <Part RefDes="Q" PartType="Normal" ShowNumbers="Hide" Type="Free" Int1="0" Int2="0" Width="300" Height="300" LockTypeChange="Y">
 <Name>2N3904</Name>
 <PartName>Part 1</PartName>
@@ -30877,10 +31362,10 @@
 </Points>
 </Shape>
 </Shapes>
-<Pattern Style="PatType84"/>
+<Pattern Style="PatType86"/>
 </Part>
 </Component>
-<Component ComponentStyle="CompType109">
+<Component ComponentStyle="CompType110">
 <Part RefDes="R" PartType="Normal" ShowNumbers="Hide" Type="Free" Int1="0" Int2="0" Width="300" Height="118.1102" LockTypeChange="N">
 <Name>RES_0805_M</Name>
 <PartName>Part 1</PartName>
@@ -30949,10 +31434,10 @@
 <Text>RES_0805_INCH</Text>
 </AddField>
 </AddFields>
-<Pattern Style="PatType85"/>
+<Pattern Style="PatType87"/>
 </Part>
 </Component>
-<Component ComponentStyle="CompType110">
+<Component ComponentStyle="CompType111">
 <Part RefDes="XP" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="750" Height="800" LockTypeChange="N">
 <Name>PLS_8</Name>
 <PartName>Part 1</PartName>
@@ -31100,10 +31585,10 @@
 <Text>dvi534538@mail/ru</Text>
 </AddField>
 </AddFields>
-<Pattern Style="PatType86"/>
+<Pattern Style="PatType88"/>
 </Part>
 </Component>
-<Component ComponentStyle="CompType111">
+<Component ComponentStyle="CompType112">
 <Part RefDes="XP" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="750" Height="800" LockTypeChange="N">
 <Name>PLS_8</Name>
 <PartName>Part 1</PartName>
@@ -31251,10 +31736,10 @@
 <Text>dvi534538@mail/ru</Text>
 </AddField>
 </AddFields>
-<Pattern Style="PatType86"/>
+<Pattern Style="PatType88"/>
 </Part>
 </Component>
-<Component ComponentStyle="CompType112">
+<Component ComponentStyle="CompType113">
 <Part RefDes="XP" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="750" Height="118.1102" LockTypeChange="N">
 <Name>PLS_1</Name>
 <PartName>Part 1</PartName>
@@ -31313,10 +31798,10 @@
 <Text>dvi534538@mail/ru</Text>
 </AddField>
 </AddFields>
-<Pattern Style="PatType87"/>
+<Pattern Style="PatType89"/>
 </Part>
 </Component>
-<Component ComponentStyle="CompType113">
+<Component ComponentStyle="CompType114">
 <Part RefDes="XP" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="400" Height="1200" LockTypeChange="N">
 <Name>HDR-1x12</Name>
 <PartName>Part 1</PartName>
@@ -31615,10 +32100,10 @@
 <Text>HDR-1x12</Text>
 </AddField>
 </AddFields>
-<Pattern Style="PatType88"/>
+<Pattern Style="PatType90"/>
 </Part>
 </Component>
-<Component ComponentStyle="CompType114">
+<Component ComponentStyle="CompType115">
 <Part RefDes="XP" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="400" Height="2000" LockTypeChange="N">
 <Name>HDR-1x20</Name>
 <PartName>Part 1</PartName>
@@ -32101,10 +32586,10 @@
 <Text>HDR-1x20</Text>
 </AddField>
 </AddFields>
-<Pattern Style="PatType89"/>
+<Pattern Style="PatType91"/>
 </Part>
 </Component>
-<Component ComponentStyle="CompType115">
+<Component ComponentStyle="CompType116">
 <Part RefDes="XP" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="750" Height="1000" LockTypeChange="N">
 <Name>DS1013_10</Name>
 <PartName>Part 1</PartName>
@@ -32625,10 +33110,10 @@
 <Text>dvi534538@mail/ru</Text>
 </AddField>
 </AddFields>
-<Pattern Style="PatType90"/>
+<Pattern Style="PatType92"/>
 </Part>
 </Component>
-<Component ComponentStyle="CompType116">
+<Component ComponentStyle="CompType117">
 <Part RefDes="XS" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="400" Height="2700" LockTypeChange="N">
 <Name>SL-26</Name>
 <PartName>Part 1</PartName>
@@ -33248,10 +33733,10 @@
 <Text></Text>
 </AddField>
 </AddFields>
-<Pattern Style="PatType91"/>
+<Pattern Style="PatType93"/>
 </Part>
 </Component>
-<Component ComponentStyle="CompType117">
+<Component ComponentStyle="CompType118">
 <Part RefDes="J" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="150" Height="250" LockTypeChange="Y">
 <Name>JUMPER_3</Name>
 <PartName>Part 1</PartName>
@@ -33312,7 +33797,7 @@
 </Points>
 </Shape>
 </Shapes>
-<Pattern Style="PatType92"/>
+<Pattern Style="PatType94"/>
 </Part>
 </Component>
 </Components>
@@ -33327,9 +33812,9 @@
 <Id>0</Id>
 <Name>Лист 1</Name>
 <Type>Normal</Type>
-<XPos>4588.625</XPos>
-<YPos>1012.4429</YPos>
-<Scale>2.2726</Scale>
+<XPos>5605.0367</XPos>
+<YPos>4050</YPos>
+<Scale>1.4112</Scale>
 <SheetWidth>11692.9134</SheetWidth>
 <SheetHeight>8267.7165</SheetHeight>
 <LeftMargin>787.4016</LeftMargin>
@@ -33418,8 +33903,8 @@
 <ProjectLibs Sorted="N">
 <Folders>
 <Folder>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib</Var>
+<Path>%projectdir%\..\DipTraceLib</Path>
+<Var>%projectdir%\..\DipTraceLib</Var>
 </Folder>
 </Folders>
 </ProjectLibs>
@@ -33444,8 +33929,8 @@
 <Value></Value>
 <Name>+5V</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\USSR.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Top" X="-186.836" Y="49.1627" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33674,15 +34159,15 @@
 <Pin NetId="93"/>
 </Pins>
 </Part>
-<Part Id="8" UpdateId="51" ComponentStyle="CompType96" ComponentPart="0" AllowParts="Y" PartNumber="0" Sheet="0" X="4644.357" Y="4450" MarkingFontSize="6">
+<Part Id="8" UpdateId="51" ComponentStyle="CompType96" ComponentPart="0" AllowParts="Y" PartNumber="0" Sheet="0" X="4644.357" Y="4450" MarkingFontSize="6" Selected="Y">
 <RefDes>DD1</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>VCC &amp; GND</PartName>
 <Value></Value>
 <Name>К1533АП15</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33701,8 +34186,8 @@
 <Value>АП15</Value>
 <Name>К1533АП15</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33737,8 +34222,8 @@
 <Value></Value>
 <Name>К555ИР23</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33757,8 +34242,8 @@
 <Value>ИР23</Value>
 <Name>К555ИР23</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33793,8 +34278,8 @@
 <Value></Value>
 <Name>К555ИР23</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33813,8 +34298,8 @@
 <Value>ИР23</Value>
 <Name>К555ИР23</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33849,8 +34334,8 @@
 <Value></Value>
 <Name>К555ИР35</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33869,8 +34354,8 @@
 <Value>ИР35</Value>
 <Name>К555ИР35</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33905,8 +34390,8 @@
 <Value></Value>
 <Name>К555КП11</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33925,8 +34410,8 @@
 <Value>КП11</Value>
 <Name>К555КП11</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33957,8 +34442,8 @@
 <Value></Value>
 <Name>К155КП2</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Top" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -33977,8 +34462,8 @@
 <Value>К155КП2</Value>
 <Name>К155КП2</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Top" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34009,8 +34494,8 @@
 <Value>ЛА3</Value>
 <Name>К155ЛА3</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34030,8 +34515,8 @@
 <Value>ЛА3</Value>
 <Name>К155ЛА3</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34051,8 +34536,8 @@
 <Value>ЛА3</Value>
 <Name>К155ЛА3</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34072,8 +34557,8 @@
 <Value>ЛА3</Value>
 <Name>К155ЛА3</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34093,8 +34578,8 @@
 <Value></Value>
 <Name>К155ЛА3</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34113,8 +34598,8 @@
 <Value>ЛЛ1</Value>
 <Name>К155ЛЛ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34134,8 +34619,8 @@
 <Value>ЛЛ1</Value>
 <Name>К155ЛЛ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34155,8 +34640,8 @@
 <Value>ЛЛ1</Value>
 <Name>К155ЛЛ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34176,8 +34661,8 @@
 <Value>ЛЛ1</Value>
 <Name>К155ЛЛ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34197,8 +34682,8 @@
 <Value></Value>
 <Name>К155ЛЛ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34210,15 +34695,15 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="30" UpdateId="1" ComponentStyle="CompType102" ComponentPart="0" AllowParts="Y" PartNumber="0" Sheet="0" X="4650" Y="2450" MarkingFontSize="6">
+<Part Id="30" UpdateId="1" ComponentStyle="CompType103" ComponentPart="0" AllowParts="Y" PartNumber="0" Sheet="0" X="4650" Y="2450" MarkingFontSize="6">
 <RefDes>DD9</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value>ЛИ1</Value>
 <Name>К155ЛИ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34231,15 +34716,15 @@
 <Pin NetId="-1"/>
 </Pins>
 </Part>
-<Part Id="31" UpdateId="1" ComponentStyle="CompType102" ComponentPart="1" AllowParts="Y" PartNumber="0" Sheet="0" X="-4950" Y="-1200" MarkingFontSize="6">
+<Part Id="31" UpdateId="1" ComponentStyle="CompType103" ComponentPart="1" AllowParts="Y" PartNumber="0" Sheet="0" X="-4950" Y="-1200" MarkingFontSize="6">
 <RefDes>DD9</RefDes>
 <PartRefDes>2</PartRefDes>
 <PartName>Part 2</PartName>
 <Value>ЛИ1</Value>
 <Name>К155ЛИ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34252,15 +34737,15 @@
 <Pin NetId="105"/>
 </Pins>
 </Part>
-<Part Id="32" UpdateId="1" ComponentStyle="CompType102" ComponentPart="2" AllowParts="Y" PartNumber="0" Sheet="0" X="-5250" Y="-4200" MarkingFontSize="6">
+<Part Id="32" UpdateId="1" ComponentStyle="CompType103" ComponentPart="2" AllowParts="Y" PartNumber="0" Sheet="0" X="-5250" Y="-4200" MarkingFontSize="6">
 <RefDes>DD9</RefDes>
 <PartRefDes>3</PartRefDes>
 <PartName>Part 3</PartName>
 <Value>ЛИ1</Value>
 <Name>К155ЛИ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34273,15 +34758,15 @@
 <Pin NetId="0"/>
 </Pins>
 </Part>
-<Part Id="33" UpdateId="1" ComponentStyle="CompType102" ComponentPart="3" AllowParts="Y" PartNumber="0" Sheet="0" X="-1350" Y="1400" MarkingFontSize="6">
+<Part Id="33" UpdateId="1" ComponentStyle="CompType103" ComponentPart="3" AllowParts="Y" PartNumber="0" Sheet="0" X="-1350" Y="1400" MarkingFontSize="6">
 <RefDes>DD9</RefDes>
 <PartRefDes>4</PartRefDes>
 <PartName>Part 4</PartName>
 <Value>ЛИ1</Value>
 <Name>К155ЛИ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34294,15 +34779,15 @@
 <Pin NetId="92"/>
 </Pins>
 </Part>
-<Part Id="34" UpdateId="1" ComponentStyle="CompType102" ComponentPart="4" AllowParts="Y" PartNumber="0" Sheet="0" X="6860.4987" Y="4050" MarkingFontSize="6">
+<Part Id="34" UpdateId="1" ComponentStyle="CompType103" ComponentPart="4" AllowParts="Y" PartNumber="0" Sheet="0" X="6860.4987" Y="4050" MarkingFontSize="6">
 <RefDes>DD9</RefDes>
 <PartRefDes></PartRefDes>
 <PartName>VCC &amp; GND</PartName>
 <Value></Value>
 <Name>К155ЛИ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34314,15 +34799,15 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="35" UpdateId="264" ComponentStyle="CompType103" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5699.9987" Y="2696.8753" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="35" UpdateId="264" ComponentStyle="CompType104" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5699.9987" Y="2696.8753" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>GND1</RefDes>
 <PartRefDes></PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34333,15 +34818,15 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="36" UpdateId="393" ComponentStyle="CompType103" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="199.9987" Y="2346.8753" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="36" UpdateId="393" ComponentStyle="CompType104" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="199.9987" Y="2346.8753" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>GND2</RefDes>
 <PartRefDes></PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\USSR.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34352,15 +34837,15 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="37" UpdateId="175" ComponentStyle="CompType103" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-3850.0013" Y="346.8753" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="37" UpdateId="175" ComponentStyle="CompType104" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-3850.0013" Y="346.8753" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>GND4</RefDes>
 <PartRefDes></PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\USSR.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34371,7 +34856,7 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="38" UpdateId="391" ComponentStyle="CompType104" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6500" Y="2850" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="38" UpdateId="391" ComponentStyle="CompType105" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6500" Y="2850" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>J6</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -34394,7 +34879,7 @@
 <Name>Others</Name>
 </Category>
 </Part>
-<Part Id="39" UpdateId="149" ComponentStyle="CompType105" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6500" Y="3300" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="39" UpdateId="149" ComponentStyle="CompType106" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6500" Y="3300" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>L1</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -34425,15 +34910,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="40" UpdateId="392" ComponentStyle="CompType106" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-3450" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="40" UpdateId="392" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-3450" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort1</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND_ANALOG</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34452,15 +34937,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="41" UpdateId="314" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6500" Y="-1950" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="41" UpdateId="314" ComponentStyle="CompType108" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6500" Y="-1950" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort2</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>VSS</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Show" ShowPart="Hide" Align="Top" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34479,15 +34964,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="42" UpdateId="321" ComponentStyle="CompType106" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-1650" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="42" UpdateId="321" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-1650" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort3</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND_ANALOG</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34506,15 +34991,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="43" UpdateId="322" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6500" Y="-150" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="43" UpdateId="322" ComponentStyle="CompType108" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6500" Y="-150" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort4</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>VSS</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Show" ShowPart="Hide" Align="Top" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34533,15 +35018,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="44" UpdateId="385" ComponentStyle="CompType106" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6230.105" Y="1300" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="44" UpdateId="385" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6230.105" Y="1300" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort5</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND_ANALOG</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34560,15 +35045,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="45" UpdateId="109" ComponentStyle="CompType106" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-5250" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="45" UpdateId="109" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-5250" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort6</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND_ANALOG</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34587,15 +35072,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="46" UpdateId="386" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6230.105" Y="1050" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="46" UpdateId="386" ComponentStyle="CompType108" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6230.105" Y="1050" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort7</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>VSS</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Show" ShowPart="Hide" Align="Top" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34614,15 +35099,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="47" UpdateId="389" ComponentStyle="CompType106" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="4337.5" Y="3050" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="47" UpdateId="389" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="4337.5" Y="3050" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort8</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND_ANALOG</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34641,15 +35126,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="48" UpdateId="390" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="4337.5" Y="3650" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="48" UpdateId="390" ComponentStyle="CompType108" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="4337.5" Y="3650" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort9</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>VSS</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Show" ShowPart="Hide" Align="Top" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34668,15 +35153,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="49" UpdateId="396" ComponentStyle="CompType106" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="4000" Y="-150" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="49" UpdateId="396" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="4000" Y="-150" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort10</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND_ANALOG</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34695,15 +35180,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="50" UpdateId="146" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6500" Y="-3750" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="50" UpdateId="146" ComponentStyle="CompType108" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6500" Y="-3750" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort11</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>VSS</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Show" ShowPart="Hide" Align="Top" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34722,15 +35207,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="51" UpdateId="148" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7300" Y="3400" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="51" UpdateId="148" ComponentStyle="CompType108" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7300" Y="3400" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort13</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>VSS</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Show" ShowPart="Hide" Align="Top" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34749,15 +35234,15 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="52" UpdateId="263" ComponentStyle="CompType106" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7300" Y="2650" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="52" UpdateId="263" ComponentStyle="CompType107" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7300" Y="2650" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort14</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND_ANALOG</Name>
 <LibPath>
-<Path>D:\Program Files\DipTrace\Lib\__net_ports.eli</Path>
-<Var>D:\Program Files\DipTrace\Lib\__net_ports.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34776,7 +35261,7 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="53" UpdateId="323" ComponentStyle="CompType108" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6411.9948" Y="-450" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="53" UpdateId="323" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6411.9948" Y="-450" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>Q1</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -34814,7 +35299,7 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="54" UpdateId="315" ComponentStyle="CompType108" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6411.9948" Y="-2250" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="54" UpdateId="315" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6411.9948" Y="-2250" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>Q2</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -34852,7 +35337,7 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="55" UpdateId="120" ComponentStyle="CompType108" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6411.9948" Y="-4059.0551" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="55" UpdateId="120" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6411.9948" Y="-4059.0551" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>Q3</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -34890,7 +35375,7 @@
 </CategoryTypes>
 </Category>
 </Part>
-<Part Id="56" UpdateId="387" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="1200" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="56" UpdateId="387" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="1200" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R1</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -34900,9 +35385,9 @@
 <Path>C:\Program Files\DipTrace\Lib\res_chip_inch.eli</Path>
 <Var>%standardlibs%\res_chip_inch.eli</Var>
 </LibPath>
-<RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="91.7268" Y="141.7819" Angle="0"/>
+<RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="91.727" Y="141.7822" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
-<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Top" X="91.7268" Y="-200" Angle="0"/>
+<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Top" X="91.727" Y="-200" Angle="0"/>
 <ManufacturerMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <DatasheetMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <AddFields>
@@ -34916,7 +35401,7 @@
 <Pin NetId="48"/>
 </Pins>
 </Part>
-<Part Id="57" UpdateId="388" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6000" Y="1200" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="57" UpdateId="388" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6000" Y="1200" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R2</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -34926,7 +35411,7 @@
 <Path>C:\Program Files\DipTrace\Lib\res_chip_inch.eli</Path>
 <Var>%standardlibs%\res_chip_inch.eli</Var>
 </LibPath>
-<RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="88.9029" Y="141.7819" Angle="0"/>
+<RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="88.9029" Y="141.7822" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Top" X="88.9029" Y="-200" Angle="0"/>
 <ManufacturerMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -34942,7 +35427,7 @@
 <Pin NetId="24"/>
 </Pins>
 </Part>
-<Part Id="58" UpdateId="324" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-450" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="58" UpdateId="324" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-450" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R3</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -34968,7 +35453,7 @@
 <Pin NetId="5"/>
 </Pins>
 </Part>
-<Part Id="59" UpdateId="325" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-800" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="59" UpdateId="325" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-800" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R4</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -34994,7 +35479,7 @@
 <Pin NetId="74"/>
 </Pins>
 </Part>
-<Part Id="60" UpdateId="327" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6800" Y="-800" Angle="3.1416" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="60" UpdateId="327" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6800" Y="-800" Angle="3.1416" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R5</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35020,7 +35505,7 @@
 <Pin NetId="6"/>
 </Pins>
 </Part>
-<Part Id="61" UpdateId="326" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6100" Y="-1150" Angle="1.5708" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="61" UpdateId="326" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6100" Y="-1150" Angle="1.5708" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R6</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35030,9 +35515,9 @@
 <Path>C:\Program Files\DipTrace\Lib\res_chip_inch.eli</Path>
 <Var>%standardlibs%\res_chip_inch.eli</Var>
 </LibPath>
-<RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="169.121" Y="41.7819" Angle="0"/>
+<RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="169.1207" Y="41.7822" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
-<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Bottom" X="169.121" Y="-54.1091" Angle="0"/>
+<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Bottom" X="169.1207" Y="-54.1089" Angle="0"/>
 <ManufacturerMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <DatasheetMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <AddFields>
@@ -35046,7 +35531,7 @@
 <Pin NetId="4"/>
 </Pins>
 </Part>
-<Part Id="62" UpdateId="328" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-1150" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="62" UpdateId="328" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-1150" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R7</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35072,7 +35557,7 @@
 <Pin NetId="6"/>
 </Pins>
 </Part>
-<Part Id="63" UpdateId="316" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-2250" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="63" UpdateId="316" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-2250" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R8</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35098,7 +35583,7 @@
 <Pin NetId="21"/>
 </Pins>
 </Part>
-<Part Id="64" UpdateId="317" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-2600" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="64" UpdateId="317" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-2600" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R9</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35124,7 +35609,7 @@
 <Pin NetId="73"/>
 </Pins>
 </Part>
-<Part Id="65" UpdateId="319" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6800" Y="-2600" Angle="3.1416" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="65" UpdateId="319" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6800" Y="-2600" Angle="3.1416" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R10</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35150,7 +35635,7 @@
 <Pin NetId="22"/>
 </Pins>
 </Part>
-<Part Id="66" UpdateId="318" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6100" Y="-2950" Angle="1.5708" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="66" UpdateId="318" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6100" Y="-2950" Angle="1.5708" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R11</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35160,9 +35645,9 @@
 <Path>C:\Program Files\DipTrace\Lib\res_chip_inch.eli</Path>
 <Var>%standardlibs%\res_chip_inch.eli</Var>
 </LibPath>
-<RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="169.121" Y="41.7819" Angle="0"/>
+<RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="169.1207" Y="41.7822" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
-<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Top" X="169.121" Y="43.0367" Angle="0"/>
+<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Top" X="169.1207" Y="43.0367" Angle="0"/>
 <ManufacturerMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <DatasheetMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <AddFields>
@@ -35176,7 +35661,7 @@
 <Pin NetId="4"/>
 </Pins>
 </Part>
-<Part Id="67" UpdateId="320" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-2950" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="67" UpdateId="320" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-2950" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R12</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35202,7 +35687,7 @@
 <Pin NetId="22"/>
 </Pins>
 </Part>
-<Part Id="68" UpdateId="125" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-4059.0551" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="68" UpdateId="125" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-4059.0551" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R13</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35228,7 +35713,7 @@
 <Pin NetId="27"/>
 </Pins>
 </Part>
-<Part Id="69" UpdateId="126" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-4400" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="69" UpdateId="126" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="5750" Y="-4400" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R14</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35254,7 +35739,7 @@
 <Pin NetId="93"/>
 </Pins>
 </Part>
-<Part Id="70" UpdateId="132" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6800" Y="-4400" Angle="3.1416" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="70" UpdateId="132" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6800" Y="-4400" Angle="3.1416" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R15</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35280,7 +35765,7 @@
 <Pin NetId="28"/>
 </Pins>
 </Part>
-<Part Id="71" UpdateId="129" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6100" Y="-4750" Angle="1.5708" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="71" UpdateId="129" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="6100" Y="-4750" Angle="1.5708" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R16</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35290,9 +35775,9 @@
 <Path>C:\Program Files\DipTrace\Lib\res_chip_inch.eli</Path>
 <Var>%standardlibs%\res_chip_inch.eli</Var>
 </LibPath>
-<RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="169.121" Y="41.7819" Angle="0"/>
+<RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="169.1207" Y="41.7822" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
-<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Bottom" X="169.121" Y="-54.1091" Angle="0"/>
+<ValueMarking Show="Show" Align="Position" Horz="Center" Vert="Bottom" X="169.1207" Y="-54.1089" Angle="0"/>
 <ManufacturerMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <DatasheetMarking Show="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <AddFields>
@@ -35306,7 +35791,7 @@
 <Pin NetId="4"/>
 </Pins>
 </Part>
-<Part Id="72" UpdateId="135" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-4750" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="72" UpdateId="135" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7100" Y="-4750" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R17</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35332,15 +35817,15 @@
 <Pin NetId="28"/>
 </Pins>
 </Part>
-<Part Id="73" UpdateId="33" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-2500" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
+<Part Id="73" UpdateId="33" ComponentStyle="CompType111" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-2500" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
 <RefDes>XP1</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_8</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-524.0906" Y="-99.1995" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35372,15 +35857,15 @@
 <Pin NetId="0"/>
 </Pins>
 </Part>
-<Part Id="74" UpdateId="36" ComponentStyle="CompType111" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-3400" Angle="3.1416" MarkingFontSize="6">
+<Part Id="74" UpdateId="36" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-3400" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP2</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_8</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-534.3451" Y="-90.1824" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35412,15 +35897,15 @@
 <Pin NetId="36"/>
 </Pins>
 </Part>
-<Part Id="75" UpdateId="86" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-1740.9449" Angle="3.1416" MarkingFontSize="6">
+<Part Id="75" UpdateId="86" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-1740.9449" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP3</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-524.0906" Y="-49.1995" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35445,15 +35930,15 @@
 <Pin NetId="40"/>
 </Pins>
 </Part>
-<Part Id="76" UpdateId="93" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-1900" Angle="3.1416" MarkingFontSize="6">
+<Part Id="76" UpdateId="93" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-1900" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP4</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-506.1719" Y="-54.1089" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35478,15 +35963,15 @@
 <Pin NetId="40"/>
 </Pins>
 </Part>
-<Part Id="77" UpdateId="87" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-1300" Angle="3.1416" MarkingFontSize="6">
+<Part Id="77" UpdateId="87" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-1300" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP5</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-524.0906" Y="-54.1089" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35511,15 +35996,15 @@
 <Pin NetId="41"/>
 </Pins>
 </Part>
-<Part Id="78" UpdateId="94" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-1450" Angle="3.1416" MarkingFontSize="6">
+<Part Id="78" UpdateId="94" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-1450" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP6</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-506.1719" Y="-54.1089" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35544,15 +36029,15 @@
 <Pin NetId="41"/>
 </Pins>
 </Part>
-<Part Id="79" UpdateId="302" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-850" Angle="3.1416" MarkingFontSize="6">
+<Part Id="79" UpdateId="302" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-850" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP7</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-517.8858" Y="-40.1824" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35577,15 +36062,15 @@
 <Pin NetId="42"/>
 </Pins>
 </Part>
-<Part Id="80" UpdateId="95" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-1000" Angle="3.1416" MarkingFontSize="6">
+<Part Id="80" UpdateId="95" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-1000" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP8</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-517.8858" Y="-54.1089" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35610,15 +36095,15 @@
 <Pin NetId="42"/>
 </Pins>
 </Part>
-<Part Id="81" UpdateId="89" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-400" Angle="3.1416" MarkingFontSize="6">
+<Part Id="81" UpdateId="89" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-400" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP9</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-517.8858" Y="-59.0551" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35643,15 +36128,15 @@
 <Pin NetId="43"/>
 </Pins>
 </Part>
-<Part Id="82" UpdateId="303" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-559.0551" Angle="3.1416" MarkingFontSize="6">
+<Part Id="82" UpdateId="303" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-559.0551" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP10</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-517.8858" Y="-54.1089" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35676,15 +36161,15 @@
 <Pin NetId="43"/>
 </Pins>
 </Part>
-<Part Id="83" UpdateId="90" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="59.0551" Angle="3.1416" MarkingFontSize="6">
+<Part Id="83" UpdateId="90" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="59.0551" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP11</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-500" Y="-49.1995" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35709,15 +36194,15 @@
 <Pin NetId="44"/>
 </Pins>
 </Part>
-<Part Id="84" UpdateId="97" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-100" Angle="3.1416" MarkingFontSize="6">
+<Part Id="84" UpdateId="97" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="-100" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP12</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-500" Y="-59.0551" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35742,15 +36227,15 @@
 <Pin NetId="44"/>
 </Pins>
 </Part>
-<Part Id="85" UpdateId="91" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="500" Angle="3.1416" MarkingFontSize="6">
+<Part Id="85" UpdateId="91" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="500" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP13</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-517.8858" Y="-49.1995" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35775,15 +36260,15 @@
 <Pin NetId="45"/>
 </Pins>
 </Part>
-<Part Id="86" UpdateId="98" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="350" Angle="3.1416" MarkingFontSize="6">
+<Part Id="86" UpdateId="98" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="350" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP14</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-500" Y="-54.1089" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35808,15 +36293,15 @@
 <Pin NetId="45"/>
 </Pins>
 </Part>
-<Part Id="87" UpdateId="92" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="950" Angle="3.1416" MarkingFontSize="6">
+<Part Id="87" UpdateId="92" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="950" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP15</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-500" Y="-54.1089" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35841,15 +36326,15 @@
 <Pin NetId="46"/>
 </Pins>
 </Part>
-<Part Id="88" UpdateId="99" ComponentStyle="CompType112" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="800" Angle="3.1416" MarkingFontSize="6">
+<Part Id="88" UpdateId="99" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6725" Y="800" Angle="3.1416" MarkingFontSize="6">
 <RefDes>XP16</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>PLS_1</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-517.8858" Y="-49.1995" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35874,7 +36359,7 @@
 <Pin NetId="46"/>
 </Pins>
 </Part>
-<Part Id="89" UpdateId="395" ComponentStyle="CompType113" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6450" Y="4100" MarkingFontSize="6">
+<Part Id="89" UpdateId="395" ComponentStyle="CompType114" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6450" Y="4100" MarkingFontSize="6">
 <RefDes>XP17</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35910,7 +36395,7 @@
 <Pin NetId="0"/>
 </Pins>
 </Part>
-<Part Id="90" UpdateId="313" ComponentStyle="CompType114" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6450" Y="2300" MarkingFontSize="6">
+<Part Id="90" UpdateId="313" ComponentStyle="CompType115" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-6450" Y="2300" MarkingFontSize="6">
 <RefDes>XP18</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -35954,15 +36439,15 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="91" UpdateId="81" ComponentStyle="CompType115" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7225" Y="1050" MarkingFontSize="6">
+<Part Id="91" UpdateId="81" ComponentStyle="CompType116" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="7225" Y="1050" MarkingFontSize="6">
 <RefDes>XP19</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value>http://vinratel.at.ua/</Value>
 <Name>DS1013_10</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\01.eli</Path>
-<Var>%standardlibs%\01.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -35996,15 +36481,15 @@
 <Pin NetId="-1" NotConnected="Y"/>
 </Pins>
 </Part>
-<Part Id="92" UpdateId="306" ComponentStyle="CompType116" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-3300" Y="-2800" HorzFlip="Y" MarkingFontSize="6">
+<Part Id="92" UpdateId="306" ComponentStyle="CompType117" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-3300" Y="-2800" HorzFlip="Y" MarkingFontSize="6">
 <RefDes>XS1</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>SL-26</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36046,15 +36531,15 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="93" UpdateId="307" ComponentStyle="CompType116" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-1200" Y="-2800" HorzFlip="Y" MarkingFontSize="6">
+<Part Id="93" UpdateId="307" ComponentStyle="CompType117" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-1200" Y="-2800" HorzFlip="Y" MarkingFontSize="6">
 <RefDes>XS2</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>SL-26</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36096,15 +36581,15 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="94" UpdateId="308" ComponentStyle="CompType116" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="900" Y="-2800" HorzFlip="Y" MarkingFontSize="6">
+<Part Id="94" UpdateId="308" ComponentStyle="CompType117" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="900" Y="-2800" HorzFlip="Y" MarkingFontSize="6">
 <RefDes>XS3</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>SL-26</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36146,15 +36631,15 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="95" UpdateId="309" ComponentStyle="CompType116" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="3000" Y="-2800" HorzFlip="Y" MarkingFontSize="6">
+<Part Id="95" UpdateId="309" ComponentStyle="CompType117" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="3000" Y="-2800" HorzFlip="Y" MarkingFontSize="6">
 <RefDes>XS4</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>SL-26</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36196,7 +36681,7 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="96" UpdateId="399" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4800" Y="-4600" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="96" UpdateId="399" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4800" Y="-4600" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R18</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -36222,15 +36707,15 @@
 <Pin NetId="60"/>
 </Pins>
 </Part>
-<Part Id="97" UpdateId="401" ComponentStyle="CompType117" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-3925" Y="-4100" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
+<Part Id="97" UpdateId="401" ComponentStyle="CompType118" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-3925" Y="-4100" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
 <RefDes>J1</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>JUMPER_3</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-75" Y="-275" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36246,15 +36731,15 @@
 <Name>Others</Name>
 </Category>
 </Part>
-<Part Id="98" UpdateId="402" ComponentStyle="CompType117" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-1825" Y="-4100" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
+<Part Id="98" UpdateId="402" ComponentStyle="CompType118" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-1825" Y="-4100" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
 <RefDes>J2</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>JUMPER_3</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-75" Y="-275" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36270,15 +36755,15 @@
 <Name>Others</Name>
 </Category>
 </Part>
-<Part Id="99" UpdateId="403" ComponentStyle="CompType117" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="275" Y="-4100" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
+<Part Id="99" UpdateId="403" ComponentStyle="CompType118" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="275" Y="-4100" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
 <RefDes>J3</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>JUMPER_3</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-75" Y="-275" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36294,15 +36779,15 @@
 <Name>Others</Name>
 </Category>
 </Part>
-<Part Id="100" UpdateId="404" ComponentStyle="CompType117" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="2375" Y="-4100" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
+<Part Id="100" UpdateId="404" ComponentStyle="CompType118" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="2375" Y="-4100" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
 <RefDes>J4</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>JUMPER_3</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-75" Y="-275" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36318,15 +36803,15 @@
 <Name>Others</Name>
 </Category>
 </Part>
-<Part Id="101" UpdateId="405" ComponentStyle="CompType103" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4800.0013" Y="-4953.1247" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="101" UpdateId="405" ComponentStyle="CompType104" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4800.0013" Y="-4953.1247" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>GND3</RefDes>
 <PartRefDes></PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\USSR.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36337,7 +36822,7 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="102" UpdateId="406" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-5850" Y="-4600" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="102" UpdateId="406" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-5850" Y="-4600" Angle="4.7124" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R19</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -36363,15 +36848,15 @@
 <Pin NetId="59"/>
 </Pins>
 </Part>
-<Part Id="103" UpdateId="407" ComponentStyle="CompType103" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-5850.0013" Y="-4953.1247" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="103" UpdateId="407" ComponentStyle="CompType104" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-5850.0013" Y="-4953.1247" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>GND5</RefDes>
 <PartRefDes></PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\USSR.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36382,7 +36867,7 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="104" UpdateId="408" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-5100" Y="-1609.0551" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="104" UpdateId="408" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-5100" Y="-1609.0551" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R20</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -36408,15 +36893,15 @@
 <Pin NetId="102"/>
 </Pins>
 </Part>
-<Part Id="105" UpdateId="409" ComponentStyle="CompType103" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4796.8753" Y="-1609.0551" Angle="1.5708" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="105" UpdateId="409" ComponentStyle="CompType104" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4796.8753" Y="-1609.0551" Angle="1.5708" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>GND6</RefDes>
 <PartRefDes></PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\USSR.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36427,7 +36912,7 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="106" UpdateId="410" ComponentStyle="CompType109" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4350" Y="-1609.0551" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="106" UpdateId="410" ComponentStyle="CompType110" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4350" Y="-1609.0551" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R21</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -36453,15 +36938,15 @@
 <Pin NetId="105"/>
 </Pins>
 </Part>
-<Part Id="107" UpdateId="411" ComponentStyle="CompType103" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4046.8753" Y="-1609.0551" Angle="1.5708" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="107" UpdateId="411" ComponentStyle="CompType104" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4046.8753" Y="-1609.0551" Angle="1.5708" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>GND7</RefDes>
 <PartRefDes></PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\USSR.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36472,15 +36957,15 @@
 <Pin NetId="23"/>
 </Pins>
 </Part>
-<Part Id="108" UpdateId="412" ComponentStyle="CompType117" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4225" Y="-1000" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
+<Part Id="108" UpdateId="412" ComponentStyle="CompType118" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-4225" Y="-1000" Angle="3.1416" VertFlip="Y" MarkingFontSize="6">
 <RefDes>J5</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>JUMPER_3</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="175" Y="-50" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -36545,1096 +37030,1095 @@
 <Wire Id="1" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Free" Bus2="-1" Object2="31" SubObject2="0" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="6900" Y="2700" Dir="-1"/>
-<Point X="-2800" Y="-100" Dir="0"/>
+<Point X="-2800" Y="-100" Dir="1"/>
 <Point X="-2800" Y="-100" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="2" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="3" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="4" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="5" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="6" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="7" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="8" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="9" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="10" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="11" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="12" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="13" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="14" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="15" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="16" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="17" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="18" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="19" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="20" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="-1" Object2="47" SubObject2="0" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="22500" Y="-8200" Dir="-1"/>
+<Point X="22500" Y="-8600" Dir="0"/>
 <Point X="22500" Y="-8600" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="21" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="22" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="56" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="23" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="24" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="25" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="26" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="27" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="56" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="28" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="56" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="29" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="56" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="30" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="56" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="31" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="56" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="32" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="56" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="33" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="56" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="34" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="56" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="35" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="36" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="37" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="38" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="39" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="40" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="41" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="42" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="43" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="44" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="45" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="46" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="20" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="47" Sheet="-1" Connected1="Pin" Bus1="0" Object1="18" SubObject1="0" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="48" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="49" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="50" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="51" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="52" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="53" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="54" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="55" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="56" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="57" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="58" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="59" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="60" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="61" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="62" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="63" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="64" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="65" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="66" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="67" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="68" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="69" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="70" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="71" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="72" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="73" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="74" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="75" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="76" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="77" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="78" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="6" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="79" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="80" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="81" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="0" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="17150" Y="-550" Dir="-1"/>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="82" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="0" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="83" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="84" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="85" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="86" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="0" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="87" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="0" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="88" Sheet="-1" Connected1="Pin" Bus1="0" Object1="73" SubObject1="7" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="89" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="90" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="91" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="56" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="92" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="93" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="94" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="95" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="96" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="97" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="98" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="99" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="100" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="101" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="102" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="103" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="104" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="105" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="106" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="107" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="108" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="109" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="110" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="111" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="112" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="113" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="114" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="115" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="116" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Free" Bus2="56" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="16325.2231" Y="300" Dir="-1"/>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="117" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="118" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="119" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="120" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="121" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="122" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="123" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="124" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="125" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="126" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="127" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="128" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="129" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="130" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="131" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="132" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="133" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="134" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="135" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="136" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="137" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="138" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="139" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="140" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="141" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="142" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="143" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="144" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="145" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="146" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="147" Sheet="-1" Connected1="Pin" Bus1="0" Object1="92" SubObject1="24" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="148" Sheet="-1" Connected1="Pin" Bus1="0" Object1="93" SubObject1="24" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="149" Sheet="-1" Connected1="Pin" Bus1="0" Object1="94" SubObject1="24" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="150" Sheet="-1" Connected1="Pin" Bus1="0" Object1="95" SubObject1="24" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="151" Sheet="-1" Connected1="Pin" Bus1="0" Object1="92" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="152" Sheet="-1" Connected1="Pin" Bus1="0" Object1="93" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="153" Sheet="-1" Connected1="Pin" Bus1="0" Object1="94" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="154" Sheet="-1" Connected1="Pin" Bus1="0" Object1="95" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="155" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="156" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="157" Sheet="-1" Connected1="Pin" Bus1="0" Object1="34" SubObject1="0" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="158" Sheet="-1" Connected1="Pin" Bus1="0" Object1="10" SubObject1="0" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="159" Sheet="-1" Connected1="Pin" Bus1="0" Object1="29" SubObject1="0" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="160" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="161" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="162" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="163" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="164" Sheet="-1" Connected1="Pin" Bus1="0" Object1="14" SubObject1="0" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="165" Sheet="-1" Connected1="Pin" Bus1="0" Object1="13" SubObject1="17" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="166" Sheet="-1" Connected1="Pin" Bus1="0" Object1="24" SubObject1="0" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="167" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="168" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="169" Sheet="-1" Connected1="Pin" Bus1="0" Object1="12" SubObject1="0" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="170" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="171" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="172" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="173" Sheet="-1" Connected1="Pin" Bus1="0" Object1="8" SubObject1="0" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="174" Sheet="-1" Connected1="Pin" Bus1="0" Object1="9" SubObject1="0" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="175" Sheet="-1" Connected1="Pin" Bus1="0" Object1="9" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="176" Sheet="-1" Connected1="Pin" Bus1="0" Object1="9" SubObject1="2" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="177" Sheet="-1" Connected1="Pin" Bus1="0" Object1="9" SubObject1="3" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="178" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="179" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="180" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="181" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="182" Sheet="-1" Connected1="Wire" Bus1="0" Object1="1" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="183" Sheet="0" Connected1="Pin" Bus1="-1" Object1="0" SubObject1="0" Connected2="Wire" Bus2="0" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
@@ -37648,103 +38132,103 @@
 <Wire Id="184" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="185" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="186" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="187" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="188" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="189" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="190" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="191" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="192" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="193" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="194" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="195" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="196" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="197" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="198" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="199" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="200" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="201" Sheet="-1" Connected1="Wire" Bus1="0" Object1="0" SubObject1="1" Connected2="Wire" Bus2="0" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
@@ -38076,7 +38560,7 @@
 <Wire Id="12" Sheet="0" Connected1="Pin" Bus1="-1" Object1="17" SubObject1="13" Connected2="Pin" Bus2="-1" Object2="49" SubObject2="0" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="4000" Y="50" Dir="0"/>
-<Point X="4000" Y="50" Dir="1"/>
+<Point X="4000" Y="50" Dir="0"/>
 </Points>
 </Wire>
 </Wires>
@@ -38597,7 +39081,6 @@
 <Points>
 <Point X="8300" Y="-3000" Dir="-1"/>
 <Point X="17900" Y="600" Dir="0"/>
-<Point X="17900" Y="600" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="1" Sheet="0" Connected1="Pin" Bus1="-1" Object1="37" SubObject1="0" Connected2="Pin" Bus2="-1" Object2="19" SubObject2="13" HiddenPower="N" CanUnhide="N">
@@ -38610,7 +39093,7 @@
 <Wire Id="2" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="16475.2231" Y="-200" Dir="1"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 <Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
@@ -38629,7 +39112,7 @@
 <Wire Id="5" Sheet="-1" Connected1="Wire" Bus1="23" Object1="0" SubObject1="1" Connected2="Wire" Bus2="23" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="22800" Y="1000" Dir="1"/>
-<Point X="0" Y="0" Dir="0"/>
+<Point X="0" Y="0" Dir="1"/>
 <Point X="0" Y="0" Dir="1"/>
 </Points>
 </Wire>
@@ -38792,25 +39275,25 @@
 <Wire Id="32" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="33" Sheet="-1" Connected1="Wire" Bus1="23" Object1="0" SubObject1="1" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="34" Sheet="-1" Connected1="Wire" Bus1="23" Object1="0" SubObject1="1" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="35" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="36" Sheet="-1" Connected1="Pin" Bus1="0" Object1="18" SubObject1="1" Connected2="Wire" Bus2="23" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
@@ -38858,19 +39341,19 @@
 <Wire Id="43" Sheet="-1" Connected1="Wire" Bus1="23" Object1="5" SubObject1="1" Connected2="Free" Bus2="155" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="1"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="44" Sheet="-1" Connected1="Wire" Bus1="23" Object1="5" SubObject1="1" Connected2="Free" Bus2="155" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="1"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="45" Sheet="-1" Connected1="Wire" Bus1="23" Object1="0" SubObject1="1" Connected2="Wire" Bus2="23" Object2="5" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="46" Sheet="-1" Connected1="Wire" Bus1="23" Object1="0" SubObject1="1" Connected2="Wire" Bus2="23" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
@@ -38882,13 +39365,13 @@
 <Wire Id="47" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="48" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="49" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
@@ -38942,13 +39425,13 @@
 <Wire Id="57" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="58" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="59" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Wire" Bus2="23" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
@@ -38978,13 +39461,13 @@
 <Wire Id="63" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Free" Bus2="32" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="64" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="65" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Wire" Bus2="23" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
@@ -39004,181 +39487,181 @@
 <Wire Id="67" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Free" Bus2="28" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="68" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="69" Sheet="-1" Connected1="Wire" Bus1="23" Object1="2" SubObject1="1" Connected2="Free" Bus2="28" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="70" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="71" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="72" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="73" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="74" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="75" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="76" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="77" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="78" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="79" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="80" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="81" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="82" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="83" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="84" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="85" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="86" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="87" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="88" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="89" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="90" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="91" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="92" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="93" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="94" Sheet="-1" Connected1="Pin" Bus1="0" Object1="74" SubObject1="0" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="95" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="96" Sheet="-1" Connected1="Wire" Bus1="23" Object1="1" SubObject1="2" Connected2="Wire" Bus2="23" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="0" Y="0" Dir="0"/>
-<Point X="0" Y="0" Dir="1"/>
+<Point X="0" Y="0" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="97" Sheet="-1" Connected1="Wire" Bus1="23" Object1="0" SubObject1="1" Connected2="Free" Bus2="21" Object2="54" SubObject2="1" HiddenPower="N" CanUnhide="N">
@@ -39990,7 +40473,7 @@
 <Point X="4750" Y="-800" Dir="1"/>
 </Points>
 </Wire>
-<Wire Id="2" Sheet="0" Connected1="Pin" Bus1="-1" Object1="17" SubObject1="11" Connected2="Wire" Bus2="25" Object2="1" SubObject2="2" HiddenPower="N" CanUnhide="N" Selected="Y">
+<Wire Id="2" Sheet="0" Connected1="Pin" Bus1="-1" Object1="17" SubObject1="11" Connected2="Wire" Bus2="25" Object2="1" SubObject2="2" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="5000" Y="850" Dir="-1"/>
 <Point X="5100" Y="850" Dir="0"/>
@@ -44322,7 +44805,7 @@
 </Shape>
 <Shape Id="239" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="-10305.8976" Y="-800"/>
+<Point X="-2905.8976" Y="-4950"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -44331,15 +44814,10 @@
 <TextLine>+ DD3.1 на землю</TextLine>
 <TextLine>+ Переделать АЦП: убрать диоды, пересчитать резисторы</TextLine>
 <TextLine>+ Сделать синхросмесь на DD9.1</TextLine>
-<TextLine></TextLine>
 <TextLine>Перерисовать футпринт дросселя</TextLine>
 <TextLine>Добавиь джампер вкл ч/б выхода</TextLine>
 <TextLine>Джампер J5 почти мешает устрановке флеш-диска</TextLine>
 <TextLine>Джамперы не нужны!</TextLine>
-<TextLine></TextLine>
-<TextLine>В новой ревизии боковой разъём надо сместить на</TextLine>
-<TextLine>периферию платы Специлиста-М, чтобы не портить</TextLine>
-<TextLine>разводку для РУ3, если у кого-то такая плата.</TextLine>
 </TextLines>
 </Shape>
 <Shape Id="240" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
@@ -44405,73 +44883,84 @@
 <Point X="5200" Y="-950"/>
 </Points>
 </Shape>
-<Shape Id="250" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="250" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
+<Points>
+<Point X="400" Y="-5200"/>
+</Points>
+<FontName>Tahoma</FontName>
+<TextLines>
+<TextLine>В новой ревизии боковой разъём надо сместить на</TextLine>
+<TextLine>периферию платы Специлиста-М, чтобы не портить</TextLine>
+<TextLine>разводку для РУ3, если у кого-то такая плата.</TextLine>
+</TextLines>
+</Shape>
+<Shape Id="251" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="4900" Y="-950"/>
 <Point X="5200" Y="-650"/>
 </Points>
 </Shape>
-<Shape Id="251" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="252" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="4900" Y="-2450"/>
 <Point X="5200" Y="-2750"/>
 </Points>
 </Shape>
-<Shape Id="252" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="253" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="4900" Y="-2750"/>
 <Point X="5200" Y="-2450"/>
 </Points>
 </Shape>
-<Shape Id="253" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="254" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="4950" Y="-4250"/>
 <Point X="5250" Y="-4550"/>
 </Points>
 </Shape>
-<Shape Id="254" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="255" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="4950" Y="-4550"/>
 <Point X="5250" Y="-4250"/>
 </Points>
 </Shape>
-<Shape Id="255" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="256" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="6950" Y="-4650"/>
 <Point X="7250" Y="-4950"/>
 </Points>
 </Shape>
-<Shape Id="256" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="257" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="6950" Y="-4950"/>
 <Point X="7250" Y="-4650"/>
 </Points>
 </Shape>
-<Shape Id="257" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="258" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="6950" Y="-2800"/>
 <Point X="7250" Y="-3100"/>
 </Points>
 </Shape>
-<Shape Id="258" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="259" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="6950" Y="-3100"/>
 <Point X="7250" Y="-2800"/>
 </Points>
 </Shape>
-<Shape Id="259" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="260" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="6900" Y="-1000"/>
 <Point X="7200" Y="-1300"/>
 </Points>
 </Shape>
-<Shape Id="260" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="261" Type="Line" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="6900" Y="-1300"/>
 <Point X="7200" Y="-1000"/>
 </Points>
 </Shape>
-<Shape Id="261" Type="Polyline" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="262" Type="Polyline" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="6100" Y="-450"/>
 <Point X="6100" Y="-350"/>
@@ -44488,7 +44977,7 @@
 <Point X="6100" Y="150"/>
 </Points>
 </Shape>
-<Shape Id="262" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="263" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="6150" Y="-50"/>
 </Points>
@@ -44497,7 +44986,7 @@
 <TextLine>4.7k</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="263" Type="Polyline" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="264" Type="Polyline" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="6100" Y="-2250"/>
 <Point X="6100" Y="-2150"/>
@@ -44514,7 +45003,7 @@
 <Point X="6100" Y="-1650"/>
 </Points>
 </Shape>
-<Shape Id="264" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="265" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="6150" Y="-1850"/>
 </Points>
@@ -44523,7 +45012,7 @@
 <TextLine>4.7k</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="265" Type="Polyline" Sheet="0" LineWidth="13.1234" Color="255">
+<Shape Id="266" Type="Polyline" Sheet="0" LineWidth="13.1234" Color="255">
 <Points>
 <Point X="6100" Y="-4050"/>
 <Point X="6100" Y="-3950"/>
@@ -44540,7 +45029,7 @@
 <Point X="6100" Y="-3450"/>
 </Points>
 </Shape>
-<Shape Id="266" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="267" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="6150" Y="-3650"/>
 </Points>
@@ -44549,7 +45038,7 @@
 <TextLine>4.7k</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="267" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="268" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="5850" Y="-500"/>
 </Points>
@@ -44558,7 +45047,7 @@
 <TextLine>2.7k</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="268" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="269" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="5850" Y="-850"/>
 </Points>
@@ -44567,7 +45056,7 @@
 <TextLine>4.3k</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="269" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="270" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="5850" Y="-2300"/>
 </Points>
@@ -44576,7 +45065,7 @@
 <TextLine>2.7k</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="270" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="271" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="5850" Y="-2650"/>
 </Points>
@@ -44585,7 +45074,7 @@
 <TextLine>4.3k</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="271" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="272" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="5850" Y="-4100"/>
 </Points>
@@ -44594,7 +45083,7 @@
 <TextLine>2.7k</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="272" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="273" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="5850" Y="-4450"/>
 </Points>
@@ -44603,7 +45092,7 @@
 <TextLine>4.3k</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="273" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="274" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="6200" Y="-1200"/>
 </Points>
@@ -44612,7 +45101,7 @@
 <TextLine>910</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="274" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="275" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="6200" Y="-3000"/>
 </Points>
@@ -44621,7 +45110,7 @@
 <TextLine>910</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="275" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
+<Shape Id="276" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="255" LineSpacing="1.2">
 <Points>
 <Point X="6200" Y="-4800"/>
 </Points>

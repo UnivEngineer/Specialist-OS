@@ -42273,9 +42273,9 @@
 <Id>0</Id>
 <Name>Лист 1</Name>
 <Type>Normal</Type>
-<XPos>-919.3612</XPos>
-<YPos>1195.9194</YPos>
-<Scale>1.8783</Scale>
+<XPos>519.2467</XPos>
+<YPos>2019.8136</YPos>
+<Scale>1.5523</Scale>
 <SheetWidth>11692.9134</SheetWidth>
 <SheetHeight>8267.7165</SheetHeight>
 <LeftMargin>787.4016</LeftMargin>
@@ -42359,7 +42359,7 @@
 <PinNumbers Visible="Y" Font="4"/>
 <NetName FontSize="4"/>
 <HidePower>N</HidePower>
-<ProjectDir>D:\Projects\RetroPC\Specialist\Schemes\MyScheme</ProjectDir>
+<ProjectDir>D:\Projects\Specialist-OS\hardware\boards\flash-disk</ProjectDir>
 </Settings>
 <ProjectLibs Sorted="N"/>
 <DesignCache Count="80"/>
@@ -42542,8 +42542,8 @@
 <Value></Value>
 <Name>AT29C040</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42562,8 +42562,8 @@
 <Value>AT29C040</Value>
 <Name>AT29C040</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42610,8 +42610,8 @@
 <Value></Value>
 <Name>AT29C040</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42630,8 +42630,8 @@
 <Value>AT29C040</Value>
 <Name>AT29C040</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42678,8 +42678,8 @@
 <Value>AT29C040</Value>
 <Name>AT29C040</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42698,8 +42698,8 @@
 <Value>AT29C040</Value>
 <Name>AT29C040</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42746,8 +42746,8 @@
 <Value></Value>
 <Name>AT29C040</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Top" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42766,8 +42766,8 @@
 <Value>AT29C040</Value>
 <Name>AT29C040</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Bottom" X="0" Y="1150" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42814,8 +42814,8 @@
 <Value>К555ИД14</Value>
 <Name>К555ИД14</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42839,8 +42839,8 @@
 <Value>К555ИД14</Value>
 <Name>К555ИД14</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42864,8 +42864,8 @@
 <Value></Value>
 <Name>К555ИД14</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42884,8 +42884,8 @@
 <Value></Value>
 <Name>К555ИР22</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42904,8 +42904,8 @@
 <Value>К555ИР22</Value>
 <Name>К555ИР22</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42940,8 +42940,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42959,8 +42959,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42978,8 +42978,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -42997,8 +42997,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -43016,8 +43016,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -43235,8 +43235,8 @@
 <Value></Value>
 <Name>DS1013_34</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\01.eli</Path>
-<Var>%standardlibs%\01.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Top" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -43322,8 +43322,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -43341,8 +43341,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>

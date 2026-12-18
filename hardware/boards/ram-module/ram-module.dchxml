@@ -349,6 +349,10 @@
 </Shape>
 </Shapes>
 <Model3D Mirror="N" NoSearch="N" Units="mm" IPC_XOff="0" IPC_YOff="0" AutoHeight="90.1575" AutoColor="4934475" Type="IPC-7351" KeepPins="N">
+<Filename>
+<Path></Path>
+<Var>C:\Program Files\DipTrace\models3d\pls\pls_3.wrl</Var>
+</Filename>
 <Rotate X="0" Y="0" Z="0"/>
 <Offset X="0" Y="0" Z="0"/>
 <Zoom X="1" Y="1" Z="1"/>
@@ -464,6 +468,10 @@
 </Shape>
 </Shapes>
 <Model3D Mirror="N" NoSearch="N" Units="mm" IPC_XOff="0" IPC_YOff="0" AutoHeight="107.0079" AutoColor="4934475" Type="IPC-7351" KeepPins="N">
+<Filename>
+<Path></Path>
+<Var>D:\Библиотека DipTriec\3dmodels\Audio connector\DS1013_10.wrl</Var>
+</Filename>
 <Rotate X="0" Y="0" Z="0"/>
 <Offset X="0" Y="0" Z="0"/>
 <Zoom X="1" Y="1" Z="1"/>
@@ -6185,9 +6193,9 @@
 <Id>0</Id>
 <Name>Лист 1</Name>
 <Type>Normal</Type>
-<XPos>1677.4187</XPos>
-<YPos>-2963.1606</YPos>
-<Scale>0.9559</Scale>
+<XPos>3793.0486</XPos>
+<YPos>-2652.731</YPos>
+<Scale>5.846</Scale>
 <SheetWidth>11692.9134</SheetWidth>
 <SheetHeight>8267.7165</SheetHeight>
 <LeftMargin>787.4016</LeftMargin>
@@ -6255,19 +6263,19 @@
 <PinNumbers Visible="Y" Font="4"/>
 <NetName FontSize="4"/>
 <HidePower>N</HidePower>
-<ProjectDir>D:\Projects\RetroPC\Specialist\Schemes\MyScheme</ProjectDir>
+<ProjectDir>D:\Projects\Specialist-OS\hardware\boards\ram-module</ProjectDir>
 </Settings>
 <ProjectLibs Sorted="N">
 <Folders>
 <Folder>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib</Var>
+<Path>%projectdir%\..\DipTraceLib</Path>
+<Var>%projectdir%\..\DipTraceLib</Var>
 </Folder>
 </Folders>
 <Libs>
 <Lib>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\BH.lib</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\BH.lib</Var>
+<Path>%projectdir%\..\DipTraceLib\BH.lib</Path>
+<Var>%projectdir%\..\DipTraceLib\BH.lib</Var>
 </Lib>
 </Libs>
 </ProjectLibs>
@@ -6292,8 +6300,8 @@
 <Value>27256</Value>
 <Name>27256</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6324,8 +6332,8 @@
 <Value></Value>
 <Name>27256</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6656,8 +6664,8 @@
 <Value>27256</Value>
 <Name>27256</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6688,8 +6696,8 @@
 <Value></Value>
 <Name>27256</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6708,8 +6716,8 @@
 <Value></Value>
 <Name>SL-26 edge card</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Top" X="0" Y="-1200" Angle="0"/>

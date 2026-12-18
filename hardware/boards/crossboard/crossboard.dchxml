@@ -60369,12 +60369,12 @@
 <Origin X="0" Y="0"/>
 <SpiceModel Type="SubCkt"/>
 <Pins>
-<Pin X="-150" Y="100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="2" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Pin X="-150" Y="-100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="2" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
 <Name>A</Name>
 <PadNumber>2</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
-<Pin X="-150" Y="-100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="3" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Pin X="-150" Y="100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="3" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
 <Name>B</Name>
 <PadNumber>3</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
@@ -60388,34 +60388,34 @@
 <Shapes>
 <Shape Type="Line" LineWidth="9.8425" Locked="N">
 <Points>
-<Point X="-150" Y="150"/>
-<Point X="150" Y="150"/>
-</Points>
-</Shape>
-<Shape Type="Line" LineWidth="9.8425" Locked="N">
-<Points>
-<Point X="-150" Y="150"/>
-<Point X="-150" Y="-150"/>
-</Points>
-</Shape>
-<Shape Type="Line" LineWidth="9.8425" Locked="N">
-<Points>
 <Point X="-150" Y="-150"/>
 <Point X="150" Y="-150"/>
 </Points>
 </Shape>
 <Shape Type="Line" LineWidth="9.8425" Locked="N">
 <Points>
-<Point X="150" Y="150"/>
-<Point X="150" Y="-150"/>
+<Point X="-150" Y="-150"/>
+<Point X="-150" Y="150"/>
 </Points>
 </Shape>
-<Shape Type="Text" Locked="N" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="9830400" LineSpacing="1.2" TextShow="Any Text" FontName="Arial" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left">
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="150" Y="-150"/>
+<Point X="150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Text" Locked="N" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="9830400" LineSpacing="1.2" TextShow="Any Text" FontName="Arial" Angle="0" HorzAlign="Left" VertAlign="Bottom" TextAlign="Left">
 <TextLines>
 <TextLine>1</TextLine>
 </TextLines>
 <Points>
-<Point X="-50" Y="100"/>
+<Point X="-50" Y="-100"/>
 </Points>
 </Shape>
 </Shapes>
@@ -65285,9 +65285,9 @@
 <Id>0</Id>
 <Name>Лист 1</Name>
 <Type>Normal</Type>
-<XPos>2571.9473</XPos>
-<YPos>-1818.9589</YPos>
-<Scale>3.6605</Scale>
+<XPos>3754.5302</XPos>
+<YPos>-1882.1614</YPos>
+<Scale>3.0252</Scale>
 <SheetWidth>11692.9134</SheetWidth>
 <SheetHeight>8267.7165</SheetHeight>
 <LeftMargin>787.4016</LeftMargin>
@@ -65371,7 +65371,7 @@
 <PinNumbers Visible="Y" Font="4"/>
 <NetName FontSize="4"/>
 <HidePower>N</HidePower>
-<ProjectDir>G:\Projects\Specialist-OS\hardware\boards\crossboard</ProjectDir>
+<ProjectDir>D:\Projects\Specialist-OS\hardware\boards\crossboard</ProjectDir>
 </Settings>
 <ProjectLibs Sorted="N"/>
 <DesignCache Count="132"/>
@@ -65985,8 +65985,8 @@
 <Value>КР580ВВ55</Value>
 <Name>КР580ВВ55</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66005,8 +66005,8 @@
 <Value>КР580ВВ55</Value>
 <Name>КР580ВВ55</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="0" Y="1325" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66061,8 +66061,8 @@
 <Value>КР580ВИ53</Value>
 <Name>КР580ВИ53</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66081,8 +66081,8 @@
 <Value>КР580ВИ53</Value>
 <Name>КР580ВИ53</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="0" Y="1225" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66114,15 +66114,15 @@
 <Pin NetId="60"/>
 </Pins>
 </Part>
-<Part Id="20" UpdateId="76" ComponentStyle="CompType137" ComponentPart="0" AllowParts="Y" PartNumber="0" Sheet="0" X="-50" Y="-1350" MarkingFontSize="6">
+<Part Id="20" UpdateId="76" ComponentStyle="CompType137" ComponentPart="0" AllowParts="Y" PartNumber="0" Sheet="0" X="-50" Y="-1350" VertFlip="Y" MarkingFontSize="6">
 <RefDes>DD3</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value>ЛЕ1</Value>
 <Name>К155ЛЕ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66142,8 +66142,8 @@
 <Value>ЛЕ1</Value>
 <Name>К155ЛЕ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66163,8 +66163,8 @@
 <Value>ЛЕ1</Value>
 <Name>К155ЛЕ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66177,15 +66177,15 @@
 <Pin NetId="97"/>
 </Pins>
 </Part>
-<Part Id="23" UpdateId="76" ComponentStyle="CompType137" ComponentPart="3" AllowParts="Y" PartNumber="0" Sheet="0" X="1450" Y="-550" MarkingFontSize="6">
+<Part Id="23" UpdateId="76" ComponentStyle="CompType137" ComponentPart="3" AllowParts="Y" PartNumber="0" Sheet="0" X="1450" Y="-650" MarkingFontSize="6">
 <RefDes>DD3</RefDes>
 <PartRefDes>4</PartRefDes>
 <PartName>Part 4</PartName>
 <Value>ЛЕ1</Value>
 <Name>К155ЛЕ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66205,8 +66205,8 @@
 <Value></Value>
 <Name>К155ЛЕ1</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66225,8 +66225,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66291,8 +66291,8 @@
 <Value></Value>
 <Name>Buzzer_22mm</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-234.668" Y="-54.1089" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66319,8 +66319,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66331,15 +66331,15 @@
 <Pin NetId="38"/>
 </Pins>
 </Part>
-<Part Id="29" UpdateId="360" ComponentStyle="CompType138" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-3650.0013" Y="-1690.9449" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="29" UpdateId="360" ComponentStyle="CompType138" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-3800.0013" Y="-1690.9449" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>NetPort2</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66357,8 +66357,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66376,8 +66376,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66395,8 +66395,8 @@
 <Value></Value>
 <Name>+12V</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Show" ShowPart="Hide" Align="Position" Horz="Center" Vert="Bottom" X="-57.227" Y="75" Angle="0"/>
@@ -66414,8 +66414,8 @@
 <Value></Value>
 <Name>GND</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66433,8 +66433,8 @@
 <Value></Value>
 <Name>+5V</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Show" ShowPart="Hide" Align="Position" Horz="Center" Vert="Bottom" X="-86.836" Y="59.0551" Angle="0"/>
@@ -66452,8 +66452,8 @@
 <Value></Value>
 <Name>-5V</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Show" ShowPart="Hide" Align="Position" Horz="Center" Vert="Bottom" X="-33.752" Y="59.0551" Angle="0"/>
@@ -66471,8 +66471,8 @@
 <Value></Value>
 <Name>+5V</Name>
 <LibPath>
-<Path>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Path>
-<Var>D:\Program Files\DipTraceLibs\Zadanie5_1.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Hide" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Show" ShowPart="Hide" Align="Position" Horz="Center" Vert="Bottom" X="0" Y="59.0551" Angle="0"/>
@@ -66591,7 +66591,7 @@
 <Pin NetId="1"/>
 </Pins>
 </Part>
-<Part Id="40" UpdateId="34" ComponentStyle="CompType144" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-2250" Y="-1700" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="40" UpdateId="34" ComponentStyle="CompType144" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-2250" Y="-1650" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>R3</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -66650,8 +66650,8 @@
 <Value>1k</Value>
 <Name>EVU-F3AF30B24</Name>
 <LibPath>
-<Path>D:\DipTraceLib\Soviet_analog.eli</Path>
-<Var>D:\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="-204.1089" Y="141.7822" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -66955,8 +66955,8 @@
 <Value></Value>
 <Name>Switch 2x2</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -67095,8 +67095,8 @@
 <Value>Tape</Value>
 <Name>Audio_jack_shinese_3.5</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -67190,8 +67190,8 @@
 <Value>Motheroard</Value>
 <Name>СНП34-90В-В</Name>
 <LibPath>
-<Path>G:\Projects\RetroPC\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\RetroPC\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -67253,8 +67253,8 @@
 <Value></Value>
 <Name>СНП34-90В-В</Name>
 <LibPath>
-<Path>G:\Projects\RetroPC\Specialist\Schemes\DipTraceLib\Soviet.eli</Path>
-<Var>G:\Projects\RetroPC\Specialist\Schemes\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -67309,15 +67309,15 @@
 <Pin NetId="12"/>
 </Pins>
 </Part>
-<Part Id="60" UpdateId="58" ComponentStyle="CompType153" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-3125" Y="-1450" ShowNumbers="Hide" MarkingFontSize="6">
+<Part Id="60" UpdateId="58" ComponentStyle="CompType153" ComponentPart="0" AllowParts="N" PartNumber="0" Sheet="0" X="-3275" Y="-1450" ShowNumbers="Hide" MarkingFontSize="6">
 <RefDes>XP2</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
 <Value>SD tape</Value>
 <Name>PLS_2</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -67350,8 +67350,8 @@
 <Value>SD tape</Value>
 <Name>PLS_2</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -67437,8 +67437,8 @@
 <Value>SD tape</Value>
 <Name>PLS_2</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\PLS.eli</Path>
-<Var>%standardlibs%\PLS.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -67471,8 +67471,8 @@
 <Value>Extension slot 1</Value>
 <Name>IDC_60_Female_Fake</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -67563,8 +67563,8 @@
 <Value>Extension slot 2</Value>
 <Name>IDC_60_Female_Fake</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -67655,8 +67655,8 @@
 <Value>Extension slot 2</Value>
 <Name>IDC_60_Female_Fake</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -67747,8 +67747,8 @@
 <Value>Keyboard</Value>
 <Name>IDC_34_Female_Fake</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Top" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -67834,8 +67834,8 @@
 <Value></Value>
 <Name>DB25F</Name>
 <LibPath>
-<Path>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Path>
-<Var>G:\Projects\Specialist\Schemes\DipTraceLib\Soviet_analog.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -69471,7 +69471,7 @@
 </Wire>
 <Wire Id="1" Sheet="0" Connected1="Pin" Bus1="-1" Object1="55" SubObject1="4" Connected2="Pin" Bus2="-1" Object2="7" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="5600" Y="-4000" Dir="1"/>
+<Point X="5600" Y="-4000" Dir="0"/>
 <Point X="6350" Y="-4000" Dir="0"/>
 <Point X="6350" Y="-4781.8898" Dir="1"/>
 </Points>
@@ -71786,8 +71786,8 @@
 </Wire>
 <Wire Id="155" Sheet="0" Connected1="Pin" Bus1="-1" Object1="29" SubObject1="0" Connected2="Pin" Bus2="-1" Object2="60" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-3650" Y="-1637.8202" Dir="1"/>
-<Point X="-3650" Y="-1500" Dir="1"/>
+<Point X="-3800" Y="-1637.8202" Dir="1"/>
+<Point X="-3800" Y="-1500" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="156" Sheet="0" Connected1="Pin" Bus1="-1" Object1="46" SubObject1="1" Connected2="Pin" Bus2="-1" Object2="0" SubObject2="0" HiddenPower="N" CanUnhide="N">
@@ -72691,8 +72691,8 @@
 </Wire>
 <Wire Id="23" Sheet="0" Connected1="Pin" Bus1="-1" Object1="40" SubObject1="0" Connected2="Wire" Bus2="60" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-1950" Y="-1700" Dir="-1"/>
-<Point X="-1900" Y="-1700" Dir="0"/>
+<Point X="-1950" Y="-1650" Dir="-1"/>
+<Point X="-1900" Y="-1650" Dir="0"/>
 <Point X="-1900" Y="-800" Dir="1"/>
 </Points>
 </Wire>
@@ -73254,9 +73254,8 @@
 <Wires>
 <Wire Id="0" Sheet="0" Connected1="Pin" Bus1="-1" Object1="20" SubObject1="0" Connected2="Pin" Bus2="-1" Object2="59" SubObject2="12" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-350" Y="-1250" Dir="1"/>
-<Point X="-500" Y="-1250" Dir="0"/>
-<Point X="-500" Y="-2000" Dir="1"/>
+<Point X="-350" Y="-1450" Dir="0"/>
+<Point X="-350" Y="-2000" Dir="1"/>
 <Point X="-5900" Y="-2000" Dir="0"/>
 </Points>
 </Wire>
@@ -73355,16 +73354,16 @@
 </Wire>
 <Wire Id="2" Sheet="0" Connected1="Pin" Bus1="-1" Object1="23" SubObject1="2" Connected2="Pin" Bus2="-1" Object2="23" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="1150" Y="-650" Dir="0"/>
-<Point X="1150" Y="-450" Dir="1"/>
+<Point X="1150" Y="-750" Dir="0"/>
+<Point X="1150" Y="-550" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="3" Sheet="0" Connected1="Wire" Bus1="89" Object1="2" SubObject1="1" Connected2="Bus" Bus2="3" Object2="0" SubObject2="3" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="1150" Y="-450" Dir="0"/>
-<Point X="1150" Y="-450" Dir="0"/>
-<Point X="1150" Y="-200" Dir="1"/>
-<Point X="1950" Y="-200" Dir="0"/>
+<Point X="1150" Y="-550" Dir="0"/>
+<Point X="1150" Y="-550" Dir="0"/>
+<Point X="1150" Y="-250" Dir="1"/>
+<Point X="1950" Y="-250" Dir="0"/>
 </Points>
 </Wire>
 </Wires>
@@ -73388,7 +73387,7 @@
 </Wire>
 <Wire Id="1" Sheet="0" Connected1="Pin" Bus1="-1" Object1="60" SubObject1="0" Connected2="Wire" Bus2="90" Object2="0" SubObject2="3" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-3650" Y="-1400" Dir="-1"/>
+<Point X="-3800" Y="-1400" Dir="-1"/>
 <Point X="-4100" Y="-1400" Dir="0"/>
 </Points>
 </Wire>
@@ -73625,16 +73624,15 @@
 <Wire Id="0" Sheet="0" Connected1="Pin" Bus1="-1" Object1="39" SubObject1="0" Connected2="Bus" Bus2="3" Object2="0" SubObject2="3" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="1000" Y="250" Dir="-1"/>
-<Point X="1100" Y="250" Dir="0"/>
-<Point X="1100" Y="500" Dir="1"/>
+<Point X="1150" Y="250" Dir="0"/>
+<Point X="1150" Y="500" Dir="1"/>
 <Point X="1950" Y="500" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="1" Sheet="0" Connected1="Pin" Bus1="-1" Object1="22" SubObject1="1" Connected2="Wire" Bus2="98" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
 <Point X="1150" Y="250" Dir="0"/>
-<Point X="1100" Y="250" Dir="0"/>
-<Point X="1100" Y="250" Dir="1"/>
+<Point X="1150" Y="250" Dir="1"/>
 </Points>
 </Wire>
 <Wire Id="2" Sheet="0" Connected1="Pin" Bus1="-1" Object1="65" SubObject1="42" Connected2="Bus" Bus2="3" Object2="2" SubObject2="2" HiddenPower="N" CanUnhide="N">
@@ -73706,8 +73704,8 @@
 <Wires>
 <Wire Id="0" Sheet="0" Connected1="Pin" Bus1="-1" Object1="23" SubObject1="0" Connected2="Bus" Bus2="3" Object2="0" SubObject2="3" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="1750" Y="-550" Dir="0"/>
-<Point X="1950" Y="-550" Dir="0"/>
+<Point X="1750" Y="-650" Dir="0"/>
+<Point X="1950" Y="-650" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="1" Sheet="0" Connected1="Pin" Bus1="-1" Object1="64" SubObject1="55" Connected2="Bus" Bus2="3" Object2="0" SubObject2="3" HiddenPower="N" CanUnhide="N">
@@ -74182,7 +74180,7 @@
 <Point X="250" Y="-600" Dir="-1"/>
 <Point X="250" Y="-950" Dir="1"/>
 <Point X="-350" Y="-950" Dir="0"/>
-<Point X="-350" Y="-1450" Dir="1"/>
+<Point X="-350" Y="-1250" Dir="1"/>
 </Points>
 </Wire>
 </Wires>
@@ -75527,7 +75525,7 @@
 </Shape>
 <Shape Id="104" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="8" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="-3398.0328" Y="-1073.7454"/>
+<Point X="-3548.0328" Y="-1073.7454"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75578,7 +75576,7 @@
 </Shape>
 <Shape Id="106" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="5" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="5977.9344" Y="1025"/>
+<Point X="6827.9344" Y="987.5"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75587,7 +75585,7 @@
 </Shape>
 <Shape Id="107" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="5" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="5977.9344" Y="925"/>
+<Point X="6827.9344" Y="887.5"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75623,7 +75621,7 @@
 </Shape>
 <Shape Id="111" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="5" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="5977.9344" Y="725"/>
+<Point X="6827.9344" Y="687.5"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75632,7 +75630,7 @@
 </Shape>
 <Shape Id="112" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="5" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="5977.9344" Y="225"/>
+<Point X="6827.9344" Y="187.5"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75678,7 +75676,7 @@
 </Shape>
 <Shape Id="117" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="5" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="6121.1299" Y="631.7454"/>
+<Point X="6971.1299" Y="581.7454"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75687,7 +75685,7 @@
 </Shape>
 <Shape Id="118" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="5" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="6121.1299" Y="531.7454"/>
+<Point X="6971.1299" Y="481.7454"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75696,7 +75694,7 @@
 </Shape>
 <Shape Id="119" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="5" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="6121.1299" Y="431.7454"/>
+<Point X="6971.1299" Y="381.7454"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75705,7 +75703,7 @@
 </Shape>
 <Shape Id="120" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="5" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="6164.3241" Y="-468.2546"/>
+<Point X="6964.3241" Y="-518.2546"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75714,7 +75712,7 @@
 </Shape>
 <Shape Id="121" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="5" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="6164.3241" Y="-568.2546"/>
+<Point X="6964.3241" Y="-618.2546"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75723,7 +75721,7 @@
 </Shape>
 <Shape Id="122" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="5" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="6164.3241" Y="1531.7454"/>
+<Point X="6964.3241" Y="1481.7454"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75732,7 +75730,7 @@
 </Shape>
 <Shape Id="123" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="5" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="6164.3241" Y="1331.7454"/>
+<Point X="6964.3241" Y="1281.7454"/>
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
@@ -75759,7 +75757,7 @@
 </Shape>
 <Shape Id="126" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
 <Points>
-<Point X="3691.1732" Y="-1554.9462"/>
+<Point X="3541.1732" Y="-1504.9462"/>
 </Points>
 <FontName>Tahoma</FontName>
 <TextLines>
@@ -75767,14 +75765,14 @@
 <TextLine>Разъем питания неправильный</TextLine>
 <TextLine>Увеличить отверстия для XP1</TextLine>
 <TextLine>XS4 - это распиновка DB15M а не DB25F</TextLine>
-<TextLine>Параллельно зуммеру включить резистор 1 кОм,</TextLine>
-<TextLine>или убрать транзистор</TextLine>
+<TextLine>Параллельно зуммеру включить резистор 1 кОм, или убрать транзистор</TextLine>
 <TextLine>Шина данных таймера перевёрнута!</TextLine>
 <TextLine>C10 мешает установке платы расширения</TextLine>
 <TextLine>Сделать везде термоинтерфейсы</TextLine>
 <TextLine>Сделать центральные направляющие для слотов</TextLine>
 <TextLine>Обозначить + электролитов на шелкографии</TextLine>
-<TextLine>Логика DD3.3 неправильная, дожно быть И-НЕ</TextLine>
+<TextLine>DD3.3 - дожно быть И-НЕ; альтернатива - можно замкнуть пины 8 и 9</TextLine>
+<TextLine>  с подтяжкой 1.8 кОм, тогда выходы плат ~HOLD0/1~ должны быть с ОК</TextLine>
 </TextLines>
 </Shape>
 </Shapes>
