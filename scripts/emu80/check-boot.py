@@ -1,4 +1,4 @@
-"""Проверка входа с MX-страницы ROM до установки стека DOS, без эмуляции ОС."""
+"""Проверка режима сброса и загрузочного кода MX² и MMX без запуска Emu80."""
 
 import argparse
 import runpy
@@ -7,21 +7,42 @@ from pathlib import Path
 
 def main():
     root = Path(__file__).resolve().parents[2]
-    system = runpy.run_path(str(root/'scripts/emu80/system-map.py'))['MEMORY_MAP']
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", nargs="?", type=Path,
-                        default=root / "images/C-ROM-64k-MMX-System-Emu80.bin")
+                        default=root / "images/C-Flash-512k-MMX-System-Emu80.bin")
     args = parser.parse_args()
     image = args.image.read_bytes()
-    if len(image) not in (65536, 524288):
-        raise ValueError("Expected a 64-KB MX2 image or a 512-KB linear system flash image")
-    config = (Path(__file__).with_name("specialist-mx2.conf")).read_text(encoding="utf-8-sig")
-    for setting in ("addrSpace.defaultPage = 2", "pageSelector.defaultAddr = 2"):
-        if setting not in config.splitlines():
-            raise ValueError(f"Unsafe reset setting: expected {setting}")
+    config = Path(__file__).with_name("specialist-mx2.conf").read_text(encoding="utf-8-sig")
+    lines = [line.strip() for line in config.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    reset = ["ifdef SYSTEM_FLASH", "@RESET_PAGE = 2", "else", "@RESET_PAGE = 3", "endif",
+             "addrSpace.defaultPage = @RESET_PAGE"]
+    if "\n".join(reset) not in "\n".join(lines) or "pageSelector.defaultAddr = @RESET_PAGE" not in lines:
+        raise ValueError("Неверная конфигурация сброса MX²/MMX")
 
+    if len(image) in (131072, 262144, 524288):
+        bootstrap = root / "bin/bootstrap"
+        sector = (bootstrap / "sector.bin").read_bytes()
+        boot = (bootstrap / "BOOT.bin").read_bytes()
+        if image[:3] != bytes.fromhex("C3 3E 00") or image[0x3E:0x100] != sector[0x3E:]:
+            raise ValueError("Код загрузочного сектора MMX не совпадает со сборкой")
+        if not boot or image[0x2000:0x2000 + len(boot)] != boot:
+            raise ValueError("BOOT.SYS по смещению 2000h не совпадает со сборкой")
+        print("OK: MMX MX, JMP 003Eh, BOOT.SYS")
+        return
+
+    if len(image) != 65536 or image[:4] != bytes.fromhex("31 FF F7 C7"):
+        raise ValueError("Ожидается ПЗУ MX² 64 КиБ с LXI SP,F7FFh и RST 0 или flash MMX")
+    entry = image[0x8000:0x8003]
+    if entry in (bytes(3), b"\xff" * 3):
+        raise ValueError("Пустой вход MX")
+    print(f"OK: MX² STD, LXI SP,F7FFh, RST 0, MX {entry.hex(' ')}")
+    if entry != bytes.fromhex("C3 3E 00"):
+        return
+
+    # Прежний загрузчик DOS в двухстраничном ПЗУ.
+    system = runpy.run_path(str(root / "scripts/emu80/system-map.py"))["MEMORY_MAP"]
     memory = bytearray(65536)
-    memory[:32768] = image[32768:] if len(image) == 65536 else image[:32768]
+    memory[:32768] = image[32768:]
     pc = hl = de = a = 0
     zero = False
     copied = 0
