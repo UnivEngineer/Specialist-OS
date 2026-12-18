@@ -361,6 +361,12 @@ bootDosDefaults:
     ENDIF
     ASSERT bootMainProfileEnd-bootMainProfile == DOS_MAIN_PROFILE_SIZE
     INCLUDE "bios-vectors.inc"
+    IFDEF ORIGINAL_MX
+    ; Таблица с дискеты лежит в свободном промежутке между MEM и векторами.
+    ; При загрузке комплекта из ПЗУ mxPickBundle заполняет только сам MEM.
+mxChecks = bootBiosVectors-2*MX_DISK_SECTORS
+    ASSERT BOOT_MEM_ROM+MX_ROM_MEM_BYTES <= mxChecks
+    ENDIF
     INCLUDE "bios-start.inc"
 
 ;----------------------------------------------------------------------------

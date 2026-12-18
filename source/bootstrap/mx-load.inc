@@ -132,8 +132,6 @@ mxRecovery:
     jp 0106h
 mxRecoveryEnd:
     INCLUDE "mx-flash-read.inc"
-mxChecks:
-    INCLUDE "mx/checks.inc"
     INCLUDE "../floppy/transfer.inc"
 mxRomService:
     INCBIN "mx/MXROM.bin"

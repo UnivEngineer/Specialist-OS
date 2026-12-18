@@ -87,8 +87,9 @@ def build():
                                 bios['systemDriverBase'],bios['systemDriverLimit'],PACK,EXE)
     PACK['assemble'](ROOT / 'source/bootstrap/MXFLASH.asm', OUT / 'flash-resident.bin', [])
     checksum = runpy.run_path(str(ROOT / 'scripts/images/executable.py'))['checksum']
-    (OUT / 'checks.inc').write_text(''.join(
-        f'    DW {checksum(padded[i:i+512])}\n' for i in range(0, len(padded), 512)))
+    checks = OUT / 'checks.bin'
+    checks.write_bytes(b''.join(struct.pack('<H', checksum(padded[i:i+512]))
+                                for i in range(0, len(padded), 512)))
     assemble = PACK['assemble']
     stage = OUT / 'stage.bin'
     assemble(ROOT / 'source/bootstrap/MXBOOT.asm', stage, [])
@@ -115,6 +116,7 @@ def build():
 
     # В обоих вариантах дискета поставляет ступень, эталоны MAIN и переменные DOS.
     place(stage, config['BOOT_STAGE_BASE'])
+    place(checks, config['mxChecks'])
     place(BIN / 'BIOS.vectors.bin', config['bootBiosVectors'],
           config['bootBiosVectorsEnd'] - config['bootBiosVectors'])
     place(BIN / 'BIOS.main-profile.bin', config['bootMainProfile'])
