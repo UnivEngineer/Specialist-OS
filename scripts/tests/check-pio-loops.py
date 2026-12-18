@@ -49,6 +49,16 @@ def check(i,path,factor=None):
    assert struct.unpack_from('<HHH',out,0x8702)==(dest,sector,0x0277)
    readMemory=out[:65536]
  if i:
+  # При опросе готовности каждая попытка переключает /OE через порт C,
+  # затем читает порт A. Ожидание ограничено 256 группами по 256 чтений.
+  out_c=b'\x32'+W(s['IO_PROG_C'])
+  strobe=b'\x7b'+out_c+b'\x7a'+out_c
+  at=s['wcPoll']-origin
+  assert raw[at-4:at]==bytes.fromhex('06 00 2e 00')
+  assert raw[at:s['wcSample']-origin]==strobe
+  assert raw[s['wcSample']-origin:s['wcTimeout']-origin]==(
+   b'\x3a'+W(s['IO_PROG_A'])+b'\xb9\xca'+W(s['wcDone'])+
+   b'\x2d\xc2'+W(s['wcPoll'])+b'\x05\xc2'+W(s['wcPoll']))
   writeMemory=base
   for source in (0x4000,0x4001,0x40f0,0x40fc,0x40ff,0x8200,0x8201,0x82f0,0x82fc,0x82ff,0x4001,0x4001):
    m=bytearray(writeMemory);payload=bytes((j*73+19)&255 for j in range(256));m[source:source+256]=payload

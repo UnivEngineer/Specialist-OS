@@ -8,11 +8,12 @@ fatFileCreatePrepare:
             ex      de, hl
             ld      (v_input_end), hl
             ex      de, hl
-            jp      fileCreateEntry
 
 fileCreateEntry:
             push hl
+            push bc
             push de
+            ld (v_newDescrPtr),hl
             ld de,FILE_DESCRIPTOR.attrib
             add hl,de
             ld a,(hl)
@@ -28,23 +29,8 @@ fileCreateEntry:
             ld (hl),a
             inc hl
             ld (hl),a
-            pop de
-            pop hl
-            jp fatCreateMetadataOk
-fatCreateBadMetadata:
-            pop de
-            pop hl
-            ld a,DOS_ERR_ARGUMENT
-            jp dosSetError
-fatCreateMetadataOk:
-            xor     a
-            ld      (fatWriteError), a
-            push    hl  ; [1]
-            push    bc  ; [2]
-            push    de  ; [3]
-
-            ; Сохраняем адрес подготовленного дескриптора создаваемого файла
-            ld      (v_newDescrPtr), hl
+            ld (fatWriteError),a
+            ld hl,(v_newDescrPtr)
 
             ; Если файл существует, то удаляем его
             call    fileFindAny
@@ -96,6 +82,13 @@ fileCreate_dirEnd:
             jp nc,fileCreate_placeFound
             jp popDBH_ret
 
+fatCreateBadMetadata:
+            ld a,DOS_ERR_ARGUMENT
+            jp fileCreateError
+fileCreate_accessDenied:
+            ld a,DOS_ERR_ACCESS
+fileCreateError:
+            call dosSetError
 stc_popDBH_ret:
             ; Установка флага CF=1
             scf
@@ -112,34 +105,17 @@ popDBH_ret: ; Восстановление регистров и выход
 fileCreate_placeFound:
             call fatDirPrepareEntry
             jp c,popDBH_ret
-            ; Сохраняем найденный в кэше адрес свободного дескриптора
-            ld      (v_cachedDescrPtr), hl
-
-            ; Сохраняем номер сектора каталога
-            ; v_cachedSector уже установлен общим курсором.
-
-            ; Находим первый свободный кластер
-            ld hl,(v_newDescrPtr)
-            ld de,FILE_DESCRIPTOR.size
-            add hl,de
-            ld b,4
-            xor a
-fileCreate_checkEmpty:
-            or (hl)
-            inc hl
-            dec b
-            jp nz,fileCreate_checkEmpty
-            or a
+            ; Для пустого файла fatSizeToClusters уже вернул ноль.
+            ld hl,(v_input_end)
+            ld a,h
+            or l
             ld de,0
             jp z,fileCreate_firstReady
             call    fatFindClusterFirst ; de = первый свободный кластер
             jp c,   stc_popDBH_ret      ; если нет свободных кластеров - выходим с ошибкой
 
 fileCreate_firstReady:
-            ; Сохраняем его в переменную v_fileFirstCluster
-            ex      hl, de
-            ld      (v_fileFirstCluster), hl
-            ex      hl, de
+            push de                 ; первый кластер до записи дескриптора
 
             ; Сохраняем номер первого кластера в дескриптор файла
             ; de = номер первого кластера
@@ -157,47 +133,40 @@ fileCreate_firstReady:
 
             ; Ставим сектору каталога флаг isModified
             call    markDirSectorAsModified
+            pop de
             jp c,   popDBH_ret
+            push de
 
-            ; HL теперь указывает на актуальный буфер сектора каталога.
-            ; При секторах по 256 байт младший байт старого указателя —
-            ; смещение записи внутри сектора. Восстанавливаем адрес после
-            ; возможного перемещения сектора в другой слот кэша.
-            ld      (v_cachedDescrPtr), hl
+            ; markDirSectorAsModified восстановил адрес и v_cachedDescrPtr
+            ; по смещению записи в актуальном слоте кэша.
+            push hl
+            ex de,hl
+            ld hl,(v_newDescrPtr)
+            ex de,hl
+            call copyDescriptor
+            pop hl
+            call fatEncodeName
 
-            ; Копируем подготовленный дескриптор файла в закешированный сектор каталога
-            ld      hl, (v_newDescrPtr)     ; адрес подготовленного дескриптора
-            ex      hl, de
-            ld      hl, (v_cachedDescrPtr)  ; адрес свободного дескриптора в кэше
-
-            ; Копирование c байт из de в hl
-            push    bc
-            call    copyDescriptor
-            ld      hl,(v_cachedDescrPtr)
-            call    fatEncodeName
-            pop     bc
-
-            ld hl,(v_fileFirstCluster)
-            ld a,h
-            or l
+            ; Поиск и запись FAT сохраняют BC. На всю цепочку достаточно
+            ; одного чтения счётчика, HL хранит текущий хвост.
+            ld hl,(v_input_end)
+            ld b,h
+            ld c,l
+            pop hl
+            ld a,b
+            or c
             jp z,fileCreate_prepareDone
-fileCreate_allocate:
-            ld      hl,(v_fileFirstCluster)
 writeFirstCluster:
             ; Хвост резервируется до поиска: полный диск не выдаст его повторно.
-            push    hl
-            ld      de,0FFFFh
-            call    fatWriteCluster
-            pop     hl
-            jp c,   popDBH_ret
-            push    hl
-            ld      hl,(v_input_end)
-            dec     hl
-            ld      (v_input_end),hl
-            ld      a,h
-            or      l
-            pop     hl
-            jp z,   fileCreate_allocDone
+            push hl
+            ld de,0FFFFh
+            call fatWriteCluster
+            pop hl
+            jp c,popDBH_ret
+            dec bc
+            ld a,b
+            or c
+            jp z,fileCreate_allocDone
 allocClusters:
             call    fatFindClusterNext
             jp c,   fileCreate_allocFailed
@@ -219,10 +188,3 @@ fileCreate_prepareDone:
             call    saveSectorCache ; сохраняем изменения в кэше на диск
             call    fatFinishWrite
             jp      popDBH_ret
-
-
-
-fileCreate_accessDenied:
-            ld a,DOS_ERR_ACCESS
-            call dosSetError
-            jp popDBH_ret

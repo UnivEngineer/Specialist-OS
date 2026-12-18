@@ -50,7 +50,16 @@ ncModalSnapshot:
     ld de,ncEditorLoadingModal+7
     call mon2_cmp_hl_de
     pop hl
-    call nz,ncDialogOpen
+    jp z,ncModalColor
+    ; Путь и прогресс F5/F6 используют один снимок. Сразу сохраняем
+    ; больший прямоугольник, чтобы не восстанавливать панели между фазами.
+    ld de,ncInputModal+7
+    call mon2_cmp_hl_de
+    jp nz,ncModalSave
+    ld hl,ncProgressRunModal+7
+ncModalSave:
+    call ncDialogOpen
+ncModalColor:
     COLOR COLOR_DIALOG
     ret
 ncModalOpen:

@@ -89,20 +89,17 @@ FuncWrite:
 
     ; C4:C3 выбирают микросхему; SDP всегда посылается в её нулевую банку.
     ld      a, d
+    ld      (v_pageSelect), a
     and     018h
     ld      b, a
     call    DisableWriteProtection
 
-    ; D[4:0] задаёт A20:A16, E задаёт A15:A8.
+    ; MapSector уже ограничил D пятью битами, команда SDP сохранила DE.
     ld      a, d
-    and     01Fh
-    ld      (v_pageSelect), a
     or      MASK_STANDBY
     ld      (IO_PROG_C), a
 
-    ld      b, d
     ld      d, e
-    ld      e, 0
     call    LatchHiAddr
 
     ld      c, d                ; старший адрес для DATA polling
@@ -117,34 +114,16 @@ WriteAlignedLoop = pioWrite.WriteAlignedLoop
 
     ex      de, hl              ; HL=конец источника
     ld      d, c
-    ld      e, 0FFh             ; последний адрес выбранной страницы
-    dec     hl
-    ld      c, (hl)              ; ожидаемый DQ7
-
-    ld      a, PPI_MODE_READ
-    ld      (IO_PROG_MODE), a
-    ld      b, 3
-    ld      l, 0
-PollLoop:
-    push    bc
     ld      a, (v_pageSelect)
-    ld      b, a
-    call    ReadByteFromChip
-    pop     bc
-    xor     c
-    and     080h
-    jp z,   PollDone
-    dec     l
-    jp nz,  PollLoop
-    dec     b
-    jp nz,  PollLoop
+    ld      e, a
+    dec     hl
+    ld      c, (hl)
 
+    INCLUDE "pio-poll.inc"
     jp      WriteFailed
 
-PollDone:
-    or      a
+wcDone:
     jp      Exit
-
 
 WriteFailed:
     ld      a, 1
@@ -192,16 +171,6 @@ LatchHiAddr:
     ld      (IO_PROG_B), a
     ld      a, LATCH_0
     ld      (IO_PROG_MODE), a
-    ret
-
-ReadByteFromChip:
-    call    LatchHiAddr
-    ld      a, e
-    ld      (IO_PROG_B), a
-    ld      a, b
-    or      MASK_READ
-    ld      (IO_PROG_C), a
-    ld      a, (IO_PROG_A)
     ret
 
 WriteByteToChip:

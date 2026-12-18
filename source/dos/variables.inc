@@ -570,7 +570,6 @@ dosBeforeFileState = dosWorkNext
 dosFileState = DOS_DRIVER_REGISTRY+8*DRIVER_RECORD_SIZE
 dosWorkNext = dosFileState
     ENDIF
-    DOS_FIELD v_fileFirstCluster, 2
     DOS_FIELD v_cachedDescrPtr, 2
     DOS_FIELD v_cachedSector, 2
     DOS_FIELD v_newDescrPtr, 2

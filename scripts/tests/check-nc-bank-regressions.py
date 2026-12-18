@@ -57,7 +57,7 @@ erase:
  mem[0xe500:0xe500+len(stub)]=stub
  mem[c['mx_callRegs']:c['mx_callRegs']+3]=b'\xc3'+W(0xe500)
  mem[c['mx_callPacket']:c['mx_callPacket']+3]=b'\xc3'+W(0xe540)
- mem[c['mon2_init']:c['mon2_init']+3]=b'\xc3'+W(0xe400)
+ mem[c['biosCliExecReturn']:c['biosCliExecReturn']+3]=b'\xc3'+W(0xe400)
  result=run(mem,c['cliExternal'])
  assert result[0xe700:0xe702]==W(c['MXOS_DOS_FILE_EXEC'])
  packet=int.from_bytes(result[0xe702:0xe704],'little')
@@ -102,18 +102,20 @@ erase:
   assert result[65544:65546]==W(0xef70)
  print('Local NC input PASS: empty poll, F1/NZ, Ctrl/CF, stack, no MAIN call')
  # A new raw arrow key and a held key have different delays.
+ first,repeat,arrow=(n['KEY_REPEAT_'+key] for key in ('FIRST','NEXT','ARROW'))
  for key,ctrl,modal,previous,wanted in [
-     (0x1a,0,0,0xff,8),(0x19,0,0,0x19,1),
-     (0x08,0,0,0x18,8),(0x08,0,0,0x08,1),
-     (0x18,0,0,0xff,8),(0x18,0,0,0x18,1),
-     (0x1a,1,0,0x1a,32),(0x19,0,1,0x19,32),(ord('A'),0,0,0xff,32)]:
+     (0x1a,0,0,first,first),(0x19,0,0,repeat,arrow),
+     (0x08,0,0,first,first),(0x08,0,0,repeat,arrow),
+     (0x18,0,0,first,first),(0x18,0,0,repeat,arrow),
+     (0x1a,1,0,repeat,repeat),(0x19,0,1,repeat,repeat),(ord('A'),0,0,repeat,repeat)]:
   mem=bytearray(65536)
   binary=(ROOT/'bin/NC_CORE.i80').read_bytes()
   mem[0x100:0x100+len(binary)]=binary
   mem[n['ncDialogActive']]=modal
   mem[n['ncInputState.lastKey']]=key
-  mem[n['ncInputState.repeatCount']]=32
-  code=b'\x31'+W(0xef70)+bytes([0x16,previous,0x3e,key,0x37 if ctrl else 0xb7])
+  mem[n['ncInputState.rowMask']]=1
+  mem[n['ncInputState.repeatCount']]=previous
+  code=b'\x31'+W(0xef70)+bytes([0x3e,key,0x37 if ctrl else 0xb7])
   code+=b'\xcd'+W(n['ncBankPanelRepeat'])+b'\xc3'+W(0xe400)
   result=run(mem,0,code)
   assert result[n['ncInputState.repeatCount']]==wanted,(key,ctrl,modal,previous)

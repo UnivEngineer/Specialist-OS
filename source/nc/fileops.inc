@@ -59,11 +59,21 @@ ncFileopsClockReady:
     ld a,1
     ld (ncProgressTimer),a
 ncFileopsBegin:
-    call ncDialogClose
     ld a,FILEOPS_BEGIN
     call ncFileopsCall
     ret c
     call ncRateReset
+    ; До первого шага DOS может долго выделять цепочку назначения.
+    ; У F5/F6 уже есть снимок под всё окно, меняем только его содержимое.
+    ld a,(vars.fileJob.mode)
+    cp FILEOPS_DELETE
+    jp z,ncFileopsDelete
+    ld a,1
+    ld (ncProgressVisible),a
+    call ncProgressContent
+    jp ncFileopsLoop
+ncFileopsDelete:
+    call ncDialogClose
 ncFileopsLoop:
     call ncProgressInput
     call ncFileopsCall
@@ -419,6 +429,11 @@ ncProgressPathLine:
     ld a,(ncProgressPathChars)
     ld b,a
     ld hl,vars.pathArg
+    ld a,(hl)
+    or a
+    jp nz,ncProgressPathReady
+    ld hl,vars.input            ; до первого шага известен путь назначения
+ncProgressPathReady:
     call compactPath
     push hl
     ld de,ncProgressLastPath
