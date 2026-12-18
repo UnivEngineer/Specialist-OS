@@ -51,7 +51,7 @@ klBlock:
     jp klNotRam
 klRamBounds:
     ld a,c
-    cp 1
+    cp RAM_DRIVE
     jp nz,klNotRam
     ld a,(klRegs+2)
     cp RAMDISK_DATA_BLOCK_LIMIT
@@ -129,33 +129,14 @@ klDone:
  ; RAM-диск: копировщик напрямую связывает носитель и страницу буфера.
 ; Не нужны callback, стек клиента и исполнение драйвера в его странице.
 klRamDirect:
-    ld a,(klRegs+3)
-    add a,2
-    ld (klRamCopy),a
-    ld a,(klRegs+2)
-    ld h,a
-    ld l,0
-    ld (klRamCopy+1),hl
-    ld a,(kdPage)
-    ld (klRamCopy+3),a
+    ld hl,(klRegs+2)
+    ex de,hl
     ld hl,(klRegs)
-    ld (klRamCopy+4),hl
-    ld a,(klRegs+5)
-    dec a
-    jp nz,klRamRead
-    ; WRITE: поменять местами источник и приёмник.
-    ld a,(klRamCopy)
-    ld hl,klRamCopy+3
-    ld e,(hl)
-    ld (hl),a
-    ld a,e
-    ld (klRamCopy),a
-    ld hl,(klRamCopy+1)
-    ex de,hl
-    ld hl,(klRamCopy+4)
-    ld (klRamCopy+1),hl
-    ex de,hl
-    ld (klRamCopy+4),hl
+    ld a,(kdPage)
+    ld c,a
+    ld a,(klRamCopy+7)
+    call MEM_RAM_SPAN
+    jp klDone
 klRamRead:
     ld hl,klRamCopy
     call bankCopyPhysical
@@ -168,7 +149,7 @@ klNoMedia:
     call dosNoMedia
     jp klDone
 
-; Все существующие физические драйверы C:/B:/H:, любой EXEC-клиент.
+; Все существующие физические драйверы C:/F:/H:, любой EXEC-клиент.
 ; Выход Z=прямой путь, AF разрушен. Геометрия остальных устройств не меняется.
 klEligible:
     ld a,(v_diskInfo.blockShift)

@@ -1,11 +1,7 @@
 ; CPM32: публичные проверки уже выполнены, секторный вход доверенный.
-    jp bankCopyPrepare32
-    jp memBatchIO
-bankCopyPrepare32:
-    ld hl,0
-    add hl,sp
-    ld (bankCopySP),hl
     jp copyPrepareBody
+    jp memBatchIO
+localRamCopy: DS 8,0
 ; A=банк пакета, DE=пакет, BC=его длина (6+2*N). Доверенный вход DOS.
 ; Пакет: C=диск/B=операция, адрес буфера, N:word, N слов LBA.
 ; На выходе BC=число успешно переданных секторов, CF/A=статус.
@@ -27,8 +23,6 @@ memBatchIO:
     ld (localRamCopy+3),a
     ld hl,localRamCopy
     call bankCopyFar
-    ld hl,256
-    ld (localRamCopy+6),hl
     jp c,memBatchFailedCopy
     pop bc
     pop hl
@@ -61,6 +55,9 @@ memPrintZEmpty:
     pop hl
     pop bc
     jp memPrintHaveHL
+copySingleSector:
+    ld hl,0108h                 ; 256 байт: восемь окон без остатка.
+    jp copyCountReady
     DS MEM_MAIN_IO_BRIDGE-$,0
 memMainIoBridge:
     jp MAIN_BLOCK_IO_TARGET      ; Генерируется после размещения BIOS.
@@ -71,6 +68,10 @@ copyPrepareBody:
     ld a,(bankCopyRequest+3)
     call bankCopyPair
     ld (BANK_COPY_SETUP_DEST),hl
+copyPairsReady:
+    ld hl,0
+    add hl,sp
+    ld (bankCopySP),hl
     ld a,(bankPage)
     call bankCopyPair
     ld (BANK_COPY_SETUP_HOME),hl
@@ -81,17 +82,7 @@ copyPrepareBody:
     ld a,h
     dec a
     or l
-    ld hl,0108h                 ; 256 байт: 8 окон, без остатка.
-    jp z,copyCountReady
-    ld hl,(bankCopyRequest+6)
-    ld a,h
-    or a
-    jp nz,copyDivideStart
-    ld a,l
-    cp 32
-    ld hl,0
-    jp c,copyCountReady
-    ld l,a
+    jp z,copySingleSector
 copyDivideStart:
     ld b,5
 copyDivide32:
@@ -170,6 +161,15 @@ memBatchFailedCopy:
     ld bc,0
     jp memBatchRestore
     MEM_CURSOR_GATE memFixedGetCursor,1
+; Z при записи, HL — адрес клиента, DE — смещение в банке диска.
+copyRamAddresses:
+    jp z,.write
+    ex de,hl
+.write:
+    ld (bankCopyRequest+1),hl
+    ex de,hl
+    ld (bankCopyRequest+4),hl
+    jp copyPairsReady
     ASSERT $ <= MEM_QUEUE_WORK_ENTRY
     DS MEM_QUEUE_WORK_ENTRY-$,0
     INCLUDE "queue-work.inc"

@@ -18,7 +18,7 @@ def shell(m,n,command,type_char,wait_nc,out):
         for char in value:type_char(char)
         m.stop_at(cli['cliPrompt']);m.tap('enter');ready()
     # Writes affect only the owning harness's disposable system flash.
-    command('COPY C:/DOS/NC_MN.COM B:/NC_MN.COM')
+    command('COPY C:/DOS/NC_MN.COM F:/NC_MN.COM')
     command('ATTRIB -RS C:/DOS/NC_MN.COM');command('DEL C:/DOS/NC_MN.COM')
     m.stop_at(cli['cliPrompt']);m.tap('f10');ready()
     line('NC_MN.COM');line('EXIT')
@@ -32,19 +32,19 @@ def shell(m,n,command,type_char,wait_nc,out):
     m.stop_at(bio['biosRecoveryStart']);m.tap('enter');m.until(bio['biosRecoveryStart'],120,page=0)
     m.stop_at(bio['input']);m.call('debug_step',mode='into');m.until(bio['input'],120,page=0)
     m.call('bp_clear');m.call('emu_run_for',ms=500)
-    for char in 'B:/NC_MN.COM':type_char(char)
+    for char in 'F:/NC_MN.COM':type_char(char)
     m.stop_at(n['ncReadKey']);m.tap('enter');wait_nc()
     m.screenshot(out/'shell-recovered-from-B.png')
-    print('BIOS shell-path prompt, invalid retry and B:/NC_MN.COM launch PASS',flush=True)
-    command('COPY B:/NC_MN.COM C:/DOS/NC_MN.COM')
+    print('BIOS shell-path prompt, invalid retry and F:/NC_MN.COM launch PASS',flush=True)
+    command('COPY F:/NC_MN.COM C:/DOS/NC_MN.COM')
     m.stop_at(bio['biosBankShell']);m.tap('f10');m.until(bio['biosBankShell'],120,page=0)
     m.stop_at(n['ncReadKey']);m.call('debug_step',mode='into');wait_nc()
     print('Missing CLI: F10 falls back to NC PASS',flush=True)
 
 def directory(m,n,command,type_char,wait_nc,out):
-    command('MKDIR B:/EMPTY')
-    for value,error in [('DIR B:/EMPTY',False),('DIR B:/ABSENT.TXT',False),
-                        ('DIR B:/ABSENT/',True)]:
+    command('MKDIR F:/EMPTY')
+    for value,error in [('DIR F:/EMPTY',False),('DIR F:/ABSENT.TXT',False),
+                        ('DIR F:/ABSENT/',True)]:
         for char in value:type_char(char)
         m.stop_at(n['ncCommandResult']);m.tap('enter')
         cpu=m.until(n['ncCommandResult'],120,page=0)

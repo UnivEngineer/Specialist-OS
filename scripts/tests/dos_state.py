@@ -16,6 +16,10 @@ def install_dos_mem(memory, bundle):
 def initialize_dos_state(memory, symbols, bundle=Path(__file__).resolve().parents[2] / 'bin'):
     if 'bankMoveFullEntry' in symbols:
         install_dos_mem(memory, bundle)
+        if 'BANK_MOVE_BACKWARD' in symbols:
+            address = symbols['BANK_MOVE_BACKWARD']
+            body = (bundle/'banked/KEYBANK.bin').read_bytes()
+            memory[address:address+len(body)] = body
     start = symbols['dosWorkStart']
     defaults_end = symbols['dosDefaultsEnd']
     source = symbols['dosColdDefaults']

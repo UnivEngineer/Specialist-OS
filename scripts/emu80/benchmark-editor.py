@@ -77,7 +77,7 @@ try:
  x.start('editor-perf',system=a.system_image.resolve(),nc_binary=a.shell_dir/'NC.i80',nc_symbols=a.shell_dir/'NC.sym',dos=a.shell_dir/'DOS.sys')
  api=runpy.run_path(str(R/'scripts/emu80/file-api.py'))
  call=lambda op,hl=0,a=0:api['main_call'](m,k,op,hl,a)
- m.write(0x3400,b'B:/ELITE16.TXT\0');m.write(0x4000,short)
+ m.write(0x3400,b'F:/ELITE16.TXT\0');m.write(0x4000,short)
  m.write(0x3200,W(0x3400)+W(0x4000)+W(len(short))+bytes(34))
  api['path_io'](m,call,k,0x3200,True)
  # The isolated ABI fixture bypasses NC's input epilogue. Remove its
@@ -97,7 +97,7 @@ try:
    m.screenshot(O/(font+'-full-file-limit.png'))
    m.stop_at(shell_pc());tap('enter');m.until(shell_pc(),90,page=0);ready()
   payload=elite if font=='Rotate' else short
-  command('A:'+a.editor_base+' '+('H:/ELITE.TXT' if font=='Rotate' else 'B:/ELITE16.TXT'),s['editorStatusLoop'])
+  command('A:'+a.editor_base+' '+('H:/ELITE.TXT' if font=='Rotate' else 'F:/ELITE16.TXT'),s['editorStatusLoop'])
   assert doc()==payload,(font,'file content')
   assert int.from_bytes(m.read(s['FONT_ENGINE_LIM']+1,2),'little')>=sy(a.shell_dir/'BIOS.sym')['ctrlBootEnd']
   m.screenshot(O/(font+'-loaded.png'))

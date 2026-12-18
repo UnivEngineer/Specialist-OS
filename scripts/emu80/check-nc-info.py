@@ -185,11 +185,11 @@ def main():
                 assert toolbar_pixels()==before,('toolbar missing after Enter',value)
                 print('ATTRIB error/toolbar PASS',value,flush=True)
 
-            command('COPY C:/README.TXT B:/ATTR.TXT')
-            attrib_error('ATTRIB B:/ATTR.TXT -R-S',False)
-            attrib_error('ATTRIB -R-S B:/ATTR.TXT',False)
-            command('ATTRIB -RS B:/ATTR.TXT')
-            attrib_error('ATTRIB B:/MISSING.TXT',True)
+            command('COPY C:/README.TXT F:/ATTR.TXT')
+            attrib_error('ATTRIB F:/ATTR.TXT -R-S',False)
+            attrib_error('ATTRIB -R-S F:/ATTR.TXT',False)
+            command('ATTRIB -RS F:/ATTR.TXT')
+            attrib_error('ATTRIB F:/MISSING.TXT',True)
             print('ATTRIB validation, quiet mutation and console error recovery PASS',flush=True)
             return
 
@@ -333,7 +333,7 @@ def main():
                 assert actual.upper()==value.upper().encode(),(value,actual)
                 m.stop_at(cli['cliPrompt']);m.tap('enter');m.until(cli['cliPrompt'],120,page=0)
                 m.call('bp_clear');m.call('emu_run_for',ms=500)
-            cli_command('TYPE B:/NC-STATE.CFG')
+            cli_command('TYPE F:/NC-STATE.CFG')
             m.screenshot(OUT/'text-state-in-cli.png')
             # Insert an earlier item while NC is absent: saved ordinals are stale.
             cli_command('COPY C:/README.TXT C:/FONTS/6x8/'+added_name)
@@ -396,14 +396,14 @@ def main():
                 print(font,'parent leaf selection through Enter and CD, both panels PASS',flush=True)
 
             command('FONT 6x8/Rotate')
-            for value in ('MD B:/PAR','MD B:/PAR/ZZZ.EXT','CD B:/PAR/ZZZ.EXT',
-                          'MD B:/PAR/AAA','CD ..'):command(value)
+            for value in ('MD F:/PAR','MD F:/PAR/ZZZ.EXT','CD F:/PAR/ZZZ.EXT',
+                          'MD F:/PAR/AAA','CD ..'):command(value)
             assert selected().upper()==b'ZZZ.EXT'
             m.tap('enter');wait();m.tap('home');m.tap('enter');wait()
             assert selected().upper()==b'ZZZ.EXT'
             print('Parent catalog changed while inside child: refreshed sorted index selects ZZZ.EXT PASS',flush=True)
 
-            command('COPY C:/README.TXT B:/CASE.TXT');command('CD B:/')
+            command('COPY C:/README.TXT F:/CASE.TXT');command('CD F:/')
             def rename_case(name):
                 focus(name);before=selected()
                 m.call('kbd_send',keys=['shift'],action='press');m.call('emu_run_for',ms=600)
@@ -459,7 +459,7 @@ def main():
             assert panel_bitmap(other)==before
             print('Sort accept restores snapshot before radix and repaints only its cached list PASS',flush=True)
             command('H:');command('CD /')
-            m.tap('tab');wait();command('B:');command('CD /');m.tap('tab');wait()
+            m.tap('tab');wait();command('F:');command('CD /');m.tap('tab');wait()
             panel=m.read(n['state.activePanel'],1)[0];other=panel^1
             slot=m.read(n['vars.cacheSlotA']+panel,1)[0]
             base=int.from_bytes(m.read(n['ncCatalogBases']+slot*2,2),'little')
@@ -520,7 +520,7 @@ def main():
                 m.call('bp_clear');m.call('emu_run_for',ms=500)
                 assert m.read(n['ncDialogActive'],1)==b'\0'
                 assert panels()==before,(label,'panel pixels did not restore')
-            command('COPY C:/README.TXT B:/NCLOOK.TXT')
+            command('COPY C:/README.TXT F:/NCLOOK.TXT')
             for font in ('Cpm4','Rotate','Fast8'):
                 command('FONT '+FONT_PATHS[font]);command('A:');command('CD /');m.tap('home');wait()
                 panel=m.read(n['state.activePanel'],1)[0]
@@ -540,7 +540,7 @@ def main():
                     print(font,'F3' if info else 'files','8 dialog cancels: exact pixels, no panel redraw or list reads PASS',flush=True)
                 if m.read(n['state.panelA_info']+other,1)[0]:m.tap('f3');wait()
                 for _ in range(9):m.tap('down')
-                for value,target in [('COPY C:/README.TXT B:/NCLOOK.TXT','ncOverwriteKey'),
+                for value,target in [('COPY C:/README.TXT F:/NCLOOK.TXT','ncOverwriteKey'),
                                      ('DEL A:/NCSAVEZZ.TMP','copyFileAnyKey')]:
                     m.tap('esc');m.call('emu_run_for',ms=250)
                     for char in value:type_char(char)
@@ -599,8 +599,8 @@ def main():
                 m.screenshot(OUT/'launch-FNT-system-modules.png')
                 print('Launchable FNT and MON retain executable colors despite System/Read-only attributes PASS',flush=True)
                 return
-            command('COPY C:/README.TXT B:/COLOR.ZIP')
-            command('B:');command('CD /');check_colors()
+            command('COPY C:/README.TXT F:/COLOR.ZIP')
+            command('F:');command('CD /');check_colors()
             m.screenshot(OUT/'Fast8-archive-color.png')
             print('Archive palette and ordinary DOS COPY through the NC editor PASS',flush=True)
             return
@@ -689,7 +689,7 @@ def main():
         for font in (() if '--state-only' in sys.argv else fonts):
             command('FONT '+FONT_PATHS[font])
             if '--overwrite-ui' in sys.argv:
-                copy='COPY C:/README.TXT B:/NCLOOK.TXT'
+                copy='COPY C:/README.TXT F:/NCLOOK.TXT'
                 if not overwrite_fixture:
                     command(copy) # README has no read-only attribute.
                     overwrite_fixture=True
@@ -789,7 +789,7 @@ def main():
             m.screenshot(OUT / (font + '-info-A.png'))
             m.tap('f3')
             wait()
-            command('B:')
+            command('F:')
             m.tap('f3')
             wait()
             m.screenshot(OUT / (font + '-info-B.png'))
@@ -812,7 +812,7 @@ def main():
                 assert m.read(n['bitmapDirection'], 1) == b'\x02'
                 assert m.read(n['state.panelA_firstFile'], 1) == b'\x00'
                 m.screenshot(OUT / (font + '-scroll-backward.png'))
-            print(font, 'F1/F2 and F3 A:/B: keyboard scenarios PASS', flush=True)
+            print(font, 'F1/F2 and F3 A:/F: keyboard scenarios PASS', flush=True)
         if '--text-benchmark' in sys.argv:
             command('FONT 6x8/Rotate');command('H:');command('CD /')
             bench=runpy.run_path(str(ROOT/'scripts/emu80/benchmark-nc-text-alignment.py'))

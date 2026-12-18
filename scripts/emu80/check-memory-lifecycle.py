@@ -1,4 +1,4 @@
-"""Emu80: фиксированный резидент B:, владельцы MAIN, FILL и C-куча в двух банках."""
+"""Emu80: фиксированный резидент F:, владельцы MAIN, FILL и C-куча в двух банках."""
 from pathlib import Path
 import re
 import runpy
@@ -46,7 +46,7 @@ def file_io(address,writing=False):
  return runpy.run_path(str(ROOT/'scripts/emu80/file-api.py'))['path_io'](m,lambda op,hl=0,a=0:call(op,hl=hl,af=(a<<8)|2),k,address,writing,handle=0x2e00)
 def save(name,data):
     page(0)
-    m.write(0x3400,('B:\\'+name+'\0').encode()+bytes(100))
+    m.write(0x3400,('F:\\'+name+'\0').encode()+bytes(100))
     m.write(0x4000,data)
     m.write(0x3200,word(0x3400)+word(0x4000)+word(len(data))+bytes(34))
     file_io(0x3200,True)
@@ -64,7 +64,7 @@ try:
     assert snapshot()==baseline
     status=call(k['MXOS_DOS_MEMORY'],bc=0,af=k['MEM_OP_RAMDISK']<<8);assert status['bc']==0x401,status
     page(2);assert m.read(0,4096)==disk;page(0)
-    print('PASS: DOS-owned bank pool and B: survive Reset without a resident',flush=True)
+    print('PASS: DOS-owned bank pool and F: survive Reset without a resident',flush=True)
     # Дальний блок и заполнение: границы проверяются до первой записи.
     p=call(k['MXOS_DOS_MEMORY'],hl=513,bc=0xff00,af=k['MEM_OP_ALLOC']<<8)
     bank=p['bc']>>8;address=p['hl']
@@ -95,7 +95,7 @@ try:
     subprocess.run([str(ROOT/'tasm/sjasmplus.exe'),'--i8080',f'--raw={OUT/"leak.bin"}',str(OUT/'leak.asm')],check=True,capture_output=True)
     save('LEAK.COM',e['encode'](e['Image']((OUT/'leak.bin').read_bytes(),0x100,0x100,4),'com'))
     for _ in range(2):
-        page(0);m.write(0x3400,b'B:\\LEAK.COM\0'+bytes(110));call(k['MXOS_DOS_FILE_EXEC_NATIVE'],hl=0x3400)
+        page(0);m.write(0x3400,b'F:\\LEAK.COM\0'+bytes(110));call(k['MXOS_DOS_FILE_EXEC_NATIVE'],hl=0x3400)
         assert snapshot()==baseline
     print('PASS: MAIN RET releases owned blocks; repeated arena registration',flush=True)
     for name in ('CMAIN','CBANK'):
@@ -104,11 +104,11 @@ try:
     result_address=int(re.search(r'^_runtime_result\s*= \$([\dA-Fa-f]+)',maps,re.M)[1],16)
     for name in ('CMAIN','CBANK'):
         if name=='CMAIN':
-            page(0);m.write(0x3400,b'B:\\CMAIN.COM\0'+bytes(110))
+            page(0);m.write(0x3400,b'F:\\CMAIN.COM\0'+bytes(110))
             call(k['MXOS_DOS_FILE_EXEC_NATIVE'],hl=0x3400)
             assert m.read(result_address,2)==word(0x55aa)
         else:
-            page(0);m.write(0x3400,b'B:\\CBANK.COM\0'+bytes(110))
+            page(0);m.write(0x3400,b'F:\\CBANK.COM\0'+bytes(110))
             mod=call(k['MXOS_DOS_MODULE_LOAD'],hl=0x3400,af=0x100)['hl']
             page(0);m.write(0x3300,bytes(8))
             call(k['MXOS_DOS_MODULE_CALL'],hl=mod,de=0x3300)

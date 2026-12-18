@@ -24,12 +24,12 @@ def call(op,hl=0,de=0,bc=0,a=0,error=False):
  return r
 def file_io(address,writing=False):
  return runpy.run_path(str(R/'scripts/emu80/file-api.py'))['path_io'](m,call,k,address,writing)
-def save(name,data,drive='B'):
+def save(name,data,drive='F'):
  m.write(0x3400,(drive+':\\'+name).encode()+b'\0'+bytes(110));m.write(0x4000,data)
  m.write(0x3200,word(0x3400)+word(0x4000)+word(len(data))+bytes(34));file_io(0x3200,True)
-def job(name='TARGET',drive=1,source=b'SOURCE  BIN',extension='BIN',mode=0):
+def job(name='TARGET',drive=5,source=b'SOURCE  BIN',extension='BIN',mode=0):
  page(1);before=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
- j=bytearray(k['FILEOPS_JOB']);j[2]=mode;q=k['FILEOPS_JOB.request'];j[q+4]=1;j[q+5]=drive
+ j=bytearray(k['FILEOPS_JOB']);j[2]=mode;q=k['FILEOPS_JOB.request'];j[q+4]=k['RAM_DRIVE'];j[q+5]=drive
  j[q+6:q+17]=source;j[q+38:q+49]=(name.ljust(8)+extension).encode()
  m.write(0x3600,j);call(k['MXOS_DOS_FILEOPS'],hl=0x3600)
  page(1);after=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
@@ -42,7 +42,7 @@ def step(op=1):
  page(1);after=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
  assert after==context,('STEP changed cwd',op,context.hex(),after.hex())
  return result
-def read(name,length,drive='B'):
+def read(name,length,drive='F'):
  m.write(0x3400,(drive+':\\'+name).encode()+b'\0'+bytes(110));m.write(0x3200,word(0x3400)+word(0x4000)+word(length)+bytes(34));file_io(0x3200);return m.read(0x4000,length)
 
 def cli(t,error=False):
@@ -84,7 +84,7 @@ def select(name):
 def startcopy(dst):
  select('TREE');m.stop_at(n['input']);tap('f5');m.until(n['input'],90,page=0);ready();original=m.read(n['vars.input'],128).split(b'\0')[0]
  for _ in original:tap('backspace')
- text('B:/'+dst);m.stop_at(n['ncFileopsLoop']);m.call('bp_set',addr=n['copyFileErrorCode'],type='exec');tap('enter')
+ text('F:/'+dst);m.stop_at(n['ncFileopsLoop']);m.call('bp_set',addr=n['copyFileErrorCode'],type='exec');tap('enter')
  for _ in range(180):
   z=m.call('cpu_state');pc=z['registers']['pc']['dec']
   if m.read(k['bankPage'],1)==b'\0':
@@ -121,9 +121,9 @@ try:
  x.start('NC-PREPARE',**fixture);m.call('debug_break');m.call('bp_clear');font=m.read(b['FONT_ADDR'],b['FONT_BYTES'])
  h['main_bios'](m,k['mx_printChar'],bc=31)
  call(k['MXOS_DOS_CLI'],a=k['CLI_OP_OBSERVER'],hl=0)
- cli('MKDIR B:/TREE/SUB')
+ cli('MKDIR F:/TREE/SUB')
  for i in range(20):save('TREE/SUB/F'+str(i)+'.BIN',bytes([i])*1024)
- m.stop_at(n['mainLoop']);m.call('emu_reset');m.until(n['mainLoop'],120,page=0);ready();command('B:')
+ m.stop_at(n['mainLoop']);m.call('emu_reset');m.until(n['mainLoop'],120,page=0);ready();command('F:')
  startcopy('SKIPNC');progress(1);m.screenshot(O/'prepare.png')
  pressop('esc',5);progress(0)
  assert m.read(n['vars.fileJob.known'],1)==b'\0'

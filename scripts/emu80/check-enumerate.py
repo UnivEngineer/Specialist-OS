@@ -25,12 +25,12 @@ def call(op,hl=0,de=0,bc=0,a=0,error=False):
  return r
 def file_io(address,writing=False):
  return runpy.run_path(str(R/'scripts/emu80/file-api.py'))['path_io'](m,call,k,address,writing,handle=0x2e00)
-def save(name,data,drive='B'):
+def save(name,data,drive='F'):
  m.write(0x3400,(drive+':\\'+name).encode()+b'\0'+bytes(110));m.write(0x4000,data)
  m.write(0x3200,word(0x3400)+word(0x4000)+word(len(data))+bytes(34));file_io(0x3200,True)
-def job(name='TARGET',drive=1,source=b'SOURCE  BIN',extension='BIN',mode=0):
+def job(name='TARGET',drive=5,source=b'SOURCE  BIN',extension='BIN',mode=0):
  page(1);before=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
- j=bytearray(k['FILEOPS_JOB']);j[2]=mode;q=k['FILEOPS_JOB.request'];j[q+4]=1;j[q+5]=drive
+ j=bytearray(k['FILEOPS_JOB']);j[2]=mode;q=k['FILEOPS_JOB.request'];j[q+4]=k['RAM_DRIVE'];j[q+5]=drive
  j[q+6:q+17]=source;j[q+38:q+49]=(name.ljust(8)+extension).encode()
  m.write(0x3600,j);call(k['MXOS_DOS_FILEOPS'],hl=0x3600)
  page(1);after=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
@@ -43,12 +43,12 @@ def step(op=1):
  page(1);after=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
  assert after==context,('STEP changed cwd',op,context.hex(),after.hex())
  return result
-def read(name,length,drive='B'):
+def read(name,length,drive='F'):
  m.write(0x3400,(drive+':\\'+name).encode()+b'\0'+bytes(110));m.write(0x3200,word(0x3400)+word(0x4000)+word(length)+bytes(34));file_io(0x3200);return m.read(0x4000,length)
 
 def cli(value,error=False):
  m.write(0x3400,value.encode()+b'\0'+bytes(127-len(value)));return call(k['MXOS_DOS_CLI'],hl=0x3400,error=error)
-def request(op,handle=0,pattern='B:/*',flags=0,capacity=3,error=False):
+def request(op,handle=0,pattern='F:/*',flags=0,capacity=3,error=False):
  if op==0:
   m.write(0x3400,pattern.encode()+b'\0'+bytes(127-len(pattern)))
   m.write(0x3600,struct.pack('<5H2B',0,0x3400,0x5000,capacity,0,flags,0))
@@ -80,28 +80,28 @@ try:
  call(k['MXOS_DOS_CLI'],a=k['CLI_OP_OBSERVER'],hl=0)
  h['main_bios'](m,k['mx_printChar'],bc=31)
  if not args.ui_only:
-  for value in ['MD B:/ROOT','MD B:/ROOT/SUB','MD B:/ROOT/OTHER','MD B:/ROOT/SUB/DEEP']:cli(value)
+  for value in ['MD F:/ROOT','MD F:/ROOT/SUB','MD F:/ROOT/OTHER','MD F:/ROOT/SUB/DEEP']:cli(value)
   for name in ['ROOT/ALPHA.TXT','ROOT/BETA.BAT','ROOT/NOEXT','ROOT/SUB/TWO.TXT','ROOT/SUB/DEEP/THREE.TXT','ROOT/OTHER/X.BAT']:save(name,b'hello\n')
-  cli('CD B:/ROOT');cli('H:')
-  print('LIST',listing('B:/ROOT/*.TXT'),flush=True)
-  assert listing('B:/ROOT/*.TXT')==['B:\\ROOT\\ALPHA.TXT']
-  assert sorted(listing('B:/ROOT/*.txt',1))==sorted(['B:\\ROOT\\ALPHA.TXT','B:\\ROOT\\SUB\\TWO.TXT','B:\\ROOT\\SUB\\DEEP\\THREE.TXT'])
-  assert listing('B:/ROOT/????.BAT')==['B:\\ROOT\\BETA.BAT']
-  all_names=listing('B:/ROOT/*.*');assert len(all_names)==5 and any(x.endswith('NOEXT') for x in all_names),all_names
-  assert len(listing('B:/ROOT'))==5
-  assert len(listing('B:'))==5
-  assert listing('B:/ROOT/Z*.TXT')==[]
+  cli('CD F:/ROOT');cli('H:')
+  print('LIST',listing('F:/ROOT/*.TXT'),flush=True)
+  assert listing('F:/ROOT/*.TXT')==['F:\\ROOT\\ALPHA.TXT']
+  assert sorted(listing('F:/ROOT/*.txt',1))==sorted(['F:\\ROOT\\ALPHA.TXT','F:\\ROOT\\SUB\\TWO.TXT','F:\\ROOT\\SUB\\DEEP\\THREE.TXT'])
+  assert listing('F:/ROOT/????.BAT')==['F:\\ROOT\\BETA.BAT']
+  all_names=listing('F:/ROOT/*.*');assert len(all_names)==5 and any(x.endswith('NOEXT') for x in all_names),all_names
+  assert len(listing('F:/ROOT'))==5
+  assert len(listing('F:'))==5
+  assert listing('F:/ROOT/Z*.TXT')==[]
   print('PASS batches, wildcards, case, *.*, empty result, saved drive CWD and recursive DFS',flush=True)
   # Pin protection, ownership/handle checks and filesystem calls between batches.
-  q=request(0,pattern='B:/ROOT/*',flags=1);handle=q[0]
+  q=request(0,pattern='F:/ROOT/*',flags=1);handle=q[0]
   request(1,handle=handle+1,error=True)
   cli('DIR C:/DRIVERS/*.COM',error=True) # one active cursor, no state corruption
   request(1,handle=handle)
   request(2,handle=handle)
   request(1,handle=handle,error=True)
-  request(0,pattern='B:/MISSING/*.TXT',error=True)
-  assert listing('B:/ROOT/*.TXT')==['B:\\ROOT\\ALPHA.TXT']
-  q=request(0,pattern='B:/ROOT/*.TXT');handle=q[0]
+  request(0,pattern='F:/MISSING/*.TXT',error=True)
+  assert listing('F:/ROOT/*.TXT')==['F:\\ROOT\\ALPHA.TXT']
+  q=request(0,pattern='F:/ROOT/*.TXT');handle=q[0]
   m.write(0x3606,word(0));request(1,handle=handle,error=True)
   m.write(0x3606,word(3));m.write(0x3604,word(0x3600));request(1,handle=handle,error=True)
   m.write(0x3604,word(0xFFF0));request(1,handle=handle,error=True)
@@ -111,39 +111,39 @@ try:
   e=runpy.run_path(str(R/'scripts/images/executable.py'))
   page(1);origin=int.from_bytes(m.read(k['enumOverlay'],2),'little');page(0)
   save('ENUMOVER.DLL',e['encode'](e['Image'](b'\xc9',origin,origin,1),'com'))
-  q=request(0,pattern='B:/ROOT/*');handle=q[0]
-  m.write(0x3400,b'B:/ENUMOVER.DLL\0'+bytes(110))
+  q=request(0,pattern='F:/ROOT/*');handle=q[0]
+  m.write(0x3400,b'F:/ENUMOVER.DLL\0'+bytes(110))
   call(k['MXOS_DOS_MODULE_LOAD'],hl=0x3400,a=2,error=True)
   request(2,handle=handle)
-  m.write(0x3400,b'B:/ENUMOVER.DLL\0'+bytes(110))
+  m.write(0x3400,b'F:/ENUMOVER.DLL\0'+bytes(110))
   loaded=call(k['MXOS_DOS_MODULE_LOAD'],hl=0x3400,a=2)['hl']
   page(1);assert m.read(k['enumReady'],1)==b'\0';page(0)
   call(k['MXOS_DOS_MODULE_UNLOAD'],hl=loaded)
-  assert listing('B:/ROOT/*.TXT')==['B:\\ROOT\\ALPHA.TXT']
+  assert listing('F:/ROOT/*.TXT')==['F:\\ROOT\\ALPHA.TXT']
   print('PASS invalid batch buffers, pinned interval, idle eviction and lazy reload',flush=True)
   print('PASS active cursor, stale handle, failed OPEN cleanup',flush=True)
-  cli('DIR B:/ROOT/*.TXT');cli('DIR B:/ROOT/*.TXT -S');cli('DIR');cli('DIR B:')
-  cli('COPY B:/ROOT B:/COPIED')
-  assert sorted(x.replace('COPIED','ROOT') for x in listing('B:/COPIED/*',1))==sorted(listing('B:/ROOT/*',1))
+  cli('DIR F:/ROOT/*.TXT');cli('DIR F:/ROOT/*.TXT -S');cli('DIR');cli('DIR F:')
+  cli('COPY F:/ROOT F:/COPIED')
+  assert sorted(x.replace('COPIED','ROOT') for x in listing('F:/COPIED/*',1))==sorted(listing('F:/ROOT/*',1))
   page(1);assert m.read(k['fileopsReady'],1)==b'\1' and m.read(k['enumReady'],1)==b'\1';page(0)
   # A BAT crosses the 512-byte refill boundary and invokes a nested BAT.
-  save('CHILD.BAT',b'MD B:/FROMBAT\rCOPY B:/ROOT/ALPHA.TXT B:/FROMBAT/ONE.TXT\r')
-  save('PARENT.BAT',b'ECHO OFF\r'+b'REM buffer refill exercise\r'*35+b'B:/CHILD.BAT\rCOPY B:/ROOT/BETA.BAT B:/FROMBAT/TWO.BAT\rDIR B:/FROMBAT/*.TXT\r')
-  m.write(0x3400,b'B:/PARENT.BAT\0'+bytes(110));call(k['MXOS_DOS_FILE_EXEC'],hl=0x3400)
-  assert listing('B:/FROMBAT/*')==['B:\\FROMBAT\\ONE.TXT','B:\\FROMBAT\\TWO.BAT']
-  cli('MD B:/MASKCOPY');cli('COPY B:/ROOT/*.TXT B:/MASKCOPY')
-  assert listing('B:/MASKCOPY/*')==['B:\\MASKCOPY\\ALPHA.TXT']
-  cli('MOVE B:/MASKCOPY/ALPH?.TXT B:/FROMBAT')
-  assert listing('B:/MASKCOPY/*')==[]
-  assert any(p.endswith('ALPHA.TXT') for p in listing('B:/FROMBAT/*'))
-  cli('MD B:/EMPTY');cli('DEL B:/EMPTY');request(0,pattern='B:/EMPTY/*',error=True)
-  cli('ERASE B:/FROMBAT/ONE.TXT')
-  assert not any(p.endswith('ONE.TXT') for p in listing('B:/FROMBAT/*'))
-  cli('MKDIR B:/Games/Almaz-2/MXOS');cli('MKDIR B:/Games/Almaz-2/MXOS')
-  assert listing('B:/Games/Almaz-2/*')==['B:\\Games\\Almaz-2\\MXOS']
-  cli('MKDIR B:/FROMBAT/TWO.BAT/CHILD',error=True)
+  save('CHILD.BAT',b'MD F:/FROMBAT\rCOPY F:/ROOT/ALPHA.TXT F:/FROMBAT/ONE.TXT\r')
+  save('PARENT.BAT',b'ECHO OFF\r'+b'REM buffer refill exercise\r'*35+b'F:/CHILD.BAT\rCOPY F:/ROOT/BETA.BAT F:/FROMBAT/TWO.BAT\rDIR F:/FROMBAT/*.TXT\r')
+  m.write(0x3400,b'F:/PARENT.BAT\0'+bytes(110));call(k['MXOS_DOS_FILE_EXEC'],hl=0x3400)
+  assert listing('F:/FROMBAT/*')==['F:\\FROMBAT\\ONE.TXT','F:\\FROMBAT\\TWO.BAT']
+  cli('MD F:/MASKCOPY');cli('COPY F:/ROOT/*.TXT F:/MASKCOPY')
+  assert listing('F:/MASKCOPY/*')==['F:\\MASKCOPY\\ALPHA.TXT']
+  cli('MOVE F:/MASKCOPY/ALPH?.TXT F:/FROMBAT')
+  assert listing('F:/MASKCOPY/*')==[]
+  assert any(p.endswith('ALPHA.TXT') for p in listing('F:/FROMBAT/*'))
+  cli('MD F:/EMPTY');cli('DEL F:/EMPTY');request(0,pattern='F:/EMPTY/*',error=True)
+  cli('ERASE F:/FROMBAT/ONE.TXT')
+  assert not any(p.endswith('ONE.TXT') for p in listing('F:/FROMBAT/*'))
+  cli('MKDIR F:/Games/Almaz-2/MXOS');cli('MKDIR F:/Games/Almaz-2/MXOS')
+  assert listing('F:/Games/Almaz-2/*')==['F:\\Games\\Almaz-2\\MXOS']
+  cli('MKDIR F:/FROMBAT/TWO.BAT/CHILD',error=True)
   assert read('FROMBAT/TWO.BAT',6)==b'hello\n'
-  cli('DEL B:/FROMBAT');request(0,pattern='B:/FROMBAT/*',error=True)
+  cli('DEL F:/FROMBAT');request(0,pattern='F:/FROMBAT/*',error=True)
   print('PASS recursive MKDIR, existing parents/leaf and file-in-path refusal',flush=True)
   print('PASS DEL/ERASE files and complete directory trees',flush=True)
   print('PASS shared wildcard COPY/MOVE and simultaneous ENUM/FILEOPS cache',flush=True)
@@ -172,8 +172,8 @@ try:
  m.stop_at(n['mainLoop']);tap('enter');m.until(n['mainLoop'],120,page=0)
  m.screenshot(O/'nc-after-reset.png')
  m.call('bp_clear');m.call('emu_run_for',ms=500)
- # A quiet write to B: must neither reread nor redraw the A:/H: panels.
- for quiet in ['MKDIR B:/QUIET/DEEP','MKDIR B:/QUIET/DEEP']:
+ # A quiet write to F: must neither reread nor redraw the A:/H: panels.
+ for quiet in ['MKDIR F:/QUIET/DEEP','MKDIR F:/QUIET/DEEP']:
   tap('esc');text(quiet)
   before=b''.join(m.read(0x9000+col*256,230) for col in range(48))
   m.stop_at(n['mainLoop_cursorReady'])
@@ -193,17 +193,17 @@ try:
  print('PASS quiet MKDIR does not redraw A:/H: or reread their catalogs',flush=True)
  m.stop_at(n['lineEditLoop']);tap('f7');m.until(n['lineEditLoop'],30,page=0)
  assert m.read(n['lineEditBuffer'],2)==word(n['vars.input'])
- m.call('bp_clear');m.call('emu_run_for',ms=200);text('B:/UITREE/Almaz-2/MXOS')
- assert m.read(n['vars.input'],22).upper()==b'B:/UITREE/ALMAZ-2/MXOS'
+ m.call('bp_clear');m.call('emu_run_for',ms=200);text('F:/UITREE/Almaz-2/MXOS')
+ assert m.read(n['vars.input'],22).upper()==b'F:/UITREE/ALMAZ-2/MXOS'
  m.screenshot(O/'nc-mkdir-tree-input.png')
  m.stop_at(n['mainLoop_cursorReady']);tap('enter');m.until(n['mainLoop_cursorReady'],60,page=0)
  m.call('bp_clear');m.call('emu_run_for',ms=250)
  cs=sy(R/'bin/CLI.sym');m.stop_at(cs['cliPrompt']);tap('f10');m.until(cs['cliPrompt'],60,page=0)
  m.call('bp_clear');m.call('emu_run_for',ms=500)
- text('CD B:/UITREE/Almaz-2/MXOS')
+ text('CD F:/UITREE/Almaz-2/MXOS')
  m.stop_at(cs['cliPrompt']);tap('enter');m.until(cs['cliPrompt'],30,page=0)
  m.call('bp_clear');m.call('emu_run_for',ms=500)
- assert m.read(cs['cliPromptPath'],128).split(b'\0')[0].upper()==b'B:\\UITREE\\ALMAZ-2\\MXOS'
+ assert m.read(cs['cliPromptPath'],128).split(b'\0')[0].upper()==b'F:\\UITREE\\ALMAZ-2\\MXOS'
  text('DIR -S')
  assert m.read(cs['CMD_LINE'],6).upper()==b'DIR -S'
  m.stop_at(cs['cliPrompt']);tap('enter');m.until(cs['cliPrompt'],30,page=0)

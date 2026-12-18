@@ -154,15 +154,23 @@ cd_ReturnDrive:
             jp ncDialogClose
 
 ;----------------------------------------------------------------------------
-; Выбрать начальный диск правой панели. H имеет приоритет, если его драйвер
-; уже установлен; иначе используется встроенный RAM-диск B.
+; MXOS
+;
+; Выбрать начальный диск правой панели.
+; вход: в настройках панели по умолчанию выбран H:.
+; выход: если H: отсутствует, state.panelB_drive получает букву RAM-диска
+;   от DOS. Регистры AF, BC, DE и HL разрушены.
+;----------------------------------------------------------------------------
 
 initRightDrive:
             call  buildDriveList
             ld    c, 7
             call  findDrive
             ret nc
-            ld    a, 1
+            ld    c, MEM_RAMDISK_STATUS
+            ld    a, MEM_OP_RAMDISK
+            MXOS_CALL_REGS MXOS_DOS_MEMORY
+            ld    a, e
             ld    (state.panelB_drive), a
             ret
 

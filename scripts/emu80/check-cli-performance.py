@@ -20,20 +20,20 @@ try:
     # Проверка ABI, не проверка пользовательского ввода: PC/SP задаёт обвязка.
     m.select(0)
     m.m.write(s['v_shell'],b'\x01')
-    m.select(1)
-    cmd=b'C:\\DOS\\FORMAT.COM B: -R -Y\0'
+    m.select(5)
+    cmd=b'C:\\DOS\\FORMAT.COM F: -R -Y\0'
     m.m.write(0x5000,cmd)
     timed('format-with-cli-resolver',s['bios_fileExec'],hl=0x5000)
     # Явное имя, старый прямой вход: та же программа, без PATH/ассоциаций.
-    m.select(1);m.m.write(0x5000,cmd)
+    m.select(5);m.m.write(0x5000,cmd)
     timed('format-direct-native-loader',s['fileExecExternal'],hl=0x5000)
-    m.select(1);m.m.write(0x5000,b'B: -R -Y\r\0')
+    m.select(5);m.m.write(0x5000,b'F: -R -Y\r\0')
     timed('format-body-only',0,de=0x5000)
     # Прежний хвост FORMAT возвращался сразу после записи корня, без mount.
     binary=(R/'bin/FORMAT.i80').read_bytes()
     tail=b'\xCD'+int(s['bios_mountVolume']).to_bytes(2,'little')+b'\xD8\x11\0\0'
     at=binary.index(tail);m.m.write(at,b'\xC9')
-    m.select(1);m.m.write(0x5000,b'B: -R -Y\r\0')
+    m.select(5);m.m.write(0x5000,b'F: -R -Y\r\0')
     timed('format-body-with-old-return',0,de=0x5000)
     m.m.write(at,b'\xCD')
     (O/'result.json').write_text(json.dumps(rows,indent=2)+'\n')

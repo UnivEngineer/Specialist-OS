@@ -43,9 +43,9 @@ class Fixture:
 
 def fixtures(kernel):
     layouts = [
-        ('B', 'MAIN', kernel['IMAGE_FLAG_MAIN'], 0x6100),
-        ('B', 'BANK', kernel['IMAGE_FLAG_BANK'], 0x5400),
-        ('B', 'DRIVER', kernel['IMAGE_FLAG_DRIVER'], kernel['DOS_BANK_DRIVER_ADDR'] + 0x100),
+        ('F', 'MAIN', kernel['IMAGE_FLAG_MAIN'], 0x6100),
+        ('F', 'BANK', kernel['IMAGE_FLAG_BANK'], 0x5400),
+        ('F', 'DRIVER', kernel['IMAGE_FLAG_DRIVER'], kernel['DOS_BANK_DRIVER_ADDR'] + 0x100),
         ('A', 'MAIN', kernel['IMAGE_FLAG_MAIN'], 0x6100),
     ]
     for index, (drive, kind, flags, load) in enumerate(layouts):

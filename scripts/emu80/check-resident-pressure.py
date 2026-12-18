@@ -1,4 +1,4 @@
-"""Видимый Emu80: запрос всех банков из NC, проверка пустого и занятого B:."""
+"""Видимый Emu80: запрос всех банков из NC, проверка пустого и занятого F:."""
 import argparse
 import os
 from pathlib import Path
@@ -142,9 +142,9 @@ def main():
         assert nc_handle() not in (0, initial)
         assert dos('memoryRamPages') == bytes([pool]) and dos('pressurePages') == b'\0'
         assert machine.read(n['state.activePanel'], 1) == panel
-        print(f'PASS: NC вытеснен, выдано {count} банков, B: и NC восстановлены', flush=True)
+        print(f'PASS: NC вытеснен, выдано {count} банков, F: и NC восстановлены', flush=True)
 
-        command('MD B:/KEEP', k['cliMkdir'])
+        command('MD F:/KEEP', k['cliMkdir'])
         continue_nc()
         before = bank_read(2, 0, 4096)
         assert b'KEEP       ' in before
@@ -156,7 +156,7 @@ def main():
         assert dos('memoryRamPages') == bytes([pool]) and dos('pressurePages') == b'\0'
         continue_nc()
         assert nc_handle() and bank_read(2, 0, 4096) == before
-        print('PASS: E8h и RAMDISK.COM, содержимое B: сохранено, NC восстановлен', flush=True)
+        print('PASS: E8h и RAMDISK.COM, содержимое F: сохранено, NC восстановлен', flush=True)
     finally:
         if process.poll() is None:
             process.terminate()

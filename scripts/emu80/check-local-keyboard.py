@@ -266,7 +266,7 @@ try:
     fmt=runpy.run_path(str(ROOT/'scripts/images/executable.py'))
     image=fmt['encode'](fmt['Image'](b'\xcd'+word(k['mx_callRegs'])+word(k['MXOS_DOS_TIMER'])+b'\xc9',0x6000,0x6000,k['IMAGE_FLAG_BANK']),'dll')
     call=lambda op,hl=0,a=0: api['main_call'](m,k,op,hl,a)
-    m.write(0x3000,b'B:/KEYTEST.DLL\0'+bytes(114)); m.write(0x4800,image)
+    m.write(0x3000,b'F:/KEYTEST.DLL\0'+bytes(114)); m.write(0x4800,image)
     m.write(0x3200,word(0x3000)+word(0x4800)+word(len(image))+bytes(34))
     api['path_io'](m,call,k,0x3200,True)
     call(k['MXOS_DOS_MODULE_LOAD'],0x3000,k['MODULE_TARGET_BANK'])

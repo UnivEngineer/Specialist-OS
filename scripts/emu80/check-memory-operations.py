@@ -47,7 +47,7 @@ try:
   r,t=invoke(0xF875,af=0x402,bc=0x300,hl=0x4200,de=value);assert not r['af']&1
   r,t=invoke(0xF875,af=0x202,bc=0x300,hl=0x4200);assert r['de']==value and not r['af']&1
  rows.append(dict(case='SCALAR-repeat',count=4))
- # Изолированный стенд удаляет разметку только собственного B: для разделения пула.
+ # Изолированный стенд удаляет разметку только собственного F: для разделения пула.
  page(2);m.write(0,bytes(256));page(0)
  def dos(op,bank=0,address=0,value=0):
   m.write(0x3000,struct.pack('<HHHH',address,value,bank*256,op*256+2));return invoke(api['mx_callPacket'],bc=api['MXOS_DOS_MEMORY'],de=0x3000)

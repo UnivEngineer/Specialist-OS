@@ -1,4 +1,4 @@
-"""Единый вход B=5: MAIN/DOS/BANK, C:/B:/H:, ошибки и сохранение регистров."""
+"""Единый вход B=5: MAIN/DOS/BANK, C:/F:/H:, ошибки и сохранение регистров."""
 import json,re,struct,subprocess
 from pathlib import Path
 R=Path(__file__).resolve().parents[2];O=R/'docs/diskbench/unified-b5-2026-11-11/cpu';O.mkdir(parents=True,exist_ok=True)
@@ -80,4 +80,4 @@ for page,drive,source_addr,mode in __import__("itertools").product((0,1,2),(s['S
  assert struct.unpack_from('<HHH',result,0x8302)==(source_addr,0x1234,0x0500+drive)
  if page==1:assert result[0xDD00:0xDEC0]==base[0xDD00:0xDEC0]
  rows.append(dict(page=page,source=source_addr,mode=mode,error=bool(mode)))
-(O/'result.json').write_text(json.dumps(rows,indent=2)+'\n');print('UNIFIED BLOCK PASS:',len(rows),'MAIN/DOS/BANK C/B/H cases: success, write/read failure, mismatch; BC/DE/HL/SP preserved')
+(O/'result.json').write_text(json.dumps(rows,indent=2)+'\n');print('UNIFIED BLOCK PASS:',len(rows),'MAIN/DOS/BANK C/F/H cases: success, write/read failure, mismatch; BC/DE/HL/SP preserved')

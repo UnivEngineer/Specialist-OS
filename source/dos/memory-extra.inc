@@ -89,8 +89,7 @@ memoryQuery:
     or a
     jp z,memoryQueryMain
     ld a,(memoryRamPages)
-    inc a
-    cp b
+    call memoryPageInPool
     jp nc,memoryQuerySlots
     ld hl,MEM_DATA_LIMIT
     ld (memoryQueryEnd),hl
@@ -223,7 +222,7 @@ memoryQueryUsed:
     xor a
     ret
 
-; C=0: B=размер пула, C=0 свободен/1 DOS/2 старый резидент; D=новое ОЗУ, E=0.
+; C=0: B=размер пула, C=0 свободен/1 DOS/2 старый резидент; D=новое ОЗУ, E — номер диска.
 ; C=1: DRIVER-инициализатор передаёт подготовленный пул самой DOS.
 ; Никакой модульный handle и реестр FAR-блоков для этого не нужны.
 memoryRamDisk:
@@ -251,7 +250,7 @@ memoryRamDiskValidate:
     or a
     jp z,dosNoMedia
     ld (memoryRequestedPages+1),a
-    ; Повторно проверяем геометрию B:, не форматируя и не меняя данные.
+    ; Повторно проверяем геометрию F:, не форматируя и не меняя данные.
     call memoryExistingVolume
     ret c
     call memoryRamPublishLetter
@@ -304,7 +303,7 @@ memoryRamCheckLetter:
     jp z,memoryDenied
     jp dosClearError
 
-; After a successful mount, move the RAM registry from B: to D: if requested.
+; After a successful mount, move the RAM registry from F: to D: if requested.
 ; CF/A report a flush failure before publication; all other registers are scratch.
 memoryRamPublishLetter:
     ld a,(ramRequestedDrive)
@@ -335,7 +334,7 @@ memoryRamPublishLetter:
     ld a,RAM_ALTERNATE_DRIVE
     jp fileSelectDrive
 
-; Исторический API: закрепить пул B: за модульным резидентом.
+; Исторический API: закрепить пул F: за модульным резидентом.
 memoryDiskClaim:
     ld a,(moduleActor)
     or a

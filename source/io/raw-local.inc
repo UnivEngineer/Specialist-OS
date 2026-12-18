@@ -35,8 +35,14 @@ sysRawInvalidate:
     ld (MAIN_RAW_LEASE+5),a
     jp sysBankDoCall
 
-; Локальный RAW сохраняет BC/DE/HL и проверяет границы перед обменом.
-; Права на прямую серию и ёмкость выданы DOS первым секторным запросом.
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Продолжить серию RAW в MAIN после первого запроса через DOS.
+; вход: MAIN_RAW_LEASE задаёт физический диск и ёмкость, B=1/2, DE=LBA,
+;   HL=буфер. Последние два блока каждого банка RAM-диска заняты MEM.
+; выход: CF/A — результат операции, BC/DE/HL сохранены.
+;----------------------------------------------------------------------------
 sysRawBlock:
     push bc
     push de
@@ -61,11 +67,11 @@ sysRawSectorOk:
     ld a,(MAIN_RAW_LEASE)
     dec a
     ld c,a
-    cp 1
+    cp RAM_DRIVE
     jp nz,sysRawInvoke
     ld a,e
-    cp 0FFh
-    jp z,sysRawBad
+    cp RAMDISK_DATA_BLOCK_LIMIT
+    jp nc,sysRawBad
 sysRawInvoke:
     pop hl
     push hl

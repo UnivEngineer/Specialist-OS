@@ -24,14 +24,14 @@ def finish(key):
 def error():return m.m.read(d['v_dosError'],1)[0]
 try:
  m.start('copy-merge',disk=R/'bin/nested-Games2M.bin')
- command('COPY C:/README.TXT B:/ONE.TXT');assert error()==0,error()
- command('COPY C:/README.TXT B:/ONE.TXT',prompt=True)
+ command('COPY C:/README.TXT F:/ONE.TXT');assert error()==0,error()
+ command('COPY C:/README.TXT F:/ONE.TXT',prompt=True)
  assert m.m.read(n['uiModalFocusIndex'],1)==b'\2'
  m.m.screenshot(O/'overwrite-default-no.png')
  tap('left');tap('left');assert m.m.read(n['uiModalFocusIndex'],1)==b'\0'
  m.m.screenshot(O/'overwrite-yes.png');finish('enter');assert error()==0,error()
- command('COPY C:/README.TXT B:/ONE.TXT',prompt=True);finish('esc');assert error()==0,error()
- command('B:');tap('tab');command('CD H:/')
+ command('COPY C:/README.TXT F:/ONE.TXT',prompt=True);finish('esc');assert error()==0,error()
+ command('F:');tap('tab');command('CD H:/')
  entries=m.m.read(n['FILE_CACHE_B'],n['FILE_CACHE_BYTES'])
  index=next(i for i in range(255) if entries[i*16:i*16+8].rstrip().upper()==b'BIGTEST')
  tap('home')
@@ -40,11 +40,11 @@ try:
  m.m.stop_at(n['mainLoop']);tap('enter');m.m.until(n['mainLoop'],600)
  m.m.call('bp_clear');m.m.call('emu_run_for',ms=250)
  assert error()==0,error();print('BigTest F5 completed',flush=True)
- command('CD B:/BigTest')
+ command('CD F:/BigTest')
  count=m.m.read(n['state.panelB_filesCnt'],1)[0];assert count==57,count
  m.m.screenshot(O/'bigtest-copied.png')
  # Повторная копия объединяет каталог и спрашивает для каждого файла.
- command('COPY H:/BigTest B:/',prompt=True)
+ command('COPY H:/BigTest F:/',prompt=True)
  m.m.stop_at(n['mainLoop']);tap('s');m.m.until(n['mainLoop'],120)
  m.m.call('bp_clear');m.m.call('emu_run_for',ms=250)
  print('BigTest merge/No to all completed',flush=True)

@@ -92,9 +92,11 @@ failed:
         memory[address:address + len(image)] = image
     initialize_dos_state(memory, sy)
     floppy = sy['FLOPPY_DRIVE']
+    second = sy['FLOPPY_SECOND']
     memory[sy['kernelFloppyDrive']] = floppy
+    memory[sy['kernelFloppyB']] = second
     memory[sy['v_drive']] = floppy
-    for drive in (sy['RAM_DRIVE'], floppy):
+    for drive in (second, floppy):
         memory[sy['v_blockShifts'] + drive] = 9
         WORD.pack_into(memory, sy['v_drives'] + drive * 2, 0x9D00)
     WORD.pack_into(memory, sy['j_diskDriver'] + 1, 0x9D00)
@@ -179,11 +181,15 @@ failed:
     assert memory[0xA200:0xAE00] == fat * 2
 
     # При повторном выборе A: не использовать чистые строки прежней дискеты.
-    call('fileSelectDrive', a=1)
+    call('fileSelectDrive', a=second)
     set_entry(341, 343)
     memory[0xA200:0xAE00] = fat * 2
     call('fileSelectDrive', a=floppy)
     assert call('fatReadCluster', de=341)[1] == 343
+    set_entry(341, 344)
+    memory[0xA200:0xAE00] = fat * 2
+    call('fileSelectDrive', a=second)
+    assert call('fatReadCluster', de=341)[1] == 344
     print('FAT12: BPB, count, packed entries, CLOCK, I/O failure, mirrored flush and media swap verified')
 
 

@@ -24,12 +24,12 @@ def call(op,hl=0,de=0,bc=0,a=0,error=False):
  return r
 def file_io(address,writing=False):
  return runpy.run_path(str(R/'scripts/emu80/file-api.py'))['path_io'](m,call,k,address,writing)
-def save(name,data,drive='B'):
+def save(name,data,drive='F'):
  m.write(0x3400,(drive+':\\'+name).encode()+b'\0'+bytes(110));m.write(0x4000,data)
  m.write(0x3200,word(0x3400)+word(0x4000)+word(len(data))+bytes(34));file_io(0x3200,True)
-def job(name='TARGET',drive=1,source=b'SOURCE  BIN',extension='BIN',mode=0):
+def job(name='TARGET',drive=5,source=b'SOURCE  BIN',extension='BIN',mode=0):
  page(1);before=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
- j=bytearray(k['FILEOPS_JOB']);j[2]=mode;q=k['FILEOPS_JOB.request'];j[q+4]=1;j[q+5]=drive
+ j=bytearray(k['FILEOPS_JOB']);j[2]=mode;q=k['FILEOPS_JOB.request'];j[q+4]=k['RAM_DRIVE'];j[q+5]=drive
  j[q+6:q+17]=source;j[q+38:q+49]=(name.ljust(8)+extension).encode()
  m.write(0x3600,j);call(k['MXOS_DOS_FILEOPS'],hl=0x3600)
  page(1);after=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
@@ -42,7 +42,7 @@ def step(op=1):
  page(1);after=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
  assert after==context,('STEP changed cwd',op,context.hex(),after.hex())
  return result
-def read(name,length,drive='B'):
+def read(name,length,drive='F'):
  m.write(0x3400,(drive+':\\'+name).encode()+b'\0'+bytes(110));m.write(0x3200,word(0x3400)+word(0x4000)+word(length)+bytes(34));file_io(0x3200);return m.read(0x4000,length)
 
 def cli(t,error=False):
@@ -70,7 +70,7 @@ try:
  h['main_bios'](m,k['mx_printChar'],bc=31)
  call(k['MXOS_DOS_CLI'],a=k['CLI_OP_OBSERVER'],hl=0)
  data=bytes(range(256))*35+bytes(range(77))
- cli('MKDIR B:/SRC/SUB/DEEP');save('SRC/A.BIN',data);save('SRC/SUB/X.TXT',b'hello\n')
+ cli('MKDIR F:/SRC/SUB/DEEP');save('SRC/A.BIN',data);save('SRC/SUB/X.TXT',b'hello\n')
  begin('SRC');j,phases=finish();assert j[3]==2,j
  assert int.from_bytes(j[k['FILEOPS_JOB.total']:k['FILEOPS_JOB.total']+4],'little')==len(data)+6,j
  assert j[k['FILEOPS_JOB.known']]==1
@@ -89,22 +89,22 @@ try:
  step(4);assert read('SKIPPED/A.BIN',len(data))==data
  print('PASS skip preparation continues copying with unknown total',flush=True)
  begin('SRC','ABORTED');step();j=step(3);assert j[3]==3 and j[5]==12,j
- step(4);cli('CD B:/ABORTED',error=True)
+ step(4);cli('CD F:/ABORTED',error=True)
  page(1);assert m.read(k['enumActive'],1)==b'\0';page(0)
  print('PASS Abort during preparation creates nothing and releases ENUM',flush=True)
  begin('DST',mode=2);j,phases=finish();assert j[3]==2 and j[k['FILEOPS_JOB.phase']]==2,j
- step(4);cli('CD B:/DST',error=True)
+ step(4);cli('CD F:/DST',error=True)
  assert read('SRC/A.BIN',len(data))==data
- cli('DEL B:/SKIPPED');cli('CD B:/SKIPPED',error=True)
- cli('CD B:/SRC/SUB');cli('DEL B:/SRC',error=True);cli('B:/');cli('H:')
+ cli('DEL F:/SKIPPED');cli('CD F:/SKIPPED',error=True)
+ cli('CD F:/SRC/SUB');cli('DEL F:/SRC',error=True);cli('F:/');cli('H:')
  print('PASS recursive API/CLI deletion; current directory and ancestors are protected',flush=True)
  # Make a readonly child and verify refusal without corruption.
- cli('ATTRIB +R B:/SRC/A.BIN');cli('DEL B:/SRC',error=True)
+ cli('ATTRIB +R F:/SRC/A.BIN');cli('DEL F:/SRC',error=True)
  assert read('SRC/A.BIN',len(data))==data
- cli('ATTRIB -R B:/SRC/A.BIN');cli('ERASE B:/SRC');cli('CD B:/SRC',error=True)
+ cli('ATTRIB -R F:/SRC/A.BIN');cli('ERASE F:/SRC');cli('CD F:/SRC',error=True)
  print('PASS readonly failure, ERASE tree and intact source data',flush=True)
- # Fill only this disposable B: and verify preflight refuses before creating target.
- cli('MKDIR B:/BIG');save('BIG/A.BIN',data);cli('MKDIR B:/FILL')
+ # Fill only this disposable F: and verify preflight refuses before creating target.
+ cli('MKDIR F:/BIG');save('BIG/A.BIN',data);cli('MKDIR F:/FILL')
  filled=0
  for i in range(40):
   try:save('FILL/F%02d.BIN'%i,bytes(8192))
@@ -112,24 +112,24 @@ try:
    page(1);err=m.read(k['v_dosError'],1)[0];page(0);assert err==k['DOS_ERR_FULL'],err
    break
   filled+=1
- else:raise AssertionError('B: did not fill')
+ else:raise AssertionError('F: did not fill')
  begin('BIG','NOFIT');j,phases=finish();assert j[3]==3 and j[5]==k['DOS_ERR_FULL'],j
- step(4);cli('CD B:/NOFIT',error=True)
- cli('DEL B:/FILL');cli('DEL B:/BIG')
+ step(4);cli('CD F:/NOFIT',error=True)
+ cli('DEL F:/FILL');cli('DEL F:/BIG')
  print('PASS full-volume preflight refusal, no target creation and recursive cleanup',filled,flush=True)
  # Empty DIR is diagnostic output, not a BAT failure. An invalid parent is
  # a real error and must prevent the following command from running.
  call(k['MXOS_DOS_SET_SHELL'],a=1)
- cli('MKDIR B:/EMPTYDIR')
- save('DIRZERO.BAT',b'@DIR B:/EMPTYDIR\r@MKDIR B:/AFTERDIR\r')
- m.write(0x3400,b'B:/DIRZERO.BAT\0')
+ cli('MKDIR F:/EMPTYDIR')
+ save('DIRZERO.BAT',b'@DIR F:/EMPTYDIR\r@MKDIR F:/AFTERDIR\r')
+ m.write(0x3400,b'F:/DIRZERO.BAT\0')
  call(k['MXOS_DOS_FILE_EXEC_NATIVE'],hl=0x3400)
- cli('CD B:/AFTERDIR');cli('CD B:/')
- save('DIRBAD.BAT',b'@DIR B:/ABSENT/\r@MKDIR B:/NOTRUN\r')
- m.write(0x3400,b'B:/DIRBAD.BAT\0')
+ cli('CD F:/AFTERDIR');cli('CD F:/')
+ save('DIRBAD.BAT',b'@DIR F:/ABSENT/\r@MKDIR F:/NOTRUN\r')
+ m.write(0x3400,b'F:/DIRBAD.BAT\0')
  result=call(k['MXOS_DOS_FILE_EXEC_NATIVE'],hl=0x3400,error=True)
  assert result['af']>>8==k['DOS_ERR_NOT_FOUND'],result
- cli('CD B:/NOTRUN',error=True)
+ cli('CD F:/NOTRUN',error=True)
  print('DIR/BAT PASS: empty listing continues; invalid parent aborts',flush=True)
  print('FILEOPS PREPARE/DELETE PASS',flush=True)
 except Exception:

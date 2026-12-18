@@ -31,7 +31,7 @@ def verify_mem_profiles(m,page,BIN,b,k,ls,s,symbols):
      start=address-client_start
      expected[start:start+len(body)]=body
   assert actual==expected
-  assert m.read(b['LOCAL_BLOCK_ENTRY'],ls['localRamCopy']-b['LOCAL_BLOCK_ENTRY'])==local[b['LOCAL_BLOCK_ENTRY']-b['MEM_IMAGE_LOCAL_START']:ls['localRamCopy']-b['MEM_IMAGE_LOCAL_START']]
+  assert m.read(b['LOCAL_BLOCK_ENTRY'],ls['localDriverKind']-b['LOCAL_BLOCK_ENTRY'])==local[b['LOCAL_BLOCK_ENTRY']-b['MEM_IMAGE_LOCAL_START']:ls['localDriverKind']-b['MEM_IMAGE_LOCAL_START']]
   assert m.read(b['MEM_BANK_KIND'],1)==bytes([kind])
  data_size=symbols(BIN/'MEM.sym')['MEM_DATA_SIZE']
  data_start=b['MEM_DATA_START']
@@ -213,7 +213,7 @@ try:
    page(1);assert m.read(k['v_shell'],1)==bytes([shell=='CLI'])
    assert m.read(dos_marker,len(dos_tag))==dos_tag
    assert m.read(t['bankDepth'],1)==shell_depth
-   assert m.read(b['LOCAL_BLOCK_ENTRY'],ls['localRamCopy']-b['LOCAL_BLOCK_ENTRY'])==local[b['LOCAL_BLOCK_ENTRY']-b['MEM_IMAGE_LOCAL_START']:ls['localRamCopy']-b['MEM_IMAGE_LOCAL_START']]
+   assert m.read(b['LOCAL_BLOCK_ENTRY'],ls['localDriverKind']-b['LOCAL_BLOCK_ENTRY'])==local[b['LOCAL_BLOCK_ENTRY']-b['MEM_IMAGE_LOCAL_START']:ls['localDriverKind']-b['MEM_IMAGE_LOCAL_START']]
    assert int.from_bytes(m.read(t['bankServiceSP'],2),'little') <= b['DOS_BANK_STACK_TOP']
    page(2);assert m.read(0xE000,17)==b'RAM disk survives';page(0)
    row=dict(mode=f'{entry:04X}',std=std,shell=shell,biosReloaded=False,dosReloaded=False,returnMs=(state['cpu_ticks']-start)/2000)
@@ -233,7 +233,7 @@ try:
  assert m.read(dos_marker,len(dos_tag))==dos_tag
  page(2);assert m.read(0xE000,17)==b'RAM disk survives';page(0)
  rows.append(dict(mode='reset-corrupt-main',shell=reset_shell,biosRestored=True,driverRestored=True,dosReloaded=False))
- print('RESET RESTORED BIOS/DRIVER; DOS/B: PRESERVED',flush=True)
+ print('RESET RESTORED BIOS/DRIVER; DOS/F: PRESERVED',flush=True)
  # Старое ядро нельзя сохранять при несовместимой версии транспорта.
  page(1);m.write(b['MEM_RUNTIME_REVISION_ADDR'],b'\0\0')
  m.write(k['kernelVersion'],b'\0');page(0)

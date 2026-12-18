@@ -41,7 +41,7 @@ try:
     assert line()==b'CD /',line()
     assert m.m.read(n['state.panelA_curFile'],1)==selected
     tap('esc');tap('up');assert m.m.read(n['state.panelA_curFile'],1)!=selected
-    quiet('B:')
+    quiet('F:')
     m.m.screenshot(O/'nc-empty-panel.png')
     # Отпущенная точка с запятой не должна повторяться; Escape отменяет диалог.
     tap('f7');tap('semicolon')
@@ -55,7 +55,7 @@ try:
     tap('f7');text('SUBX');tap('backspace');tap('d');tap('home');tap('end')
     assert m.m.read(n['vars.input'],128).split(b'\0')[0].upper()==b'SUBD'
     m.m.screenshot(O/'mkdir.png');tap('enter');m.m.call('emu_run_for',ms=1000)
-    quiet('COPY C:/README.TXT B:/TEST.TXT')
+    quiet('COPY C:/README.TXT F:/TEST.TXT')
     tap('home');tap('down')
     m.m.call('kbd_send',keys=['shift'],action='press');m.m.call('emu_run_for',ms=300)
     tap('f6');m.m.call('kbd_send',keys=['shift'],action='release')
@@ -64,24 +64,24 @@ try:
     text('RENAMED.TXT');tap('enter');m.m.call('emu_run_for',ms=1000)
     assert b'RENAMED TXT' in cache()
     quiet('REN RENAMED.TXT TEST.TXT')
-    # Вторую панель направляем в каталог назначения на том же B:.
-    tap('tab');quiet('CD B:/SUBD');tap('tab');tap('home');tap('down')
+    # Вторую панель направляем в каталог назначения на том же F:.
+    tap('tab');quiet('CD F:/SUBD');tap('tab');tap('home');tap('down')
     tap('f6')
-    assert m.m.read(n['vars.input'],128).split(b'\0')[0].upper()==b'B:\\SUBD\\TEST.TXT'
+    assert m.m.read(n['vars.input'],128).split(b'\0')[0].upper()==b'F:\\SUBD\\TEST.TXT'
     m.m.screenshot(O/'move.png');tap('enter');m.m.call('emu_run_for',ms=1500)
     assert b'TEST    TXT' not in cache()
     quiet('CD SUBD');assert b'TEST    TXT' in cache()
     m.m.screenshot(O/'move-result.png')
     # Дерево: COPY RAM -> Flash, затем MOVE Flash -> RAM с удалением источника.
-    quiet('CD B:/');quiet('MD TREE');quiet('MD TREE/CHILD')
-    quiet('COPY C:/README.TXT B:/TREE/CHILD/ONE.TXT')
-    quiet('COPY C:/README.TXT B:/TREE/CHILD/TWO.TXT')
-    quiet('COPY B:/TREE A:/TREE')
-    quiet('MOVE A:/TREE B:/MOVED')
-    quiet('CD B:/MOVED/CHILD')
+    quiet('CD F:/');quiet('MD TREE');quiet('MD TREE/CHILD')
+    quiet('COPY C:/README.TXT F:/TREE/CHILD/ONE.TXT')
+    quiet('COPY C:/README.TXT F:/TREE/CHILD/TWO.TXT')
+    quiet('COPY F:/TREE A:/TREE')
+    quiet('MOVE A:/TREE F:/MOVED')
+    quiet('CD F:/MOVED/CHILD')
     assert b'ONE     TXT' in cache() and b'TWO     TXT' in cache()
     quiet('CD A:/');assert b'TREE       ' not in cache()
-    quiet('CD B:/')
+    quiet('CD F:/')
     before=toolbar();text('DIR');tap('enter');m.m.call('emu_run_for',ms=1000)
     m.m.screenshot(O/'dir-from-nc.png');tap('enter');m.m.call('emu_run_for',ms=1500)
     assert toolbar()==before,'DIR did not restore toolbar'

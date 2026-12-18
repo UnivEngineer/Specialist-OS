@@ -57,11 +57,16 @@ def main():
     programs = [('NC', 'Commander', ('NC.COM', 'NC_MN.COM', 'NC_CORE.DLL')),
                 ('EDIT', 'EDIT', ('EDIT.COM', 'EDIT_MN.COM')), ('FORMAT', 'FORMAT', ('FORMAT.COM',))]
     for name, stage, fat12 in (('C-Flash-512k-MMX-System-Emu80.bin', 'bootstrap/BOOT.bin', False),
-                               ('A-Floppy-720k-MX-System.img', 'mx/stage.bin', True)):
+                               ('A-Floppy-720k-MX-System.img', 'mx/stage.bin', True),
+                               ('A-Floppy-720k-MX-ROM-Bundle.img', 'mx/stage.bin', True)):
         image = (ROOT / 'images' / name).read_bytes()
         bootstrap = (ROOT / 'bin' / stage).read_bytes()
         check_banner(bootstrap, 'BIOS', system, stage)
         assert bootstrap in image and kernel in image, name
+        if fat12:
+            # Обе дискеты поставляют переменные DOS и эталоны MAIN даже с BIOS в ПЗУ.
+            for template in ('DOS.defaults.bin', 'BIOS.main-profile.bin'):
+                assert (ROOT / 'bin' / template).read_bytes() in image, (name, template)
         files = read_tree(image, fat12=fat12)[0]
         for component, prefix, names in programs:
             for filename in names:

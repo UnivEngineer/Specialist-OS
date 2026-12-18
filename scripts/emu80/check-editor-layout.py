@@ -102,7 +102,7 @@ try:
  if args.keys_only:payload=b'Alpha beta\rSecond line\rThird beta\r'+b'\r'.join(f'Line {i:02d}'.encode() for i in range(4,36))+b'\rTab\tindent\r'
  if args.tab_width_only:payload=b'AB\tC\r1234567\r\t\tQ\r'+b'A'*255+b'\tB\tTAIL\r'+b'  text\tmore\r'*25
  if args.tabs_only:payload=b'A\tB\r123456\r\tQ\r'+b'X'*60+b'\tY\r'+b'Tab\tline\r'*25
- m.write(0x3400,b'B:/EDITTEST.TXT\0');m.write(0x4000,payload)
+ m.write(0x3400,b'F:/EDITTEST.TXT\0');m.write(0x4000,payload)
  m.write(0x3200,w(0x3400)+w(0x4000)+w(len(payload))+bytes(34))
  api['path_io'](m,call,k,0x3200,True)
  call(k['MXOS_BIOS_SET_INPUT_HOOK'],hl=0)
@@ -121,7 +121,7 @@ try:
   else:raise AssertionError(('FONT did not return to NC',font,state))
   ready()
   assert m.read(s['FONT_ENGINE_HEADER']+5,1)==bytes([width])
-  command('C:/DOS/EDIT_MN B:/EDITTEST.TXT',s['editorStatusLoop'])
+  command('C:/DOS/EDIT_MN F:/EDITTEST.TXT',s['editorStatusLoop'])
   expected=payload
   assert doc()==expected
   m.screenshot(O/(font+'-loaded.png'))
@@ -147,7 +147,7 @@ try:
    edit('f8');assert doc()!=copied
    chord('rpt','z');assert doc()==copied
    edit('f4',s['editorSaveWait'],shift=True);edit('esc');assert doc()==copied
-   edit('f4',s['editorSaveWait'],shift=True);edit('d','filePick');text('B:/EDITTEST.TXT');edit('enter');assert doc()==expected
+   edit('f4',s['editorSaveWait'],shift=True);edit('d','filePick');text('F:/EDITTEST.TXT');edit('enter');assert doc()==expected
    edit('f2',s['uiHelpRead']);m.screenshot(O/(font+'-keyboard-help.png'))
    assert m.read(s['bios_upper.cursorCfg'],1)==b'\0'
    edit('t',s['uiHelpRead']);assert m.read(s['v_tabWidth'],1)==b'\4'
@@ -189,7 +189,7 @@ try:
    assert m.read(s['editorLastLanguage'],1)[0]==old
    edit('f3',s['editorSaveWait'],shift=True);edit('esc');assert doc()==expected
    edit('f3',s['editorSaveWait'],shift=True);edit('d');assert doc()==b'' and not m.read(s['v_documentDirty'],1)[0]
-   edit('f4','filePick',shift=True);text('B:/EDITTEST.TXT');edit('enter');assert doc()==expected
+   edit('f4','filePick',shift=True);text('F:/EDITTEST.TXT');edit('enter');assert doc()==expected
    edit('f5','filePick',shift=True);tap('enter');ready();edit('y')
    m.stop_at(n['mainLoop']);tap('f10');m.until(n['mainLoop'],90,page=0);ready()
    print('PASS',font,'Shift toolbars, mark/copy/delete, modal find/help, real language, New/Load/Save/F10',flush=True)
@@ -261,7 +261,7 @@ try:
    assert m.read(s['v_documentDirty'],1)==b'\1'
    m.screenshot(O/(font+'-retained-line-undo.png'))
    edit('clear',s['editorSaveWait']);m.stop_at(n['mainLoop']);tap('d');m.until(n['mainLoop'],90,page=0);ready()
-   m.write(0x3400,b'B:/EDITTEST.TXT\0');m.write(0x4000,payload)
+   m.write(0x3400,b'F:/EDITTEST.TXT\0');m.write(0x4000,payload)
    m.write(0x3200,w(0x3400)+w(0x4000)+w(len(payload))+bytes(34))
    api['path_io'](m,call,k,0x3200,True)
    call(k['MXOS_BIOS_SET_INPUT_HOOK'],hl=0)
@@ -282,7 +282,7 @@ try:
    action('save','filePick');tap('enter');ready();edit('y')
    assert (val('v_gapLo'),val('v_gapHi'))==gap
    m.stop_at(n['mainLoop']);tap('clear');m.until(n['mainLoop'],90,page=0);ready()
-   command('C:/DOS/EDIT_MN B:/EDITTEST.TXT',s['editorStatusLoop']);assert doc()==modified
+   command('C:/DOS/EDIT_MN F:/EDITTEST.TXT',s['editorStatusLoop']);assert doc()==modified
    edit('right');edit('right');edit('right');assert visual()==16 and val('v_column')==3
    edit('down');assert visual()==6 and val('v_column')==6
    edit('down');assert visual()==9 and val('v_column')==2
@@ -296,7 +296,7 @@ try:
    edit('home');assert val('v_leftColumn')==0
    assert b'\t' not in m.read(s['editorRowBuffer'],96)
    m.stop_at(n['mainLoop']);tap('clear');m.until(n['mainLoop'],90,page=0);ready()
-   m.write(0x3400,b'B:/EDITTEST.TXT\0');m.write(0x4000,payload)
+   m.write(0x3400,b'F:/EDITTEST.TXT\0');m.write(0x4000,payload)
    m.write(0x3200,w(0x3400)+w(0x4000)+w(len(payload))+bytes(34))
    api['path_io'](m,call,k,0x3200,True)
    call(k['MXOS_BIOS_SET_INPUT_HOOK'],hl=0)
@@ -325,29 +325,29 @@ try:
    assert doc()==expected and m.read(s['v_documentDirty'],1)==b'\1'
    # Failed save must not exit or clear the dirty flag.
    edit('clear',s['editorSaveWait']);edit('enter','filePick')
-   text('B:/NO-DIR/ERR.TXT')
+   text('F:/NO-DIR/ERR.TXT')
    tap('enter');ready();m.screenshot(O/(font+'-exit-save-error.png'));edit('esc')
    assert doc()==expected and m.read(s['v_documentDirty'],1)==b'\1'
    # Successful save exits to NC. Reopen and verify the actual disk content.
    edit('clear',s['editorSaveWait']);edit('enter','filePick')
-   text('B:/EDITTEST.TXT');tap('enter');ready()
+   text('F:/EDITTEST.TXT');tap('enter');ready()
    m.stop_at(n['mainLoop']);tap('y');m.until(n['mainLoop'],90,page=0);ready()
-   command('C:/DOS/EDIT_MN B:/EDITTEST.TXT',s['editorStatusLoop']);assert doc()==expected
+   command('C:/DOS/EDIT_MN F:/EDITTEST.TXT',s['editorStatusLoop']);assert doc()==expected
    edit('x');edit('clear',s['editorSaveWait'])
    m.stop_at(n['mainLoop']);tap('d');m.until(n['mainLoop'],90,page=0);ready()
-   command('C:/DOS/EDIT_MN B:/EDITTEST.TXT',s['editorStatusLoop']);assert doc()==expected
+   command('C:/DOS/EDIT_MN F:/EDITTEST.TXT',s['editorStatusLoop']);assert doc()==expected
    m.stop_at(n['mainLoop']);tap('clear');m.until(n['mainLoop'],90,page=0);ready()
    print('PASS',font,'editing keys, INS default, CTRL navigation, save/cancel/discard/error',flush=True)
    continue
   if args.scroll_only:
-   action('load','filePick');text('B:/EDITTEST.TXT');edit('enter')
+   action('load','filePick');text('F:/EDITTEST.TXT');edit('enter')
    # F4 must paint the margins with COLOR_TEXT instead of console black.
    m.screenshot(O/(font+'-f4-open.png'))
    action('add',s['lineEditLoop'])
    m.screenshot(O/(font+'-append-prompt.png'))
    edit('enter')
    assert doc()==expected+expected
-   action('load','filePick');text('B:/EDITTEST.TXT');edit('enter');assert doc()==expected
+   action('load','filePick');text('F:/EDITTEST.TXT');edit('enter');assert doc()==expected
    old_limit=val('v_textLimitLo')
    action('add',s['lineEditLoop'])
    m.write(s['v_textLimitLo'],w(val('v_textEnd')+1))
@@ -390,11 +390,11 @@ try:
   print('PASS',font,'editing, undo, Esc menu and save',flush=True)
   # Native Specialist STR (1Fh) is the MCP 'clear' key.
   m.stop_at(n['mainLoop']);tap('clear');m.until(n['mainLoop'],90,page=0);ready()
-  command('C:/DOS/EDIT_MN B:/EDITTEST.TXT',s['editorStatusLoop'])
+  command('C:/DOS/EDIT_MN F:/EDITTEST.TXT',s['editorStatusLoop'])
   assert doc()==expected
   m.stop_at(n['mainLoop']);tap('clear');m.until(n['mainLoop'],90,page=0);ready()
   # Restore fixture for next font.
-  m.write(0x3400,b'B:/EDITTEST.TXT\0');m.write(0x4000,payload)
+  m.write(0x3400,b'F:/EDITTEST.TXT\0');m.write(0x4000,payload)
   m.write(0x3200,w(0x3400)+w(0x4000)+w(len(payload))+bytes(34))
   api['path_io'](m,call,k,0x3200,True)
   call(k['MXOS_BIOS_SET_INPUT_HOOK'],hl=0)

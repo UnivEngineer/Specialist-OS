@@ -25,7 +25,7 @@ def call(address,**regs):
 for drive, technology in [(2,'S'),(7,'P')]:
     assert not call(0xC842,af=drive<<8,de=1)['flags']['C']
     assert call(SYSTEM['sysDiskDriver'],bc=0xFF00)['registers']['bc']['dec']>>8==ord(technology)
-assert not call(0xC842,af=0x0100,de=1)['flags']['C']
+assert not call(0xC842,af=0x0500,de=1)['flags']['C']
 assert not call(0xC896)['flags']['C']
 def create(name,payload,address):
     d=bytearray(32);d[:11]=name;struct.pack_into('<I',d,28,len(payload))
@@ -34,13 +34,13 @@ def create(name,payload,address):
 for ext,marker in [(b'COM',0x42),(b'EXE',0x53)]:
     name=b'EXTTEST '+ext
     create(name,encode(Image(bytes((0x3E,marker,0x32,0,0x86,0xC9)),0x2000,0x2000),'com'),0x2000)
-    m.write(0x8600,b'\0');m.write(0x8400,b'B:exttest.'+ext.lower()+b' argument\0')
+    m.write(0x8600,b'\0');m.write(0x8400,b'F:exttest.'+ext.lower()+b' argument\0')
     m.write(s['v_bootAutoexec'],b'\1')  # Не ждать клавишу при ожидаемом отказе EXE.
     result=call(0xC85D,hl=0x8400)
     assert result['flags']['C']==(ext==b'EXE')
     assert m.read(0x8600,1)==(bytes([marker]) if ext==b'COM' else b'\0')
-create(b'EXTTEST BAT',b'B:EXTTEST.COM\r\nA:RUN.COM -MX B:EXTTEST.EXE\r\n',0)
-m.write(0x8600,b'\0');m.write(0x8400,b'B:exttest.bat\0')
+create(b'EXTTEST BAT',b'F:EXTTEST.COM\r\nA:RUN.COM -MX F:EXTTEST.EXE\r\n',0)
+m.write(0x8600,b'\0');m.write(0x8400,b'F:exttest.bat\0')
 assert not call(0xC85D,hl=0x8400)['flags']['C']
 assert m.read(0x8600,1)==b'\x53'
 result={'coldBootNc':True,'formatBatCompleted':True,'ramDiskMounted':True,'autoexecInstalledFlashDrivers':True,'lowercaseCom':True,'directExeRejected':True,'batComExeSequence':True}

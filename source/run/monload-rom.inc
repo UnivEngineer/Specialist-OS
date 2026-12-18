@@ -4,11 +4,11 @@
 ; вход:
 ;   monRequest.kernel открыт в начале файла, monKernelSize проверен.
 ; выход:
-;   CF=0: monRomBank, monRomSource — банк и адрес начала файла, monBuffer
-;   содержит последние 8 байт. CF=1: использовать обычное чтение FILEHANDLE.
+;   CF=0: monRomBank, monRomSource — банк и адрес начала файла.
+;   CF=1: использовать обычное чтение FILEHANDLE.
 ;   Позиция открытого файла и текущий диск сохранены. Регистры рабочие.
 ;----------------------------------------------------------------------------
-    ASSERT MON_LOAD_CHUNK >= 256
+    ASSERT MON_ROM_BLOCK == 256
     ASSERT MON_ADAPTER_MAX <= 08000h
 monRomLocate:
     ld a,(monRequest+MON_LOAD.kernel+FH_DRIVE)
@@ -67,22 +67,22 @@ monRomProbe:
     ld (monRomCapacity),hl
     ex de,hl
     ; Локальный DOS возвращает указатель DISK_INFO в HL.
-    ld de,monBuffer
+    ld de,monRomBuffer
     ld bc,DISK_INFO
     call monCopy
-    ld a,(monBuffer+DISK_INFO.isValid)
+    ld a,(monRomBuffer+DISK_INFO.isValid)
     cp DISK_VALID
     jp nz,monRomUnsupported
-    ld hl,(monBuffer+DISK_INFO.sectorShift)
+    ld hl,(monRomBuffer+DISK_INFO.sectorShift)
     ld de,00808h               ; MXOS-256 использует 16-битные ячейки FAT.
     call monCompare
     jp nz,monRomUnsupported
-    ld hl,(monBuffer+DISK_INFO.sectorsPerCluster)
+    ld hl,(monRomBuffer+DISK_INFO.sectorsPerCluster)
     ld de,1
     call monCompare
     jp nz,monRomUnsupported
 
-    ld hl,(monBuffer+DISK_INFO.resSectors)
+    ld hl,(monRomBuffer+DISK_INFO.resSectors)
     ld (monRomFatBase),hl
     ld hl,(monKernelSize)
     dec hl
@@ -97,28 +97,27 @@ monRomProbe:
     add hl,de
     jp c,monRomUnsupported
     ex de,hl
-    ld hl,(monBuffer+DISK_INFO.dataClusters)
+    ld hl,(monRomBuffer+DISK_INFO.dataClusters)
     call monCompare
     jp c,monRomUnsupported
     ld hl,(monRequest+MON_LOAD.kernel+FILE_DESCRIPTOR.firstCluster)
     dec hl
     dec hl
-    MON_GET_DE monBuffer+DISK_INFO.dataStartSector
+    MON_GET_DE monRomBuffer+DISK_INFO.dataStartSector
     add hl,de
     jp c,monRomUnsupported
-    ld (monRomLba),hl
     MON_GET_DE monRomCapacity
     call monRomMap
     ret c
     ld de,0
-    ld hl,monBuffer
+    ld hl,monRomBuffer
     call monRomReadBlock
     ret c
-    ld hl,(monBuffer+BOOT_MON_SIGNATURE)
+    ld hl,(monRomBuffer+BOOT_MON_SIGNATURE)
     ld de,BOOT_MON_MAGIC_LO
     call monCompare
     jp nz,monRomUnsupported
-    ld hl,(monBuffer+BOOT_MON_SIGNATURE+2)
+    ld hl,(monRomBuffer+BOOT_MON_SIGNATURE+2)
     ld de,BOOT_MON_MAGIC_HI
     call monCompare
     jp nz,monRomUnsupported
@@ -143,7 +142,7 @@ monRomFatNext:
     ex de,hl
     ld (monRomFatLoaded),hl
     ex de,hl
-    ld hl,monBuffer
+    ld hl,monRomBuffer
     call monRomReadBlock
     jp c,monRomFatError
 .ready:
@@ -152,7 +151,7 @@ monRomFatNext:
     add a,a
     ld l,a
     ld h,0
-    ld bc,monBuffer
+    ld bc,monRomBuffer
     add hl,bc
     ld c,(hl)
     inc hl
@@ -172,8 +171,7 @@ monRomFatNext:
     jp nz,monRomUnsupported
     ld a,c
     cp 0F8h
-    jp c,monRomUnsupported
-    jp monRomReadFooter
+    ret                       ; CF=0 для конца цепочки FFF8h..FFFFh.
 monRomFatError:
     pop hl
     scf
@@ -262,50 +260,12 @@ monRomMap:
     pop hl
     jp monRomUnsupported
 
-; Хвост может начинаться в предпоследнем физическом блоке.
-monRomReadFooter:
-    ld hl,(monKernelSize)
-    ld de,0FFF8h
-    add hl,de
-    ld a,l
-    push af
-    ld e,h
-    ld d,0
-    ld hl,(monRomLba)
-    add hl,de
-    ex de,hl
-    ld hl,monBuffer
-    push de
-    call monRomReadBlock
-    pop de
-    pop bc
-    ret c
-    ld a,b
-    cp 249
-    jp c,.footer
-    inc de
-    ld hl,monBuffer+256
-    push bc
-    call monRomReadBlock
-    pop bc
-    ret c
-.footer:
-    ld l,b
-    ld h,0
-    ld de,monBuffer
-    add hl,de
-    ld bc,8
-    jp monCopy
-
 monRomReadBlock:
     ld b,2
     MXOS_CALL_REGS MXOS_DOS_RAW_IO
     ret
 
-monRomBank:      DB 0
-monRomSource:    DW 0
 monRomBlocks:    DB 0
-monRomLba:       DW 0
 monRomCapacity:  DW 0
 monRomFatBase:   DW 0
 monRomFatLoaded: DW 0

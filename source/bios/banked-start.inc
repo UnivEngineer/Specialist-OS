@@ -8,7 +8,7 @@ biosBootShellReady:
     call bankCall
     jp biosBankShell
 ; Имя загрузочного сценария выводится до запуска. Ошибка не скрывается,
-; но не мешает входу в оболочку (B: может отсутствовать).
+; но не мешает входу в оболочку (F: может отсутствовать).
 biosBootExec:
     call biosPrintBootCommand
     MXOS_CALL_REGS MXOS_DOS_FILE_EXEC
@@ -168,8 +168,8 @@ bios_reset_sound:
     ret
     ASSERT mx_vars.beepDuration == mx_vars.beepFreq+1
 
-; В банковой системе BIOS обслуживает только физический C:. B:/H:
-; принадлежат DOS; старый BIOS-драйвер B: иначе затёр бы её страницу.
+; В банковой системе BIOS обслуживает только физический C:. F:/H:
+; принадлежат DOS; старый BIOS-драйвер F: иначе затёр бы её страницу.
 ; A сохранён, BC/DE/HL сохранены; CF=1 при недопустимом диске.
 biosPhysicalDriveCheck:
     push bc

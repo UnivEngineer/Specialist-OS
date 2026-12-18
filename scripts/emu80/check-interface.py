@@ -67,7 +67,7 @@ def main():
     m.subroutine(load, af=0x0700)
     values = m.read(state, 12)
     assert values[6] > 0 and values[10] == values[6] - 1 and values[8] <= values[10]
-    # Создаём и удаляем два файла на пустом RAM-диске B:.
+    # Создаём и удаляем два файла на пустом RAM-диске F:.
     m.subroutine(0xC842, af=0x0100, de=1)
     for name in [b'UITEST1 TXT', b'UITEST2 TXT']:
         descriptor = bytearray(32)

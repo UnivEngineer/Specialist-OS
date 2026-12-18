@@ -25,6 +25,13 @@ installBiosVectors:
     jp nz,.copy
     ret
 
+    IFDEF ORIGINAL_MX
+    ; Дискета MX несёт обе таблицы MAIN подряд в зазоре после MEM.SYS.
+bootBiosVectorsEnd = bootMainProfile
+bootBiosVectors    = bootBiosVectorsEnd-060h-PROFILE_VECTOR_BYTES
+    ASSERT BOOT_MEM_ROM+MEM_WINDOW_OFFSET+MEM_WINDOW_SIZE <= bootBiosVectors
+    ELSE
 bootBiosVectors:
     INCBIN "BIOS.vectors.bin",0,060h+PROFILE_VECTOR_BYTES
 bootBiosVectorsEnd:
+    ENDIF

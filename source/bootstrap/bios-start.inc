@@ -5,16 +5,7 @@ bootBiosStart:
     xor a
     ld (IO_PAGE_RAM),a
     call bios_reset_sound
-    ld hl,bootBiosVars
-    ld de,bootTextVars
-    ld bc,mx_vars
-    call memcpy_bc_hl
-    ld hl,bootTextVars
-    ld de,bootTextVarsEnd
-    ld bc,bios_upper.charGen
-    call memcpy_bc_hl
-    ld a,COLOR_BIOS
-    ld (IO_COLOR),a
+    call bootInitVars
     ld hl,8
     ld (mx_cursorY),hl
     ld a,BIOS_PROFILE_DEFAULT
@@ -82,24 +73,43 @@ bootAutoexecPath:
 bootPrintPhysicalRam:
     ld hl,bootRamText
     call printString
-    ld a,(biosBootPages)
-    ld l,a
-    ld h,0
+    call bootBankCount
     DUP 6
         add hl,hl
     EDUP
-    ex de,hl
-    ld b,0
-    call printDecWord
+    call bootPrintNumber
     ld hl,bootRamBanksText
     call printString
-    ld a,(biosBootPages)
-    ld e,a
-    ld d,0
-    ld b,0
-    call printDecWord
+    call bootBankCount
+    call bootPrintNumber
     ld hl,bootRamEndText
     jp printString
+; Общая подготовка текстового вывода до установки MEM и при входе в BIOS.
+bootInitVars:
+    ld hl,bootBiosVars
+    ld de,bootTextVars
+    ld bc,mx_vars
+    call memcpy_bc_hl
+    ld hl,bootTextVars
+    ld de,bootTextVarsEnd
+    ld bc,bios_upper.charGen
+    call memcpy_bc_hl
+    ld a,COLOR_BIOS
+    ld (IO_COLOR),a
+    ret
+bootCounterSuffix: DB '    / ',0
+bootPrintNumber:
+    ex de,hl
+    ld b,0
+    jp printDecWord
+bootBankCount:
+    ld a,(biosBootPages)
+bootExpandCount:
+    dec a
+    ld l,a
+    ld h,0
+    inc hl
+    ret
 biosVersion:        DB "BIOS "
 biosVersionNumber:  INCBIN "DOS.sys",BOOT_VERSION_OFFSET,BOOT_VERSION_BYTES
                     DB 10,0

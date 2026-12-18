@@ -30,20 +30,20 @@ try:
   rows.append(dict(command=text,ticks=state['cpu_ticks'],error=m.read(d['v_dosError'],1)[0]))
   m.call('bp_clear');return state
  if '--game-only' not in sys.argv:
-  command('mkdir B:/SPLIT')
-  command('copy C:/README.TXT B:/SPLIT/README.TXT')
-  command('ren B:/SPLIT/README.TXT B:/SPLIT/TEST.TXT')
-  command('cd B:/SPLIT')
+  command('mkdir F:/SPLIT')
+  command('copy C:/README.TXT F:/SPLIT/README.TXT')
+  command('ren F:/SPLIT/README.TXT F:/SPLIT/TEST.TXT')
+  command('cd F:/SPLIT')
   assert int.from_bytes(m.read(d['v_directories']+2,2),'little')>=2
   m.call('emu_run_for',ms=500);m.screenshot(OUT/'files.png')
-  command('del B:/SPLIT/TEST.TXT')
-  command('cd B:/')
+  command('del F:/SPLIT/TEST.TXT')
+  command('cd F:/')
  command('H:')
  if '--driver-write' in sys.argv:
   command('copy C:/README.TXT H:/ABI-TMP.TXT')
-  command('copy H:/ABI-TMP.TXT B:/H-READ.TXT')
+  command('copy H:/ABI-TMP.TXT F:/H-READ.TXT')
   command('del H:/ABI-TMP.TXT')
-  command('del B:/H-READ.TXT')
+  command('del F:/H-READ.TXT')
   assert all(row['error']==0 for row in rows),rows
   assert int.from_bytes(m.read(d['v_drives']+14,2),'little')==d['DISK_DRIVER_ADDR']==0xE800
  # Реальная игра BALL: 5040 байт с 0000h, ниже временного DOS 4000h.

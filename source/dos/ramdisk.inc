@@ -1,4 +1,4 @@
-; Блочный драйвер B: в странице DOS. Первую физическую страницу занимает DOS.
+; Блочный драйвер F: в странице DOS. Первую физическую страницу занимает DOS.
 ; Как прежде, два последних блока каждой страницы недоступны носителю.
 ; B=1/2, DE=логический блок, HL=буфер DOS, CF/A=ошибка. Без пула — No media.
 ; BC/DE/HL разрушены.
@@ -27,32 +27,13 @@ dosRamBufferOK:
     cp d
     jp c,dosRamBad
     jp z,dosRamBad
-    ld a,d
-    add a,2
-    ld d,e
-    ld e,0
-    dec b
-    jp z,dosRamWrite
-    dec b
-    jp nz,dosRamBad
-    ld (dosRamCopy),a
-    ld (dosRamCopy+4),hl
-    ex de,hl
-    ld (dosRamCopy+1),hl
-    ld a,DOS_IO_PAGE
-    ld (dosRamCopy+3),a
-    jp dosRamRun
-dosRamWrite:
-    ld (dosRamCopy+3),a
-    ld (dosRamCopy+1),hl
-    ex de,hl
-    ld (dosRamCopy+4),hl
-    ld a,DOS_IO_PAGE
-    ld (dosRamCopy),a
-dosRamRun:
-    ld hl,dosRamCopy
-    call bankCopySector
-    ret nc
+    ld a,b
+    dec a
+    cp 2
+    jp nc,dosRamBad
+    ld c,DOS_IO_PAGE
+    ld a,1
+    jp MEM_RAM_SPAN
 dosRamBad:
     ld a,DOS_ERR_ARGUMENT
     scf

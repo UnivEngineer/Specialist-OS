@@ -87,7 +87,7 @@ data_size = int(ms['MEM_DATA_SIZE'], 16)
 mem_image = (ROOT/'bin/MEM.sys').read_bytes()
 if (not 0 <= data_delta <= data_size - len(signature)
         or mem_image[data_offset+data_delta:data_offset+data_delta+len(signature)] != signature):
- raise ValueError('Изменился образец DATA по FF0Eh, необходимый для сохранения B: при Reset')
+ raise ValueError('Изменился образец DATA по FF0Eh, необходимый для сохранения F: при Reset')
 with (out/'config.inc').open('a',encoding='utf-8') as f:
  f.write(f'BOOT_STAGE_LIMIT = 0{int(symbols["MON2_MEMORY_END"],16):04X}h\n')
  f.write(f'MEM_DATA_START = 0{int(symbols["MEM_DATA_START"],16):04X}h\n')

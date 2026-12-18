@@ -301,7 +301,7 @@ def main():
      c.command('FONT '+folder+'/'+font)
      assert c.read(0,c.b['FONT_ENGINE_HEADER']+7,1)==bytes([dict(Compact=3,Fast8=4,Cpm4=5)[font]]),font
     startup=c.launch(bank)
-    ram_pages=c.read(0,c.b['bios_upper.ramPageCount'],1)[0]
+    ram_pages=c.read(0,c.b['bios_upper.ramPageCount'],1)[0] or 256
     row=old or {'profile':'BANK' if bank else 'MAIN','font':font,'startup_ticks':startup}
     row['ram_pages']=ram_pages
     row.setdefault('startup_trials_ticks',[row['startup_ticks']])

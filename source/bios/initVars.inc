@@ -5,5 +5,5 @@ initVarsEnd:
 ; Только новые поля верхнего блока, без копии буферов строки/драйверов.
 initTextVars:
     DW FONT_ADDR
-    DB 021h,0,0FFh,020h,0E0h,RAMD_MAX_PAGE,0
+    DB 021h,0,0FFh,020h,0E0h,0,0
 initTextVarsEnd:

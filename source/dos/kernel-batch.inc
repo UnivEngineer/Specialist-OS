@@ -196,7 +196,7 @@ sbInstallFailed:
     ld bc,0
     jp sbExecuted
 
-; A: READ и B: READ/WRITE объединяют соседние LBA в один CPM32-перенос.
+; C: READ и F: READ/WRITE объединяют соседние LBA в один CPM32-перенос.
 ; Граница ROM-окна 32 КБ / страницы RAM 64 КБ всегда разрывает серию.
 sbCopyRuns:
     xor a

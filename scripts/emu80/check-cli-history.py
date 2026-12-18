@@ -62,13 +62,13 @@ def nc_change(value=None,key=None):
 
 try:
     m.start('history',disk=R/'bin/nested-Games2M.bin')
-    nc_change('B:');nc_change('CD /')
+    nc_change('F:');nc_change('CD /')
     # Каталог создаём командой, затем открываем Enter и через CD на обеих панелях.
     text('MD HISTORY');tap('enter');m.m.call('emu_run_for',ms=1000)
     tap('home');nc_change(key='enter')
     nc_change('CD /');nc_change('H:');nc_change('A:')
     tap('tab');m.m.call('emu_run_for',ms=1000)
-    nc_change('B:');nc_change('CD HISTORY');nc_change('CD /')
+    nc_change('F:');nc_change('CD HISTORY');nc_change('CD /')
     m.m.screenshot(O/'nc-one-panel.png')
     m.m.stop_at(c['cliPrompt']);tap('f10');m.m.until(c['cliPrompt'],40);resume()
     cli('H:');cli('DIR A:')
@@ -85,15 +85,15 @@ try:
     tap('esc');assert line()==b''
     assert m.m.read(c['cliHistoryCount'],1)[0]==count
     m.m.screenshot(O/'history-edit.png')
-    # Программа CHKDSK затирает CLI; после возврата история загружается с B:.
+    # Программа CHKDSK затирает CLI; после возврата история загружается с F:.
     ck=h['symbols'](R/'bin/CHKDSK.sym')
-    text('CHKDSK B:');m.m.stop_at(ck['waitKey']);tap('enter');m.m.until(ck['waitKey'],60)
+    text('CHKDSK F:');m.m.stop_at(ck['waitKey']);tap('enter');m.m.until(ck['waitKey'],60)
     resume();m.m.stop_at(s['defAppReturn']);tap('space');m.m.until(s['defAppReturn'],30)
     assert m.m.read(s['mx_cursorX'],1)==b'\0','CHKDSK did not finish its output line'
     m.m.screenshot(O/'chkdsk-exit.png')
     m.m.stop_at(s['reboot3_2']);m.m.until(s['reboot3_2'],30)
     m.m.call('bp_clear');m.m.stop_at(c['cliPrompt']);m.m.until(c['cliPrompt'],40);resume()
-    tap('up');assert line()==b'CHKDSK B:'
+    tap('up');assert line()==b'CHKDSK F:'
     tap('up');assert line()==b'ECHO TWO'
     tap('esc');m.m.screenshot(O/'history-after-com.png')
     # Редактор уже перевёл строку: BAD COMMAND печатается без пустой строки.

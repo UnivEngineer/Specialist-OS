@@ -94,27 +94,39 @@ def build():
     assemble(ROOT / 'source/bootstrap/MXBOOT.asm', stage, [])
 
     config = PACK['symbols'](stage.with_suffix('.sym'))
-    segments = [(stage, config['BOOT_STAGE_BASE']), (BIN / 'BIOS.main-profile.bin', config['bootMainProfile']),
-                (BIN / 'DOS.defaults.bin', config['bootDosDefaults']), (BIN / 'BIOS.sys', stage_base),
-                (BOOT_FONT, config['BOOT_FONT_ROM']), (BIN / 'IO.sys', config['BOOT_IO_ROM']),
-                (BIN / 'MEM.sys', config['BOOT_MEM_ROM'])]
     payload = bytearray(stage_limit - stage_base)
     occupied = []
-    for binary, destination in segments:
+
+    def place(binary, destination, length=None):
         body = binary.read_bytes()
+        if length is not None:
+            if len(body) < length:
+                raise ValueError(f'Short MX staging segment for {binary.name}')
+            body = body[:length]
         end = destination + len(body)
         if destination < stage_base or end > stage_limit or any(destination < b and a < end for a, b in occupied):
             raise ValueError(f'Overlapping MX staging area for {binary.name}')
         occupied.append((destination, end))
         payload[destination-stage_base:end-stage_base] = body
-    def write_volume(name, data):
-        header = b'MXB1' + bytes([stage_sectors]) + (sum(data) & 0xffff).to_bytes(2, 'little')
-        (OUT / name).write_bytes(header.ljust(512, bytes(1)) + data + padded)
 
-    write_volume('reserved.bin', payload)
-    for start, end in occupied[2:]:  # Ступень и эталон MAIN поставляет дискета в обоих вариантах.
-        payload[start-stage_base:end-stage_base] = bytes(end - start)
-    write_volume('reserved-rom.bin', payload)
+    def write_volume(name):
+        header = b'MXB1' + bytes([stage_sectors]) + (sum(payload) & 0xffff).to_bytes(2, 'little')
+        (OUT / name).write_bytes(header.ljust(512, bytes(1)) + payload + padded)
+
+    # В обоих вариантах дискета поставляет ступень, эталоны MAIN и переменные DOS.
+    place(stage, config['BOOT_STAGE_BASE'])
+    place(BIN / 'BIOS.vectors.bin', config['bootBiosVectors'],
+          config['bootBiosVectorsEnd'] - config['bootBiosVectors'])
+    place(BIN / 'BIOS.main-profile.bin', config['bootMainProfile'])
+    place(BIN / 'DOS.defaults.bin', config['bootDosDefaults'])
+    write_volume('reserved-rom.bin')
+
+    # Без комплекта в ПЗУ те же позиции, что заполняет mxPickBundle, читает дискета.
+    place(BIN / 'BIOS.sys', stage_base)
+    place(BOOT_FONT, config['BOOT_FONT_ROM'])
+    place(BIN / 'IO.sys', config['BOOT_IO_ROM'])
+    place(BIN / 'MEM.sys', config['BOOT_MEM_ROM'])
+    write_volume('reserved.bin')
     # The ROM reset jumps to the first FAT data cluster. Keep the fixed
     # recovery vectors used by stages built for both ROM layouts.
     assemble(ROOT / 'source/bootstrap/SECTOR.asm', OUT / 'rom-sector.bin', ['MX_LINEAR_SECTOR=1'])
@@ -151,7 +163,7 @@ def write_manuals():
 if __name__ == '__main__':
     sys.exit(python_build(__file__, 'Original MX bootstrap', build,
         asm=['source/bootstrap/MXBOOT.asm', 'source/bootstrap/MXSECTOR.asm', 'source/bootstrap/SECTOR.asm', 'source/bootstrap/MXFLASH.asm', 'source/bootstrap/MXROM.asm'],
-        inputs=['bin/banked/KERNEL.sym', 'bin/FLOPPYSVC.bin', 'bin/BIOS.sym', 'bin/BIOS.sys', 'bin/BIOS.main-profile.bin', 'bin/DOS.sys', 'bin/DOS.defaults.bin', 'bin/IO.sys', 'bin/MEM.sys', BOOT_FONT, ROM_FONT,
+        inputs=['bin/banked/KERNEL.sym', 'bin/FLOPPYSVC.bin', 'bin/BIOS.sym', 'bin/BIOS.sys', 'bin/BIOS.main-profile.bin', 'bin/BIOS.vectors.bin', 'bin/DOS.sys', 'bin/DOS.defaults.bin', 'bin/IO.sys', 'bin/MEM.sys', BOOT_FONT, ROM_FONT,
                 'bin/banked/LOCALBLOCK.sym', 'bin/bootstrap/config.inc', 'bin/bootstrap/CtrlMXOS.bin',
                 'scripts/build/pack-dos.py', 'scripts/build/build-rom-driver.py', 'scripts/images/executable.py', 'scripts/images/cpu.py',
                 'assets/system-rom/boot-system.bin', 'assets/system-rom/fonts/6x8-KOI8.pf', 'assets/system-rom/README.TXT',

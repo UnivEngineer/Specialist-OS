@@ -113,8 +113,9 @@ pressureAlloc:
     jp z,pressureAllocSize
     cp 2
     jp c,memoryAlloc
-    ld a,(bankPageCount)
-    cp b
+    push bc
+    call bankCopyPageCheck
+    pop bc
     jp c,memoryAlloc
 pressureAllocSize:
     ld de,MEM_DATA_LIMIT
@@ -328,8 +329,8 @@ pressureReclaim:
     or a
     jp nz,memoryNoMem
     ld a,(bankPageCount)
-    cp 2
-    jp c,memoryNoMem
+    dec a
+    jp z,memoryNoMem
     ld a,b
     ld (pressureTarget),a
     xor a
@@ -509,16 +510,15 @@ pressureTryDisk:
     ld a,(memoryRamPages)
     or a
     jp z,pressureExhausted
-    inc a
-    ld c,a
     ld a,(pressureTarget)
     cp MEM_ALLOC_ANY
     jp z,pressureSuspendDisk
     cp 2
     jp c,pressureExhausted
-    cp c
-    jp c,pressureSuspendDisk
-    jp z,pressureSuspendDisk
+    ld b,a
+    ld a,(memoryRamPages)
+    call memoryPageInPool
+    jp nc,pressureSuspendDisk
 pressureExhausted:
     ld a,(pressureRefusal)
     or a
@@ -725,7 +725,6 @@ pressureRestoreDisk:
     ld a,(pressurePages)
     or a
     ret z
-    inc a
     ld c,a
     ld a,(appDepth)
     or a
@@ -743,9 +742,14 @@ pressureCheckPage:
     ld a,(hl)
     cp 2
     jp c,pressureNextPage
-    cp c
-    ret c
-    ret z
+    cp MEM_ALLOC_ANY
+    jp z,pressureNextPage
+    push bc
+    ld b,a
+    ld a,c
+    call memoryPageInPool
+    pop bc
+    ret nc
 pressureNextPage:
     add hl,de
     dec b
@@ -779,4 +783,4 @@ pressureFormatFailed:
     xor a
     jp pressurePublishPages
 pressureFormatCommand: DB BOOT_VOLUME_LETTER,':',05Ch,'DOS',05Ch,'FORMAT.COM '
-pressureFormatDrive:   DB 'B:',32,'-R -Y',0
+pressureFormatDrive:   DB 'A'+RAM_DRIVE,':',32,'-R -Y',0

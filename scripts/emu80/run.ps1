@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [string] $EmulatorDirectory,
+    [ValidateRange(1, 256)] [int] $RamBanks = 16,
     [ValidateSet('C-ROM-64k-MMX-System-Emu80.bin', 'C-Flash-512k-MMX-RAMFOS-Tests.bin', 'C-Flash-64k-MMX-System-Emu80.bin', 'C-Flash-512k-MMX-System-Emu80.bin', 'C-Flash-128k-MMX-System.bin', 'C-Flash-256k-MMX-System.bin', 'C-Flash-512k-MMX-System.bin')]
     [string] $SystemImage = 'C-ROM-64k-MMX-System-Emu80.bin',
     [switch] $PrepareOnly,
@@ -159,7 +160,29 @@ if ($Flash) {
     Copy-Item -LiteralPath $systemSource -Destination (Join-Path $deployment 'system.bin') -Force
     Copy-Item -LiteralPath $diskSource -Destination (Join-Path $deployment 'rom-disk.bin') -Force
 }
-Copy-Item -LiteralPath $configSource -Destination (Join-Path $deployment 'specialist-mx2.conf') -Force
+$machineConfig = Join-Path $deployment 'specialist-mx2.conf'
+if ($RamBanks -eq 16) {
+    Copy-Item -LiteralPath $configSource -Destination $machineConfig -Force
+} else {
+    # У неподключённых входов маппера чтение FFh. Размер маппера всегда 256,
+    # иначе Emu80 при выходе за предел сохранит прежнюю выбранную страницу.
+    $lines = foreach ($line in [IO.File]::ReadAllLines($configSource)) {
+        switch -Regex ($line) {
+            '^Ram ramDisk0 ' {
+                for ($i = 0; $i -lt $RamBanks; $i++) { "Ram ramDisk$i = 0xFFC0" }
+            }
+            '^Ram ramDisk[1-9]' { }
+            '^AddrSpaceMapper ramDiskSpace ' {
+                'AddrSpaceMapper ramDiskSpace = 256'
+                for ($i = 0; $i -lt $RamBanks; $i++) { "ramDiskSpace.page = $i, &ramDisk$i" }
+            }
+            '^ramDiskSpace\.page ' { }
+            '^connect .* -> ramDiskSpace\.page$' { 'connect pageSelector.output[0-7] -> ramDiskSpace.page' }
+            default { $line }
+        }
+    }
+    [IO.File]::WriteAllLines($machineConfig, [string[]]$lines, (New-Object Text.UTF8Encoding($false)))
+}
 $launchConfig = $(if ($mx2Models) { "define MX2_MODELS`n" }) + $(if ($Flash) { "define FLASH_DISK`ndefine SYSTEM_FLASH`n" }) + $(if ($ProtectSystemFlash) { "define SYSTEM_FLASH_LOCKED`n" })
 if ($hasFloppy) { $launchConfig += "define FLOPPY_720`n" }
 if ($FreshFloppy) { $launchConfig += "define FRESH_FLOPPY`n" }

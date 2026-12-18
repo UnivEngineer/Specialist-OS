@@ -77,6 +77,8 @@ def enter_dispatch(machine, folder, command, halt_address=NO_BOOT_MEDIA_HALT):
     machine.call("emu_run_for", ms=750)
     machine.tap("esc")
     machine.call("emu_run_for", ms=250)
+    poll = nc["mainLoop"]
+    suite["prepare_keyboard"](machine, nc["vars.cmdLine"], poll, (ROOT / "bin/NC.i80").read_bytes()[poll:poll+12])
     for char in command:
         machine.tap(KEYS.get(char, char.lower()))
     machine.screenshot(folder / "command.png")

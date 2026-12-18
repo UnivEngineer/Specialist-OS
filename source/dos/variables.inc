@@ -113,11 +113,6 @@ enumReady     = enumOverlay+OV_READY
 enumActive    = enumOverlay+OV_ACTIVE
 enumLoadedEnd = enumOverlay+OV_END
 
-; ramdisk
-dosRamCopy: DB 0
-    DW 0
-    DB 0
-    DW 0,256
     ENDIF
 
 ; state
@@ -125,15 +120,16 @@ v_batEcho:          DB 1  ; BAT печатает команды, пока не �
 
 ; biosState
     IFDEF BANKED_DOS_BUILD
-v_memTop: DW DOS_CODE_START-1
-kernelRamDrive: DB RAM_DRIVE
-kernelFloppyDrive: DB 0FFh
+v_memTop:            DW DOS_CODE_START-1
+kernelRamDrive:      DB RAM_DRIVE
+kernelFloppyDrive:   DB 0FFh
 kernelExternalDrive: DB 0FFh
-v_drive:        DB RAM_DRIVE
+v_drive:             DB RAM_DRIVE
+    ASSERT SYSTEM_DRIVE == 2 && RAM_DRIVE == 5
 v_drives:
-                DW diskDriverDummy, diskDriver      ; A:, B:
+                DW diskDriverDummy, diskDriverDummy ; A:, B:
                 DW diskDriver,      diskDriverDummy ; C:, D:
-                DW diskDriverDummy, diskDriverDummy ; E:, F:
+                DW diskDriverDummy, diskDriver      ; E:, F:
                 DW diskDriverDummy, diskDriverDummy ; G:, H:
 
 ; installDriver

@@ -43,11 +43,11 @@ def dos_ranges():
 def file_io(address,writing=False):
  return runpy.run_path(str(R/'scripts/emu80/file-api.py'))['path_io'](m,lambda op,hl=0,a=0:call(op,hl=hl,af=(a<<8)|2),k,address,writing,handle=0x2e00)
 def save(name,data):
- page(0);m.write(0x3400,('B:\\'+name).encode()+b'\0'+bytes(128-len(name)-4));m.write(0x4000,data)
+ page(0);m.write(0x3400,('F:\\'+name).encode()+b'\0'+bytes(128-len(name)-4));m.write(0x4000,data)
  m.write(0x3200,word(0x3400)+word(0x4000)+word(len(data))+bytes(34))
  file_io(0x3200,True)
 def load(name,target=1,error=None):
- page(0);m.write(0x3400,('B:\\'+name).encode()+b'\0'+bytes(128-len(name)-4))
+ page(0);m.write(0x3400,('F:\\'+name).encode()+b'\0'+bytes(128-len(name)-4))
  r=call(k['MXOS_DOS_MODULE_LOAD'],hl=0x3400,af=target*256+2,error=error)
  return r['hl']
 def invoke(handle,packet=regs(0x1234,0x2345,0x3456),error=None):
@@ -88,7 +88,7 @@ try:
  base_depth={}
  for v in (0,1):page(v);base_depth[v]=m.read(k['bankDepth'],1)
  page(0)
- # AUTOEXEC ограничивает B: четырьмя банками; остальные не размечены под диск.
+ # AUTOEXEC ограничивает F: четырьмя банками; остальные не размечены под диск.
  page(1);assert m.read(k['memoryRamPages'],1)==b'\x04';page(0)
  # Перед передачей MAIN тестовой программе освобождаем образ и каталоги NC.
  call(k['MXOS_DOS_MEMORY'],af=k['MEM_OP_MAINRETIRE']*256+2)
@@ -118,7 +118,7 @@ try:
  bad=bytearray((R/'bin/moduletest/MAINMOD.DLL').read_bytes());bad[-1]^=1;save('BADMAIN.COM',bytes(bad))
  save('RANGE.COM',e['encode'](e['Image'](b'\xc9'*512,0xf000,0xf000),'com'))
  save('DRIVER.COM',e['encode'](e['Image'](b'\xc9',0x100,0x100,1),'com'))
- # DOS-инициализатор повторно принимает готовый B:, не трогает main/данные.
+ # DOS-инициализатор повторно принимает готовый F:, не трогает main/данные.
  page(2);ram_guard=m.read(0,4096);page(0);main_guard=m.read(0,256)
  for options,error in (('-P 4',None),('',None),('-P 8','carry')):
   m.write(0x3400,('C:/DRIVERS/RAMDISK.COM '+options+'\0').encode()+bytes(80))
@@ -130,8 +130,8 @@ try:
   assert snapshot()==baseline
  state=call(k['MXOS_DOS_MEMORY'],bc=0,af=k['MEM_OP_RAMDISK']*256+2);assert state['bc']==0x401,state
  check('DOS-RAMDISK-reinstall-preserves-main-ready-volume-and-bank-pool')
- # RAW B: не должен попадать в освобождённые банки даже первым запросом.
- call(k['MXOS_DOS_FILE_SELECT_DRIVE'],af=0x102)
+ # RAW F: не должен попадать в освобождённые банки даже первым запросом.
+ call(k['MXOS_DOS_FILE_SELECT_DRIVE'],af=0x502)
  page(6);guard=m.read(0,256);page(0)
  for block,mode in ((1024,2),(1024,1),(1023,2),(1022,2)):
   call(k['MXOS_DOS_RAW_IO'],hl=0x5200,de=block,bc=mode*256,error=k['DOS_ERR_ARGUMENT'])
@@ -152,7 +152,7 @@ try:
  # Нативный FILE_EXEC возвращается в main, сохраняя код вызывающего приложения.
  for ext in ('COM','EXE','COM'):
   page(0);m.write(0x8800,word(0));before=m.read(0,256)
-  m.write(0x3400,('B:\\BANKAPP.'+ext+' Test arguments\0').encode()+bytes(100))
+  m.write(0x3400,('F:\\BANKAPP.'+ext+' Test arguments\0').encode()+bytes(100))
   call(k['MXOS_DOS_FILE_EXEC'],hl=0x3400)
   assert m.read(0x8800,2)==word(0x55aa),m.read(0x8800,2).hex()
   assert m.read(0,256)==before
@@ -161,7 +161,7 @@ try:
  for name in ('MAINAPP','DOSAPP'):
   save(name+'.EXE',(R/f'bin/moduletest/{name}.COM').read_bytes())
   page(0);m.write(0x8800,word(0))
-  m.write(0x3400,('B:\\'+name+'.EXE Test\0').encode()+bytes(100))
+  m.write(0x3400,('F:\\'+name+'.EXE Test\0').encode()+bytes(100))
   call(k['MXOS_DOS_FILE_EXEC'],hl=0x3400)
   assert m.read(0x8800,2)==word(0x55aa),(name,m.read(0x8800,2).hex())
   assert snapshot()==baseline,snapshot()
@@ -178,7 +178,7 @@ try:
  for _ in range(3):assert invoke(dos)[:3]==(0x1235,0x2346,0x3457)
  result=invoke(dos,regs(af=0x702));assert result[3]>>8==1 and result[2]&255==k['MEM_BANK_DOS'],result
  invoke(dos,regs(af=0x102))
- for drive,sector_size in ((0,512),(1,256),(7,256)):
+ for drive,sector_size in ((0,512),(5,256),(7,256)):
   call(k['MXOS_DOS_FILE_SELECT_DRIVE'],af=drive*256+2)
   result=invoke(dos,regs(af=0xB02));assert not result[3]&1 and result[0]==sector_size,(drive,result)
  result=invoke(dos,regs(af=0xC02));assert not result[3]&1 and result[0]==37,result
@@ -196,11 +196,11 @@ try:
  bad=bytearray((R/'bin/moduletest/DOSMOD.DLL').read_bytes());bad[-1]^=1;save('DOSBAD.DLL',bytes(bad))
  load('DOSBAD.DLL',target=2,error=k['DOS_ERR_BAD_IMAGE']);assert snapshot()==baseline
  dos=load('DOSMOD.DLL',target=2);unload(dos);assert snapshot()==baseline
- m.write(0x3400,b'B:/DOSAPP.EXE Test\0'+bytes(100));call(k['MXOS_DOS_FILE_EXEC'],hl=0x3400)
+ m.write(0x3400,b'F:/DOSAPP.EXE Test\0'+bytes(100));call(k['MXOS_DOS_FILE_EXEC'],hl=0x3400)
  assert snapshot()==baseline
  check('DOS-DLL-registers-local-RAW-BIOS-DOS-arena-busy-cleanup-rollback')
  save('DRVPROBE.COM',(R/'bin/moduletest/DRVPROBE.COM').read_bytes())
- m.write(0x5202,word(0));m.write(0x3400,b'B:/DRVPROBE.COM\0'+bytes(100))
+ m.write(0x5202,word(0));m.write(0x3400,b'F:/DRVPROBE.COM\0'+bytes(100))
  call(k['MXOS_DOS_FILE_EXEC'],hl=0x3400)
  probe=int.from_bytes(m.read(0x5202,2),'little');assert probe&1 and probe>>8==k['MEM_ERROR_ACTIVE'],hex(probe)
  assert snapshot()==baseline;check('DOS-DLL-refuses-to-overwrite-running-driver')
@@ -209,7 +209,7 @@ try:
   data[offset]=3 if offset==5 else data[offset]^1
   if offset in (2,5):data[30:32]=word(e['checksum'](data[:30]))
   save(name,bytes(data));page(0);m.write(0x8800,word(0))
-  m.write(0x3400,('B:\\'+name+'\0').encode()+bytes(100))
+  m.write(0x3400,('F:\\'+name+'\0').encode()+bytes(100))
   call(k['MXOS_DOS_FILE_EXEC'],hl=0x3400,error=k['DOS_ERR_BAD_IMAGE'])
   assert m.read(0x8800,2)==word(0)
   assert snapshot()==baseline
@@ -293,7 +293,7 @@ try:
  m.call('bp_clear');m.call('emu_run_for',ms=500);m.tap('esc');m.call('emu_run_for',ms=250)
  for ext in ('COM','EXE'):
   page(0);m.write(0x8800,word(0))
-  for c in 'B:/BANKAPP.'+ext+' Test':m.tap({' ':'space',':':'colon','/':'slash','.':'period'}.get(c,c.lower()))
+  for c in 'F:/BANKAPP.'+ext+' Test':m.tap({' ':'space',':':'colon','/':'slash','.':'period'}.get(c,c.lower()))
   m.screenshot(O/('native-bank-'+ext+'-command.png'))
   m.stop_at(k['keBankDone']);m.tap('enter');m.until(k['keBankDone'],120,page=1)
   page(0);assert m.read(0x8800,2)==word(0x55aa),m.read(0x8800,2).hex()
@@ -315,14 +315,14 @@ try:
   assert m.read(font_symbols['FONT_ADDR'],font_symbols['FONT_BYTES'])==font_state,'BANK application damaged font'
   assert m.read(m.main_system_driver(font_symbols),3)==system_driver_entry,'MEM recovery overwrote MAIN driver C:'
   assert snapshot()==nc_baseline
-  # Аппаратный Reset после программного возврата сохраняет DOS/B: и
+  # Аппаратный Reset после программного возврата сохраняет DOS/F: и
   # повторно устанавливает MAIN-драйверы из AUTOEXEC перед входом в NC.
   m.stop_at(n['mainLoop']);m.call('emu_reset');m.until(n['mainLoop'],120,page=0)
   assert m.read(m.main_system_driver(font_symbols),3)==system_driver_entry
   assert snapshot()==nc_baseline
   m.call('bp_clear');m.call('emu_run_for',ms=500);m.tap('esc');m.call('emu_run_for',ms=250)
  check('NC-native-BANK-COM-and-EXE-launch')
- for c in 'B:/MODTEST.COM':m.tap({' ':'space',':':'colon','/':'slash','.':'period'}.get(c,c.lower()))
+ for c in 'F:/MODTEST.COM':m.tap({' ':'space',':':'colon','/':'slash','.':'period'}.get(c,c.lower()))
  m.screenshot(O/'command.png')
  m.tap('enter');m.call('emu_run_for',ms=2000);m.call('debug_break')
  controller=sy(R/'bin/moduletest/MODTEST.sym')
@@ -333,7 +333,7 @@ try:
  assert snapshot()==nc_baseline,snapshot()
  check('normal-NC-controller-launch-with-B-files-after-Reset')
  # Существующая DLL с корректным контейнером не исполняется из редактора NC.
- for command in ('B:/BANKMOD.DLL','C:/DOS/FILEOPS.DLL'):
+ for command in ('F:/BANKMOD.DLL','C:/DOS/FILEOPS.DLL'):
   m.call('bp_clear');m.call('emu_run_for',ms=500);m.tap('esc');m.call('emu_run_for',ms=250)
   before=m.read(0,32)
   for c in command:m.tap({':':'colon','/':'slash','.':'period'}.get(c,c.lower()))

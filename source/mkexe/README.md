@@ -9,7 +9,7 @@
 ```text
 H:/Games>mkexe Test.cpu
 H:/Games>mkexe Test.exe
-H:/Games>mkexe Test.rks B:/Copy.exe
+H:/Games>mkexe Test.rks F:/Copy.exe
 ```
 
 1. Выберите EXE, COM, RKS, CPU/I80, DLL или FNT. Для пары можно указать любой из двух файлов. В формате этого проекта `.cpu` содержит текстовый дескриптор, а `.i80` — машинный код. У архивного двоичного `.cpu` без дескриптора адреса вводятся вручную.
@@ -25,11 +25,11 @@ H:/Games>mkexe Test.rks B:/Copy.exe
 Наличие ключа включает пакетный режим. Укажите оба пути. Ключ `-Y` разрешает замену существующего назначения без вопроса. `MKEXE -?` выводит справку.
 
 ```text
-MKEXE H:\GAME.RKS B:\GAME.EXE -MODE:STD
-MKEXE B:\GAME.EXE B:\GAME.EXE -MODE:MXRF -Y
-MKEXE H:\TEST.CPU B:\TEST.COM -MON:C:\DOS\SP580.MON -HW:STD
-MKEXE H:\GAME.EXE B:\GAME.I80 -Y
-MKEXE H:\BODY.BIN B:\BODY.RKS -RAW -L:1200 -E:1200
+MKEXE H:\GAME.RKS F:\GAME.EXE -MODE:STD
+MKEXE F:\GAME.EXE F:\GAME.EXE -MODE:MXRF -Y
+MKEXE H:\TEST.CPU F:\TEST.COM -MON:C:\DOS\SP580.MON -HW:STD
+MKEXE H:\GAME.EXE F:\GAME.I80 -Y
+MKEXE H:\BODY.BIN F:\BODY.RKS -RAW -L:1200 -E:1200
 ```
 
 | Ключ                                      | Значение                                                                 |

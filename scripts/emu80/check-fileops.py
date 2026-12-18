@@ -24,12 +24,12 @@ def call(op,hl=0,de=0,bc=0,a=0,error=False):
  return r
 def file_io(address,writing=False):
  return runpy.run_path(str(R/'scripts/emu80/file-api.py'))['path_io'](m,call,k,address,writing)
-def save(name,data,drive='B'):
+def save(name,data,drive='F'):
  m.write(0x3400,(drive+':\\'+name).encode()+b'\0'+bytes(110));m.write(0x4000,data)
  m.write(0x3200,word(0x3400)+word(0x4000)+word(len(data))+bytes(34));file_io(0x3200,True)
-def job(name='TARGET',drive=1,source=b'SOURCE  BIN',extension='BIN',mode=0):
+def job(name='TARGET',drive=5,source=b'SOURCE  BIN',extension='BIN',mode=0):
  page(1);before=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
- j=bytearray(k['FILEOPS_JOB']);j[2]=mode;q=k['FILEOPS_JOB.request'];j[q+4]=1;j[q+5]=drive
+ j=bytearray(k['FILEOPS_JOB']);j[2]=mode;q=k['FILEOPS_JOB.request'];j[q+4]=k['RAM_DRIVE'];j[q+5]=drive
  j[q+6:q+17]=source;j[q+38:q+49]=(name.ljust(8)+extension).encode()
  m.write(0x3600,j);call(k['MXOS_DOS_FILEOPS'],hl=0x3600)
  page(1);after=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
@@ -42,7 +42,7 @@ def step(op=1):
  page(1);after=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
  assert after==context,('STEP changed cwd',op,context.hex(),after.hex())
  return result
-def read(name,length,drive='B'):
+def read(name,length,drive='F'):
  m.write(0x3400,(drive+':\\'+name).encode()+b'\0'+bytes(110));m.write(0x3200,word(0x3400)+word(0x4000)+word(length)+bytes(34));file_io(0x3200);return m.read(0x4000,length)
 try:
  fixture=runpy.run_path(str(R/'scripts/emu80/benchmark-dos-cache.py'))['prepare_fixture'](h,O)
@@ -55,7 +55,7 @@ try:
  call(k['MXOS_DOS_CLI'],a=k['CLI_OP_OBSERVER'],hl=0x2500)
  data=bytes(range(256))*35+bytes(range(77));save('SOURCE.BIN',data)
  # Different per-drive CWDs exercise both the loader and every STEP return.
- for command_line in ('MD B:/CONTEXT','CD B:/CONTEXT','CD C:/DRIVERS','H:'):
+ for command_line in ('MD F:/CONTEXT','CD F:/CONTEXT','CD C:/DRIVERS','H:'):
   m.write(0x3400,command_line.encode()+b'\0'+bytes(100));call(k['MXOS_DOS_CLI'],hl=0x3400)
  m.write(0x3900,b'\0')
  job();states=[]
@@ -84,7 +84,7 @@ try:
  def cli(value):
   print('PREPARE',value,flush=True)
   m.write(0x3400,value.encode()+b'\0'+bytes(100));call(k['MXOS_DOS_CLI'],hl=0x3400)
- for value in ('MD B:/TROOT','MD B:/TROOT/A','COPY B:/SOURCE.BIN B:/TROOT/A/ONE.BIN','COPY C:/README.TXT B:/TROOT/TWO.TXT','H:'):cli(value)
+ for value in ('MD F:/TROOT','MD F:/TROOT/A','COPY F:/SOURCE.BIN F:/TROOT/A/ONE.BIN','COPY C:/README.TXT F:/TROOT/TWO.TXT','H:'):cli(value)
  for policy in (None,2,3):
   job('TDEST',source=b'TROOT      ',extension='   ');confirmations=0
   for _ in range(250):
@@ -113,7 +113,7 @@ try:
  for name,origin in [('UPPER.DLL',next(available)),('OTHER.DLL',next(available)),('OVER.DLL',origin)]:
   save(name,e['encode'](e['Image'](b'\xc9',origin,origin,1),'com'))
  def load(name,error=False):
-  m.write(0x3400,('B:\\'+name).encode()+b'\0'+bytes(110))
+  m.write(0x3400,('F:\\'+name).encode()+b'\0'+bytes(110))
   return call(k['MXOS_DOS_MODULE_LOAD'],hl=0x3400,a=2,error=error)['hl']
  def unload(handle):call(k['MXOS_DOS_MODULE_UNLOAD'],hl=handle)
  first,second=load('UPPER.DLL'),load('OTHER.DLL')
@@ -176,10 +176,10 @@ try:
   m.screenshot(O/'nc-command.png');m.stop_at(n['mainLoop_cursorReady']);tap('enter');m.until(n['mainLoop_cursorReady'],30,page=0)
   m.call('bp_clear');m.call('emu_run_for',ms=250)
   print('COMMAND',value,flush=True)
- command('MD B:/TREE')
- command('COPY C:/README.TXT B:/TREE/ONE.TXT')
- command('COPY B:/TREE B:/TREE2')
- command('MOVE B:/TREE2 B:/TREE3')
+ command('MD F:/TREE')
+ command('COPY C:/README.TXT F:/TREE/ONE.TXT')
+ command('COPY F:/TREE F:/TREE2')
+ command('MOVE F:/TREE2 F:/TREE3')
  print('PASS NC command editor, recursive COPY and metadata MOVE',flush=True)
  # Выбрать результат рекурсивного MOVE на панели и скопировать его настоящей F5.
  def selected():
@@ -190,7 +190,7 @@ try:
   base=int.from_bytes(m.read(n['ncCatalogBases']+slot*2,2),'little')
   return m.read(base+16*ix,11)
  if m.read(n['state.activePanel'],1)!=b'\0':tap('tab')
- command('B:');command('CD B:/TREE3');tap('home')
+ command('F:');command('CD F:/TREE3');tap('home')
  for _ in range(100):
   if selected().upper()==b'ONE     TXT':break
   tap('down')
@@ -199,8 +199,8 @@ try:
  m.call('bp_clear');m.call('emu_run_for',ms=250)
  original=m.read(n['vars.input'],128).split(b'\0')[0]
  for _ in original:tap('backspace')
- text('B:/F5.TXT')
- assert m.read(n['vars.input'],9).upper()==b'B:/F5.TXT'
+ text('F:/F5.TXT')
+ assert m.read(n['vars.input'],9).upper()==b'F:/F5.TXT'
  m.screenshot(O/'nc-f5-input.png')
  m.stop_at(n['mainLoop_cursorReady']);tap('enter');m.until(n['mainLoop_cursorReady'],90,page=0)
  m.call('bp_clear');m.call('emu_run_for',ms=250)

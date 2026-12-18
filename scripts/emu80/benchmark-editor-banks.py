@@ -370,7 +370,7 @@ try:
  if a.short:
   api=runpy.run_path(str(R/'scripts/emu80/file-api.py'))
   call=lambda op,hl=0,a=0:api['main_call'](m,k,op,hl,a)
-  m.write(0x3400,b'B:/COMMON.TXT\0');m.write(0x4000,short)
+  m.write(0x3400,b'F:/COMMON.TXT\0');m.write(0x4000,short)
   m.write(0x3200,struct.pack('<3H',0x3400,0x4000,len(short))+bytes(34))
   api['path_io'](m,call,k,0x3200,True)
   call(k['MXOS_BIOS_SET_INPUT_HOOK'],hl=0)
@@ -394,7 +394,7 @@ try:
   if a.max_document:
    path,payload=capacity_cases[name]
   else:
-   payload=short if a.short else elite;path='B:/COMMON.TXT' if a.short else 'H:/ELITE.TXT'
+   payload=short if a.short else elite;path='F:/COMMON.TXT' if a.short else 'H:/ELITE.TXT'
   launch(name,path)
   if a.held_down:
    held_down()
@@ -469,7 +469,7 @@ try:
    action('0','hexWait');action('c','hexWait')
    expected=bytes([0xB1,0x0C])+payload[2:]
    assert doc()==expected and val('hexCaret')==2
-   output = ('H' if banked else 'B') + ':/ROUND.BIN'
+   output = ('H' if banked else 'F') + ':/ROUND.BIN'
    action('f5','filePick');text(output);action('enter','hexWait')
    assert doc()==expected and get(s['v_documentDirty'],1,banked)==bytes(1)
    action('f9','keyInput')
@@ -482,15 +482,15 @@ try:
    action('right');action('right')
    edit('x','keyHandler_Space');assert doc()==payload[:2]+b'x'+payload[2:]
    edit('z','editorUndoLine','rpt');assert doc()==payload
-   action('f5','filePick',shift=True);text('B:/ROUND.BIN');action('enter')
+   action('f5','filePick',shift=True);text('F:/ROUND.BIN');action('enter')
    action('f3',shift=True);assert doc()==b''
-   action('f5','filePick',shift=True);text('B:/EMPTY.BIN');action('enter')
-   action('f4','filePick',shift=True);text('B:/ROUND.BIN');action('enter')
+   action('f5','filePick',shift=True);text('F:/EMPTY.BIN');action('enter')
+   action('f4','filePick',shift=True);text('F:/ROUND.BIN');action('enter')
    assert doc()==payload
    action('right');action('right')
-   action('f6','filePick',shift=True);text('B:/COMMON.TXT');action('enter')
+   action('f6','filePick',shift=True);text('F:/COMMON.TXT');action('enter')
    assert doc()==payload[:2]+payload+payload[2:]
-   action('f4','editorSaveWait',shift=True);action('d','filePick');text('B:/EMPTY.BIN');action('enter')
+   action('f4','editorSaveWait',shift=True);action('d','filePick');text('F:/EMPTY.BIN');action('enter')
    assert doc()==b'' and val('editorBarV.total')==1
    ready();m.stop_at(shellend);tap('f10');m.until(shellend,120,page=0);ready()
    print('BYTE ROUNDTRIP PASS',name,flush=True);continue
@@ -743,12 +743,12 @@ try:
   m.screenshot(O/(name+'-information.png'));ready();action('enter')
   # Save to the isolated RAM disk, then reload and compare all logical bytes.
   action('f5','filePick',shift=True)
-  text('B:/ROUND.TXT')
+  text('F:/ROUND.TXT')
   ready();m.stop_at(s['editorWriteGapFile']);tap('enter');m.until(s['editorWriteGapFile'],90,page=corepage)
   assert m.read(s['editorProgressVisible'],1)==b'\x01'
   m.screenshot(O/(name+'-saving.png'))
   endwait();assert doc()==payload;ready()
-  action('f4','filePick',shift=True);text('B:/ROUND.TXT');action('enter');assert doc()==payload
+  action('f4','filePick',shift=True);text('F:/ROUND.TXT');action('enter');assert doc()==payload
   action('f2','uiHelpRead');m.screenshot(O/(name+'-help.png'));action('esc')
   action('f1',shift=True);assert get(s['v_tabWidth'],1,banked)==b'\x06'
   edit('x','keyHandler_Space')

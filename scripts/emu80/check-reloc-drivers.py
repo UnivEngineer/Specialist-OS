@@ -32,11 +32,25 @@ def verify(machine, floppy, out):
         m.call('debug_step', mode='into')
     else:
         raise AssertionError('NC EXEC')
+    other = floppy.with_name('drive-b.img')
+    shutil.copyfile(floppy, other)
+    with other.open('r+b') as disk:
+        disk.seek(-512, 2)
+        disk.write(bytes(range(256))*2)
     m.call('disk_attach', drive='A', file=str(floppy))
+    m.call('disk_attach', drive='B', file=str(other))
     m.call('bp_clear')
     m.call('emu_run_for', ms=500)
     m.tap('esc')
     m.call('emu_run_for', ms=250)
+    for key in 'lunxfz osglut':
+        m.tap('space' if key == ' ' else key)
+    m.stop_at(poll)
+    m.until(poll, page=page)
+    needs_change = m.read(core['CMD_LINE'], 13).upper() == b'KEYMAP JCUKEN'
+    m.call('bp_clear')
+    m.tap('enter' if needs_change else 'esc')
+    m.call('emu_run_for', ms=1500)
     command = 'C:/DRIVERS/FLOPPY.COM'
     for char in command.lower():
         m.tap({':':'colon', '/':'slash', '.':'period'}.get(char, char))
@@ -104,11 +118,22 @@ def verify(machine, floppy, out):
         return original
 
     first = word('diFloppyStart')
+    # После повторной установки ВГ93 (в том числе из AUTOEXEC при возврате
+    # из RAMFOS) в арене должен оставаться непрерывный участок для RUN.
+    m.write(0x3400, b'^:/DOS/MONLOAD.DLL\0')
+    worker = call(k['MXOS_DOS_MODULE_LOAD'], hl=0x3400, a=k['MODULE_TARGET_DOS'])
+    call(k['MXOS_DOS_MODULE_UNLOAD'], hl=worker)
+    assert word('diFloppyStart') == first
     content = sector(0, 512, 1439)
+    content_b = sector(1, 512, 1439)
+    assert content_b == bytes(range(256))*2 and content_b != content
+    size_code = W.unpack_from((ROOT/'bin/FLOPPYSVC.bin').read_bytes())[0]
+    assert word('diFloppyEnd') - first == size_code
     execute(command)
     second, end = word('diFloppyStart'), word('diFloppyEnd')
-    assert first != second and end > second
+    assert first != second and end - second == size_code
     assert sector(0, 512, 1439) == content
+    assert sector(1, 512, 1439) == content_b
     size = word('diEnd') - word('diStart')
     # Всё свободное место занимает фиксированная DLL, кроме ровно одного
     # непрерывного интервала для установщика. Живая служба остаётся в реестре.
@@ -121,7 +146,7 @@ def verify(machine, floppy, out):
             limit -= size
         if limit <= start:
             continue
-        name = f'B:/FULL{index}.DLL'
+        name = f'F:/FULL{index}.DLL'
         image = pack['Image'](bytes([0xc9]), start, start, 1, bss=limit-start-1)
         file(name, pack['encode'](image, 'dll'))
         m.write(0x3400, name.encode() + bytes(1))
@@ -129,31 +154,38 @@ def verify(machine, floppy, out):
     execute(command, k['MEM_ERROR_NOMEM'])
     assert word('diFloppyStart') == second and word('diFloppyEnd') == end
     assert sector(0, 512, 1439) == content
+    assert sector(1, 512, 1439) == content_b
     for handle in reversed(handles):
         call(k['MXOS_DOS_MODULE_UNLOAD'], hl=handle)
     execute('C:/DRIVERS/AT2MXF.COM')
     sector(7, 256, 16)
-    file('B:/RELOC.TXT', b'copy from nested BAT')
-    file('B:/CHILD.BAT', b'COPY B:/RELOC.TXT B:/CHILD.TXT\r\n')
-    file('B:/PARENT.BAT', b'@ECHO OFF\r\n' + b'REM fill window\r\n'*40 +
-         b'B:/CHILD.BAT\r\nDIR B:/C*.TXT\r\nCOPY B:/RELOC.TXT B:/FINAL.TXT')
-    execute('B:/PARENT.BAT')
+    # После первого чтения BIOS продолжает серию RAW в MAIN.
+    # Хвост каждой страницы данных отведён транспорту MEM.
+    call(k['MXOS_DOS_FILE_SELECT_DRIVE'], a=k['RAM_DRIVE'])
+    for reserved in (254, 255):
+        call(k['MXOS_DOS_RAW_IO'], hl=0x5000, de=253, bc=0x0200)
+        call(k['MXOS_DOS_RAW_IO'], hl=0x5000, de=reserved, bc=0x0200, error=k['DOS_ERR_ARGUMENT'])
+    file('F:/RELOC.TXT', b'copy from nested BAT')
+    file('F:/CHILD.BAT', b'COPY F:/RELOC.TXT F:/CHILD.TXT\r\n')
+    file('F:/PARENT.BAT', b'@ECHO OFF\r\n' + b'REM fill window\r\n'*40 +
+         b'F:/CHILD.BAT\r\nDIR F:/C*.TXT\r\nCOPY F:/RELOC.TXT F:/FINAL.TXT')
+    execute('F:/PARENT.BAT')
     for name in ('CHILD', 'FINAL'):
-        assert file('B:/'+name+'.TXT') == b'copy from nested BAT'
+        assert file('F:/'+name+'.TXT') == b'copy from nested BAT'
     # Удержать два обработчика одновременно и проверить конфликт по фактической базе.
     enum_base, copy_base = word('enumOverlay'), word('fileopsOverlay')
-    m.write(0x3400, b'B:/C*.TXT'+bytes(1))
+    m.write(0x3400, b'F:/C*.TXT'+bytes(1))
     m.write(0x3600, struct.pack('<5H2B', 0, 0x3400, 0x5000, 1, 0, 0, 0))
     call(k['MXOS_DOS_ENUMERATE'], hl=0x3600)
     job = bytearray(k['FILEOPS_JOB'])
     offset = k['FILEOPS_JOB.request']
-    job[offset+4:offset+6] = bytes([1, 1])
+    job[offset+4:offset+6] = bytes([k['RAM_DRIVE']]*2)
     job[offset+6:offset+17] = b'RELOC   TXT'
     job[offset+38:offset+49] = b'LOCKCOPYTXT'
     m.write(0x3700, job)
     call(k['MXOS_DOS_FILEOPS'], hl=0x3700)
     for number, base in enumerate((enum_base, copy_base)):
-        name = f'B:/BUSY{number}.DLL'
+        name = f'F:/BUSY{number}.DLL'
         file(name, pack['encode'](pack['Image'](bytes([0xc9]), base, base, 1),'dll'))
         m.write(0x3400, name.encode()+bytes(1))
         call(k['MXOS_DOS_MODULE_LOAD'], hl=0x3400, a=2, error=k['MEM_ERROR_ACTIVE'])

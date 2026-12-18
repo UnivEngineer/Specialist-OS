@@ -53,8 +53,8 @@ try:
  assert m.read(e['EDITOR_TEXT_BEGIN'],9)==b'A\xffB\rC\xffD\r\0'
  ready();m.tap('z');m.tap('f6');editor_name('H:/APPEND.TXT');m.stop_at(e['editorStatusLoop']);m.tap('enter');m.until(e['editorStatusLoop'],120,page=0)
  expected=b'z\xffB\rC\xffD\rX\xffY\r';assert m.read(e['EDITOR_TEXT_BEGIN'],len(expected)+1)==expected+b'\0'
- ready();m.tap('f5');editor_name('B:/MARKER.TXT');m.stop_at(e['editorStatusLoop']);m.tap('enter');m.until(e['editorStatusLoop'],120,page=0);m.screenshot(O/'marker-saved.png')
- m.write(0x7600,b'B:/MARKER.TXT\0');assert not x.func(0xC85A,hl=0x7600,de=0x7800)['flags']['C']
+ ready();m.tap('f5');editor_name('F:/MARKER.TXT');m.stop_at(e['editorStatusLoop']);m.tap('enter');m.until(e['editorStatusLoop'],120,page=0);m.screenshot(O/'marker-saved.png')
+ m.write(0x7600,b'F:/MARKER.TXT\0');assert not x.func(0xC85A,hl=0x7600,de=0x7800)['flags']['C']
  assert not x.func(0xC851,hl=0x7800)['flags']['C'];assert int.from_bytes(m.read(0x781c,4),'little')==len(expected)
  assert not x.func(0xC866,hl=0x7800,de=0x7000)['flags']['C'];assert m.read(0x7000,len(expected))==expected
  rows.append(dict(case='nul-marker',hardSignPreserved=True,appendAfterEditing=True,savedBytes=len(expected),nulNotSaved=True))

@@ -119,23 +119,23 @@ pip_fieldLimits:
             ld hl,aMainFree
             call pip_printNumber
             ld a,(bios_upper.ramPageCount)
-            ld h,a
-            ld l,0
-            call ncMath.div_hl_2
-            call ncMath.div_hl_2
+            call pip_pageCount
+            DUP 6
+                add hl,hl
+            EDUP
             ex de,hl
             ld a,66
             ld hl,aBankRAM
             call pip_printNumber
             ld a,(bios_upper.ramPageCount)
-            ld e,a
-            ld d,0
+            call pip_pageCount
+            ex de,hl
             ld a,76
             ld hl,aBankPages
             call pip_printNumber
             ld a,(pipReservedPages)
-            ld e,a
-            ld d,0
+            call pip_pageCount
+            ex de,hl
             push de
             ld a,86
             ld hl,aReservedPages
@@ -144,6 +144,7 @@ pip_fieldLimits:
             ld a,(bios_upper.ramPageCount)
             sub e
             ld e,a
+            ld d,0
             ld a,96
             ld hl,aFreePages
             call pip_printNumber
@@ -162,6 +163,13 @@ pip_fieldLimits:
             ld hl,aDiskFree
             call pip_printDiskLabel
             jp pip_printDriver
+; Общее число банков и резерв с DOS всегда ненулевые, 00h кодирует 256.
+pip_pageCount:
+            dec a
+            ld l,a
+            ld h,0
+            inc hl
+            ret
 pip_printDiskError:
             COLOR COLOR_INFOTEXT
             ld a,(pipDiskState)

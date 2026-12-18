@@ -44,7 +44,7 @@ try:
   result=call(op,error=True);assert result['af']>>8==k['DOS_ERR_UNSUPPORTED']
  print('PASS retired preallocation/volume-registration IDs unsupported',flush=True)
  for n in (0,1,255,256,257,4097,8193):
-  data=bytes((v*31+7)&255 for v in range(n));io('B:/DATA.BIN',data);assert io('B:/DATA.BIN',capacity=n+1)==data,n
+  data=bytes((v*31+7)&255 for v in range(n));io('F:/DATA.BIN',data);assert io('F:/DATA.BIN',capacity=n+1)==data,n
   print('PASS open-path/write/read/EOF/close',n,flush=True)
  # The last readable byte may be the terminator. Bytes after it stay out
  # of KD_PATH, even for a terminator at the start of a new window.
@@ -69,7 +69,7 @@ try:
   for address in (0xFBFF, 0xFC00, 0xFFFF):
    result = call(k['MXOS_DOS_CLI'], hl=address, a=k['CLI_OP_QUERY'], error=True)
    assert result['af'] >> 8 == k['DOS_ERR_ARGUMENT'], hex(address)
-  name = b'B:/DATA.BIN\0'
+  name = b'F:/DATA.BIN\0'
   address = 0xFC00 - len(name)
   m.write(address, name)
   f = bytearray(64);f[41] = 1;f[49:51] = word(address)
@@ -77,7 +77,7 @@ try:
   assert m.read(0x3231, 2) == word(address)
   call(k['MXOS_DOS_FILEHANDLE'], hl=0x3200, a=k['FILE_OP_CLOSE'])
   for size in (8, 32, 33, 128):
-   command = b'CD B:/' + b' ' * (size - 7) + b'\r'
+   command = b'CD F:/' + b' ' * (size - 7) + b'\r'
    page(1);m.write(k['KD_PATH'], b'\xA5' * 128);page(0)
    m.write(0xFC00 - size, command)
    call(k['MXOS_DOS_FILE_EXEC'], hl=0xFC00 - size)
@@ -85,16 +85,16 @@ try:
    page(0)
  finally:
   page(0);m.write(high, saved)
- m.write(0x3400, b'B:/\0')
+ m.write(0x3400, b'F:/\0')
  call(k['MXOS_DOS_DIRECTORY'], hl=0x3400, a=k['DIR_OP_CHDIR'])
  m.write(0x3400, b'\xA5' * 128)
  call(k['MXOS_DOS_DIRECTORY'], hl=0x3400, a=k['DIR_OP_GETCWD'])
- assert m.read(0x3400, 128) == b'B:\\\x00' + b'\xA5' * 124
+ assert m.read(0x3400, 128) == b'F:\\\x00' + b'\xA5' * 124
  print('PASS exact DOS strings, window and MAIN range boundaries, and GETCWD tail', flush=True)
  executable = runpy.run_path(str(R/'scripts/images/executable.py'))
  fixture = executable['encode'](executable['Image'](b'\xc9', 0x100, 0x100), 'dll')
- io('B:/CHUNK.DLL', fixture)
- m.write(0x3400, b'B:/CHUNK.DLL\0')
+ io('F:/CHUNK.DLL', fixture)
+ m.write(0x3400, b'F:/CHUNK.DLL\0')
  handle = call(k['MXOS_DOS_MODULE_LOAD'], hl=0x3400, a=k['MODULE_TARGET_BANK'])['hl']
  page(1);exec_page = m.read(k['mdBankId'], 1)[0];page(0)
  assert exec_page > 1, exec_page
@@ -118,9 +118,9 @@ try:
   call(k['MXOS_DOS_MODULE_UNLOAD'], hl=handle)
  print('PASS EXEC range, file name cursor, and exact fixed descriptor output', flush=True)
  # One live object cannot be reopened or used after CLOSE.
- m.write(0x3400,b'B:/DATA.BIN'+bytes(117));f=bytearray(64);f[41]=1;f[49:51]=word(0x3400)
+ m.write(0x3400,b'F:/DATA.BIN'+bytes(117));f=bytearray(64);f[41]=1;f[49:51]=word(0x3400)
  m.write(0x3200,f);call(k['MXOS_DOS_FILEHANDLE'],hl=0x3200,a=7)
- before=m.read(0x3200,32);m.write(0x3400,b'B:/NOFILE.BIN'+bytes(115))
+ before=m.read(0x3200,32);m.write(0x3400,b'F:/NOFILE.BIN'+bytes(115))
  r=call(k['MXOS_DOS_FILEHANDLE'],hl=0x3200,a=7,error=True);assert r['af']>>8==7
  assert m.read(0x3200,32)==before,'reopen damaged the live descriptor'
  m.write(0x3231,word(0xf1bf)+word(2));r=call(k['MXOS_DOS_FILEHANDLE'],hl=0x3200,a=1,error=True);assert r['af']>>8==7
@@ -131,14 +131,14 @@ try:
  f=bytearray(64);f[:11]=b'DATA    BIN';f[40]=1;f[41]=1;m.write(0x3200,f)
  call(k['MXOS_DOS_FILEHANDLE'],hl=0x3200,a=8);call(k['MXOS_DOS_FILEHANDLE'],hl=0x3200,a=5)
  print('PASS OPEN_AT, reopen/closed object, read-only and protected/empty ranges',flush=True)
- m.write(0x3400,b'MKDIR B:/TREE/SUB'+bytes(110));call(k['MXOS_DOS_CLI'],hl=0x3400)
- io('B:/TREE/SUB/DEEP.BIN',b'full path');assert io('B:/TREE/SUB/DEEP.BIN')==b'full path'
+ m.write(0x3400,b'MKDIR F:/TREE/SUB'+bytes(110));call(k['MXOS_DOS_CLI'],hl=0x3400)
+ io('F:/TREE/SUB/DEEP.BIN',b'full path');assert io('F:/TREE/SUB/DEEP.BIN')==b'full path'
  print('PASS nested full path',flush=True)
- m.write(0x3400,b'COPY B:/TREE B:/CLONE'+bytes(100));call(k['MXOS_DOS_CLI'],hl=0x3400)
- assert io('B:/CLONE/SUB/DEEP.BIN')==b'full path'
+ m.write(0x3400,b'COPY F:/TREE F:/CLONE'+bytes(100));call(k['MXOS_DOS_CLI'],hl=0x3400)
+ assert io('F:/CLONE/SUB/DEEP.BIN')==b'full path'
  page(1);assert m.read(k['fileopsReady'],1)==b'\1';page(0)
  print('PASS cached FILEOPS and recursive COPY',flush=True)
- m.write(0x3400,b'DEL B:/CLONE'+bytes(115));call(k['MXOS_DOS_CLI'],hl=0x3400)
+ m.write(0x3400,b'DEL F:/CLONE'+bytes(115));call(k['MXOS_DOS_CLI'],hl=0x3400)
  import subprocess
  fixture_source=O/'library.asm'
  fixture_source.write_text('    INCLUDE "'+(R/'sdk/asm/mxos.inc').as_posix()+'"\n    ORG 06000h\n    INCLUDE "'+(R/'sdk/asm/lib/file-io.inc').as_posix()+'"\n    INCLUDE "'+(R/'sdk/asm/lib/file-image.inc').as_posix()+'"\n',encoding='utf-8')
@@ -149,12 +149,12 @@ try:
   m.stop_at(0x8b00);m.call('regs_set',pc=0x2000,sp=0x8fdf,hl=0x3200)
   z=m.until(0x8b00,90,page=0);af=z['registers']['af']['dec']
   assert (af>>8 if af&1 else 0)==expected,(entry,af,expected)
- m.write(0x3400,b'B:/LIB.BIN'+bytes(118));m.write(0x4000,b'hello wrapper')
+ m.write(0x3400,b'F:/LIB.BIN'+bytes(118));m.write(0x4000,b'hello wrapper')
  m.write(0x3200,word(0x3400)+word(0x4000)+word(13)+bytes(34));local('fileWriteAll')
  m.write(0x4000,bytes(13));local('fileReadAll');assert m.read(0x4000,13)==b'hello wrapper'
  m.write(0x3204,word(1));local('fileReadAll',7);assert m.read(0x3206,2)==b'\0\0'
  m.write(0x3202,word(0x3200)+word(8));local('fileWriteAll',7)
- assert io('B:/LIB.BIN')==b'hello wrapper','invalid buffer truncated file'
+ assert io('F:/LIB.BIN')==b'hello wrapper','invalid buffer truncated file'
  print('PASS local ASM read/write wrappers, capacity and overlap rejection',flush=True)
  print('UNIFIED FILE API PASS',flush=True)
 except BaseException:

@@ -29,7 +29,11 @@ with tempfile.TemporaryDirectory(prefix='mxos-intervals-') as d:
  assert result[start-1]==result[s['v_cliPath']+s['MAX_PATH']]==0xA5
  path_offset=s['dosInitialPath']-start
  assert result[s['v_cliPath']:s['v_cliPath']+128] == initial[path_offset:path_offset+7].ljust(128, b'\0')
- assert result[s['v_drives']:s['v_drives']+4]==word(s['diskDriverDummy'])+word(s['diskDriver'])
+ assert result[s['v_drive']] == s['RAM_DRIVE'] == 5
+ for drive in range(8):
+  handler = 'diskDriver' if drive in (s['SYSTEM_DRIVE'], s['RAM_DRIVE']) else 'diskDriverDummy'
+  slot = s['v_drives'] + 2*drive
+  assert result[slot:slot+2] == word(s[handler])
  def test(start,end,ranges=(),cached=None,pinned=False,driver=None,floppy=None,conflict=False,evicted=False):
   m=bytearray(65536);m[0x100:0x100+len(base)]=base
   initialize_dos_state(m, s)

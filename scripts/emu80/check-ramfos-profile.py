@@ -136,7 +136,7 @@ with lease(port=args.port, system=system, disk=disk, artifact_root=artifacts) as
                     assert g.read(base,len(prepared)) == prepared
                 print(engine, 'files',install.opens,'upper reused',bool(upper) if install.opens else 'unchanged',
                       'ms',ms,flush=True)
-            # На B: переписываем один байт PF через открытый FAT-файл без усечения.
+            # На F: переписываем один байт PF через открытый FAT-файл без усечения.
             def guest_write(name, data, *, create):
                 saved = g.regs()
                 handle = 0x4800
@@ -166,35 +166,35 @@ with lease(port=args.port, system=system, disk=disk, artifact_root=artifacts) as
             from dataclasses import replace
             preset = fmt['decode']((build/'fonts/6x8/Rotate.fnt').read_bytes(),'fnt')
             descriptor = preset.data[:20]+b'GLYPH.PF'.ljust(32,bytes(1))
-            guest_write('B:/TEST.FNT',fmt['encode'](replace(preset,data=descriptor),'fnt'),create=True)
-            guest_write('B:/ROTATE.DLL',(build/'fonts/6x8/Rotate.dll').read_bytes(),create=True)
+            guest_write('F:/TEST.FNT',fmt['encode'](replace(preset,data=descriptor),'fnt'),create=True)
+            guest_write('F:/ROTATE.DLL',(build/'fonts/6x8/Rotate.dll').read_bytes(),create=True)
             files = {key.upper(): value for key,value in read_tree(system.read_bytes())[0].items()}
-            guest_write('B:/INIT6.DLL',files['FONTS/6X8/INIT6.DLL'],create=True)
+            guest_write('F:/INIT6.DLL',files['FONTS/6X8/INIT6.DLL'],create=True)
             pixels = (build/'fonts/6x8-KOI8.pf').read_bytes()
-            cluster = guest_write('B:/GLYPH.PF',pixels,create=True)
+            cluster = guest_write('F:/GLYPH.PF',pixels,create=True)
             assert g.shell()
-            install('B:/TEST.FNT')
+            install('F:/TEST.FNT')
             assert install.opens == ['engine','pf']
             changed = bytes([(pixels[0]^0x3f)&0x3f])
-            assert guest_write('B:/GLYPH.PF',changed,create=False) == cluster
+            assert guest_write('F:/GLYPH.PF',changed,create=False) == cluster
             saved = g.regs()
             assert api(b['MXOS_BIOS_PROFILE'],2) == (3,0)
             assert api(b['MXOS_BIOS_PROFILE'],3) == (2,0)
             assert g.read(b['FONT_ADDR'],1) == pixels[:1]
             g.call('regs_set',**saved)
             assert g.shell()
-            install('B:/TEST.FNT')
+            install('F:/TEST.FNT')
             assert not install.opens and g.read(b['FONT_ADDR'],1) == pixels[:1],install.opens
             assert g.shell()
-            install('B:/TEST.FNT -RELOAD')
+            install('F:/TEST.FNT -RELOAD')
             assert install.opens == ['engine','pf'] and g.read(b['FONT_ADDR'],1) == changed
             assert g.shell()
-            install('B:/TEST.FNT')
+            install('F:/TEST.FNT')
             assert not install.opens,install.opens
             # Такой же относительный GLYPH.PF из другого каталога имеет свой растр.
             saved = g.regs()
             trap = 0x4a00
-            g.write(0x4900,b'B:/SECOND\0')
+            g.write(0x4900,b'F:/SECOND\0')
             g.write(trap,b'\xcd'+word(b['mx_callRegs'])+word(b['MXOS_DOS_DIRECTORY']))
             g.points(trap+5)
             g.call('regs_set',pc=trap,sp=saved['sp'],hl=0x4900,af=font['DIR_OP_MKDIR']<<8)
@@ -203,9 +203,9 @@ with lease(port=args.port, system=system, disk=disk, artifact_root=artifacts) as
             for leaf,data in (('TEST.FNT',fmt['encode'](replace(preset,data=descriptor),'fnt')),
                               ('ROTATE.DLL',(build/'fonts/6x8/Rotate.dll').read_bytes()),
                               ('INIT6.DLL',files['FONTS/6X8/INIT6.DLL']),('GLYPH.PF',pixels)):
-                guest_write('B:/SECOND/'+leaf,data,create=True)
+                guest_write('F:/SECOND/'+leaf,data,create=True)
             assert g.shell()
-            install('B:/SECOND/TEST.FNT')
+            install('F:/SECOND/TEST.FNT')
             assert install.opens == ['engine','pf'] and g.read(b['FONT_ADDR'],1) == pixels[:1]
             print('Edited PF kept until -RELOAD; repeat opens no files; different parent reads own PF PASS',flush=True)
             sys.exit(0)

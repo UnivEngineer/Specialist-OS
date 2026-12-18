@@ -132,10 +132,7 @@ mountVolume:
     ld a,(v_drive)
     call invalidateDriveCache
     IFDEF BANKED_DOS_BUILD
-    push hl
-    ld hl,kernelFloppyDrive
-    cp (hl)
-    pop hl
+    call dosIsFloppy
     jp nz,selectVolume
     ; После замены дискеты номера каталогов относятся к прежнему носителю.
     push hl

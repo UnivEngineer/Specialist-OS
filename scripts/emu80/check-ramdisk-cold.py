@@ -1,4 +1,4 @@
-"""Bootstrap: случайное ОЗУ B:, сохранение при Reset и Enter после ошибки AUTOEXEC."""
+"""Bootstrap: случайное ОЗУ F:, сохранение при Reset и Enter после ошибки AUTOEXEC."""
 from pathlib import Path
 import argparse
 import runpy
@@ -12,9 +12,10 @@ k = h['symbols'](ROOT / 'bin/banked/KERNEL.sym')
 b = h['symbols'](ROOT / 'bin/BIOS.sym')
 s = h['symbols'](ROOT / 'bin/bootstrap/BOOT.sym')
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--banks', type=int, choices=range(1, 17), default=8)
+parser.add_argument('--banks', type=int, choices=range(1, 257), metavar='1..256', default=8)
 banks = parser.parse_args().banks
 ram_pages = min(4, max(1, banks - 3)) if banks > 1 else 0
+ram_pages = max(ram_pages, banks - 1 - k['MEM_ALLOC_RECORDS'])
 bank_nc = banks - 1 - ram_pages >= 2
 nc = 'NC_CORE' if bank_nc else 'NC'
 nc_poll = h['symbols'](ROOT / f'bin/{nc}.sym')['ncBankInputPoll' if bank_nc else 'mainLoop']
@@ -35,6 +36,7 @@ def reset_to(address):
 
 def pool():
     page(1)
+    assert m.read(k['kernelRamDrive'], 1) == bytes([5])
     result = tuple(m.read(k[name], 1)[0] for name in
                    ('memoryRamPages', 'memoryRamOwner', 'memoryRamFresh'))
     page(0)
@@ -53,11 +55,11 @@ def wait_nc():
     raise AssertionError(f'Ожидался обработчик ввода {nc}')
 
 
-with lease(size=8, artifact_root=OUT / 'slots') as slot:
+with lease(size=8, artifact_root=OUT / 'slots', ram_banks=banks) as slot:
     # Отсутствующие банки зеркалируют установленные.
     config = slot.media_dir / 'cold.conf'
     with config.open('a', encoding='utf-8') as stream:
-        for i in range(banks, 16):
+        for i in range(banks, 256):
             stream.write(f'\nramDiskSpace.page = {i}, &ramDisk{i % banks}\n')
     slot.cold_boot(system=ROOT / 'images/C-Flash-512k-MMX-System.bin',
                    disk=ROOT / 'images/H-Flash-2M-Games.bin',
@@ -75,7 +77,7 @@ with lease(size=8, artifact_root=OUT / 'slots') as slot:
     m.write(0, random_boot)
     m.write(s['BOOT_RAM_SIGNATURE'], bytes(8))
     reset_to(s['bootBiosStart'])
-    assert m.read(s['biosBootPages'], 1) == bytes([banks])
+    assert m.read(s['biosBootPages'], 1) == bytes([banks % 256])
     assert any(m.read(0x9000, 0x3000)), 'Ожидалась заставка'
     page(1)
     assert m.read(k['memoryRamFresh'], 1) == b'\1', 'Признак нового ОЗУ не передан DOS'
@@ -84,7 +86,7 @@ with lease(size=8, artifact_root=OUT / 'slots') as slot:
     m.until(s['printString'], 40, page=0)
     assert m.read(0x9000, 0x3000) == bytes(0x3000), 'Заставка осталась под версией BIOS'
     wait_nc()
-    print(f'Банков ДОЗУ: {banks}, банков B: {ram_pages}, оболочка {nc}', flush=True)
+    print(f'Банков ДОЗУ: {banks}, банков F: {ram_pages}, оболочка {nc}', flush=True)
     if not ram_pages:
         assert pool()[:2] == (0, 0)
         reset_to(s['bootBiosStart'])
@@ -105,7 +107,7 @@ with lease(size=8, artifact_root=OUT / 'slots') as slot:
     assert m.read(0, 256) == boot
     assert m.read(0x6000, 256) == marker
     page(0)
-    print('PASS: random RAM + lost MEM tail formats B:; warm Reset preserves B:', flush=True)
+    print('PASS: random RAM + lost MEM tail formats F:; warm Reset preserves F:', flush=True)
     if banks != 8:
         raise SystemExit(0)
     # Геометрия закреплённого тома не совпадает с его загрузочным сектором.

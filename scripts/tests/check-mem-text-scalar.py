@@ -4,7 +4,7 @@ import re,runpy,struct,subprocess,json
 R=Path(__file__).resolve().parents[2];O=R/'docs/mem/text-scalar-2026-11-13';O.mkdir(parents=True,exist_ok=True)
 sy=lambda p:{k:int(v,16) for k,v in re.findall(r'^([\w.]+): EQU 0x([0-9A-Fa-f]+)',p.read_text(),re.M)}
 b=sy(R/'bin/BIOS.sym');t=sy(R/'bin/banked/TRANSPORT.sym');W=lambda n:struct.pack('<H',n)
-base=bytearray(65536);runpy.run_path(str(R/'scripts/tests/mem-image.py'))['install'](base,b)
+base=bytearray(65536);runpy.run_path(str(R/'scripts/tests/mem-image.py'))['install'](base,b,main=True)
 base[t['bankPage']]=1;base[t['bankPageCount']]=16;base[t['bankServiceSP']:t['bankServiceSP']+2]=W(0xe000)
 # Capture the native scalar handler; the 8080 model ignores mapper writes.
 # Actual transport, register packets and both distinct stack ranges still run.

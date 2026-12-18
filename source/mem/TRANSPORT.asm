@@ -212,7 +212,7 @@ bankSwitch:
 bankCopyBytes = MEM_COPY_BYTES_ENTRY
 bankCopyQuads = MEM_COPY_QUADS_ENTRY
 bankPage:       DB 0
-bankPageCount:  DB 16
+bankPageCount:  DB 1
 bankOwner:      DB 0
 bankHome:       DB 0
 bankDepth:      DB 0

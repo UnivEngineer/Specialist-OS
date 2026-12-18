@@ -63,6 +63,22 @@ def layout(name):
         r"^([\w.]+): EQU 0x([0-9A-Fa-f]+)", (ROOT / "bin" / f"{name}.sym").read_text(), re.M)}
 
 
+def prepare_keyboard(machine, line, poll, poll_code):
+    """Привести ввод MCP в тестовом сеансе NC к именам клавиш JCUKEN."""
+    for key in "lunxfz osglut":
+        machine.tap("space" if key == " " else key)
+    typed = machine.read(line, 13).lower()
+    if typed == b"keymap jcuken":
+        machine.tap("enter")
+        stop_and_match(machine, poll, poll, poll_code)
+        machine.call("bp_clear")
+        machine.call("emu_run_for", ms=500)
+    else:
+        assert typed == b"lunxfz osglut", typed
+    machine.tap("esc")
+    machine.call("emu_run_for", ms=250)
+
+
 def enter_command(machine, command, report, case):
     machine.call("debug_break")
     machine.call("bp_clear")
@@ -85,6 +101,7 @@ def enter_command(machine, command, report, case):
     machine.call("emu_run_for", ms=500)
     machine.tap("esc")
     machine.call("emu_run_for", ms=250)
+    prepare_keyboard(machine, line, target, core[target-0x100:target-0x100+12])
     keys = {" ": "space", ":": "colon", ".": "period", "-": "minus", "/": "slash"}
     for char in command:
         machine.tap(keys.get(char, char.lower()))
@@ -139,8 +156,8 @@ def enter_worker_window(machine, image, expected_source, mode):
         registers = state["registers"]
         bank = registers["af"]["dec"] >> 8
         pointer = registers["hl"]["dec"]
-        assert registers["de"]["dec"] == LOAD and registers["bc"]["dec"] == len(image)
         if source == "ROM":
+            assert registers["bc"]["dec"] == len(image)
             bootstrap = layout("bootstrap/sector")
             magic = b"MXR\x01"
             entry = stop_and_match(machine, bootstrap["BOOT_MON_ENTRY"], bootstrap["BOOT_MON_SIGNATURE"], magic)
@@ -149,8 +166,9 @@ def enter_worker_window(machine, image, expected_source, mode):
             copy = stop_and_match(machine, bootstrap["bootMonCopy"], pointer, image[:32])
             assert copy["hl"]["dec"] == pointer and copy["de"]["dec"] == LOAD
         else:
-            machine.call("debug_step", mode="into")
-            machine.call("debug_step", mode="into")
+            # Файловый путь уже записал все порции в MAIN до смены страницы.
+            stop_and_match(machine, worker["MON_LOAD_STAGE"], LOAD, image[:32])
+            pointer = LOAD
         assert machine.read(pointer, len(image)) == image, (source, bank, hex(pointer))
         return {"source": source, "bank": bank if source == "ROM" else 0, "sourceAddress": pointer}
     raise AssertionError(("Не достигнут переходник MonLoad", state))
@@ -276,8 +294,12 @@ def main():
             if name == "Monitor2X":
                 results.append(check_case(machine, report, *profile, 2, exclusive=True))
                 print(f"{name} A=2 -EXCLUSIVE: OK", flush=True)
-                results.append(check_case(machine, report, name, adapter, shell, "H:/ADAPT.MON", "", 0))
-                print(f"{name} H:/ADAPT.MON: OK", flush=True)
+                # После загрузки игры вплоть до BFFFh тот же буфер принимает
+                # монитор с H: и посылает его порциями в MAIN с C000h.
+                for mode in (0, 2):
+                    results.append(check_case(machine, report, name, adapter, shell,
+                                              "H:/ADAPT.MON", "-MON:H:/ADAPT.MON", mode))
+                    print(f"{name} H:/ADAPT.MON A={mode}: OK", flush=True)
                 results_file.write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
 
 

@@ -3,8 +3,13 @@ j_diskDriver:
     jp diskDriver
     INCLUDE "../bios/blockIO.inc"
 
-; A:/B:, B=1/2 обмен, B=3 ёмкость. При обмене BC/DE/HL сохранены.
-; B: исключает физическую страницу DOS; FFh-блоки страниц остаются резервом.
+;----------------------------------------------------------------------------
+; MXOS
+; Передать запрос текущему физическому драйверу.
+; вход: B=1/2 обмен, 3 ёмкость, 4 flush, FFh свойства, DE=LBA, HL=буфер.
+; выход: CF/A — статус, при обмене BC/DE/HL сохранены. Обе дискеты используют
+; один вход службы, номер механизма передаётся в A.
+;----------------------------------------------------------------------------
 diskDriver:
     ld a,b
     cp 3
@@ -15,8 +20,9 @@ diskDriver:
     push de
     push hl
     call dosPhysicalDrive
-    cp FLOPPY_DRIVE
-    jp z,kernelFloppyIO
+    ASSERT FLOPPY_DRIVE == 0 && FLOPPY_SECOND == 1
+    cp FLOPPY_SECOND+1
+    jp c,kernelFloppyIO
     cp EXTERNAL_DRIVE
     jp z,kernelExternalIO
     cp SYSTEM_DRIVE
@@ -47,8 +53,12 @@ diskDriverDummy:
     ld hl,v_diskInfo
     or a
     ret
-; Current DOS letter -> stable local transport selector in A.
-; AF changes, BC/DE/HL stay intact. C: and B: use their own indices.
+;----------------------------------------------------------------------------
+; MXOS
+; Получить физический селектор текущего диска.
+; вход: v_drive — логическая буква. Выход: A=0/1 для ВГ93, 2/5/7 для
+; системного, RAM и внешнего дисков, FFh для отсутствующего. BC/DE/HL сохранены.
+;----------------------------------------------------------------------------
 dosPhysicalDrive:
     push hl
     ld a,(v_drive)
@@ -69,6 +79,9 @@ dosPhysicalFloppy:
     dec hl
     cp (hl)
     jp z,dosPhysicalIsFloppy
+    ld hl,kernelFloppyB
+    cp (hl)
+    jp z,dosPhysicalDone
     cp SYSTEM_DRIVE
     jp z,dosPhysicalDone
     ld a,0FFh
@@ -78,5 +91,19 @@ dosPhysicalIsFloppy:
 dosPhysicalDone:
     pop hl
     ret
+;----------------------------------------------------------------------------
+; MXOS
+; Проверить принадлежность буквы общей дисковой службе.
+; вход: A=0..7. Выход: Z=1 для зарегистрированной дискеты, регистры сохранены.
+;----------------------------------------------------------------------------
+dosIsFloppy:
+    push hl
+    ld hl,kernelFloppyDrive
+    cp (hl)
+    jp z,dosPhysicalDone
+    ld hl,kernelFloppyB
+    cp (hl)
+    jp dosPhysicalDone
+kernelFloppyB: DB 0FFh
     INCLUDE "ramdisk.inc"
     INCLUDE "romproxy.inc"
