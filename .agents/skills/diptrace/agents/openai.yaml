@@ -1,0 +1,4 @@
+interface:
+  display_name: "DipTrace для Специалиста"
+  short_description: "Проверка схем, плат и библиотек DipTrace"
+  default_prompt: "Используй $diptrace для проверки схемы и разводки платы Специалиста."

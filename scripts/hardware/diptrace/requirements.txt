@@ -1,0 +1,2 @@
+# Только для geometry, probe и drill
+shapely>=2.0,<3

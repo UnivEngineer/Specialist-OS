@@ -5,29 +5,20 @@
 """
 
 from pathlib import Path
-import xml.etree.ElementTree as ET
+
+if __package__:
+    from .diptrace import Design
+else:
+    from diptrace import Design
 
 
 ROOT = Path(__file__).resolve().parents[2]
-source = ET.parse(ROOT / "hardware/boards/mapper/mapper.dchxml").getroot()
-schematic = source.find("Schematic")
-library = {
-    c.attrib["ComponentStyle"]: c
-    for c in source.find("Library/Components")
-}
-pins = {}
-for part in schematic.find("Components"):
-    definition = library[part.attrib["ComponentStyle"]]
-    definition = list(definition)[int(part.attrib["ComponentPart"])]
-    ref = part.findtext("RefDes")
-    section = part.findtext("PartRefDes") or "power"
-    for symbol, connected in zip(definition.find("Pins"), part.find("Pins")):
-        pad = symbol.findtext("PadNumber")
-        pins[(ref, section, pad)] = connected.attrib.get("NetId")
+mapper = Design(ROOT / "hardware/boards/mapper/mapper.dchxml")
 
 
 def net(ref, section, pad):
-    return pins[(ref, section, str(pad))]
+    result, = (p.net_id for p in mapper.contacts if (p.ref, p.section, p.number) == (ref, section, str(pad)))
+    return result
 
 
 assert net("DD5", "4", 8) == net("DD9", "1", 2)
@@ -40,7 +31,7 @@ for section, ref, pads in [
     ("2", "DD10", [4, 5, 6]),
     ("2", "DD14", [14, 13, 15, 12, 11, 10, 9]),
 ]:
-    assert all(net(ref, section, p) in (None, "-1") for p in pads)
+    assert all(net(ref, section, p) == -1 for p in pads)
 print("OK: исходная ветвь окна, F000, /A11 и свободные элементы MMX подтверждены XML")
 
 for size in (64, 1024, 2048, 4096):
