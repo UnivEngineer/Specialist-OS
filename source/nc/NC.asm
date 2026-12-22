@@ -458,6 +458,7 @@ aTypeSystemRom:         DB "MX System ROM",0
 aTypeVv55Flash:         DB "MX VV55 Flash",0
 aTypeVv55Rom:           DB "MX VV55 ROM",0
 
+aTypeSD:            DB "SD card",0
 aTypeFloppy:        DB "Floppy",0
 
 aDriverUnknown:     DB "n/a",0,0

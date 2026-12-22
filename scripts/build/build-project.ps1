@@ -82,6 +82,7 @@ $components = @(
     @{ Directory = "source-apps/test-mx"; Source = "TEST-MX"; Extension = "cpu"; Address = "0" },
     @{ Directory = "source-apps\copybench"; Source = "COPYBEN"; Extension = "cpu"; Address = "0" },
     @{ Directory = "source-apps\\chkdsk"; Source = "CHKDSK"; Extension = "cpu"; Address = "0" },
+    @{ Directory = 'source/sd';     Source = 'SDPVV';  Extension = 'cpu'; Address = 'DOS_BANK_DRIVER_ADDR' },
     @{ Directory = 'source/floppy'; Source = 'FLOPPY'; Extension = 'cpu'; Address = 'DOS_BANK_DRIVER_ADDR' },
     @{ Directory = "source\\tape";   Source = "tape";    Extension = "cpu"; Address = "SYSTEM_PROGRAM_ADDR" },
     @{ Directory = "source\\flash";  Source = "Flash"; Extension = "cpu"; Address = "DOS_BANK_DRIVER_ADDR" },

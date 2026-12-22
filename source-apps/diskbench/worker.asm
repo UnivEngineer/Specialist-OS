@@ -1,4 +1,4 @@
-; Общий измеритель MAIN/EXEC/DOS: один FILEHANDLE-запрос на весь локальный буфер.
+; Общий измеритель MAIN/EXEC/DOS. На каждый участок буфера один запрос FILEHANDLE.
 ; Вход HL=main-адрес одиннадцати байтов настроек: диск, проверка, проходы, страницы по 256 байт,
 ; секторов/кластер, страниц/сектор, dataStart:word, RAW/FILE mask, scatter, смещение буфера 0/1. Выход B=FAR-банк, HL=88 байт статистики.
 ; Первые 48 байт прежние; +48/+52 — RAW WRITE/READ HIGH, +56 — VERIFY HIGH U32.
@@ -437,17 +437,70 @@ prepareFile:
     ret c
     jp bhClose
 
-; В FILE весь буфер передаётся одним запросом без обращений к таймеру.
+;----------------------------------------------------------------------------
+; MXOS. Передать файл через открытый bhHandle. В DOS рядом с резидентами
+; используется буфер 4 КиБ. Хвост передаётся вторым запросом из того же буфера.
+; вход: operation=1/2, config+3 задаёт страницы по 256 байт, первый участок
+;   подготовлен. В DOS verify=1 включает сравнение в замер проверки записи.
+; выход: CF/A — статус DOS. Последний участок остаётся в dataBuffer для
+;   проверки вызывающим кодом. AF/BC/DE/HL разрушены.
+;----------------------------------------------------------------------------
 fileTransfer:
+    IFDEF WORKER_DOS
+    ld a,(partEnd)
+    ld b,a
+    ld a,(config+3)
+    cp b
+    jp z,fileRequest
+    call fileRequest
+    ret c
+    ld a,(verify)
+    or a
+    call z,timer_sample       ; Обычное сравнение вне замера.
+    ld a,(operation)
+    cp 2
+    jp nz,partPrepare
+    call compareFileBuffer
+    ret c
+    ld a,(verify)
+    or a
+    call nz,timer_sample      ; VERIFY учитывает сравнение первой части.
+partPrepare:
+    ld a,DOS_BUFFER_PAGES
+    ld (partBase),a
+    ld a,(config+3)
+    ld (partEnd),a
+    call fillFilePart
+    call timer_read
+    ld (v_last),hl
+    ld a,(config+3)
+    sub DOS_BUFFER_PAGES
+    ld b,a
+fileRequest:
+    ELSE
     ld a,(config+3)
     ld b,a
+    ENDIF
     ld c,0
     ld hl,(dataBuffer)
     ld a,(operation)
     jp bhTransfer
 prepareFileBuffer:
-    ld hl,(dataBuffer)
+    IFDEF WORKER_DOS
     xor a
+    ld (partBase),a
+    ld a,(config+3)
+    cp DOS_BUFFER_PAGES
+    jp c,partFits
+    ld a,DOS_BUFFER_PAGES
+partFits:
+    ld (partEnd),a
+fillFilePart:
+    ld a,(partBase)
+    ELSE
+    xor a
+    ENDIF
+    ld hl,(dataBuffer)
     ld (index),a
 bulkFillPage:
     call bufferPattern
@@ -459,7 +512,7 @@ bulkFillPage:
     inc a
     ld (index),a
     ld b,a
-    ld a,(config+3)
+    ld a,(partEnd)
     cp b
     jp nz,bulkFillPage
     ret
@@ -468,7 +521,11 @@ compareFileBuffer:
     or a
     ret nz
     ld hl,(dataBuffer)
+    IFDEF WORKER_DOS
+    ld a,(partBase)
+    ELSE
     xor a
+    ENDIF
     ld (index),a
 bulkComparePage:
     ld a,(pass)
@@ -489,7 +546,7 @@ bulkCompare:
     inc a
     ld (index),a
     ld b,a
-    ld a,(config+3)
+    ld a,(partEnd)
     cp b
     jp nz,bulkComparePage
     xor a
@@ -765,6 +822,10 @@ copyHighScreen:
 
 ; DE=WRITE, HL=VERIFY статистика. Проверяется готовый файл после flush.
 verifyWrite:
+    IFDEF WORKER_DOS
+    ld a,1
+    ld (verify),a
+    ENDIF
     ld a,2
     ld (operation),a
     call prepareFileBuffer
@@ -778,6 +839,10 @@ verifyWrite:
     call compareFileBuffer
     ret c
     call timer_sample
+    IFDEF WORKER_DOS
+    xor a
+    ld (verify),a
+    ENDIF
     ld hl,(fileStats)
     ld de,24
     add hl,de
@@ -1078,7 +1143,13 @@ owned:              DB 0
 pass:               DB 0
 operation:          DB 0
 raw:                DB 0
+    IFDEF WORKER_DOS
 verify:             DB 0
+partBase:           DB 0
+partEnd:            DB 0
+    ELSE
+partEnd = config+3
+    ENDIF
 rawOperation:       DB 0
 readUnknown:        DB 0
 readOnlyLeft:       DB 0
@@ -1129,9 +1200,11 @@ buffer = $
 ; Как в MAIN, список LBA нужен только после FILE-фазы RAW-теста.
 sectors = buffer+514
     ASSERT sectors+2*BUFFER_SECTORS <= buffer+1024
-; Отчёт переживает все передаваемые 8 КиБ даже при смещении буфера на байт.
-stats = buffer+BUFFER_SECTORS*256+1
-IMAGE_BSS_SIZE = BUFFER_SECTORS*256+1+BENCH_MAIN_STATS_SIZE
+; Вверху арены остаются резиденты SD и ВГ93. Размер файла до 8 КиБ.
+DOS_BUFFER_PAGES = 4*4
+    ASSERT DOS_BUFFER_PAGES*2 >= BUFFER_SECTORS
+stats = buffer+DOS_BUFFER_PAGES*256+1
+IMAGE_BSS_SIZE = DOS_BUFFER_PAGES*256+1+BENCH_MAIN_STATS_SIZE
 IMAGE_MEM_END = buffer+IMAGE_BSS_SIZE
     ELSE
 BUFFER_SECTORS = 24*4

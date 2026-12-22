@@ -226,6 +226,7 @@ file_compare_loop:
     or a
     ret
 
+    IFDEF DISKBEN_LEGACY_FIXTURE
 ; Замер одного файлового вызова либо физического пакета. Код обёртки
 ; дополняет U32 между обращениями; каждый промежуток короче оборота ВИ53.
 measure_begin:
@@ -262,6 +263,7 @@ add_stats:
     ld b,4
     call add_bytes
     ld b,2
+    ENDIF
 add_bytes:
     or a
 add_bytes_loop:
@@ -285,9 +287,11 @@ print_group:
     xor a                     ; WRITE
     ld (v_outputMode),a
     call print_group_operation
+    IFDEF DISKBEN_LEGACY_FIXTURE
     ld a,(v_writeMode)
     cp 6
     call z,print_verify
+    ENDIF
     ld a,(v_caps)
     and DISK_CAP_FLUSH
     ret z
@@ -387,6 +391,8 @@ copy_bytes:
     jp nz,copy_bytes
     ret
 
+    IFDEF DISKBEN_LEGACY_FIXTURE
+; В обычной сборке серии RAW и проверку выполняют измерители DLL.
 ; Список физических секторов строим по цепочке DOS до замера.
 ; Текущие тома <= 8192 секторов, кластер = сектор = 256 байт.
 raw_build_chain:
@@ -552,6 +558,7 @@ raw_warmup_file:
     call raw_warmup
     pop de
     ret
+    ENDIF
 
 ; Общий RAW ABI: нет перехвата или изменения таблиц BIOS/DOS.
 ; Вход B=операция, DE=блок, HL=main-буфер. Для I/O BC/DE/HL сохранены;
@@ -574,6 +581,7 @@ raw_dispatch:
     pop bc
     ret
 
+    IFDEF DISKBEN_LEGACY_FIXTURE
 ; Явный барьер отделён от передачи данных. CF/BC/DE/HL сохраняются.
 ; Время входит в WRITE и отдельно показывается в FLUSH.
 ; A=0 — DOS (включая кэш/FAT/каталог), A=1 — физический RAW.
@@ -628,6 +636,7 @@ file_write_low:
     ret c
     xor a
     jp bench_flush
+    ENDIF
 
 ; Удаляем только собственный файл. CF=ошибка, AF/HL разрушены.
 file_cleanup:
@@ -714,6 +723,7 @@ tmpDescriptor:    DB "DISKBEN TMP",0
                   BLOCK  8,0
                   DD     DEFAULT_FILE_KIB*1024
     ASSERT $-tmpDescriptor == FILE_DESCRIPTOR
+    IFDEF DISKBEN_LEGACY_FIXTURE
 v_rawOp:          DB 0
 v_rawCluster:     DW 0
 v_rawPtr:         DW 0
@@ -724,3 +734,4 @@ v_rawOffset:      DB 0
 
 
     INCLUDE "readback.inc"
+    ENDIF

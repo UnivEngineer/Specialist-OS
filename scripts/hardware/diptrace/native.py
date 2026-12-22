@@ -12,7 +12,7 @@ from .design import BOARD, SCHEMATIC, Design, compare
 def snapshot(source, folder, *, checks=False, against=None, drill=False, pdf=False, install=None):
     if os.name != "nt":
         raise ValueError("Для штатных операций DipTrace нужна Windows")
-    from .windows import Editor
+    from .windows import isolated_editor
 
     source = Path(source).resolve(strict=True)
     ext = source.suffix.lower()
@@ -48,40 +48,42 @@ def snapshot(source, folder, *, checks=False, against=None, drill=False, pdf=Fal
     if importing:
         original = Design(src)
         original.require(BOARD if pcb else SCHEMATIC)
-    editor = Editor(install, pcb, None if importing else src)
-    try:
-        editor.start(None if importing else src)
-        if importing:
-            editor.file(15, src)
-            editor.file(11, folder / ("imported" + ext[:-3]), True)
-        target = folder / ("export.dipxml" if pcb else "export.dchxml")
-        editor.file(46 if pcb else 26, target, True)
-        exported = Design(target)
-        exported.require(BOARD if pcb else SCHEMATIC)
-        report["export"] = exported.info()
-        if importing:
-            report["roundtrip"] = compare(original, exported)
-        if checks:
-            for name in ("drc", "connectivity") if pcb else ("erc",):
-                report["checks"][name] = editor.check(name, folder)
-        if against:
-            report["checks"]["compare"] = editor.check("compare", folder, folder / "against.dch")
-        if drill:
-            editor.drill(folder / "through.drl")
-        if pdf:
-            editor.pdf(folder / "export.pdf")
-    except Exception as exc:
-        report["failure"] = str(exc)
-        raise
-    finally:
+    with isolated_editor(install, pcb, None if importing else src) as editor:
         try:
-            editor.close()
-        except RuntimeError as exc:
-            report["close_error"] = str(exc)
-            if "failure" not in report:
-                raise
+            editor.start(None if importing else src, folder)
+            if importing:
+                editor.file(15, src)
+                editor.file(11, folder / ("imported" + ext[:-3]), True)
+            target = folder / ("export.dipxml" if pcb else "export.dchxml")
+            editor.file(46 if pcb else 26, target, True)
+            exported = Design(target)
+            exported.require(BOARD if pcb else SCHEMATIC)
+            report["export"] = exported.info()
+            if importing:
+                report["roundtrip"] = compare(original, exported)
+            if checks:
+                for name in ("drc", "connectivity") if pcb else ("erc",):
+                    report["checks"][name] = editor.check(name, folder)
+            if against:
+                report["checks"]["compare"] = editor.check("compare", folder, folder / "against.dch")
+            if drill:
+                editor.drill(folder / "through.drl")
+            if pdf:
+                editor.pdf(folder / "export.pdf")
+        except Exception as exc:
+            report["failure"] = str(exc)
+            raise
         finally:
-            (folder / "result.json").write_text(
-                json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
+            try:
+                editor.close()
+            except RuntimeError as exc:
+                report["close_error"] = str(exc)
+                if "failure" not in report:
+                    raise
+            finally:
+                if (folder / "startup.png").exists():
+                    report["startup"] = "startup.png"
+                (folder / "result.json").write_text(
+                    json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
     return report

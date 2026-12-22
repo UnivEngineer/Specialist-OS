@@ -86,6 +86,7 @@ mxos_u16 mxos_enumerate(mxos_u8 operation,MXOS_ENUM_REQUEST *request);
 #define MXOS_DISK_CAP_WRITE  0x02
 #define MXOS_DISK_CAP_VERIFY 0x04
 #define MXOS_DISK_CAP_FLUSH  0x08
+#define MXOS_DISK_TECH_SD              'M'
 #define MXOS_DISK_TECH_MX_SYSTEM_FLASH 'S'
 #define MXOS_DISK_TECH_MX_SYSTEM_ROM   'T'
 #define MXOS_DISK_TECH_MX_VV55_FLASH   'P'

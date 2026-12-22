@@ -227,25 +227,27 @@ dosDriverInstall:
     inc hl
     ld a,(hl)
     ld de,kernelExternalDrive
+    ld b,DRIVER_INSTALL_VERSION
     cp DRIVER_KIND_FLOPPY
-    jp c,diLocalLetter
+    jp c,diCheckLetter
+    ld b,DRIVER_SERVICE_RELOC
+    jp z,diFloppyLetter
+    cp DRIVER_KIND_SD
     jp nz,blockArgument
+    ld de,kernelSdDrive
+    jp diCheckLetter
+diFloppyLetter:
     dec de
     ld a,c
     or a
-    jp nz,diFloppyLetter
-    ; Установка на A: требует также свободной B:.
+    jp nz,diCheckLetter
+    ; A: требует ещё один свободный номер для второго привода.
     ld a,(kernelExternalDrive)
     cp FLOPPY_SECOND
     jp z,blockArgument
-diFloppyLetter:
-    ld b,DRIVER_FLOPPY_RELOC
-    jp diCheckLetter
-diLocalLetter:
-    ld a,(kernelFloppyB)
-    cp c
+    ld a,(kernelSdDrive)
+    cp FLOPPY_SECOND
     jp z,blockArgument
-    ld b,DRIVER_INSTALL_VERSION
 diCheckLetter:
     dec hl
     dec hl
@@ -260,6 +262,12 @@ diCheckLetter:
     jp z,diCheckBlockShift
     inc a
     jp nz,blockArgument
+    ld a,(kernelFloppyB)
+    cp c
+    jp z,blockArgument
+    ld a,(kernelSdDrive)
+    cp c
+    jp z,blockArgument
     ld a,(kernelFloppyDrive)
     cp c
     jp z,blockArgument
@@ -270,7 +278,7 @@ diCheckBlockShift:
     ld a,(hl)
     cp DRIVER_KIND_FLOPPY
     ld a,8
-    jp nz,diCheckShift
+    jp c,diCheckShift
     inc a
 diCheckShift:
     inc hl
@@ -298,7 +306,7 @@ diCheckShift:
     ld h,b
     ld l,c
     ld de,LOCAL_DRIVER_END-LOCAL_DRIVER_ADDR
-    jp nz,diSizeLimit
+    jp c,diSizeLimit
     ld de,DOS_BANK_DRIVER_END-DOS_ARENA_START
 diSizeLimit:
     call cmp_hl_de
@@ -348,8 +356,8 @@ diTextReady:
     ret c
     call diKind
     cp DRIVER_KIND_FLOPPY
-    jp nz,diPublishRegistry
-    call diPrepareFloppy
+    jp c,diPublishRegistry
+    call diPrepareService
     ret c
 diPublishRegistry:
     ; Код, геометрия и обе строки проверены до замены записи.
@@ -381,6 +389,7 @@ diCopyCode:
     call diKind
     cp DRIVER_KIND_FLOPPY
     jp z,diCopyFloppy
+    jp nc,diCopySd
     ld (kernelHDriverKind),a
     call diDrive
     ld (kernelExternalDrive),a
@@ -426,6 +435,16 @@ diPublishLetter:
     ; Установка физического драйвера допустима и для неформатированного тома.
     jp dosClearError
 
+diCopySd:
+    ld hl,(diNewBase)
+    ld (diSdStart),hl
+    ld hl,(diNewEntry)
+    ld (diSdCall+1),hl
+    ld hl,(diNewEnd)
+    ld (diSdEnd),hl
+    call diDrive
+    ld (kernelSdDrive),a
+    jp diPublishService
 diCopyFloppy:
     ld hl,(diNewBase)
     ld (diFloppyStart),hl
@@ -438,7 +457,7 @@ diCopyFloppy:
     or a
     call z,diSecondFloppy
     call diDrive
-diPublishFloppy:
+diPublishService:
     ld e,a
     ld d,0
     ld hl,v_directories
@@ -463,17 +482,17 @@ diSecondFloppy:
     call moveBytesForward
     ld a,FLOPPY_SECOND
     ld (kernelFloppyB),a
-    jp diPublishFloppy
+    jp diPublishService
 
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Подготовить копию службы ВГ93 перед публикацией реестра.
+; Подготовить копию службы ВГ93 или SD перед публикацией реестра.
 ; вход: diDescriptor, diImage и diSize проверены по телу активного установщика.
 ; выход: CF=0 — подготовлены diNewBase/End/Entry, CF=1/A — ошибка. Все регистры рабочие.
 ; У v3 первые три слова задают размер тела, смещение входа и число WORD16-поправок.
 ;----------------------------------------------------------------------------
-diPrepareFloppy:
+diPrepareService:
     ld hl,(diSize)
     ld de,6
     call sub_hl_de
@@ -522,7 +541,7 @@ diPrepareFloppy:
     ld hl,(diNewBase)
     add hl,de
     ld (diNewEntry),hl
-    call diFloppyBounds
+    call diServiceBounds
     call dosArenaImage
     ret c
     call diMoveService
@@ -594,7 +613,7 @@ diMoveService:
     call moveBytesForward
     or a
     ret
-diFloppyBounds:
+diServiceBounds:
     ld hl,(diNewBase)
     push hl
     ld hl,(diSize)

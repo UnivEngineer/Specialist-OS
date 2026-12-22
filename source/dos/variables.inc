@@ -124,6 +124,7 @@ v_memTop:            DW DOS_CODE_START-1
 kernelRamDrive:      DB RAM_DRIVE
 kernelFloppyDrive:   DB 0FFh
 kernelExternalDrive: DB 0FFh
+kernelSdDrive:       DB 0FFh
 v_drive:             DB RAM_DRIVE
     ASSERT SYSTEM_DRIVE == 2 && RAM_DRIVE == 5
 v_drives:
@@ -426,13 +427,14 @@ dosWorkNext = dosWorkBeforeArena
     ENDIF
     IFDEF BANKED_DOS_BUILD
 ; kernel-system
-    DOS_FIELD krOperation, 1
     DOS_FIELD ktHook, 2
     DOS_FIELD ktRegs, MX_REGS
     DOS_FIELD krSectorSize, 2
     DOS_FIELD kernelHDriverKind, 1
     DOS_FIELD diFloppyStart, 2
     DOS_FIELD diFloppyEnd, 2
+    DOS_FIELD diSdStart, 2
+    DOS_FIELD diSdEnd, 2
     DOS_FIELD ramRequestedDrive, 1
 
 ; lifecycle

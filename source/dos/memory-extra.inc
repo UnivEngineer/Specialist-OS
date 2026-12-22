@@ -298,6 +298,9 @@ memoryRamCheckLetter:
     ld a,(kernelFloppyDrive)
     cp b
     jp z,memoryDenied
+    ld a,(kernelSdDrive)
+    cp b
+    jp z,memoryDenied
     ld a,(kernelExternalDrive)
     cp b
     jp z,memoryDenied

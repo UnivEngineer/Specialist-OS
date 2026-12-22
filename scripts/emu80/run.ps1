@@ -7,6 +7,7 @@ param(
     [switch] $PrepareOnly,
     [switch] $Hidden,
     [switch] $Flash,
+    [switch] $SdPvv,
     [switch] $ResetFlash,
     [switch] $ResetFloppy,
     [switch] $FreshFloppy,
@@ -53,6 +54,12 @@ $configSource = Join-Path $PSScriptRoot 'specialist-mx2.conf'
 $persistentImage = Join-Path $runtime 'specialist-os/flash-disk.bin'
 $persistentSystem = Join-Path $runtime 'specialist-os/system-flash.bin'
 $deployment = Join-Path $runtime 'specialist-os'
+$sdImage = Join-Path $deployment 'sd-pvv.img'
+$sdSeed = Join-Path $runtime 'spec/sd_spec.img'
+$seedSd = $SdPvv -and -not (Test-Path -LiteralPath $sdImage -PathType Leaf)
+if ($seedSd -and -not (Test-Path -LiteralPath $sdSeed -PathType Leaf)) {
+    throw "Missing SD image. Provide $sdImage or install $sdSeed."
+}
 $deploymentFile = Join-Path $deployment 'deployment.json'
 $floppySource = Join-Path $root 'images/A-Floppy-720k-Programs.img'
 $floppyName = if ($FreshFloppy) { 'floppy720-test.img' } else { 'floppy720.img' }
@@ -127,6 +134,10 @@ if ($hasFloppy) {
     }
 }
 New-Item -ItemType Directory -Path $deployment -Force | Out-Null
+if ($seedSd) {
+    [IO.File]::Copy($sdSeed, $sdImage, $false)
+    Write-Host "[deploy] SD: $sdSeed -> $sdImage"
+}
 if ($seedFloppy) {
     Copy-Item -LiteralPath $floppySource -Destination $mountedFloppy -Force
     $hasFloppy = $true
@@ -186,6 +197,7 @@ if ($RamBanks -eq 16) {
 $launchConfig = $(if ($mx2Models) { "define MX2_MODELS`n" }) + $(if ($Flash) { "define FLASH_DISK`ndefine SYSTEM_FLASH`n" }) + $(if ($ProtectSystemFlash) { "define SYSTEM_FLASH_LOCKED`n" })
 if ($hasFloppy) { $launchConfig += "define FLOPPY_720`n" }
 if ($FreshFloppy) { $launchConfig += "define FRESH_FLOPPY`n" }
+if ($SdPvv) { $launchConfig += "define SD_PVV`n" }
 $launchConfig += "include specialist-os/specialist-mx2.conf`n"
 if ($TestFlashSeed) {
     # Тест читает инструменты со свежего H:, сохраняя рабочий flash-диск слота.
@@ -201,6 +213,7 @@ $diskName = if ($Flash) { 'flash-disk.bin' } else { 'rom-disk.bin' }
 $systemName = if ($Flash) { 'system-flash.bin' } else { 'system.bin' }
 $deployedFiles = @($systemName, $diskName, 'specialist-mx2.conf')
 if ($hasFloppy) { $deployedFiles += $floppyName }
+if ($SdPvv) { $deployedFiles += "sd-pvv.img" }
 $record = [ordered]@{
     systemImage = $SystemImage
     mutableDisk = [bool]$Flash

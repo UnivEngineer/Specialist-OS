@@ -140,7 +140,7 @@ def main():
     tasks = {task['label']: task for task in json.loads(workspace)['tasks']['tasks']}
     assert all(task['group'] == 'build' for task in tasks.values())
     expected = {'Build all'}
-    for profile in ('MMX Flash + floppy', 'MX ROM + floppy', 'RAMFOS'):
+    for profile in ('MMX Flash + floppy + SD', 'MX ROM + floppy', 'RAMFOS'):
         build, run = f'Build and run Emu80 {profile}', f'Run Emu80 {profile}'
         expected.update((build, run))
         assert tasks[build]['args'] == tasks[run]['args'] + ['-Build']

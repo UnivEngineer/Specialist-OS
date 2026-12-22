@@ -34,7 +34,7 @@ driverBody:
     INCLUDE "../common/argNext.inc"
     INCLUDE "../common/driver-letter.inc"
 registration:
-    DB DRIVER_FLOPPY_RELOC,FLOPPY_DRIVE,DRIVER_KIND_FLOPPY,9
+    DB DRIVER_SERVICE_RELOC,FLOPPY_DRIVE,DRIVER_KIND_FLOPPY,9
     DW 80*2*9,0
     DB DISK_CAP_READ+DISK_CAP_WRITE+DISK_CAP_VERIFY,DISK_TECH_FLOPPY
     DW serviceImage,serviceEnd-serviceImage,description

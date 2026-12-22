@@ -72,7 +72,7 @@ try:
  for index,(drive,offset,random,diagnostic) in enumerate(cases):
   if index==0 and drive=='B':
    command('h:/bench/diskben/diskben.com -m:all');trap(cs['menu_drive'],cs['menu_executor']);m.tap('enter');wait(cs['menu_drive'])
-   m.screenshot(a.report/'first-menu-drive.png');answer('menu_drive','b','menu_executor');answer('menu_executor','main','menu_verify')
+   m.screenshot(a.report/'first-menu-drive.png');answer('menu_drive','b','menu_executor');answer('menu_executor','0','menu_verify')
   else:
    command('h:/bench/diskben/diskben.com '+drive.lower()+': -c:main -m:all -b:'+('unaligned' if offset else 'aligned'))
    trap(cs['menu_verify'],cs['error'],cs['bank_module_error']);m.tap('enter')

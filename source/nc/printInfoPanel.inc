@@ -239,6 +239,9 @@ pip_drawDriver:
             ld de,aTypeFlash
             cp DISK_TECH_FLASH
             jp z,pip_driverType
+            ld de,aTypeSD
+            cp DISK_TECH_SD
+            jp z,pip_driverType
             ld de,aTypeFloppy
             cp DISK_TECH_FLOPPY
             jp z,pip_driverType

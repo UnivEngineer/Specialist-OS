@@ -56,7 +56,8 @@ $dos = $SourceBase -eq 'DOS' -and $buildDirectory -eq (Join-Path $repositoryRoot
 $format = $SourceBase -eq 'FORMAT' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\format')
 $versioned = $dos -or $editor -or $commander -or $format
 $flashDriver = $SourceBase -in @('Flash', 'FlashFst', 'Rom', 'Rom64', 'SysRom') -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\flash')
-$floppyDriver = $SourceBase -eq 'FLOPPY' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\floppy')
+$serviceDriver = ($SourceBase -eq 'FLOPPY' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\floppy')) -or
+                 ($SourceBase -eq 'SDPVV' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\sd'))
 $ramDriver = $SourceBase -eq 'RAMDISK' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\ramdisk')
 $monitor2 = $SourceBase -eq 'Monitor2' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\monitor2')
 $monitorWin = $SourceBase -eq 'MONWIN' -and $buildDirectory -eq (Join-Path $repositoryRoot 'source\monitor_win')
@@ -109,14 +110,14 @@ if (-not $RunBuild) {
             $cacheArgs += @('--output', $rawOutputPath)
             $inputs += 'scripts/images/cpu.ps1'
         }
-        if ($flashDriver -or $ramDriver -or $floppyDriver) {
+        if ($flashDriver -or $ramDriver -or $serviceDriver) {
             $inputs += @('bin/banked/KERNEL.sym', 'scripts/build/build-driver.py', 'scripts/build/pack-dos.py',
                 'scripts/images/cpu.py', 'scripts/images/executable.py')
         }
-        if ($floppyDriver) {
+        if ($serviceDriver) {
             $cacheArgs += @('--asm', (Join-Path $buildDirectory 'service.asm'),
-                '--exclude', (Join-Path $outputDirectory 'FLOPPYSVC.bin'))
-            $outputs += 'bin/FLOPPYSVC.bin'
+                '--exclude', (Join-Path $outputDirectory "${SourceBase}SVC.bin"))
+            $outputs += "bin/${SourceBase}SVC.bin"
         }
         if ($SourceBase -eq 'UI_GFX') {
             $inputs += @('bin/bios-imports.inc', 'scripts/images/executable.py', 'scripts/images/cpu.py')
@@ -178,7 +179,7 @@ if ($dos) {
 }
 
 # Fixed-address installers are linked from their measured size, against arenaEnd.
-if ($flashDriver -or $ramDriver -or $floppyDriver) {
+if ($flashDriver -or $ramDriver -or $serviceDriver) {
     & python (Join-Path $PSScriptRoot 'build-driver.py') $sourcePath
     exit $LASTEXITCODE
 }

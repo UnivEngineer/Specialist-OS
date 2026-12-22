@@ -30,3 +30,7 @@ __pycache__/
 /images/CPM-original.rks
 /images/CPM-seed.dsk
 Thumbs.db
+
+# Резервные копии схем и плат DipTrace.
+*.dch~
+*.dip~

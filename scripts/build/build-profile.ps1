@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('MMX Flash + floppy', 'MX ROM + floppy', 'RAMFOS')]
+    [ValidateSet('MMX Flash + floppy + SD', 'MX ROM + floppy', 'RAMFOS')]
     [string] $Profile,
     [switch] $Force,
     [switch] $ComponentsReady
@@ -14,7 +14,7 @@ try {
     $buildImage = Join-Path $PSScriptRoot '../images/build-image.ps1'
 
     switch ($Profile) {
-        'MMX Flash + floppy' {
+        'MMX Flash + floppy + SD' {
             if (-not $ComponentsReady) {
                 & (Join-Path $PSScriptRoot 'build-project.ps1') OS -Force:$Force
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

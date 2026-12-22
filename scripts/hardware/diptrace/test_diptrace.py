@@ -59,10 +59,45 @@ class Projects(TempFiles):
         result = check_dch(FLOPPY.with_suffix(".dch"), doc)
         self.assertEqual(result["problems"], {})
         self.assertEqual(result["matched"], len(doc.contacts))
-        self.assertEqual(check_pinout(doc)["errors"], {})
+        pinout = check_pinout(doc)
+        self.assertEqual(pinout["errors"], {})
+        self.assertEqual(pinout["unknown_ic"], {})
         doc.contacts = [replace(p, signal="D8") if p.label == "DD6.5" else p for p in doc.contacts]
         self.assertIn("DD6", check_pinout(doc)["errors"])
         self.assertIn("DD6", check_dch(FLOPPY.with_suffix(".dch"), doc)["problems"])
+
+    def test_sd_status_buffer(self):
+        xml = BOARDS / "sd/sd.dchxml"
+        doc = Design(xml)
+        self.assertEqual(check_dch(xml.with_suffix(".dch"), doc)["problems"], {})
+        pinout = check_pinout(doc)
+        self.assertEqual(pinout["unknown_ic"], {})
+        self.assertEqual(pinout["errors"], {})
+        nets = {p.label: p.net for p in doc.contacts}
+        self.assertEqual(doc.names["DD4"], "К555АП6")
+        self.assertEqual(nets["DD4.1"], "+5V")
+        self.assertEqual(nets["DD4.19"], "~R5")
+        status = ["SEL", "FAST", "LED0", "LED1", "GND", "GND", "READY", "~CD"]
+        for bit, name in enumerate(status):
+            self.assertEqual(nets[f"DD4.{2 + bit}"], name)
+            self.assertEqual(nets[f"DD4.{18 - bit}"], f"D{bit}")
+        self.assertEqual(nets["DD13.6"], "PEND")
+        self.assertEqual(nets["DD15.12"], "PEND")
+
+    def test_sd_multiplexers(self):
+        for variant in ("sd_v2", "sd_pvv"):
+            with self.subTest(variant=variant):
+                xml = BOARDS / f"sd/{variant}.dchxml"
+                doc = Design(xml)
+                self.assertEqual(check_dch(xml.with_suffix(".dch"), doc)["problems"], {})
+                nets = {p.label: p.net for p in doc.contacts}
+                for ref, first in (("DD4", 0), ("DD5", 4)):
+                    self.assertEqual(doc.names[ref], "К555КП11")
+                    for bit, (rx, bus) in enumerate(zip((2, 5, 11, 14), (4, 7, 9, 12)), first):
+                        self.assertEqual(nets[f"{ref}.{rx}"], f"RX{bit}")
+                        self.assertEqual(nets[f"{ref}.{bus}"], f"D{bit}")
+                self.assertEqual(nets["DD5.10"], "READY")
+                self.assertEqual(nets["DD5.13"], "~CD")
 
     def test_substituted_and_missing_symbols(self):
         doc = Design(FLOPPY)
@@ -86,7 +121,7 @@ class Projects(TempFiles):
         doc = Design(FLOPPY)
         lib = self.out / "ie.elixml"
         extract(doc, "DD6", lib)
-        self.assertEqual(Design(lib).info()["names"], ["К555ИЕ10"])
+        self.assertEqual(Design(lib).info()["names"], ["КР1533ИЕ10"])
         self.assertEqual(len(ET.parse(lib).findall("Components/Component/Part/Pins/Pin")), 16)
         with self.assertRaises(FileExistsError):
             extract(doc, "DD6", lib)

@@ -31,7 +31,9 @@ moduleLimitDos:
 moduleSizeReady:
     ld a,(v_technology)
     cp DISK_TECH_FLOPPY
-    jp z,moduleGeometryFloppy
+    jp z,moduleGeometry512
+    cp DISK_TECH_SD
+    jp z,moduleGeometry512
     ld hl,(v_sectorSize)
     dec h
     ld a,h
@@ -41,7 +43,7 @@ moduleSizeReady:
     dec a
     jp nz,error
     jp moduleGeometryReady
-moduleGeometryFloppy:
+moduleGeometry512:
     ld hl,(v_sectorSize)
     ld a,h
     cp 2

@@ -1,7 +1,4 @@
 ; MAIN использует локальный BIOS; EXEC DLL — только публичный MXOS_CALL_REGS.
-bench_input:
-    MXOS_CALL_REGS MXOS_BIOS_INPUT
-    ret
 bench_printDecWord:
     MXOS_CALL_REGS MXOS_BIOS_PRINT_DEC_WORD
     ret

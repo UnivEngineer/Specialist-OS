@@ -5,8 +5,11 @@ import struct
 import subprocess
 import time
 import zlib
+from contextlib import contextmanager
 from ctypes import wintypes as w
 from pathlib import Path
+
+from .desktop import isolated_process
 
 H = ct.c_void_p
 user = ct.WinDLL("user32", use_last_error=True)
@@ -77,12 +80,18 @@ def capture(hwnd, path):
         )
 
 
+@contextmanager
+def isolated_editor(folder, pcb, source=None):
+    exe = Path(folder) / ("Pcb.exe" if pcb else "Schematic.exe")
+    check_version(exe)
+    with isolated_process(exe, source) as process:
+        yield Editor(process, pcb)
+
+
 class Editor:
-    def __init__(self, folder, pcb, source=None):
+    def __init__(self, process, pcb):
         self.pcb = pcb
-        exe = Path(folder) / ("Pcb.exe" if pcb else "Schematic.exe")
-        check_version(exe)
-        self.process = subprocess.Popen([str(exe)] + ([str(source)] if source else []))
+        self.process = process
         self.main = None
 
     def owns(self, h):
@@ -144,7 +153,17 @@ class Editor:
             f"Тайм-аут при ожидании {why}, PID {self.process.pid}: {[self.info(h) for h in self.handles()]}"
         )
 
-    def start(self, source):
+    def start(self, source, folder):
+        # На отдельном столе DipTrace может сообщить об инициализации Direct3D.
+        # Сохраняем сообщение. Диалоги с выбором действия не подтверждаем.
+        first = self.wait(lambda: self.find("TFMyMessage") or self.find("TForm1"), "запуска", 45)
+        if self.info(first)[0] == "TFMyMessage":
+            time.sleep(0.5)
+            capture(first, folder / "startup.png")
+            buttons = [self.info(h) for h in self.handles(first) if self.info(h)[0] in ("Button", "TButton")]
+            if buttons != [("TButton", "OK")]:
+                raise RuntimeError("Неизвестный диалог запуска, см. startup.png")
+            self.click(first, "OK")
         self.main = self.wait(lambda: self.find("TForm1"), "редактора", 45)
         self.ready(source)
         # У внутренних пунктов Delphi заголовки рисуются вручную.
@@ -225,11 +244,24 @@ class Editor:
     def pdf(self, path):
         self.post(self.main, 0x111, 43)
         preview = self.wait(lambda: self.find("TForm_Preview", "PDF Export Preview"), "предпросмотра PDF")
-        self.click(preview, "Export PDF...")
-        form = self.wait(lambda: self.find("TFExportPDF", "PDF Export"), "настроек PDF")
-        self.click(form, "Export")
-        self.file(None, path, True)
-        self.wait(lambda: not user.IsWindowVisible(form), "записи PDF")
+        # На отдельном столе исходный масштаб может обрезать края большого листа.
+        fit = self.find("TCheckBox", "Масштаб на страницу", preview)
+        if not fit:
+            raise RuntimeError("Не найдено масштабирование листа PDF")
+        old = self.send(fit, 240)
+        if not old:
+            self.post(fit, 245)
+            self.wait(lambda: self.send(fit, 240) == 1, "масштабирования PDF")
+        try:
+            self.click(preview, "Export PDF...")
+            form = self.wait(lambda: self.find("TFExportPDF", "PDF Export"), "настроек PDF")
+            self.click(form, "Export")
+            self.file(None, path, True)
+            self.wait(lambda: not user.IsWindowVisible(form), "записи PDF")
+        finally:
+            if not old and user.IsWindowEnabled(preview):
+                self.post(fit, 245)
+                self.wait(lambda: self.send(fit, 240) == 0, "восстановления масштаба PDF")
         self.click(preview, "Закрыть")
         self.ready()
 
@@ -272,7 +304,9 @@ class Editor:
                     k
                     for k in self.handles()
                     if self.info(k)[0]
-                    not in ("TApplication", "TForm1", "TForm66", "TFProgress", "THintWindow", "SysShadow")
+                    not in ("TApplication", "TForm1", "TForm66", "TFProgress", "THintWindow", "SysShadow",
+                            "UAC_InputIndicatorOverlayWnd", "UAC Input Indicator")
+                    and not self.info(k)[1].startswith("Начало работы")
                 ),
                 None,
             )
@@ -326,4 +360,4 @@ class Editor:
                 return
             except subprocess.TimeoutExpired:
                 pass
-        raise RuntimeError(f"Проверьте окно отдельного экземпляра PID {self.process.pid}")
+        raise RuntimeError(f"Не удалось штатно закрыть изолированный редактор PID {self.process.pid}")

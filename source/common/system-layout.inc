@@ -205,6 +205,7 @@ DRIVER_RECORD_SIZE = 8+64
 
 ; Физический диск C: — системное ПЗУ. Файлы MXOS могут загружаться с дискеты A:.
 SYSTEM_DRIVE       = 2
+SD_DRIVE           = 3
 RAM_DRIVE          = 5
 FLOPPY_DRIVE       = 0
 FLOPPY_SECOND      = 1

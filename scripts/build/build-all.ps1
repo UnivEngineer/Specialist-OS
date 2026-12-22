@@ -7,7 +7,7 @@ try {
     $ErrorActionPreference = 'Stop'
     & (Join-Path $PSScriptRoot 'build-project.ps1') All -IncludeGames -Force:$Force
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    foreach ($profile in 'MMX Flash + floppy', 'MX ROM + floppy', 'RAMFOS') {
+    foreach ($profile in 'MMX Flash + floppy + SD', 'MX ROM + floppy', 'RAMFOS') {
         & (Join-Path $PSScriptRoot 'build-profile.ps1') $profile -ComponentsReady -Force:$Force
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }

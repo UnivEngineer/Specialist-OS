@@ -23,6 +23,8 @@ diskDriver:
     ASSERT FLOPPY_DRIVE == 0 && FLOPPY_SECOND == 1
     cp FLOPPY_SECOND+1
     jp c,kernelFloppyIO
+    cp SD_DRIVE
+    jp z,diSdCall
     cp EXTERNAL_DRIVE
     jp z,kernelExternalIO
     cp SYSTEM_DRIVE
@@ -32,6 +34,9 @@ diskDriver:
 kernelFloppyIO:
 diFloppyCall:
     call DOS_FLOPPY_ADDR     ; Операнд заменяет diCopyFloppy при установке драйвера.
+    jp kernelDiskDone
+diSdCall:
+    call 0                   ; Вход SD публикуется после переноса службы.
     jp kernelDiskDone
 kernelExternalIO:
     call fastDriver
@@ -56,7 +61,7 @@ diskDriverDummy:
 ;----------------------------------------------------------------------------
 ; MXOS
 ; Получить физический селектор текущего диска.
-; вход: v_drive — логическая буква. Выход: A=0/1 для ВГ93, 2/5/7 для
+; вход: v_drive — логическая буква. Выход: A=0/1 для ВГ93, 3 для SD, 2/5/7 для
 ; системного, RAM и внешнего дисков, FFh для отсутствующего. BC/DE/HL сохранены.
 ;----------------------------------------------------------------------------
 dosPhysicalDrive:
@@ -68,6 +73,11 @@ dosPhysicalDrive:
     ld a,RAM_DRIVE
     jp dosPhysicalDone
 dosPhysicalExternal:
+    ld hl,kernelSdDrive
+    cp (hl)
+    ld a,SD_DRIVE
+    jp z,dosPhysicalDone
+    ld a,(v_drive)
     ld hl,kernelExternalDrive
     cp (hl)
     jp nz,dosPhysicalFloppy

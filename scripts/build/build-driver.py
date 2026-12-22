@@ -52,9 +52,9 @@ def build(source):
     kernel = PACK['symbols'](BIN / 'banked/KERNEL.sym')
     (ROOT / '.local').mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='driver-build-', dir=ROOT / '.local') as folder:
-        if source.stem.upper() == 'FLOPPY':
+        if source.stem.upper() in ('FLOPPY', 'SDPVV'):
             # У службы свой ORG и таблица. Установщик включает готовые байты.
-            service = Path(folder) / 'FLOPPYSVC.bin'
+            service = Path(folder) / (source.stem.upper() + 'SVC.bin')
             PACK['assemble'](source.with_name('service.asm'), service, [])
             service.replace(BIN / service.name)
         target = Path(folder) / source.with_suffix('.i80').name

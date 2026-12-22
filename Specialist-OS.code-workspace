@@ -69,7 +69,7 @@
         "group": "build"
       },
       {
-        "label": "Build and run Emu80 MMX Flash + floppy",
+        "label": "Build and run Emu80 MMX Flash + floppy + SD",
         "type": "process",
         "command": "powershell.exe",
         "args": [
@@ -78,14 +78,14 @@
           "Bypass",
           "-File",
           "${workspaceFolder}\\scripts\\emu80\\run-profile.ps1",
-          "MMX Flash + floppy",
+          "MMX Flash + floppy + SD",
           "-Build"
         ],
         "problemMatcher": "$errmatcher-sjasmplus",
         "group": "build"
       },
       {
-        "label": "Run Emu80 MMX Flash + floppy",
+        "label": "Run Emu80 MMX Flash + floppy + SD",
         "type": "process",
         "command": "powershell.exe",
         "args": [
@@ -94,7 +94,7 @@
           "Bypass",
           "-File",
           "${workspaceFolder}\\scripts\\emu80\\run-profile.ps1",
-          "MMX Flash + floppy"
+          "MMX Flash + floppy + SD"
         ],
         "problemMatcher": [],
         "group": "build"
