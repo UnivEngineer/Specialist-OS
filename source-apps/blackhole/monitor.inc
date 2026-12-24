@@ -4,12 +4,14 @@
 ; выход: A — код Монитора-2 или RAMFOS. Режим 82h, все столбцы выбраны.
 ;        Меняются флаги, BC, DE, HL.
 ;----------------------------------------------------------------------------
-menuKey:
+legacyMenuKey:
     call titleRelease
 .wait:
     call titleKey
     jp z,.wait
-    IF IS_RF
+    ld a,(machineMode)
+    cp IMAGE_MODE_STD
+    jp z,.std
     ; Нижний Esc в раскладке RAMFOS совпадает по коду с пробелом.
     ld a,0Fh
     ld (KEY_C),a
@@ -25,11 +27,12 @@ menuKey:
     ld a,1Bh
     ret z
     call 0F81Bh
-    ELSE
+    jp .check
+.std:
     call mon2_keyScan
-    ENDIF
+.check:
     cp 80h
-    jp nc,menuKey
+    jp nc,legacyMenuKey
     ret
 
 ;----------------------------------------------------------------------------
@@ -38,7 +41,7 @@ menuKey:
 ; выход: строка заменила прежние пиксели, DE указывает на ноль.
 ;        AF и HL изменены, BC сохранён. Каждый байт шрифта — столбец.
 ;----------------------------------------------------------------------------
-labelAt:
+legacyLabelAt:
     push bc
     ld a,h
     add a,a

@@ -38,7 +38,7 @@ weaponSound:
     or a
     jp nz,boltSound
 nukeAlarm:
-    ld a,(pitActive)
+    ld a,(gamePitActive)
     or a
     jp z,.software
     ld a,255
@@ -87,7 +87,7 @@ alarmPoll:
     ld a,(alarmLast)
     or a
     ret z
-    call counterRead
+    call gamePitRead
 alarmTick:
     ld a,(alarmLast)
     cp h

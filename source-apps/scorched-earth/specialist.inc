@@ -1,7 +1,7 @@
 ; ABI, экран, палитры и порты «Специалиста».
     INCLUDE "../../sdk/asm/mxos.inc"
     INCLUDE "../../sdk/asm/hardware/spec_mx.inc"
-APP_ORIGIN        = 00100h
+APP_ORIGIN        = 00000h
 APP_LIMIT         = LEGACY_APP_MEMORY_END
 SCREEN_BASE       = MX_SCREEN_BASE
 SCREEN_WIDTH      = 384
@@ -17,6 +17,10 @@ KEY_UP            = 019h
 KEY_DOWN          = 01Ah
 KEY_EXIT          = 01Bh
 KEY_CLEAR         = 01Fh
+; Четыре левых контакта PC3..PC0. Биты 0..5 кода соответствуют PB2..PB7.
+KEY_NEXT_MAP      = 080h | 002h
+KEY_CASH          = 080h | 004h
+KEY_ARSENAL       = 080h | 008h
 PC5_LOW           = 00Ah
 PC5_HIGH          = 00Bh
 PC5_MODE          = IO_KEYB_MODE

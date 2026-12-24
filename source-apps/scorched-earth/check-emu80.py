@@ -168,9 +168,9 @@ def play(g, out, layout, profile, filename):
     wind_seed = g.read(layout["seed"],2)
     title_mask = g.read(layout["terrainMask"],12288)
     g.points()
-    print(profile,"8bit/MX/PIT/owned",*[g.read(layout[n],1)[0] for n in ("colors8","hardwareMX","pitActive","pitOwned")],flush=True)
+    print(profile,"8bit/MX/PIT/owned",*[g.read(layout[n],1)[0] for n in ("colors8","hardwareMX","gamePitActive","gamePitOwned")],flush=True)
     assert g.read(layout["colors8"],1)[0] == (profile == "std")
-    assert g.read(layout["pitOwned"],1)[0] == (profile == "mx")
+    assert g.read(layout["gamePitOwned"],1)[0] == (profile == "mx")
     title_image = g.read(0x9000, 12288)
     g.advance(12000)
     assert g.read(0x9000, 12288) == title_image, "title landscape changed while idle"
@@ -200,7 +200,7 @@ def play(g, out, layout, profile, filename):
     print(profile,"Start to controls",g.call("cpu_state")["cpu_ticks"]-start_ticks,"T",flush=True)
     g.points()
     g.advance(150)
-    assert g.read(layout["pitActive"], 1)[0] == (profile != "std"), "timer"
+    assert g.read(layout["gamePitActive"], 1)[0] == (profile != "std"), "timer"
     def value(name):
         return g.read(layout[name], 1)[0]
 
@@ -1034,12 +1034,63 @@ def play(g, out, layout, profile, filename):
     g.key("1",settle=320)
     mine, theirs = ("stockOne","stockTwo") if value("playerNumber") == 1 else ("stockTwo","stockOne")
     before = g.read(layout[theirs],10)
-    g.write(layout[mine], bytes([0,255])+bytes(8))
+    owned = bytes([0,255,3])+bytes(7)
+    g.write(layout[mine], owned)
+    player = value("playerNumber")
+    gear = [value(name) for name in ("shield","shieldPower","tankChute","computer")]
+    balance = layout["cashOne"]+2*(player-1)
+    other_balance = layout["cashOne"]+2*(2-player)
+    other_cash = g.read(other_balance,2)
+    g.write(balance,(350).to_bytes(2,"little"))
+
+    def chord(keys, duration=900, settle=900):
+        g.call("kbd_send",keys=list(keys),action="tap",duration_ms=duration)
+        g.advance(settle)
+
+    # Удержание даёт одну прибавку. После отпускания можно начислить ещё.
+    for expected in (1350,2350):
+        chord("fywa")
+        assert g.read(balance,2) == expected.to_bytes(2,"little"), (profile,"ASDF",expected)
+        assert g.read(other_balance,2) == other_cash
+        text_at(10 if player == 1 else 33,0,f"${expected}")
     g.call("kbd_send", keys=list("jcu"), action="tap", duration_ms=180)
     g.advance(160)
     assert value("shieldPower") != 255 and value(mine) == 0
-    g.call("kbd_send", keys=list("jcuk"), action="tap", duration_ms=240)
-    g.advance(800)
+    chord("jcuk")
+    assert value("shieldPower") == 255 and g.read(layout[mine],10) == bytes([255])*10
+    g.key("2",settle=900)
+    assert value("weaponIndex") == 2
+    old_map = g.read(layout["terrainMask"],12288)
+    zxcv = ["q","caret","s","m"]
+    g.call("kbd_send",keys=zxcv,action="press")
+    assert g.seek(layout["skipMap"]), (profile,"ZXCV",g.regs())
+    assert g.seek(layout["controls"]), (profile,"ZXCV",g.regs())
+    assert g.read(layout["terrainMask"],12288) != old_map and value("playerNumber") == player
+    assert value("weaponIndex") == 2 and value("shieldPower") == 255
+    assert g.read(balance,2) == (2350).to_bytes(2,"little") and g.read(other_balance,2) == other_cash
+    g.points()
+    # Отпускание стрелки при зажатом ZXCV не должно повторно менять карту.
+    new_map = g.read(layout["terrainMask"],12288)
+    g.key("up",settle=2400)
+    assert value("powerPct") == 65 and g.read(layout["terrainMask"],12288) == new_map
+    g.key("down",settle=900)
+    assert value("powerPct") == 60
+    # ЯЧС ещё замкнуты. Старая версия подставляла столбец Я к строке
+    # стрелок и возвращала FFh на каждую из четырёх команд.
+    g.call("kbd_send",keys=zxcv[3:],action="release")
+    g.advance(160)
+    angle = value("angleIndex")
+    for key,delta,power in (("right",1,60),("up",1,65),("left",0,65),("down",0,60)):
+        g.key(key,settle=900)
+        assert (value("angleIndex"),value("powerPct")) == (angle+delta,power), (profile,"ZXC",key)
+    g.call("kbd_send",keys=zxcv[:3],action="release")
+    g.advance(160)
+    chord("jcuk")
+    assert g.read(layout[mine],10) == owned and value("weaponIndex") == 1
+    assert [value(name) for name in ("shield","shieldPower","tankChute","computer")] == gear
+    assert bool(value("preview")) == bool(value("computer"))
+    assert g.read(layout[theirs],10) == before
+    chord("jcuk")
     assert value("shieldPower") == 255, (profile, "JCUK", value("shieldPower"))
     assert value("shield") == value("tankChute") == value("computer") == 1
     assert g.read(layout[mine],10) == bytes([255])*10 and g.read(layout[theirs],10) == before
@@ -1059,7 +1110,7 @@ def play(g, out, layout, profile, filename):
     g.key("esc",settle=1200)
     assert g.seek(layout["controls"]), (profile,"exit inventory",g.regs())
     assert value("weaponIndex") == 1 and value("computer") == 1
-    print(f"{profile}: keyboard arsenal, JCUK, colored blasts and laser OK", flush=True)
+    print(f"{profile}: ASDF, ZXCV, QWER on/off/on, colored blasts and laser OK", flush=True)
     g.points()
     g.advance(160)
     g.points(layout["flightFrame"])
@@ -1068,6 +1119,7 @@ def play(g, out, layout, profile, filename):
     # Возвращаем снаряд сверху на вершину купола и записываем свист рикошета.
     x = (value("tankPage")-0x90)*8+3
     y = value("tankY")-7
+    g.write(layout["wind"],bytes(1))  # В штиль снаряд возвращается в тот же пиксель.
     for name,num in (("shotX",64*x),("shotY",64*y),("pixelX",x),("pixelY",y),
                      ("speedX",0),("speedY",64)):
         g.write(layout[name],num.to_bytes(2,"little"))
@@ -1080,6 +1132,8 @@ def play(g, out, layout, profile, filename):
     g.points()
     g.key("esc", settle=0)
     assert g.seek(layout["titlePoll"],ms=60000), (profile, "Esc during flight", g.regs())
+    assert value("playerNumber") == 3-player and not value("deadMask")
+    assert g.read(balance,2) == (2350).to_bytes(2,"little") and g.read(other_balance,2) == other_cash
     g.points()
     g.advance(300)
     g.key("up")
@@ -1088,6 +1142,7 @@ def play(g, out, layout, profile, filename):
     runpy.run_path(str(ROOT / "scripts/emu80/check-edram-files.py"))["keyboard_for_test"](g)
     launch_to_title()
     if profile != "std":
+        timings = []
         for eight in (1,0):
             g.points()
             g.advance(160)
@@ -1097,9 +1152,22 @@ def play(g, out, layout, profile, filename):
             g.points(layout["switchColors"])
             g.key("enter",settle=0)
             assert g.regs()["pc"] == layout["switchColors"] or g.seek(layout["switchColors"])
+            # Одна пасмурная карта для обеих палитр. Замер включает
+            # переключение, генерацию рельефа, фон и меню до опроса клавиш.
+            g.write(layout["seed"],(5359).to_bytes(2,"little"))
+            for name in ("weather","sceneTheme"):
+                g.write(layout[name],bytes([255]))
+            start = g.call("cpu_state")["cpu_ticks"]
             assert g.seek(layout["titlePoll"])
-            assert value("colors8") == eight and value("pitActive")
+            timings.append(g.call("cpu_state")["cpu_ticks"]-start)
+            assert value("colors8") == eight and value("gamePitActive")
+            if eight:
+                terrain = g.read(layout["terrainMask"],12288)
+            else:
+                assert g.read(layout["terrainMask"],12288) == terrain
             g.frame("title-8" if eight else "title-16")
+        assert abs(timings[0]-timings[1]) < 80000, (profile,"Colors 8/16",timings)
+        print(f"{profile}: Colors 8/16, same map, {timings[0]} / {timings[1]} T",flush=True)
     assert g.seek(layout["gameKey"]), ("title keyboard",g.regs())
     g.points()
     g.advance(200)

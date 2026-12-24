@@ -242,7 +242,11 @@ putStamp:
     jp nz,.row
     ret
 
-; HL=VRAM. Выход A=биты грунта или неба, E=цвет. HL сохранён.
+;---------------------------------------------------------------------------
+; Вход sceneSample: HL=адрес VRAM. Вход .fromMask: дополнительно C=маска
+; грунта. Вход .sky: HL=адрес в небе, возвращает также BC=строка рисунка.
+; Выход: A=биты грунта или неба, E=цвет. HL сохранён, AF/BC/DE меняются.
+;---------------------------------------------------------------------------
 sceneSample:
     ld a,l
     cp MASK_TOP
@@ -448,25 +452,94 @@ paintByte:
     pop bc
     ret
 
-; H..D — полосы, B..C — строки включительно. Восстановить весь прямоугольник.
+;---------------------------------------------------------------------------
+; Восстановить прямоугольник пейзажа из маски и рисунков неба.
+; Вход: H..D — экранные полосы, B..C — строки 0..255 включительно.
+; Выход: HL=последний байт, BC/DE сохранены, AF меняется. Адрес рисунка
+; выбирается раз на ячейку, цвет выставляется только при смене атрибута.
+;---------------------------------------------------------------------------
 paintRect:
+    ld a,c
+    inc a                       ; После строки 255 младший байт адреса обнулится.
+    ld (.groundEnd+1),a
+    ld (.skyEnd+1),a
+    ld a,255                    ; В палитре пейзажа нет белого по белому.
+    ld (.ink+1),a
+.column:
     push hl
     call alarmPoll             ; Восстановление поля после магазина и инвентаря.
     pop hl
+    push bc
+    push de
     ld l,b
-.row:
-    call paintByte
+    ld a,h
+    add a,MASK_OFFSET
+    ld d,a
+.first:
     ld a,l
-    cp c
-    jp z,.endCol
+    cp MASK_TOP
+    jp c,.sky
+    ld e,l
+    ld a,(de)
+    or a
+    jp z,.sky
+.ground:
+    ld a,(surfaceInk)
+    ld b,a
+    ld a,(skyInk)
+    or b
+    call .ink
+    ld a,(de)
+.groundRow:
+    ld (hl),a
     inc l
-    jp .row
+    ld a,l
+.groundEnd: cp 0
+    jp z,.endCol
+    ld e,l
+    ld a,(de)
+    or a
+    jp nz,.groundRow
+.sky:
+    push de
+    call sceneSample.sky
+    ld a,e
+    call .ink
+    pop de
+.skyRow:
+    ld a,(bc)
+    inc c                       ; Выровненный рисунок заканчивается до смены страницы.
+    ld (hl),a
+    inc l
+    ld a,l
+.skyEnd: cp 0
+    jp z,.endCol
+    and 7
+    jp z,.first
+    ld a,l
+    cp MASK_TOP
+    jp c,.skyRow
+    ld e,l
+    ld a,(de)
+    or a
+    jp z,.skyRow
+    jp .ground
 .endCol:
+    pop de
+    pop bc
     ld a,h
     cp d
-    ret z
+    jp z,.done
     inc h
-    jp paintRect
+    jp .column
+.done:
+    ld l,c
+    ret
+.ink: cp 255
+    ret z
+    ld (.ink+1),a
+    SET_INK
+    ret
 
 starTypes:    DB STAR_ID0,STAR_ID1,STAR_ID0,STAR_ID1,STAR_ID2,STAR_ID2,STAR_ID3,STAR_ID4
 sceneTheme:   DB 255

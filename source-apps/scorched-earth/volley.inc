@@ -330,7 +330,7 @@ seedPieces:
 .wait:
     ; При ВИ53 вычитается прошедшее время. На STD вычитаем измеренную
     ; стоимость шести малых шагов каждого снаряда и строк активных вспышек.
-    ld a,(pitActive)
+    ld a,(gamePitActive)
     or a
     jp z,.software
     dec b

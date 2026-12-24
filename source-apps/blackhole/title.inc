@@ -10,7 +10,7 @@ PROMPT_LEFT = (48-PROMPT_COLS)/2
 splash:
     ld hl,extraImages
     ld de,solarField
-    ld bc,imageEnd-extraImages
+    ld bc,extraEnd-extraImages
     call copyBytes
     ld a,82h
     ld (KEY_MODE),a

@@ -1,94 +1,9 @@
-; Точка входа на всех машинах. Стек игры уже установлен.
-; Выход — ВВ55 в режиме 82h, настроены возврат, палитра и таймер.
-; Все регистры меняются. Записи за пределами MAIN идут только в порты.
-platformInit:
-    ld a,082h
-    ld (IO_KEYB_MODE),a
-    ; На STD FF00h повторяет порт A. В MX там может быть код, только читаем.
-    ld a,055h
-    call .alias
-    jp nz,.mx
-    ld a,0AAh
-    call .alias
-    jp nz,.mx
-    xor a
-    ld (IO_KEYB_A),a
-    jp switchColors
-.alias:
-    ld (IO_KEYB_A),a
-    ld b,a
-    ld a,(0FF00h)
-    cp b
-    ret
-.mx:
-    xor a
-    ld (IO_KEYB_A),a
-    ld a,1
-    ld (hardwareMX),a
-    ld hl,previewInk
-    ld (ink8+1),hl
-    ld a,0C3h
-    ld (ink8),a
-    ; Проверяем таблицу JMP клиента MEM до первого системного вызова.
-    ld hl,mx_callPacket
-    ld de,3
-    ld b,17
-.vector:
-    ld a,(hl)
-    cp 0C3h
-    jp nz,.ramfos
-    add hl,de
-    dec b
-    jp nz,.vector
-    ld hl,toCaller
-    ld (platformExit.return+1),hl
-    ld a,TIMER_RAW
-    MXOS_CALL_REGS MXOS_DOS_TIMER
-    ret c
-    ld a,1
-    ld (pitOwned),a
-    call pitTimerBindWrites
-    ld hl,io_pitRead
-    ld (counterRead+1),hl
-    jp .probe
-.ramfos:
-    ld hl,bios_reboot
-    ld (platformExit.return+1),hl
-    ld hl,IO_PIT_CH0
-    ld a,032h
-    call pitTimerBindWrites.bind
-.probe:
-    ld a,036h
-    call pitTimerWriteControl
-    ld a,074h
-    call pitTimerWriteControl
-    ld a,200
-    call pitTimerWriteCh1
-    xor a
-    call pitTimerWriteCh1
-    call clockRestart
-    call counterRead
-    ld e,l
-    ld b,0
-.wait:
-    call counterRead
-    ld a,e
-    sub l
-    jp z,.again
-    cp 32
-    ret nc
-    ld a,1
-    ld (pitActive),a
-    ret
-.again:
-    dec b
-    jp nz,.wait
-    ret
-
 ; Выбор палитры разрешён до первого раунда, пока свободны страницы взрывов.
 ; Таблица из build.py содержит старший байт адреса, число пар, затем пары
-; (младший байт, XOR). Повторное применение восстанавливает исходную палитру.
+; (младший байт, XOR). Страница 00h содержит начало игры, конец отмечен FFh.
+; Повторное применение восстанавливает исходную палитру.
 ; Входа нет. Выход — изменены палитра и адреса переходов, все регистры.
+PATCH_END_PAGE = 0FFh
 switchColors:
     ld a,(colors8)
     xor 1
@@ -96,7 +11,7 @@ switchColors:
     ld de,colorPatch
 .page:
     ld a,(de)
-    or a
+    cp PATCH_END_PAGE
     ret z
     ld h,a
     inc de

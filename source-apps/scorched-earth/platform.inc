@@ -1,35 +1,13 @@
 ;---------------------------------------------------------------------------
 ; Реализация ввода, вывода, звука, часов и возврата в ОС «Специалиста».
 ;---------------------------------------------------------------------------
-; Сброс отсчёта с OUT2=0: открывает выход несущей на время эффекта.
-; Входа нет, AF меняется. Старые отметки кадра после этого недействительны.
-clockRestart:
-    ld a,0B0h
-    call pitTimerWriteControl
-    xor a
-    call pitTimerWriteCh2
-    call pitTimerWriteCh2
-    ret
-
-; Выход HL=защёлкнутое значение CH2. AF меняется, BC и DE сохранены.
-counterRead:
-    jp readDirect
-readDirect:
-    ld a,080h
-    ld (IO_PIT_CONTROL),a
-    ld a,(IO_PIT_CH2)
-    ld l,a
-    ld a,(IO_PIT_CH2)
-    ld h,a
-    ret
-
 ; Начать отсчёт кадра перед рисованием. Входа нет, AF/HL меняются.
 frameBegin:
     call pollExit
-    ld a,(pitActive)
+    ld a,(gamePitActive)
     or a
     ret z
-    call counterRead
+    call gamePitRead
     ld (frameStart),hl
     ret
 
@@ -66,11 +44,11 @@ intervalNoiseWait:
     jp nc,.budget              ; У обычного кадра сохраняем весь звук выстрела или осыпи.
     ; Два тика ВИ53 занимают примерно один шумовой отсчёт PC5.
     ; Вычтем время рисования до запуска шумовой огибающей.
-    ld a,(pitActive)
+    ld a,(gamePitActive)
     or a
     jp z,.budget
     push hl
-    call counterRead
+    call gamePitRead
     ex de,hl
     ld hl,(frameStart)
     ld a,l
@@ -114,7 +92,7 @@ intervalNoiseWait:
     call nz,noiseBurst
     pop hl
     pop bc
-    ld a,(pitActive)
+    ld a,(gamePitActive)
     or a
     jp z,.software
     ld h,0
@@ -130,7 +108,7 @@ intervalNoiseWait:
     ld hl,(frameStart)
     ex de,hl
 .wait:
-    call counterRead
+    call gamePitRead
     call alarmTick
     ld a,e
     sub l
@@ -171,10 +149,10 @@ intervalNoiseWait:
 ; Вход HL=делитель низкого тона ВИ53 под шумовой атакой.
 ; Эффект запускается до frameBegin. AF меняется, в STD работает один PC5.
 toneStart:
-    ld a,(pitActive)
+    ld a,(gamePitActive)
     or a
     ret z
-    call clockRestart
+    call gamePitRestart
     ld a,036h
     call pitTimerWriteControl
 .tune:
@@ -188,7 +166,7 @@ toneStart:
 toneStop:
     xor a
     ld (alarmLast),a
-    ld a,(pitActive)
+    ld a,(gamePitActive)
     or a
     ret z
 .mute:
@@ -196,8 +174,12 @@ toneStop:
     call pitTimerWriteControl
     ret
 
-; Опрос общей матрицы ВВ55. Входа нет. Выход A=клавиша либо FFh.
-; Восстанавливаем режим 82h. BC/DE/HL сохранены, AF меняется.
+;---------------------------------------------------------------------------
+; gameKey и keyScan опрашивают матрицу ВВ55.
+; Вход: без параметров, ВВ55 в режиме 82h, все столбцы выбраны.
+; Выход: A=клавиша, код аккорда или FFh. Восстановлен режим 82h.
+; BC/DE/HL сохранены, флаги меняются. Повторы отсеивает вызывающий код.
+;---------------------------------------------------------------------------
 gameKey:
 keyScan:
     ld a,(IO_KEYB_B)
@@ -210,6 +192,18 @@ keyScan:
     ld b,a
     ld a,091h
     ld (IO_KEYB_MODE),a
+    ; Отпуская ZXCV по одной, можно уже нажать стрелку. Если вместе
+    ; с PB2/PB6/PB7 активны буквы, исключить их и из маски строк,
+    ; и из чтения столбцов. Иначе столбец Я перекроет даже пробел.
+    ld a,b
+    and 0C4h
+    jp z,.columns
+    cp b
+    jp z,.columns
+    ld b,a
+    ld a,038h                  ; PB3..PB5 не выбраны, прочие выходы в нуле.
+    ld (IO_KEYB_B),a
+.columns:
     ld a,(IO_KEYB_A)
     cpl
     ld l,a
@@ -219,19 +213,46 @@ keyScan:
     ld h,a
     ld a,082h
     ld (IO_KEYB_MODE),a
-    ld c,0
+    ; У букв проверяем все ряды сразу. Совпасть с кодом чита может
+    ; только один ряд с четырьмя левыми контактами и пустым портом A.
+    ld a,b
+    and 038h
+    jp z,.single
+    ld a,l
+    or a
+    jp nz,.letter
+    ld a,h
+    cp 15
+    jp nz,.none
     ld a,b
     rrca
     rrca
-.row:
-    rrca
-    jp c,.found
-    push af
-    ld a,c
-    add a,12
-    ld c,a
-    pop af
-    jp .row
+    or 080h
+    jp .done
+.letter:                       ; Обе позиции I лежат на PA, остаток чита на PC.
+    ld a,b
+    cp 008h
+    ld c,080h
+    jp z,.testI
+    cp 020h
+    jp nz,.none
+    ld c,010h
+.testI:
+    ld a,l
+    cp c
+    jp nz,.none
+    ld a,'I'
+    jp .done
+.single:
+    ld c,0
+    ld a,b
+    and 004h
+    jp nz,.found
+    ld c,12
+    ld a,b
+    and 040h
+    jp nz,.found
+    ld c,24
 .found:
     ld b,12
     add hl,hl
@@ -244,6 +265,7 @@ keyScan:
     inc c
     dec b
     jp nz,.col
+.none:
     ld a,255
     jp .done
 .read:
@@ -255,12 +277,9 @@ keyScan:
     pop hl
     pop bc
     ret
-; Столбцы PC3..PC0, PA7..PA0. Обе позиции I (ЙЦУКЕН и QWERTY).
+; Ряды PB2, PB6 и PB7. Столбцы PC3..PC0, PA7..PA0.
 keys:
     DB 255,255,KEY_UP,KEY_DOWN,KEY_TAB,KEY_EXIT,32,KEY_LEFT,255,KEY_RIGHT,255,13
-    DB 255,255,255,255,'I',255,255,255,255,255,255,255
-    DS 12,255
-    DB 255,255,255,255,255,255,255,'I',255,255,255,255
     DB 255,"1234567890",255
     DB KEY_EXIT,255,255,255,255,255,255,255,255,255,255,KEY_EXIT
 
@@ -290,24 +309,24 @@ pollExit:
     pop af
     ret
 
+;----------------------------------------------------------------------------
+; вход: стек игры на любой глубине. Адрес исходного стека сохранён в .stack.
+; выход: звук остановлен, захват ВИ53 снят. Возврат в MXOS2 или монитор.
+;        Меняются AF, BC, DE, HL.
+;----------------------------------------------------------------------------
 platformExit:
 .stack: ld sp,0                 ; Точка возврата RUN, в том числе из глубины эффекта.
     ld a,PC5_LOW
     ld (PC5_MODE),a
     call toneStop
     COLOR EXIT_COLOR
-    ld a,(pitOwned)
-    or a
-    jp z,.return
-    ld a,TIMER_RELEASE
-    MXOS_CALL_REGS MXOS_DOS_TIMER
+    call gamePitStop
 .return:
     jp mon2_reboot
 toCaller:
     ret
 
-    DEFINE TIMING_PIT_WRITES_ONLY
-    INCLUDE "../../sdk/asm/lib/timing-pit.inc"
+    INCLUDE "../../sdk/asm/lib/game-pit.inc"
     INCLUDE "machine.inc"
 
 ;---------------------------------------------------------------------------
@@ -443,6 +462,4 @@ infinityBits: DB 0,038h,046h,041h,041h,046h,038h,0
     INCLUDE "sound.inc"
 
 noiseState: DB 0A7h
-pitActive:  DB 0
-pitOwned:   DB 0
 frameStart: DW 0

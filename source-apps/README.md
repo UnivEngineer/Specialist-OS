@@ -4,7 +4,7 @@
 
 - [Алмаз](almaz/README.md): точная реконструкция RKS для Intel 8080, управление и разбор исходных задержек.
 - [Scorched Earth](scorched-earth/README.md) — пошаговая артиллерия для STD, MXOS и RAMFOS с разрушаемым растровым рельефом.
-- [Black Hole](blackhole/README.md) — пять карт по 40 тел для MXOS2, восьмицветного STD и RAMFOS. Все три EXE лежат в `H:/BlkHole`. Для самостоятельного запуска собираются дискета MX, две ленты RKS и RAM-диск RAMFOS.
+- [Black Hole](blackhole/README.md) — пять карт по 40 тел для MXOS2, восьмицветного STD и RAMFOS. Один файл `H:/BlkHole/BlkHole.exe` сам определяет среду запуска. Для самостоятельного запуска собираются дискета MX, общий файл `BlkHole.rks` для «Монитора-2» и RAMFOS и RAM-диск RAMFOS.
 - [Алмаз-2](almaz2/README.md): восстановленный исходник Intel 8080, чёрно-белая и цветная графика, программный звук и ВИ53, ABI MXOS и Ramfos.
 - Эксперимент [LLM80](https://github.com/UnivEngineer/LLM80) выполняет на 8080 операции INT1–INT4, LUT, XOR/popcount, KV и attention. Сборщик отдельного проекта помещает LLM80.EXE, MAIN-контроллер LLM3.EXE и модуль LLM3W.DLL в dist/. Для упаковки в образ MXOS комплект можно скопировать в `assets/programs/llm80/`. Для прямого запуска контроллера нужны три свободных банка ДОЗУ.
 - [DISKBEN](diskbench/README.md): сравнение File access (создание настоящего TMP-файла через DOS) и Raw access (прямая запись его секторов), секторное чтение, ВИ53, строковый ввод BIOS, бюджет flash и отдельное измерение flush. Входит в `scripts/build/build-project.ps1 OS` и системный ROM; путь запуска — `A:\BENCH\DiskBen\DiskBen.com`. Ключ `-C:MAIN/BANK/DOS/ALL` выбирает размещение общего DLL-измерителя с локальным буфером файла.

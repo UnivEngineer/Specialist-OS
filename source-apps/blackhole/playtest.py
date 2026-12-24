@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts/emu80"))
 from mcp_pool import lease
 
 mx = runpy.run_path(str(ROOT / "scripts/emu80/check-run-mx-rom.py"))
-sym = mx["layout"]("BLKHOLE")
+sym = mx["layout"]("BlkHole")
 
 
 def word(m, address):
@@ -43,7 +43,7 @@ def start(m, nc, index, play=False):
     m.call("emu_run_for", ms=500)
     m.tap("esc")
     m.call("emu_run_for", ms=250)
-    cmd = "H:/BLKHOLE/BLKHOLE.EXE" if nc.get("banked") else "A:/BLKHOLE.EXE"
+    cmd = "H:/BlkHole/BlkHole.exe" if nc.get("banked") else "A:/BlkHole.exe"
     # На MX загрузочная раскладка может отличаться от имён клавиш MCP.
     for ch in "lunxfz osglut":
         m.tap("space" if ch == " " else ch)
@@ -64,14 +64,14 @@ def start(m, nc, index, play=False):
         m.tap(mx["KEYS"].get(ch, ch.lower()))
     m.screenshot(LOG / f"command{index}.png")
     typed = command_line(m, nc, len(cmd))
-    assert typed.upper() == cmd.encode(), typed
+    assert typed.upper() == cmd.upper().encode(), typed
     m.call("emu_speed", factor=1)
     m.stop_at(sym["titleWait"])
     m.tap("enter")
     for _ in range(35):
         state = m.call("cpu_state")
         if state["registers"]["pc"]["dec"] == sym["titleWait"]:
-            if m.read(0, 6) == (ROOT / "bin/BLKHOLE.i80").read_bytes()[:6]:
+            if m.read(0, 6) == (ROOT / "bin/BlkHole.i80").read_bytes()[:6]:
                 print("START", index, "top", hex(word(m, sym["availableTop"])), flush=True)
                 assert word(m, sym["screenX"]) == 192*128
                 assert word(m, sym["screenY"]) == 128*128
@@ -165,6 +165,8 @@ def live(m):
 
 def test(m, nc):
     start(m, nc, 1)
+    assert m.read(sym["machineMode"], 1)[0] == sym["IMAGE_MODE_MXOS"]
+    assert m.read(sym["gamePitActive"], 1)[0] == 1
     cpu = m.call("sys_info")["cpu"]
     print(cpu, flush=True)
     assert cpu["frequency_hz"] == 2000000 and not cpu["full_throttle"]

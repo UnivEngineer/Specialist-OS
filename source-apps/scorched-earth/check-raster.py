@@ -71,6 +71,7 @@ def checks(ticks, temp, profile):
     body = (OUT / "sc-earth.i80").read_bytes()
     base = bytearray(65536)
     origin = sym["APP_ORIGIN"]
+    assert origin == sym["start"] == 0
     base[origin:origin+len(body)] = body
     base[sym["IO_KEYB_B"]] = 255  # Отпущенная клавиатура.
     mask_base = sym["terrainMask"]
@@ -100,6 +101,8 @@ def checks(ticks, temp, profile):
     swapped,_ = run(base[:],[("switchColors",0,0,0,0)],full=True)
     reference = (OUT / "palette8.i80").read_bytes()
     cut = sym["colorPatch"]
+    # Первая запись меняет саму нулевую страницу, а не завершает таблицу.
+    assert base[cut] == 0 and base[:256] != reference[:256]
     for p in range(origin,cut):
         assert swapped[p] == (1 if p==sym["colors8"] else reference[p-origin]), hex(p)
     restored,_ = run(bytearray(swapped[:65536]),[("switchColors",0,0,0,0)],full=True)
@@ -206,20 +209,37 @@ def checks(ticks, temp, profile):
             spent[sym["runEffect"]] = 0x76
             dud,_ = run(spent,[("cookOff",0,0,0,0)],full=True)
             assert dud[slot] == 0 and dud[sym["spentMask"]] == 2
-    # Чит принадлежит владельцу танка, не расходуется и переносится в новый раунд.
+    # Две строки, неполное сочетание или лишняя клавиша не дают денег.
+    key_mode = sym["PC5_MODE"]
+    for cols in ((255,0xef,0xf1), (255,0xcf,0xf0), (127,0xef,0xf0)):
+        mem = base[:]
+        mem[sym["playerNumber"]] = 1
+        mem[key_mode-3:key_mode] = bytes(cols)
+        idle,_ = run(mem,[("controls",0,0,0,0)],end=sym["controlIdle"],full=True)
+        assert idle[sym["cashOne"]:sym["cashOne"]+4] == bytes(4)
+    # PB7 вместе с PB4. После отключения букв PC3 относится к выходу.
+    mem = base[:]
+    mem[key_mode-3:key_mode] = bytes([255,0x6f,0xf0])
+    paused,_ = run(mem,[("controls",0,0,0,0)],end=sym["pauseMenu"],full=True)
+    assert paused[sym["cashOne"]:sym["cashOne"]+4] == bytes(4)
+    assert paused[key_mode-2] == 0x38 and paused[key_mode] == 0x82
+
+    # Вручную купленный запас и остаток щита переживают временный арсенал.
     for player,stock in ((1,"stockOne"),(2,"stockTwo")):
         mem = base[:]
         mem[sym["playerNumber"]] = player
-        port = sym["PC5_MODE"]
-        mem[port-3:port] = bytes([255,0xdf,0xf0])
-        state,_ = run(mem,[("testArsenal",0,0,0,0)],end=sym["boltSound"],full=True)
-        assert state[sym[stock]:sym[stock]+10] == bytes([255])*10
-        assert state[port] == 0x82 and state[sym["shieldPower"]] == 255
-        first = sym["initialTanks"]+sym["computer"]-sym["tankPage"]
-        assert [state[first+i*sym["TANK_SIZE"]] for i in range(2)] == [player==1,player==2]
-        mem = bytearray(state[:65536])
         mem[sym["tankPage"]] = 0xa2
         mem[sym["tankY"]] = 150
+        mem[sym["weaponIndex"]] = 2
+        mem[sym[stock]+2] = 3
+        mem[sym["shield"]:sym["shield"]+2] = bytes([2,150])
+        mem[sym["tankChute"]] = player-1
+        mem[key_mode-3:key_mode] = bytes([255,0xdf,0xf0])
+        state,_ = run(mem,[("controls",0,0,0,0)],end=sym["boltSound"],full=True)
+        assert state[sym[stock]:sym[stock]+10] == bytes([255])*10
+        assert state[key_mode] == 0x82 and state[sym["shieldPower"]] == 255
+        assert state[sym["shield"]] == 1 and state[sym["weaponIndex"]] == 2
+        mem = bytearray(state[:65536])
         mem[sym["ringRadius"]] = 24
         for weapon in range(10):
             mem[sym["weaponIndex"]] = weapon
@@ -237,7 +257,21 @@ def checks(ticks, temp, profile):
         for name,expected in (("shield",2),("shieldPower",255),("computer",1),("tankChute",1)):
             assert next_map[sym[name]+(player-1)*sym["TANK_SIZE"]] == expected, (player,name)
             assert not next_map[sym[name]+(2-player)*sym["TANK_SIZE"]]
-    print(f"{profile}: JCUK, unlimited stock, both shields and next round OK")
+        # Пропуск карты сохраняет ход даже у второго игрока и обходит награды.
+        mem[key_mode-3:key_mode] = bytes([255,0xf7,0xf0])
+        skipped,_ = run(mem,[("controls",0,0,0,0)],end=sym["terrainNew"],full=True)
+        assert skipped[sym["roundStarter"]] == player
+        assert skipped[sym["shieldPower"]+(player-1)*sym["TANK_SIZE"]] == 255
+        # Эмулируем отпускание между двумя нажатиями QWER.
+        mem[key_mode-3:key_mode] = bytes([255])*3
+        released,_ = run(mem,[("controls",0,0,0,0)],end=sym["controlIdle"],full=True)
+        mem = bytearray(released[:65536])
+        mem[key_mode-3:key_mode] = bytes([255,0xdf,0xf0])
+        off,_ = run(mem,[("controls",0,0,0,0)],end=sym["boltSound"],full=True)
+        assert off[sym[stock]:sym[stock]+10] == bytes([0,255,3])+bytes(7)
+        assert off[sym["weaponIndex"]] == 2 and off[sym["tankChute"]] == player-1
+        assert off[sym["shield"]:sym["computer"]+1] == bytes([2,150,0])
+    print(f"{profile}: arsenal toggle, both shields and next round OK")
     for weapon in range(10):
         mem = base[:]
         mem[sym["munition"]] = weapon
@@ -435,6 +469,14 @@ def checks(ticks, temp, profile):
     assert bounce[sym["pixelY"]] == 144 and bounce[p+1] == 200
     away,_ = run(m,[step,step],full=True)
     assert away[sym["pixelY"]] < 144 and away[p+1] == 200
+    # При вертикальном возврате в штиль бесконечный щит гасит выстрел,
+    # когда округление до Q10.6 начинает повторять один и тот же отскок.
+    m[p+1] = 255
+    m[sym["frameWait"]] = m[sym["reflectSound"]] = 0xc9
+    m[sym["speedY"]:sym["speedY"]+2] = word(64)
+    stopped,_ = run(m,[("flightFrame",0,0,0,0)],end=sym["flightEnd"],full=True)
+    assert stopped[p+1] == 255 and stopped[sym["rebounded"]] and not stopped[sym["directHit"]]
+    assert stopped[sym["pixelY"]] == 144 and stopped[sym["speedY"]:sym["speedY"]+2] == word(1)
     for x,y in ((147,143),(139,147),(137,154),(158,157)):
         assert not contact(x,y)[sym["directHit"]], (x,y)
     for shield,weapon in ((1,0),(2,0),(1,7),(2,7),(1,4)):
@@ -1114,6 +1156,14 @@ def checks(ticks, temp, profile):
         command = b"\xcd"+word(sym["ink8"]) if profile == "std" else b"\x32"+word(port)
         at = mem.index(command,sym[name],sym[name]+100)
         mem[at:at+3] = b"\xcd"+word(probe)
+    # paintRect меняет цвет один раз на серию. Только в модели регистр
+    # цвета доступен для чтения. Копируем его при каждой записи в VRAM.
+    store = probe+32
+    hook = bytes.fromhex("77 e5 7c c6 30 67 3a")+word(port)+bytes.fromhex("77 e1 2c 7d c9")
+    mem[store:store+len(hook)] = hook
+    for at in (sym["paintRect.groundRow"], sym["paintRect.skyRow"]+2):
+        assert mem[at:at+3] == bytes.fromhex("77 2c 7d")
+        mem[at:at+3] = b"\xcd"+word(store)
     mem[sym["firstPage"]], mem[sym["lastPage"]], mem[sym["lastRow"]] = page,page+1,220
     field = ("paintRect",0,255,(page+1)*256,page*256)
     initial,_ = run(mem,[field],full=True)
@@ -1239,6 +1289,22 @@ def checks(ticks, temp, profile):
         for i, char in enumerate(f"${amount}".rjust(5)):
             at = (0x90+(10 if player==1 else 33)+i)*256
             assert state[at:at+8] == glyph_bits(char), (player,amount,i,state[at:at+8])
+
+    # ASDF использует общий предел кошелька и обновляет только баланс владельца.
+    for player in (1,2):
+        cash = sym["cashOne"]+2*(player-1)
+        other = sym["cashOne"]+2*(2-player)
+        for balance in (0, 257, 8999, 9000, 9999):
+            mem = base[:]
+            mem[sym["playerNumber"]] = player
+            mem[cash:cash+2] = word(balance)
+            mem[other:other+2] = word(315)
+            mem[key_mode-3:key_mode] = bytes([255,0xef,0xf0])
+            state,_ = run(mem,[("controls",0,0,0,0)],end=sym["controlIdle"],full=True)
+            expected = min(9999,balance+1000)
+            assert state[cash:cash+2] == word(expected) and state[other:other+2] == word(315)
+            assert not state[sym["rewardCount"]]
+            check_balance(state,player,expected)
 
     # За фактический урон платим один раз, за добивание добавляется бонус.
     for direct, expected in ((0,200),(2,300)):

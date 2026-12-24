@@ -10,14 +10,24 @@ rows        = board+4
 remember    = 37B0h
 scoreIO     = 37C0h
 entry       = PREVIOUS
-flHandle    = 38C0h
+flHandle    = entry+16       ; Файл открыт только вне раунда.
     ASSERT BH_GROUP_Y+2*BH_K <= board && board+SCORE_BYTES <= remember
-    IF IS_MXOS
+    ASSERT PREVIOUS+BH_N*4+64 <= STACK_TOP && STACK_TOP == glintBits
+    ASSERT entry+ROW_LEN <= flHandle && flHandle+FILE_HANDLE <= STACK_TOP-96
+
+; При старте в мониторе на место служб MXOS2 копируются шрифт и ввод.
+mxOverlay:
+; Точки вызова настраиваются один раз до заставки.
+labelAt:      jp mxLabelAt
+menuKey:      jp mxMenuKey
+saveScores:   jp writeScores
+
+    ; К моменту переноса кода монитора распознавание уже закончено.
+    INCLUDE "../../sdk/asm/lib/game-platform.inc"
     DEFINE FILE_IO_EXTERNAL_HANDLE
     INCLUDE "../../sdk/asm/lib/file-io.inc"
     ASSERT BH_INDEX_X+2*(BH_N+1) <= fileBuffer && fileBuffer+SCORE_BYTES <= BH_INDEX_Y
     ASSERT remember+NAME_LEN <= scoreIO && scoreIO+FILE_PATH_IO <= PREVIOUS
-    ASSERT PREVIOUS+BH_N*4 <= flHandle && flHandle+FILE_HANDLE <= glintBits
 
 scorePath: db "A:",5Ch,"BLKHOLE.HI",0
 writable:  db 0
@@ -49,9 +59,67 @@ importScores:
     jp nz,.loop
     ret
 
-    ELSE
-    ASSERT PREVIOUS+BH_N*4+96 <= STACK_TOP && STACK_TOP == glintBits
-    ENDIF
+;----------------------------------------------------------------------------
+; вход: board — таблица после вставки. Таймер свободен.
+; выход: при отказе записи таблица остаётся в ОЗУ до выхода.
+;        Меняются AF, BC, DE, HL.
+;----------------------------------------------------------------------------
+writeScores:
+    ld a,(writable)
+    or a
+    ret z
+    ld hl,board
+    ld (scoreIO+2),hl
+    ld hl,scoreIO
+    call fileWriteAll
+    ret nc
+    xor a
+    ld (writable),a
+    ret
+
+;----------------------------------------------------------------------------
+; вход: HL — X/2, Y, DE — строка с нулём. Таймер освобождён.
+; выход: строка напечатана, DE на конце. AF и HL меняются, BC сохранён.
+;----------------------------------------------------------------------------
+mxLabelAt:
+    push bc
+    push de
+    call mx_setCursorPos
+    pop de
+.next:
+    ld a,(de)
+    or a
+    jp z,.end
+    push de
+    call mx_printCharRaw
+    pop de
+    inc de
+    jp .next
+.end:
+    pop bc
+    ret
+
+;----------------------------------------------------------------------------
+; Ввод без курсора BIOS. Во время ввода имени игра сама рисует подчёркивание.
+; вход: MAIN, таймер свободен, параметров нет.
+; выход: A и флаги как у mon2_getchOld, настройки курсора восстановлены.
+;        BC, DE и HL не сохраняются.
+;----------------------------------------------------------------------------
+mxMenuKey:
+    ld a,(bios_upper.cursorCfg)
+    push af
+    xor a
+    ld (bios_upper.cursorCfg),a
+    call mon2_getchOld
+    push af
+    pop bc
+    pop af
+    ld (bios_upper.cursorCfg),a
+    push bc
+    pop af
+    ret
+
+mxOverlayEnd:
 
 ;----------------------------------------------------------------------------
 ; вход: entry — очки+1 и 12 символов, таблица упорядочена по убыванию.
@@ -87,71 +155,6 @@ insertScore:
     jp nz,.found
     ret
 
-    IF IS_MXOS
-;----------------------------------------------------------------------------
-; вход: board — таблица после вставки. Таймер свободен.
-; выход: при отказе записи таблица остаётся в ОЗУ до выхода.
-;        Меняются AF, BC, DE, HL.
-;----------------------------------------------------------------------------
-writeScores:
-    ld a,(writable)
-    or a
-    ret z
-    ld hl,board
-    ld (scoreIO+2),hl
-    ld hl,scoreIO
-    call fileWriteAll
-    ret nc
-    xor a
-    ld (writable),a
-    ret
-
-;----------------------------------------------------------------------------
-; вход: HL — X/2, Y, DE — строка с нулём. Таймер освобождён.
-; выход: строка напечатана, DE на конце. AF и HL меняются, BC сохранён.
-;----------------------------------------------------------------------------
-labelAt:
-    push bc
-    push de
-    call mx_setCursorPos
-    pop de
-.next:
-    ld a,(de)
-    or a
-    jp z,.end
-    push de
-    call mx_printCharRaw
-    pop de
-    inc de
-    jp .next
-.end:
-    pop bc
-    ret
-
-;----------------------------------------------------------------------------
-; Ввод без курсора BIOS. Во время ввода имени игра сама рисует подчёркивание.
-; вход: MAIN, таймер свободен, параметров нет.
-; выход: A и флаги как у mon2_getchOld, настройки курсора восстановлены.
-;        BC, DE и HL не сохраняются.
-;----------------------------------------------------------------------------
-menuKey:
-    ld a,(bios_upper.cursorCfg)
-    push af
-    xor a
-    ld (bios_upper.cursorCfg),a
-    call mon2_getchOld
-    push af
-    pop bc
-    pop af
-    ld (bios_upper.cursorCfg),a
-    push bc
-    pop af
-    ret
-
-    ELSE
-    INCLUDE "monitor.inc"
-    ENDIF
-
 ;----------------------------------------------------------------------------
 ; Выбор строки и ввод имени на одном экране.
 ; вход: раунд закончен, стек игры активен.
@@ -159,10 +162,7 @@ menuKey:
 ;        Меняются все регистры и флаги.
 ;----------------------------------------------------------------------------
 roundOver:
-    IF IS_MXOS
-    ld a,TIMER_RELEASE
-    MXOS_CALL_REGS MXOS_DOS_TIMER
-    ENDIF
+    call gamePitStop
     call showScores
     call diskField
     call flowPixels
@@ -390,12 +390,8 @@ replaceSlot:
     ld a,(score)
     inc a
     ld (entry),a
-    IF IS_MXOS
     call insertScore
-    jp writeScores
-    ELSE
-    jp insertScore
-    ENDIF
+    jp saveScores
 
 ;----------------------------------------------------------------------------
 ; вход: slot от 0 до 9, score — результат раунда.

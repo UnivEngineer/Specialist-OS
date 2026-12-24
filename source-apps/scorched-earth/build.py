@@ -254,19 +254,27 @@ def build():
     base = layout["APP_ORIGIN"]
     body = bytearray(images[16])
     assert len(body) == len(images[8])
-    for key,addr in layout.items():
-        if base <= addr < layout["gameEnd"] and key not in ("COLORS",):
-            assert layouts[8].get(key) == addr, key
+    # С ORG 0000h номера красок попадают в тот же диапазон, что и адреса.
+    # Исключаем только константы палитры, проверяем и метки нулевой страницы.
+    palette_constants = {
+        "COLORS", "HAS_COLOR_BG", "FIELD_COLOR", "P1_COLOR", "P2_COLOR", "EXIT_COLOR",
+        "HINT_INK", "HUD_COLOR", "INACTIVE_INK", "SHOP_INK", "SHOT_INK",
+        "SPARK_GREEN", "SPARK_RED", "SPARK_WHITE", "SPARK_YELLOW",
+    }
+    for key in (layout.keys() | layouts[8].keys()) - palette_constants:
+        assert layouts[8].get(key) == layout.get(key), key
     pages = {}
     for addr,(a,b) in enumerate(zip(body,images[8]), base):
         if a != b:
             assert addr < layout["colorPatch"]
             pages.setdefault(addr >> 8, []).extend((addr & 255, a ^ b))
     patch = bytearray()
+    terminator = layout["PATCH_END_PAGE"]
     for page, pairs in pages.items():
+        assert page != terminator and len(pairs)//2 <= 255
         patch.extend((page,len(pairs)//2))
         patch.extend(pairs)
-    patch.append(0)
+    patch.append(terminator)
     offset = layout["colorPatch"]-base
     assert offset+len(patch) <= len(body), len(patch)
     body[offset:offset+len(patch)] = patch

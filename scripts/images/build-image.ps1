@@ -37,12 +37,12 @@ $imageDirectory = Join-Path $repositoryRoot "images"
 $gamesManifestPath = Join-Path $assetDirectory 'H-Flash-2M-Games.txt'
 $transferGames = $Target -eq 'SystemHardware' -and $HardwareSizeKB -eq 512
 if (($Target -eq 'Games2M' -or $transferGames) -and -not $ManifestFile -and -not $Prebuilt -and -not $RunBuild) {
-    $gameFlags = if ($Force) { @('--force') } else { @() }
+    $gameFlags = @(if ($Force) { '--force' })
     & python -X utf8 (Join-Path $repositoryRoot 'source-apps/blackhole/game.py') @gameFlags
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }
 if ($Target -eq 'MxRom32' -and -not $Prebuilt -and -not $RunBuild) {
-    $packFlags = if ($Force) { @('--force') } else { @() }
+    $packFlags = @(if ($Force) { '--force' })
     & python -X utf8 (Join-Path $repositoryRoot 'scripts/build/build-mx-monitors.py') @packFlags
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }

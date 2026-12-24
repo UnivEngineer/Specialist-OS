@@ -378,9 +378,21 @@ roundResult:
     jp nz,.pause
     ld a,(playerNumber)
     xor 3                      ; После завершающего выстрела ход переходит сопернику.
+    jp nextMap
+
+;---------------------------------------------------------------------------
+; skipMap (ZXCV) оставляет ход за текущим игроком. Вход: прицеливание
+; с убранным прогнозом. nextMap принимает A=номер начинающего игрока 1/2.
+; Выход через newRound. Выбор оружия и установленное снаряжение обоих
+; игроков переходят на новую карту. Все регистры и флаги меняются.
+;---------------------------------------------------------------------------
+skipMap:
+    call toneStop
+    ld a,(playerNumber)
+nextMap:
     ld (roundStarter),a
-    ; Сохраняем личный выбор по номеру игрока, уже после списания заряда.
-    dec a
+    ld a,(playerNumber)
+    cp 2
     call z,swapTanks
     ld a,(weaponIndex)
     ld (initialTanks+weaponIndex-tankPage),a
@@ -394,6 +406,10 @@ roundResult:
     ld (initialTanks+shield-tankPage),hl
     ld hl,(otherTank+shield-tankPage)
     ld (initialTanks+TANK_SIZE+shield-tankPage),hl
+    ld a,(computer)
+    ld (initialTanks+computer-tankPage),a
+    ld a,(otherTank+computer-tankPage)
+    ld (initialTanks+TANK_SIZE+computer-tankPage),a
     jp newRound
 
 roundStarter: DB 1

@@ -24,55 +24,71 @@ rebounded: DB 0
 rewardCount: DB 0
 rewardTop:   DB 0
 
-; Вход — активный танк при прицеливании, ВВ55 в режиме 82h.
-; ЙЦУК занимает PB5 × PC3..PC0. Вернуть режим 82h перед опросом BIOS.
-; Выход — все регистры меняются. Запас щита 255 отмечает полный арсенал.
-testArsenal:
-    ld a,(shieldPower)
-    inc a
-    ret z
-    ld a,(PC5_MODE-2)
-    or 3
-    cp 0DFh
-    ret nz
-    ld a,091h
-    ld (PC5_MODE),a
-    ld a,(PC5_MODE-1)
-    and 15
-    ld b,a
-    ld a,(PC5_MODE-3)
-    cpl
-    or b
-    ld a,082h
-    ld (PC5_MODE),a
-    ret nz
-    call hidePath
+;---------------------------------------------------------------------------
+; QWER. Вход: активный танк при прицеливании, прогноз уже скрыт.
+; Выход через showAim. Личный запас и снаряжение меняются местами с
+; резервом до следующего QWER. Здоровье, деньги и прицел сохраняются,
+; угол при возврате с лазера ограничивается выбранным оружием.
+; Все регистры и флаги меняются.
+;---------------------------------------------------------------------------
+toggleArsenal:
+    call eraseTank
+    ld a,(playerNumber)
+    cp 2
+    ld de,spareOne
+    jp nz,.swap
+    ld de,spareTwo
+.swap:
     xor a
     call stock
     ld b,10
-.fill:
-    ld (hl),255
-    inc hl
-    dec b
-    jp nz,.fill
-    ld hl,0FF01h
-    ld (shield),hl
-    ld a,l
-    ld (tankChute),a
-    ld (computer),a
-    ld hl,initialTanks+computer-tankPage
-    ld a,(playerNumber)
-    dec a
-    jp z,.save
-    ld de,TANK_SIZE
-    add hl,de
-.save:
-    ld (hl),1
+    call swapBytes
+    ld hl,shield
+    ld b,3                     ; Щит, его прочность и компьютер.
+    call swapBytes
+    ld hl,tankChute
+    ld b,1
+    call swapBytes
+    ld a,(shieldPower)
+    inc a
+    jp nz,.restore
+    ld a,1                     ; При каждом включении начинаем с ABSORB.
+    ld (shield),a
+    ld a,(weaponIndex)
+    ld (de),a
+    jp .redraw
+.restore:
+    ld a,(de)
+    ld (weaponIndex),a
+.redraw:
     call boltSound
     call drawTank
-    call drawPanels
-    call aimHints
-    jp showPath
+    ld a,(weaponIndex)
+    call selectWeapon
+    jp showAim
+
+; Десять запасов, щит, прочность, компьютер, парашют и прежний выбор.
+spareOne: DS 10,255
+          DB 1,255,1,1,0
+spareTwo: DS 10,255
+          DB 1,255,1,1,0
+    ASSERT shieldPower == shield+1 && computer == shield+2
+
+;---------------------------------------------------------------------------
+; ASDF. Вход: playerNumber=1/2, идёт прицеливание.
+; Выход через controlIdle. Баланс и панель игрока обновлены, прогноз
+; и очередь выплат сохраняются. Все регистры и флаги меняются.
+;---------------------------------------------------------------------------
+bonusCash:
+    ld a,(playerNumber)
+    call wallet
+    ld de,1000
+    call creditCash
+    call saveCash
+    call boltSound
+    call playerColor
+    call drawPanel
+    jp controlIdle
 
 ; Вход: активный танк. Выход: записаны владелец, заряд, очищен список выплат. AF/DE/HL меняются.
 beginAttack:
@@ -203,10 +219,12 @@ reflectVelocity:
     jp nz,.loop
     ret
 
-; Проверить отражение после контакта с танком. Вход: A=номер цели, B=строка,
-; munition=тип снаряда. Выход: NZ при попадании, B сохранён. При отражении
-; Z и CF, изменены скорость, координаты, дуга и заряд цели. Просмотр не тратит заряд.
-; AF/C/DE/HL меняются.
+;---------------------------------------------------------------------------
+; Проверить отражение после контакта с танком.
+; Вход: A=номер цели, B=строка, munition=тип снаряда, speedX/Y в Q10.6.
+; Выход: без CF — попадание, с CF и Z — рикошет, обновлены скорость,
+; координаты, дуга и заряд цели. С CF и NZ — снаряд остановлен, A=2.
+; Прогноз не тратит заряд. B сохранён, AF/C/DE/HL меняются.
 ;---------------------------------------------------------------------------
 tankContact:
     ld c,a
@@ -235,7 +253,28 @@ tankContact:
     inc hl
     ld a,(hl)
     cp 255
-    jp z,.charged
+    jp nz,.spend
+    ; В штиль при Vy=1 и Vx=0..1 округление возвращает снаряд в тот же
+    ; пиксель с прежней скоростью. Бессрочный REFLECT гасит такой остаток.
+    ld a,(wind)
+    or a
+    jp nz,.charged
+    push hl
+    ld hl,(speedX)
+    ld a,l
+    and 0FEh
+    or h
+    ld hl,(speedY)
+    dec hl
+    or h
+    or l
+    pop hl
+    jp nz,.charged
+    ld a,2
+    or a
+    scf
+    ret
+.spend:
     sub 50
     ld (hl),a
     jp nz,.charged
@@ -397,14 +436,7 @@ damageTank:
 .add:
     ld e,b
     ld d,0
-    add hl,de
-    ld de,-10000
-    push hl
-    add hl,de
-    pop hl
-    jp nc,.paid
-    ld hl,9999
-.paid:
+    call creditCash
     call payCash
     pop de
     ld a,l
@@ -416,6 +448,21 @@ damageTank:
     or l
     ret z
     jp addReward
+
+;---------------------------------------------------------------------------
+; Вход: HL=баланс с возможной премией за уничтожение (0..10199),
+; DE=прибавка 0..1000. Выход: HL=min(9999, HL+DE), BC сохранён,
+; AF и DE меняются. Запись баланса выполняет вызывающая процедура.
+;---------------------------------------------------------------------------
+creditCash:
+    add hl,de
+    ld de,-10000
+    push hl
+    add hl,de
+    pop hl
+    ret nc
+    ld hl,9999
+    ret
 
 ; Изменить баланс в момент попадания или падения, не затрагивая остальные
 ; поля панели. Вход и выход HL=новая сумма. AF/BC/DE меняются. При детонации

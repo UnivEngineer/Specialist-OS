@@ -181,13 +181,16 @@ terrainNew:
     call sceneMaterials
     jp sceneSky
 
-; Поменять местами две записи танков, включая срез ствола и личный прицел.
-; Вход: заполненные tankPage и otherTank. Выход: AF/BC/DE/HL меняются.
+;---------------------------------------------------------------------------
+; swapTanks меняет местами записи tankPage и otherTank без параметров.
+; swapBytes принимает HL и DE — два непересекающихся блока, B=длина 1..255.
+; Выход: содержимое обменяно, HL и DE за блоками, B=0, AF и C меняются.
+;---------------------------------------------------------------------------
 swapTanks:
     ld hl,tankPage
     ld de,otherTank
     ld b,TANK_SIZE
-.next:
+swapBytes:
     ld a,(de)
     ld c,(hl)
     ld (hl),a
@@ -196,7 +199,7 @@ swapTanks:
     inc hl
     inc de
     dec b
-    jp nz,.next
+    jp nz,swapBytes
     ret
 
 ;---------------------------------------------------------------------------

@@ -12,14 +12,14 @@ OUT = ROOT / "bin/blackhole"
 
 
 def check(ticks, profile="mx"):
-    path = ROOT / "bin/BLKHOLE" if profile == "mx" else OUT / game.LEGACY[profile][0]
+    path = ROOT / "bin/BlkHole"
     print("8080", profile, flush=True)
-    s = game.symbols(path.with_suffix(".sym"))
+    s = game.symbols(OUT / "std.sym" if profile == "std" else path.with_suffix(".sym"))
     n = s["BH_N"]
     word = lambda i: struct.pack("<H", i)
     mem = bytearray([0xA5])*65536
-    raw = path.with_suffix(".EXE").read_bytes()[32:]
-    mem[s["APP_ORIGIN"]:s["imageEnd"]] = raw
+    raw = path.with_suffix(".exe").read_bytes()[32:]
+    mem[:len(raw)] = raw
     assert len(mem) == 65536
     mem[s["KEY_B"]] = 255
     mem[0xc000:0xff00] = bytes([0x55]) * 0x3f00
@@ -39,9 +39,8 @@ def check(ticks, profile="mx"):
             assert screen[addr] & (128 >> bit), (level, phase, x, y, u, v)
             screen[addr] |= (0x1c0 >> bit) & 255
 
-    # Испытательный код занимает нижнюю половину стека MXOS2 или
-    # недоступную приложению область загрузчика совместимых профилей.
-    stub = 0x8800 if profile == "mx" else 0x8c00
+    # Испытательный код занимает область загрузчика за пределами игры.
+    stub = 0x8c00
     def run(state, code, stop=stub+256, temporary=False):
         ram = bytearray(state)
         program = b"\x31" + word(s["STACK_TOP"]) + code + b"\xc3" + word(stop)
@@ -53,12 +52,17 @@ def check(ticks, profile="mx"):
         data = (OUT / "painted.bin").read_bytes()
         assert data[65542:65544] == word(stop)
         assert data[0xc000:0xff00] == ram[0xc000:0xff00]
-        if profile != "mx":
-            assert data[0x8c00:0x9000] == ram[0x8c00:0x9000]
+        assert data[0x8c00:0x9000] == ram[0x8c00:0x9000]
+        if n <= 40:
             assert data[0x38a0:0x38b0] == ram[0x38a0:0x38b0]
         if temporary and call("diskField") not in code:
             assert data[0x4000:0x5000] == ram[0x4000:0x5000]
-        if not temporary and code not in (call("prepare"), call("diskField")) and stop not in (s["titleWait"], s["takeTimer"]):
+        if code == platform_init and profile == "std":
+            # В хвосте образа ещё лежит код монитора. Он тоже получает порты STD.
+            ref = (OUT / "std.i80").read_bytes()
+            assert data[0x4000:len(ref)] == ref[0x4000:]
+            assert data[len(ref):s["ringBits"]] == ram[len(ref):s["ringBits"]]
+        elif not temporary and code not in (call("prepare"), call("diskField")) and stop not in (s["titleWait"], s["takeTimer"]):
             assert data[0x4000:s["ringBits"]] == ram[0x4000:s["ringBits"]]
         return bytearray(data[:65536]), int(r.stdout.strip())
 
@@ -125,6 +129,31 @@ def check(ticks, profile="mx"):
                 bad.append((hex(i+0x9000), mask, actual))
         assert not bad, (level, bad[:8])
 
+    # Модель не отражает порт FF00h. Для STD подаём результат пробы,
+    # для RAMFOS проходим распознавание MX с заведомо чужой таблицей.
+    mode = s["IMAGE_MODE_MXOS"] if profile == "mx" else game.LEGACY[profile][1]
+    if profile == "ramfos":
+        platform_init = call("platformInit")
+    else:
+        platform_init = b"\x3e"+bytes([mode])+call("selectPlatform")
+    if profile == "mx":
+        # Одного совпадения FF00h с первой пробой 55h недостаточно для STD.
+        vectors = mem.copy()
+        vectors[0xff00] = 0x55
+        for addr in range(s["mx_callPacket"], s["mx_setMemTop"]+1, 3):
+            vectors[addr] = 0xc3
+        detect = call("gameDetectPlatform")+b"\x32"+word(s["machineMode"])
+        for last, expected in ((0xc3, "IMAGE_MODE_MXOS"), (0, "IMAGE_MODE_RF")):
+            vectors[s["mx_setMemTop"]] = last
+            result, _ = run(vectors, detect)
+            assert result[s["machineMode"]] == s[expected]
+            assert result[s["IO_KEYB_A"]] == 0 and result[s["IO_KEYB_MODE"]] == 0x82
+    mem, _ = run(mem, platform_init)
+    assert mem[s["machineMode"]] == mode
+    if profile != "mx":
+        alt = (OUT / "std.i80").read_bytes() if profile == "std" else raw
+        start, size = s["legacyImage"], s["legacySize"]
+        assert mem[s["mxOverlay"]:s["mxOverlay"]+size] == alt[start:start+size]
     title, _ = run(mem, b"\xc3"+word(s["splash"]), s["titleWait"])
     extra = (OUT / "solar.bin").read_bytes()+(OUT / "header.bin").read_bytes()
     assert title[s["solarField"]:s["solarField"]+len(extra)] == extra
@@ -338,26 +367,56 @@ def check(ticks, profile="mx"):
         probe[s["timeBonus"]] = 0
         probe, _ = run(probe, call("trackTime"))
         assert probe[s["timeBonus"]] == 0
-    if profile != "mx":
-        probe = base.copy()
-        if profile == "ramfos":
-            # На модели 8080 порты ВИ53 — обычная память, часы не тикают.
-            probe[s["clockActive"]] = 1
-            probe, _ = run(probe, call("startClock"))
-            assert not probe[s["clockActive"]]
-        probe[s["collect.before"]+1] = 40
-        step, _ = run(probe, b"\xc3"+word(s["frameReady"]), s["frame"])
-        assert step[s["elapsed"]] == 1
-        _, ticks_hold = run(probe, b"\xc3"+word(s["finalFrame"]), s["roundOver"])
-        assert 2950000 < ticks_hold < 3050000
-        for steps, bonus in ((39, 50), (1, 49), (40, 48)):
-            probe, _ = run(probe, call("softwareFrame")*steps)
-            assert probe[s["timeBonus"]] == bonus
-        probe[s["elapsed"]] = 39
-        probe[s["timeBonus"]] = 0
-        probe, _ = run(probe, call("softwareFrame"))
-        assert probe[s["timeBonus"]] == 0
-        print("software timer OK", ticks_hold-20)
+    start_clock = (b"\x3e"+bytes([mode])+b"\x21"+word(100)
+                   +b"\x06"+bytes([s["GAME_PIT_RATE"]])+call("gamePitStart"))
+    # Без ВИ53 все три пути ведут к программной паузе. В MXOS2 проверяем
+    # отказ TIMER_RAW и освобождение после неудачной пробы неподвижных часов.
+    probe = base.copy()
+    if profile == "mx":
+        def service(addr, code):
+            probe[s[addr]:s[addr]+len(code)] = code
+
+        service("io_pitGetPort", b"\x21"+word(s["IO_PIT_CH0"])+b"\xb7\xc9")
+        service("io_pitRead", b"\x21\x00\x00\xc9")
+        for flag, expected in ((b"\x37", "TIMER_RAW"), (b"\xb7", "TIMER_RELEASE")):
+            # Сохраняем номер операции и пропускаем слово после CALL.
+            service("mx_callRegs", b"\x32\x90\xff\xe1\x23\x23\xe5"+flag+b"\xc9")
+            step, _ = run(probe, start_clock)
+            assert step[0xff90] == s[expected]
+            assert not step[s["gamePitActive"]] and not step[s["gamePitOwned"]]
+        # Имитация чтения CH2 с переходом через ноль. Растущий счётчик
+        # и единственную загрузку регистра без дальнейшего хода отклоняем.
+        for delta, active in ((b"\x2b", 1), (b"\x23", 0), (b"\x21\xff\xff", 0)):
+            probe[0xff92:0xff94] = word(1)
+            service("io_pitRead", b"\x2a\x92\xff"+delta+b"\x22\x92\xff\x7d\xc9")
+            step, _ = run(probe, start_clock)
+            assert step[s["gamePitActive"]] == step[s["gamePitOwned"]] == active
+            assert step[0xff90] == (s["TIMER_RAW"] if active else s["TIMER_RELEASE"])
+            stopped, _ = run(step, call("gamePitStop"))
+            assert stopped[0xff90] == s["TIMER_RELEASE"]
+            assert not stopped[s["gamePitOwned"]] and not stopped[s["gamePitActive"]]
+            stopped[0xff90] = 0xff
+            again, _ = run(stopped, call("gamePitStop"))
+            assert again[0xff90] == 0xff
+    else:
+        probe, _ = run(probe, start_clock)
+        if profile == "std":
+            pit = slice(s["IO_PIT_CH0"], s["IO_PIT_CONTROL"]+1)
+            assert probe[pit] == base[pit]
+    assert not probe[s["gamePitActive"]]
+    probe[s["collect.before"]+1] = n
+    step, _ = run(probe, b"\xc3"+word(s["frameReady"]), s["frame"])
+    assert step[s["elapsed"]] == 1
+    _, ticks_hold = run(probe, b"\xc3"+word(s["finalFrame"]), s["roundOver"])
+    assert 2950000 < ticks_hold < 3050000
+    for steps, bonus in ((39, 50), (1, 49), (40, 48)):
+        probe, _ = run(probe, call("softwareFrame")*steps)
+        assert probe[s["timeBonus"]] == bonus
+    probe[s["elapsed"]] = 39
+    probe[s["timeBonus"]] = 0
+    probe, _ = run(probe, call("softwareFrame"))
+    assert probe[s["timeBonus"]] == 0
+    print("software timer OK", ticks_hold-20)
     # СТР и Esc читаются независимо в разных колонках матрицы.
     for row, column in ((0x7f, 0xfe), (0xfb, 0xbf)):
         probe = base.copy()

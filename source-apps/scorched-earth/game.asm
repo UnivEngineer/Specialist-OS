@@ -110,7 +110,6 @@ controls:
     ld a,(menuPending)
     or a
     jp nz,openMenu
-    call testArsenal
     call gameKey
     ld hl,lastKey
     cp (hl)
@@ -118,11 +117,25 @@ controls:
     ld (hl),a
     or a
     jp z,controlIdle
+    ; Отдельно запоминаем чит. Стрелка при зажатом ZXCV меняет lastKey,
+    ; а повторно сменить карту можно лишь после отпускания сочетания.
+    ; Опрос Esc в frameBegin не должен поглощать первое нажатие.
+    jp p,.command
+.held: cp 255
+    jp z,controlIdle
+    ld (.held+1),a
     cp 255
     jp z,controlIdle
+.command:
+    cp KEY_CASH
+    jp z,bonusCash
     push af
     call hidePath
     pop af
+    cp KEY_ARSENAL
+    jp z,toggleArsenal
+    cp KEY_NEXT_MAP
+    jp z,skipMap
     cp KEY_EXIT
     jp z,pauseMenu
     cp 13
@@ -665,6 +678,39 @@ firstRound:
     ld a,1
     ld (playerNumber),a
     jp beginRound
+
+; После старта определение платформы больше не нужно. Вместе с кодом
+; заставки эту часть страницы можно отдать таблицам траекторий.
+    INCLUDE "../../sdk/asm/lib/game-platform.inc"
+
+;----------------------------------------------------------------------------
+; вход: MAIN, стек игры установлен, параметров нет.
+; выход: ВВ55 в режиме 82h, настроены возврат и палитра. gamePitActive
+;        показывает готовность таймера. Меняются AF, BC, DE, HL.
+;----------------------------------------------------------------------------
+platformInit:
+    call gameDetectPlatform
+    cp IMAGE_MODE_STD
+    jp z,switchColors
+    push af
+    ld a,1
+    ld (hardwareMX),a
+    ld hl,previewInk
+    ld (ink8+1),hl
+    ld a,0C3h
+    ld (ink8),a
+    pop af
+    ld hl,bios_reboot
+    cp IMAGE_MODE_RF
+    jp z,.launch
+    ld hl,toCaller
+.launch:
+    ld (platformExit.return+1),hl
+    ld hl,200
+    ld b,GAME_PIT_ONESHOT
+    jp gamePitStart
+
+    ASSERT $ <= circlePages+256
     DS 256-($-circlePages)
 effectsList:
 canopySave:                    ; Купол снимается до подготовки первого кольца.

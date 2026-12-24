@@ -9,7 +9,9 @@
 ; Подготовить четыре процедуры записи регистров на текущей платформе.
 ;
 ; вход:
-;   ВИ53 доступен через io_pitGetPort. Вызывающий владеет таймером.
+;   pitTimerBindWrites — ВИ53 доступен через io_pitGetPort.
+;   pitTimerBindMemory — HL = адрес CH0 в памяти, служба IO не нужна.
+;   В обоих случаях вызывающий владеет таймером.
 ;
 ; выход:
 ;   Настроены pitTimerWriteCh0/Ch1/Ch2/Control. A, BC, DE, HL и флаги меняются.
@@ -19,7 +21,8 @@
 pitTimerBindWrites:
     call io_pitGetPort
     ld a,0D3h                 ; OUT n, NOP при H=0.
-    jp c,.bind
+    jp c,pitTimerBindMemory.bind
+pitTimerBindMemory:
     ld a,032h                 ; STA nn.
 .bind:
     ld de,pitTimerWriteCh0

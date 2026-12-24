@@ -23,36 +23,22 @@ gameStart:
     ld hl,0
     add hl,sp
     ld (restoreSP+1),hl
-    IF IS_MXOS
-    call mx_getMemTop
-    ld (availableTop),hl
-    ld de,IMAGE_MEM_END-1
-    call mon2_cmp_hl_de
-    ret c
-    ENDIF
     ld sp,STACK_TOP
+    call platformInit
+    jp c,restoreSP
     call splash
     call loadScores
     call prepare
 takeTimer:
-    IF IS_MXOS
-    ld a,TIMER_RAW
-    MXOS_CALL_REGS MXOS_DOS_TIMER
-    jp c,gameReturn
+    ld a,(machineMode)
     ld hl,100
-    call pitTimerInitDivisor
-    jp c,gameRelease
-    ELSEIF IS_RF
-    call startClock
-    ENDIF
+    ld b,GAME_PIT_RATE
+    call gamePitStart
     jp newGame
 
     INCLUDE "orbit.inc"
     INCLUDE "solar.inc"
     INCLUDE "solo.inc"
-    IF IS_MXOS
-    INCLUDE "../../sdk/asm/lib/timing-pit.inc"
-    ENDIF
     ASSERT PLAYER_X == BH_X+2*BH_N && PLAYER_Y == BH_Y+2*BH_N
 
 ;----------------------------------------------------------------------------
@@ -128,10 +114,11 @@ resetScene:
     call drawHud
     call drawField
 startFrameClock:
-    IF !IS_STD
-    call readClock
+    ld a,(gamePitActive)
+    or a
+    jp z,frame
+    call gamePitRead
     ld (clockBase),hl
-    ENDIF
 frame:
     call controls
     call gravityStep
@@ -148,16 +135,11 @@ frameReady:
     ld a,(remaining)
     or a
     jp z,finalFrame
-    IF !IS_MXOS
-    IF IS_RF
-    ld a,(clockActive)
+    ld a,(gamePitActive)
     or a
     jp nz,.timer
-    ENDIF
     call softwareFrame
     jp frame
-    ENDIF
-    IF !IS_STD
 .timer:
     ; Убывающий счётчик 20 кГц. Переносим фазу кадра через переполнение.
     ld hl,(clockBase)
@@ -165,7 +147,7 @@ frameReady:
     add hl,de
     ex de,hl
 .wait:
-    call readClock
+    call gamePitRead
     ld a,e
     sub l
     ld a,d
@@ -220,7 +202,6 @@ trackTime:
     ld (elapsed),hl
     pop hl
     ret
-    ENDIF
 
 ;----------------------------------------------------------------------------
 ; Последний кадр уже на экране. Ждём 1,5 с по ВИ53 или программно.
@@ -228,12 +209,9 @@ trackTime:
 ; выход: переход к таблице рекордов. Меняются AF, HL и DE.
 ;----------------------------------------------------------------------------
 finalFrame:
-    IF !IS_MXOS
-    IF IS_RF
-    ld a,(clockActive)
+    ld a,(gamePitActive)
     or a
     jp nz,.timer
-    ENDIF
     ld b,30
 .hold:
     push bc
@@ -243,33 +221,28 @@ finalFrame:
     dec b
     jp nz,.hold
     jp roundOver
-    ENDIF
-    IF !IS_STD
 .timer:
-    call readClock
+    call gamePitRead
     ld de,-30000
     add hl,de
     ex de,hl
 .wait:
-    call readClock
+    call gamePitRead
     ld a,e
     sub l
     ld a,d
     sbc a,h
     jp m,.wait
     jp roundOver
-    ENDIF
 
 ;----------------------------------------------------------------------------
 ; вход: gameExit по Esc или СТР, выбрана колонка нажатой клавиши.
-;       gameRelease при отказе таймера MXOS2, gameReturn из меню или после
-;       освобождения таймера. Стек игры в MAIN.
+;       gameReturn из меню после освобождения таймера. Стек игры в MAIN.
 ; выход: gameExit ждёт отпускания клавиши. В MXOS2 освобождён ВИ53 и выполнен RET.
 ;        В остальных средах очищен экран и выполнен переход в монитор.
 ;        Меняются AF, BC, DE, HL.
 ;----------------------------------------------------------------------------
 gameExit:
-    IF IS_MXOS
     ld a,(KEY_B)
     cpl
     and 84h                    ; PB7 — СТР, PB2 — Esc.
@@ -280,26 +253,20 @@ gameExit:
     ld a,DEFAULT_INK
     ld (INK_PORT),a
 gameRelease:
-    ld a,TIMER_RELEASE
-    MXOS_CALL_REGS MXOS_DOS_TIMER
+    call gamePitStop
 gameReturn:
-restoreSP:
-    ld sp,0
-    ret
-    ELSE
-gameReturn:
+    ld a,(machineMode)
+    cp IMAGE_MODE_MXOS
+    jp z,restoreSP
     ld a,82h
     ld (KEY_MODE),a
     call titleRelease
     call clearScreen
 restoreSP:
     ld sp,0
-    IF IS_STD
-    jp mon2_reboot
-    ELSE
-    jp bios_reboot
-    ENDIF
-    ENDIF
+exitTarget:
+    ret
+    dw 0
 
 ;----------------------------------------------------------------------------
 ; вход: HL — источник, DE — приёмник, BC — ненулевая длина.
@@ -380,21 +347,16 @@ controls:
     ld a,82h
     ld (KEY_MODE),a
     ; СТР — PA0 × PB7. На STD и RAMFOS также выбираем верхний Esc (PC3).
-    IF IS_MXOS
+.escape:
     ld a,0Fh
-    ELSE
-    ld a,7
-    ENDIF
     ld (KEY_C),a
     ld a,0FEh
     ld (KEY_A),a
     ld a,(KEY_B)
     or a
     jp p,gameExit
-    IF !IS_MXOS
     ld a,0Fh
     ld (KEY_C),a
-    ENDIF
     ld a,0BFh
     ld (KEY_A),a
     ld a,(KEY_B)
@@ -416,14 +378,17 @@ controls:
     xor a
     ld (KEY_A),a
     ld (KEY_C),a
-    IF !IS_MXOS
+    ld a,(gamePitActive)
+    or a
+    jp z,.software
+    call gamePitRead
+    xor h
+    jp .seed
+.software:
     ld a,(phaseSeed)
     ld hl,frames
     xor (hl)
-    ELSE
-    call readClock
-    xor h
-    ENDIF
+.seed:
     ld (phaseSeed),a
     jp resetScene
 .play:
@@ -462,6 +427,7 @@ controls:
     INCLUDE "video.inc"
     INCLUDE "scores.inc"
 
+machineMode:  db 0
 availableTop: dw 0
 clockBase:    dw 0
 elapsed:      dw 0
@@ -494,9 +460,8 @@ groupSeed:
     INCLUDE "splash.inc"
     INCLUDE "probes.inc"
     INCLUDE "startup.inc"
-    IF !IS_MXOS
     INCLUDE "clock.inc"
-    ENDIF
+    INCLUDE "../../sdk/asm/lib/game-pit.inc"
     ASSERT $ <= BH_X
     defs BH_X-$
 titleVelocity:
@@ -511,8 +476,10 @@ startPrompt:
     INCBIN "../../bin/blackhole/start.bin"
     ASSERT $-startPrompt == PROMPT_COLS*7
     ; После заставки этот код уступает место рабочим данным раунда.
+    INCLUDE "load-scores.inc"
+    ASSERT $ <= board
     INCLUDE "title.inc"
-    ASSERT $ <= glintBits
+    ASSERT $ <= STACK_TOP-96
     defs glintBits-$
     INCBIN "../../bin/blackhole/glints.bin"
     ASSERT $-glintBits == 6*8*10
@@ -528,9 +495,23 @@ extraImages:
     INCBIN "../../bin/blackhole/solar.bin"
     ASSERT $-extraImages == headerBits-solarField
     INCBIN "../../bin/blackhole/header.bin"
-imageEnd:
-    ASSERT imageEnd-extraImages == 800+(MAP_COUNT*12+35)*7
-    ASSERT solarField+imageEnd-extraImages <= IMAGE_MEM_END
-    IF IS_MXOS
-IMAGE_BSS_SIZE = CLEAR_END-imageEnd
-    ENDIF
+extraEnd:
+    ASSERT extraEnd-extraImages == 800+(MAP_COUNT*12+35)*7
+    ASSERT solarField+extraEnd-extraImages <= IMAGE_MEM_END
+
+    ; Заставка затрёт хвост файла после настройки платформы.
+legacyImage:
+    DISP mxOverlay
+    ASSERT $ == labelAt
+    jp legacyLabelAt
+    ASSERT $ == menuKey
+    jp legacyMenuKey
+    ASSERT $ == saveScores
+    ret
+    INCLUDE "monitor.inc"
+legacySize = $-mxOverlay
+    ENT
+    ASSERT legacySize <= mxOverlayEnd-mxOverlay
+    INCLUDE "machine.inc"
+patchTable:
+    ; game.py дописывает адреса и байты для STD, затем FFFFh.

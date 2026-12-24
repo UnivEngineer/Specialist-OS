@@ -21,8 +21,8 @@ TEMPLATE = Path(os.environ.get("SPECIALIST_EMU80_POOL_TEMPLATE", INSTALL / "pool
 
 
 def exercise(g, profile, native):
-    name, mode = LEGACY[profile]
-    s = symbols(OUT, name)
+    switch, mode = LEGACY[profile]
+    s = symbols(ROOT / "bin", "BlkHole")
     def value(key, count=1):
         return int.from_bytes(g.read(s[key], count), "little")
 
@@ -41,10 +41,10 @@ def exercise(g, profile, native):
     if not native:
         assert g.shell(reset=True)
         runpy.run_path(str(SCRIPTS / "emu80/check-edram-files.py"))["keyboard_for_test"](g)
-        g.line(f"RUN H:/BlkHole/{name}.EXE", "command")
+        g.line(f"RUN H:/BlkHole/BlkHole.exe -{switch}", "command")
         g.points(s["gameStart"])
         g.key("enter", settle=0)
-        code = (OUT / f"{name}.i80").read_bytes()
+        code = (ROOT / "bin/BlkHole.i80").read_bytes()
         def start():
             return g.regs()["pc"] == s["gameStart"] and g.read(s["gameStart"], 32) == code[:32]
         assert start() or g.seek(s["gameStart"], check=start), g.regs()
@@ -59,8 +59,8 @@ def exercise(g, profile, native):
     tap("a", 480)
     wait("frame")
     assert value("mapIndex") == 0 and value("remaining") == 40
-    if profile == "ramfos":
-        assert value("clockActive")
+    assert value("machineMode") == mode
+    assert bool(value("gamePitActive")) == (mode == 4)
     assert g.read(s["solarField"], 800) == (OUT / "solar.bin").read_bytes()
     colors = shot("galaxy")
     print(g.out.name, "palette", colors, flush=True)
@@ -105,7 +105,7 @@ def exercise(g, profile, native):
     wait("roundOver")
     delay = g.call("cpu_state")["cpu_ticks"]-ticks
     assert 2950000 <= delay <= 3050000, delay
-    wait("menuKey.wait")
+    wait("legacyMenuKey.wait")
     shot("scores")
     tap("down")
     assert value("slot") == 1
@@ -156,7 +156,7 @@ def original(profile):
     native = runpy.run_path(str(SCRIPTS / "games/check-monitor-pilot.py"))["Native"]
     out = LOG / (profile+"-rom")
     out.mkdir(parents=True, exist_ok=True)
-    tape = OUT / (LEGACY[profile][0]+".RKS")
+    tape = ROOT / "bin/BlkHole.rks"
     image = decode(tape.read_bytes(), "rks")
     with tempfile.TemporaryDirectory(prefix="blkhole-") as tmp, lease(size=8, artifact_root=LOG / "slots") as slot:
         if profile == "ramfos":

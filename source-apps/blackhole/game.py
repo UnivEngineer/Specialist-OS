@@ -11,10 +11,12 @@ import sys
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "bin/blackhole"
+DIST = ROOT / "assets/games/families/blackhole/builds"
+DOWNLOADS = (DIST / "BlkHole.exe", DIST / "BlkHole.rks")
 sys.path.insert(0, str(ROOT / "scripts/images"))
 from executable import Image, decode, encode
 
-LEGACY = {"std": ("BLKHOLMN", 2), "ramfos": ("BLKHOLRF", 4)}
+LEGACY = {"std": ("STD", 2), "ramfos": ("RF", 4)}
 SCORE_FONT = ROOT / "assets/system-rom/fonts/6x8-KOI8.pf"
 RAMFOS_BUILDER = ROOT / "scripts/images/build-ramfos.py"
 RAM_DISK = OUT / "BLKHOLE.ramdisk"
@@ -336,7 +338,7 @@ def diskette(exe):
     root = fat + copies*length
     start = root + ((32*entries+sector-1)//sector)*sector
     assert copies == 2 and disk[fat:fat+length] == disk[fat+length:root]
-    assert "BLKHOLE.EXE" not in original
+    assert "BlkHole.exe".casefold() not in {name.casefold() for name in original}
     slot = next(i for i in range(root, root+32*entries, 32) if disk[i] in (0, 0xe5))
     count = (len(exe)+size-1)//size
     chain = []
@@ -355,9 +357,9 @@ def diskette(exe):
         at = start+(cl-2)*size
         disk[at:at+size] = exe[i*size:(i+1)*size].ljust(size, b"\0")
     disk[fat+length:root] = disk[fat:fat+length]
-    disk[slot:slot+32] = b"BLKHOLE EXE" + bytes(21)
+    disk[slot:slot+32] = b"BlkHole exe" + bytes(21)
     struct.pack_into("<HI", disk, slot+26, chain[0], len(exe))
-    assert read(disk, fat12=True)[0] == original | {"BLKHOLE.EXE": exe}
+    assert read(disk, fat12=True)[0] == original | {"BlkHole.exe": exe}
     (OUT / "A-BlackHole.img").write_bytes(disk)
 
 
@@ -366,53 +368,59 @@ def symbols(path):
         r"^([\w.]+): EQU 0x([\da-fA-F]+)", path.read_text("utf-8-sig"), re.M)}
 
 
-def build_legacy(profile):
-    """Один и тот же код 8080 для EXE с профилем RUN и автономной ленты."""
-    name, mode = LEGACY[profile]
-    subprocess.run([ROOT / "tasm/sjasmplus.exe", "--i8080", "-Wno-rdlow", f"-DPROFILE={mode}",
-                    f"--raw={OUT / name}.i80", f"--lst={OUT / name}.lst", f"--sym={OUT / name}.sym",
+def assemble(path, *defines):
+    subprocess.run([ROOT / "tasm/sjasmplus.exe", "--i8080", "-Wno-rdlow", *defines,
+                    f"--raw={path}.i80", f"--lst={path}.lst", f"--sym={path}.sym",
                     "BLACKHOLE.asm"], cwd=HERE, check=True)
-    layout = symbols(OUT / f"{name}.sym")
-    body = (OUT / f"{name}.i80").read_bytes()
-    image = Image(body, layout["APP_ORIGIN"], layout["gameStart"], mode=mode,
-                  memory_end=layout["IMAGE_MEM_END"])
-    assert image.load+len(body) == layout["imageEnd"] <= image.memory_end <= 0x8c00
-    for kind in ("exe", "rks"):
-        data = encode(image, kind)
-        actual = decode(data, kind)
-        assert actual.load == actual.entry == image.load and actual.data == body
-        if kind == "exe":
-            assert actual.mode == mode and actual.flags == 0 and actual.memory_end == image.memory_end
-        (OUT / f"{name}.{kind.upper()}").write_bytes(data)
-        print(f"{name}.{kind.upper()}: {len(data)} B, {profile}, {image.load:04X}h")
-    if profile == "ramfos":
-        # Отдельный диск для родного файлового менеджера «Специалиста-МХ».
-        # Первая запись начинается с нуля, 08h за обратной ссылкой завершает каталог.
-        record = runpy.run_path(str(RAMFOS_BUILDER))["record"]
-        entry = record("BLKHOLE", "COM", image.load, body, 0)
-        assert len(entry)+1 <= 0xffbb
-        RAM_DISK.write_bytes((entry+b"\x08").ljust(8*65536, b"\0"))
+    return path.with_suffix(".i80").read_bytes(), symbols(path.with_suffix(".sym"))
 
 
 def build_exe(n):
     artwork()
     cloud(n)
-    subprocess.run(["powershell.exe", "-NoProfile", "-File", HERE / "game.ps1"], cwd=HERE, check=True)
-    exe = (ROOT / "bin/BLKHOLE.EXE").read_bytes()
-    image = decode(exe, "exe")
-    assert image.flags == 4 and image.load == image.entry == 0 and image.memory_end == 0x9000
-    assert image.bss == 0x8800-len(image.data)
-    assert image.data == (ROOT / "bin/BLKHOLE.i80").read_bytes()
+    path = ROOT / "bin/BlkHole"
+    mx, layout = assemble(path)
+    std, alt = assemble(OUT / "std", "-DSTD_PALETTE")
+    assert len(mx) == len(std) == layout["patchTable"] == alt["patchTable"]
+    assert layout["APP_ORIGIN"] == layout["gameStart"] == 0
+    # Меняются только непосредственные операнды и данные. Вторая копия
+    # программы в файл не попадает. Адреса относятся к образу до переноса.
+    table = bytearray()
+    for addr, (a, b) in enumerate(zip(mx, std)):
+        if a != b:
+            table.extend(struct.pack("<HB", addr, b))
+    body = mx + table + b"\xff\xff"
+    path.with_suffix(".i80").write_bytes(body)
+    image = Image(body, mode=layout["IMAGE_MODE_MXOS"], memory_end=layout["IMAGE_MEM_END"])
+    assert len(body) <= image.memory_end <= 0x8c00
+    for kind in ("exe", "rks"):
+        data = encode(image, kind)
+        actual = decode(data, kind)
+        assert actual.load == actual.entry == 0 and actual.data == body
+        if kind == "exe":
+            assert actual.mode == image.mode and actual.flags == 0 and actual.memory_end == image.memory_end
+            exe = data
+        path.with_suffix("."+kind).write_bytes(data)
+        print(f"BlkHole.{kind}: {len(data)} B, start 0000h, {len(table)//3} STD patches")
+    # Отдельный диск для родного файлового менеджера «Специалиста-МХ».
+    record = runpy.run_path(str(RAMFOS_BUILDER))["record"]
+    entry = record("BLKHOLE", "COM", image.load, body, 0)
+    assert len(entry)+1 <= 0xffbb
+    RAM_DISK.write_bytes((entry+b"\x08").ljust(8*65536, b"\0"))
+    # Экспериментальные сборки с другим числом тел остаются в bin.
     if n == 40:
-        for profile in LEGACY:
-            build_legacy(profile)
+        DIST.mkdir(parents=True, exist_ok=True)
+        for target in DOWNLOADS:
+            data = path.with_suffix(target.suffix).read_bytes()
+            if not target.exists() or target.read_bytes() != data:
+                target.write_bytes(data)
     return exe
 
 
 def build(n):
     exe = build_exe(n)
     diskette(exe)
-    print(f"BLKHOLE.EXE: {len(exe)} B, N={n}, {OUT / 'A-BlackHole.img'}")
+    print(f"BlkHole.exe: {len(exe)} B, N={n}, {OUT / 'A-BlackHole.img'}")
 
 
 def build_flash():
@@ -423,11 +431,10 @@ def build_flash():
 
 if __name__ == "__main__":
     cached = runpy.run_path(str(ROOT / "scripts/build/build_cache.py"))["python_build"]
-    inputs = [HERE / "game.ps1", ROOT / "scripts/build/build-if-needed.ps1", SCORE_FONT, RAMFOS_BUILDER]
-    inputs += [ROOT / "scripts/images" / name for name in ("cpu.ps1", "cpu.py", "executable.ps1", "executable.py")]
-    outputs = [ROOT / "bin" / f"BLKHOLE.{ext}" for ext in ("cpu", "i80", "EXE", "sym", "lst")]
-    outputs += [OUT / f"{name}.{ext}" for name, _ in LEGACY.values()
-                for ext in ("i80", "sym", "lst", "EXE", "RKS")]
+    inputs = [SCORE_FONT, RAMFOS_BUILDER, ROOT / "scripts/images/executable.py"]
+    outputs = [ROOT / "bin" / f"BlkHole.{ext}" for ext in ("i80", "exe", "rks", "sym", "lst")]
+    outputs += [OUT / f"std.{ext}" for ext in ("i80", "sym", "lst")]
     outputs.append(RAM_DISK)
+    outputs.extend(DOWNLOADS)
     sys.exit(cached(__file__, "Black Hole", build_flash, inputs=inputs, asm=[HERE / "BLACKHOLE.asm"],
                     outputs=outputs, exclude=[OUT]))
