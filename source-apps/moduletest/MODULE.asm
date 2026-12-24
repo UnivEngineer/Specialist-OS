@@ -150,10 +150,10 @@ shared:
     call mx_memory
     ret
 message:        DB 'Module BIOS/DOS call',13,10,0
-childPath:      DB 'B:',05Ch,'MRET.DLL',0
+childPath:      DB 'F:',05Ch,'MRET.DLL',0
     DS MAX_PATH-($-childPath),0
 childRegs:      DW 1,2,3,0
-driverPath:     DB 'B:',05Ch,'DOSAPP.EXE',0
+driverPath:     DB 'F:',05Ch,'DOSAPP.EXE',0
     DS MAX_PATH-($-driverPath),0
 sectorBuffer:   DS 512,0
 rootPath:       DB 'A'+SYSTEM_DRIVE,':',05Ch,0

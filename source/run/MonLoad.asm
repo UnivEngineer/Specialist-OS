@@ -7,8 +7,8 @@ MON_LOAD_STAGE = BOOT_MON_RESUME
 MON_LOAD_ARGS  = MON_LOAD_STAGE+020h
 MON_LOAD_JUMP  = BOOT_MON_GAME_MAP
 MON_LOAD_STACK = MON_LOAD_STAGE+0200h
-; Один физический блок C:. Арена также вмещает ранее установленный ВГ93 после Reset.
-MON_LOAD_CHUNK = 256
+MON_ROM_BLOCK  = 256
+MON_LOAD_CHUNK = 512      ; Сектор дискеты или два блока flash.
 
     MACRO MON_GET_DE address
         push hl
@@ -33,10 +33,12 @@ monImage:
 ;----------------------------------------------------------------------------
 ; MXOS
 ; Установить сменный монитор и передать ему управление из банка DOS.
-; Вход: HL указывает на MON_LOAD в MAIN. Встроенные курсоры открыты;
-;       курсор игры стоит перед телом, курсор монитора — в начале.
-; Выход: CF=1 и A=ошибка при отказе до первой записи в MAIN. После
-;       начала загрузки ошибки ведут к перезагрузке, успех — к JP монитора.
+; вход: HL указывает на MON_LOAD в MAIN после BOOT_TAKEOVER. RUN проверил
+;   хвост MXM и адрес JP. Оба курсора открыты только для чтения, курсор игры
+;   (если есть) стоит перед телом, курсор монитора — в начале.
+; выход: CF=1 и A=ошибка при отказе до первой записи в MAIN. После начала
+;   загрузки ошибки ведут к перезагрузке, успех — к JP монитора. Регистры
+;   рабочие, запрос в MAIN действителен только до начала загрузки.
 ;----------------------------------------------------------------------------
 monLoad:
     di
@@ -51,61 +53,31 @@ monLoad:
     ld h,a
     ld l,a
     ld (monSum),hl
-    ld hl,(monRequest+MON_LOAD.load)
-    ld (monTransfer+MEM_COPY_REQUEST.destinationOffset),hl
     ld hl,(monRequest+MON_LOAD.length)
-    ld (monLeft),hl
     ld a,h
     or l
-    jp z,monCommit
-
-monLoadChunk:
-    ld de,MON_LOAD_CHUNK
-    call monCompare
-    jp nc,.useChunk
-    ld d,h
-    ld e,l
-.useChunk:
-    ex de,hl
-    ld (monTransfer+MEM_COPY_REQUEST.count),hl
-    ex de,hl
-    call monSubtract
-    ld (monLeft),hl
-
-    ld b,d
-    ld c,e
-    ld hl,monRequest+MON_LOAD.game
-    ld de,monBuffer
-    call monReadExact
+    jp z,.kernel
+    MON_GET_DE monRequest+MON_LOAD.load
+    ld bc,monRequest+MON_LOAD.game
+    call monStream
     jp c,monFailure
-    call monChecksum
-    ld hl,(monLeft)
-    ld a,h
-    or l
-    call z,monVerifyGame
+.kernel:
+    ld a,(monUseRom)
+    or a
+    jp nz,.rom
+    ; До первой записи в BIOS завершаем отложенную запись, в том числе
+    ; через драйвер C: в MAIN. Дальше DOS только читает один открытый файл.
+    MXOS_CALL_REGS MXOS_DOS_FLUSH_VOLUME
     jp c,monFailure
-    ld hl,monTransfer
-    call mx_memcpyFar
-    jp c,monFailure
-    ld a,1
-    ld (monWritten),a
-    ld hl,(monTransfer+MEM_COPY_REQUEST.destinationOffset)
-    MON_GET_DE monTransfer+MEM_COPY_REQUEST.count
-    add hl,de
-    ld (monTransfer+MEM_COPY_REQUEST.destinationOffset),hl
-    ld hl,(monLeft)
-    ld a,h
-    or l
-    jp nz,monLoadChunk
-    ld hl,monRequest+MON_LOAD.game
-    ld a,FILE_OP_CLOSE
-    MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
-    jp c,monFailure
-
-monCommit:
+    ld hl,(monKernelSize)
+    ld de,0C000h
+    ld bc,monRequest+MON_LOAD.kernel
+    call monStream
+    jp monCommit
+.rom:
     ld hl,monRequest+MON_LOAD.kernel
-    ld a,FILE_OP_CLOSE
-    MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
+    call monClose
+monCommit:
     jp c,monFailure
     ld a,(monRequest+MON_LOAD.mode)
     ld (monStageMode),a
@@ -128,8 +100,6 @@ monCommit:
     ld hl,monMap
 .entry:
     ld (monStageEntry),hl
-    ld hl,(monFooter)
-    ld (monStageFooter),hl
     ld a,(monRequest+MON_LOAD.profile)
     ld hl,0C800h
     cp 3
@@ -162,22 +132,94 @@ monCommit:
 .copyWindow:
     ld de,BANK_WINDOW
     call monCopy
-    ld hl,monKernel
     ld a,(monUseRom)
     or a
-    jp z,.launch
+    jp z,BANK_WINDOW
     ld hl,(monRomSource)
-    ld a,(monRomBank)
-.launch:
-    ld de,0C000h
     MON_GET_BC monKernelSize
+    ld a,(monRomBank)
     jp BANK_WINDOW
 
 ;----------------------------------------------------------------------------
 ; MXOS
-; Прочитать и проверить образ до записи игры в MAIN.
-; Вход: локальная копия запроса заполнена. Выход: CF/A по контракту monLoad,
-;       при успехе готовы локальный образ, его размер и адрес JP в MAIN.
+; Перенести тело игры или адаптер в MAIN и закрыть курсор при успехе.
+; вход: HL — длина в байтах > 0, DE — начало в MAIN, BC — FILE_HANDLE в DOS.
+;   Игра целиком ниже C000h, проверенный адаптер начинается с C000h.
+;   Для игры monSum=0. Транспорт MEM и стек DOS не пересекаются с приёмником.
+; выход: CF=0 после закрытия, CF=1 и A=ошибка DOS или суммы. monWritten=1
+;   после первой записи в MAIN. После ошибки вызывающий вызывает monFailure.
+;   monBuffer, monTransfer, monLeft и регистры рабочие.
+;----------------------------------------------------------------------------
+monStream:
+    push bc
+    ld (monLeft),hl
+    ex de,hl
+    ld (monTransfer+MEM_COPY_REQUEST.destinationOffset),hl
+    ex de,hl
+.next:
+    ld de,MON_LOAD_CHUNK
+    call monCompare
+    jp nc,.useChunk
+    ld d,h
+    ld e,l
+.useChunk:
+    ex de,hl
+    ld (monTransfer+MEM_COPY_REQUEST.count),hl
+    ex de,hl
+    call monSubtract
+    ld (monLeft),hl
+    ld b,d
+    ld c,e
+    pop hl
+    push hl
+    ld de,monBuffer
+    call monReadExact
+    jp c,.done
+    ld a,(monTransfer+MEM_COPY_REQUEST.destinationOffset+1)
+    cp 0C0h
+    jp nc,.copy
+    call monChecksum
+    ld hl,(monLeft)
+    ld a,h
+    or l
+    call z,monVerifyGame
+    jp c,.done
+.copy:
+    ld hl,monTransfer
+    call mx_memcpyFar
+    jp c,.done
+    ld a,1
+    ld (monWritten),a
+    ld hl,(monTransfer+MEM_COPY_REQUEST.destinationOffset)
+    MON_GET_DE monTransfer+MEM_COPY_REQUEST.count
+    add hl,de
+    ld (monTransfer+MEM_COPY_REQUEST.destinationOffset),hl
+    ld hl,(monLeft)
+    ld a,h
+    or l
+    jp nz,.next
+.done:
+    pop hl
+    ret c
+;----------------------------------------------------------------------------
+; MXOS
+; Закрыть курсор чтения в банке DOS.
+; вход: HL — открытый FILE_HANDLE. Выход: CF=0 при успехе, CF=1 и A=ошибка
+;   DOS при отказе. AF, BC, DE и HL не сохраняются.
+;----------------------------------------------------------------------------
+monClose:
+    ld a,FILE_OP_CLOSE
+    MXOS_CALL_REGS MXOS_DOS_FILEHANDLE
+    ret
+
+;----------------------------------------------------------------------------
+; MXOS
+; Проверить диапазон игры и подготовить монитор до первой записи в MAIN.
+; вход: monRequest в банке DOS заполнен, курсор ядра стоит в начале файла.
+;   Регистровых аргументов нет.
+; выход: CF=0, monStageFooter задаёт адрес JP в MAIN. При monUseRom=1
+;   готовы monRomBank и monRomSource, иначе требуется чтение через DOS.
+;   Курсоры не сдвинуты. CF=1, A=ошибка проверки. AF, BC, DE и HL рабочие.
 ;----------------------------------------------------------------------------
 monPrepare:
     ld a,(monRequest+MON_LOAD.mode)
@@ -212,67 +254,14 @@ monPrepare:
     ld de,9
     call monCompare
     jp c,monBad
-    ld (monKernelSize),hl
     ld de,0C000h-3
     add hl,de
-    ld (monFooter),hl
-    xor a
-    ld (monUseRom),a
+    ld (monStageFooter),hl
     call monRomLocate
-    jp c,.bufferKernel
-    ld a,1
+    ; CF=1 означает файловый путь, CF=0 — прямой перенос из ПЗУ.
+    sbc a,a
+    inc a
     ld (monUseRom),a
-    ld hl,monBuffer
-    jp .checkFooter
-.bufferKernel:
-    MON_GET_BC monKernelSize
-    ld hl,monRequest+MON_LOAD.kernel
-    ld de,monKernel
-    call monReadExact
-    ret c
-    ld hl,(monKernelSize)
-    ld de,monKernel-8
-    add hl,de
-.checkFooter:
-    ld a,(hl)
-    cp 'M'
-    jp nz,monBad
-    inc hl
-    ld a,(hl)
-    cp 'X'
-    jp nz,monBad
-    inc hl
-    ld a,(hl)
-    cp 'M'
-    jp nz,monBad
-    inc hl
-    ld a,(hl)
-    cp 1
-    jp nz,monBad
-    inc hl
-    ld a,(monRequest+MON_LOAD.profile)
-    cp (hl)
-    jp nz,monBad
-    inc hl
-    ld a,(hl)
-    cp 0C3h
-    jp nz,monBad
-    inc hl
-    ld e,(hl)
-    inc hl
-    ld d,(hl)
-    ld a,d
-    cp 0C0h
-    jp c,monBad
-    ld hl,(monFooter)
-    dec hl
-    dec hl
-    dec hl
-    dec hl
-    dec hl
-    call monCompare
-    jp c,monBad
-    jp z,monBad
     or a
     ret
 
@@ -415,19 +404,10 @@ monCopy:
     jp nz,monCopy
     ret
 
-; Обе страницы видят только это окно во время копирования ядра.
+; В файловом режиме ядро уже в MAIN. Выходим из DOS без обращения к стеку.
 monWindowImage:
     xor a
-    ld (IO_PAGE_RAMD),a
-    ld a,(hl)
     ld (IO_PAGE_RAM),a
-    ld (de),a
-    inc hl
-    inc de
-    dec bc
-    ld a,b
-    or c
-    jp nz,BANK_WINDOW
     jp MON_LOAD_STAGE
 monWindowEnd:
     ASSERT monWindowEnd-monWindowImage <= 32
@@ -520,25 +500,28 @@ monMapTransfer:   DB 1
                   DW monMapImage
                   DB 0
                   DW MON_LOAD_JUMP,monMapEnd-monMap
-monKernelSize:    DW 0
-monFooter:        DW 0
 monLeft:          DW 0
 monSum:           DW 0
 monWritten:       DB 0
 monUseRom:        DB 0
-monRequest:       DS MON_LOAD,0
+monRomBank:       DB 0
+monRomSource:     DW 0
     INCLUDE "monload-rom.inc"
 monEnd:
-; При файловой загрузке разовая проверка ПЗУ уже закончена. Её память
-; переходит образу ядра. MONLOAD устанавливается заново для каждой команды.
-monKernel = monRomLocate
-monBuffer = monKernel+MON_ADAPTER_MAX
-    ASSERT monEnd <= monBuffer
+; Проверка ПЗУ выполняется один раз. После неё для чтения игры и монитора
+; расширяем буфер вниз за счёт уже отработавшего кода monRomLocate.
+; Выбранные банк и адрес находятся перед ним и нужны вплоть до BANK_WINDOW.
+monRomBuffer     = monEnd
+monRequest       = monRomBuffer+MON_ROM_BLOCK
+monKernelSize    = monRequest+MON_LOAD.kernel+FILE_DESCRIPTOR.size
+monBuffer        = monRequest-MON_LOAD_CHUNK
     RELOCATE_END
+    ASSERT monBuffer >= monRomLocate
+    ASSERT MON_ROM_BLOCK >= DISK_INFO
+    ASSERT MON_LOAD_STACK <= BIOS_BANK_STACK_BOTTOM
 IMAGE_FLAGS      = IMAGE_FLAG_DRIVER
 IMAGE_MEM_BEGIN  = 0
-    ASSERT MON_LOAD_CHUNK <= 512
-IMAGE_BSS_SIZE   = monBuffer+512-monEnd
+IMAGE_BSS_SIZE   = MON_ROM_BLOCK+MON_LOAD
 IMAGE_MEM_END    = monEnd-monImage+IMAGE_BSS_SIZE
 IMAGE_BODY_SIZE  = monEnd-monImage
 IMAGE_RELOC_KIND = 0

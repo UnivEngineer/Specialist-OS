@@ -45,7 +45,7 @@ def main():
             assert state['registers']['af']['dec'] >> 8 == error, (name, state)
 
     def save(name, payload):
-        x.select(1)
+        x.select(5)
         stem, ext = name.split('.')
         desc = bytearray(stem.ljust(8).encode()+ext.ljust(3).encode()+bytes(21))
         desc[28:32] = len(payload).to_bytes(4, 'little')
@@ -59,7 +59,7 @@ def main():
     try:
         x.start('driver-registry')
         x.console()
-        for drive, capacity, name in ((0,2048,b'FLASHSYS'), (1,3840,b'BANK RAM'), (7,8192,b'FLASH')):
+        for drive, capacity, name in ((0,2048,b'FLASHSYS'), (5,3840,b'BANK RAM'), (7,8192,b'FLASH')):
             x.select(drive)
             size = x.func(bios['sysDiskDriver'], bc=0x0300)
             assert size['registers']['de']['dec'] == capacity, size
@@ -69,7 +69,7 @@ def main():
             rows.append(dict(case='registry-metadata',drive=drive,capacity=capacity,name=text.decode()))
 
         # Повторное RAW не входит в DOS и не упаковывает регистры заново.
-        for drive in (0,1,7):
+        for drive in (0,5,7):
             x.select(drive)
             assert not x.func(bios['sysDiskDriver'],bc=0x0200,de=0,hl=0x2000)['flags']['C']
             assert m.read(ks['MAIN_RAW_LEASE'],1) == bytes([drive+1])
@@ -84,7 +84,7 @@ def main():
 
         # Ошибка локального пути возвращается и через GET_ERROR; смена диска
         # завершает прямую серию. Проверяем обе границы сектора/буфера.
-        x.select(1)
+        x.select(5)
         assert not x.func(bios['sysDiskDriver'],bc=0x0200,de=0,hl=0x2000)['flags']['C']
         for block, buf in ((255,0x2000),(3840,0x2000),(0,0xFB01),(0,0xFF00)):
             state = x.func(bios['sysDiskDriver'],bc=0x0200,de=block,hl=buf)
@@ -121,7 +121,7 @@ def main():
         driver_base=ks['DOS_BANK_DRIVER_ADDR']
         save('INIT.COM',exe['encode'](exe['Image'](body,driver_base,driver_base,1),'com'))
         m.write(0x3700,b'main marker')
-        exec_file('B:\\INIT.COM hello')
+        exec_file('F:\\INIT.COM hello')
         result = dos_read(marker,3)
         assert result[0] == 1 and ks['DOS_BANK_CMD_ADDR'] <= int.from_bytes(result[1:],'little') < ks['DOS_BANK_CMD_ADDR']+128
         assert m.read(0x3700,11) == b'main marker'
@@ -141,18 +141,18 @@ def main():
             payload=prefix.ljust(16,b'\0')+desc+b'\xc9X\0Y\0'
             save(f'BAD{i}.COM',exe['encode'](exe['Image'](payload,driver_base,driver_base,1),'com'))
             old=record()
-            exec_file(f'B:\\BAD{i}.COM',7)
+            exec_file(f'F:\\BAD{i}.COM',7)
             assert record() == old
         for name, address, flags, error in (('LOW',0,1,7),('HIGH',ks['DOS_BANK_DRIVER_END']-1,1,7),('PLAIN',driver_base,0,7)):
             save(name+'.COM',exe['encode'](exe['Image'](b'\xaf\xc9',address,address,flags),'com'))
-            exec_file('B:\\'+name+'.COM',error)
+            exec_file('F:\\'+name+'.COM',error)
         rows.append(dict(case='invalid-install-preserves-previous-driver',cases=len(candidates)+3))
         state=syscall(ks['MXOS_DOS_DRIVER_INSTALL'],hl=driver_base)
         assert state['flags']['C'] and state['registers']['af']['dec']>>8 == ks['DOS_ERR_UNSUPPORTED']
         rows.append(dict(case='main-cannot-register-local-DOS-pointers'))
 
-        # Прямые записи, границы банков B: и чипов H:, восстановление данных.
-        for drive, blocks in ((1,(254,256,3838)),(0,(127,128,2047)),(7,(2047,2048,8191))):
+        # Прямые записи, границы банков F: и чипов H:, восстановление данных.
+        for drive, blocks in ((5,(254,256,3838)),(0,(127,128,2047)),(7,(2047,2048,8191))):
             x.select(drive)
             for block in blocks:
                 assert not x.func(bios['sysDiskDriver'],bc=0x0200,de=block,hl=0x2000)['flags']['C']

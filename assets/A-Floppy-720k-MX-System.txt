@@ -19,7 +19,7 @@ DOS/NC_MN.COM                  ../bin/NC.cpu
 DOS/EDIT_MN.COM                ../bin/EDIT.cpu
 DOS/NC.COM                     ../bin/NC_DOS.cpu
 DOS/EDIT.COM                   ../bin/EDIT_DOS.cpu
-DOS/NC_CORE.DLL                ../bin/NC_CORE.cpu
+DOS/NC_CORE.DLL                ../bin/NC_CORE.dll
 DOS/EDITCORE.DLL               ../bin/EDITCORE.cpu
 DOS/EDITTEXT.DLL               ../bin/EDITTEXT.cpu
 DOS/EDITHEX.DLL                ../bin/EDITHEX.cpu

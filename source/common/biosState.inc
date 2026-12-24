@@ -4,7 +4,7 @@ v_input_start: DW 0
 v_input_end:   DW 0
 
 ; Физический BIOS хранит выбранный накопитель и его общий контекст.
-v_drive:        DB 1
+v_drive:        DB RAM_DRIVE
 ; Bootstrap устанавливает C: до запуска DOS. Остальные физические службы
 ; обслуживаются в банках DOS и EXEC.
 v_drives:       DW diskDriverDummy, diskDriverDummy     ; A:, B:

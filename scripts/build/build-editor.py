@@ -9,6 +9,8 @@ p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--profile',choices=['main','bank','all'],default='all')
 p.add_argument('--hex-pseudo',action='store_true',help='Render HEX tables with ten-pixel pseudographics')
 a=p.parse_args()
+from component_versions import direct_build
+direct_build('EDIT')
 hex_defines = ['-DEDIT_HEX_PSEUDO=1'] if a.hex_pseudo else []
 
 def assemble(stem, defines):

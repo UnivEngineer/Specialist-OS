@@ -1,4 +1,4 @@
-; RAMDISK — одноразовая подготовка B: с передачей фиксированного пула DOS.
+; RAMDISK — одноразовая подготовка F: с передачей фиксированного пула DOS.
     INCLUDE "../common/system.inc"
 IMAGE_FLAGS = IMAGE_FLAG_DRIVER
     IFNDEF DRIVER_ORIGIN

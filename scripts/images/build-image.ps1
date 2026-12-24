@@ -34,8 +34,15 @@ if ($Target -eq 'MxRamfos32') {
 }
 $assetDirectory = Join-Path $repositoryRoot "assets"
 $imageDirectory = Join-Path $repositoryRoot "images"
+$gamesManifestPath = Join-Path $assetDirectory 'H-Flash-2M-Games.txt'
+$transferGames = $Target -eq 'SystemHardware' -and $HardwareSizeKB -eq 512
+if (($Target -eq 'Games2M' -or $transferGames) -and -not $ManifestFile -and -not $Prebuilt -and -not $RunBuild) {
+    $gameFlags = @(if ($Force) { '--force' })
+    & python -X utf8 (Join-Path $repositoryRoot 'source-apps/blackhole/game.py') @gameFlags
+    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+}
 if ($Target -eq 'MxRom32' -and -not $Prebuilt -and -not $RunBuild) {
-    $packFlags = if ($Force) { @('--force') } else { @() }
+    $packFlags = @(if ($Force) { '--force' })
     & python -X utf8 (Join-Path $repositoryRoot 'scripts/build/build-mx-monitors.py') @packFlags
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }
@@ -113,7 +120,7 @@ function Get-LoadAddress {
 }
 
 function Get-Manifest {
-    param([string] $Path, [string] $AutoexecVariant = "emu")
+    param([string] $Path, [string] $AutoexecVariant = "emu", [switch] $AllowDirectories)
 
     $lineNumber = 0
     $volumeLabel = $null
@@ -126,7 +133,7 @@ function Get-Manifest {
             continue
         }
         if ($entry.StartsWith("@")) {
-            if ($entry -match '^@dir\s+(\S+)$' -and $Target -eq 'Games2M') {
+            if ($entry -match '^@dir\s+(\S+)$' -and $AllowDirectories) {
                 $directories += $Matches[1].Replace('\', '/')
                 continue
             }
@@ -247,6 +254,15 @@ switch ($Target) {
         $manifestPath = Join-Path $assetDirectory "C-Flash-512k-MMX-System.txt"
         $manifestData = Get-Manifest $manifestPath "hardware"
         $allEntries = @($manifestData.Entries)
+        if ($transferGames) {
+            # Копии для переноса на H: с теми же именами и режимами запуска.
+            $gamesManifest = Get-Manifest $gamesManifestPath -AllowDirectories
+            foreach ($folder in 'BlkHole', 'Scorch') {
+                $copies = @($gamesManifest.Entries | Where-Object { $_.ImageName -like "$folder/*" })
+                if (-not $copies.Count) { throw "Missing $folder in $gamesManifestPath" }
+                $allEntries += $copies
+            }
+        }
         # Стабильный порядок загрузочных файлов; первая страница обязательна лишь для DOS.
         if ($BootFont) { $manifestData.BootFont = $BootFont.Replace('\', '/') }
         if (-not $manifestData.BootFont) { throw 'System manifest requires @bootfont path/to/engine.fnt' }
@@ -283,12 +299,12 @@ switch ($Target) {
         $makeBootDisk = $false
     }
     "Games2M" {
-        $manifestPath = Join-Path $assetDirectory "H-Flash-2M-Games.txt"
+        $manifestPath = $gamesManifestPath
         if ($ManifestFile) {
             $manifestPath = (Resolve-Path -LiteralPath $ManifestFile).Path
             $nestedTarget = [IO.Path]::GetFileNameWithoutExtension($manifestPath)
         }
-        $manifestData = Get-Manifest $manifestPath
+        $manifestData = Get-Manifest $manifestPath -AllowDirectories
         $manifest = @($manifestData.Entries)
         $bootPath = Join-Path $repositoryRoot "assets\system-rom\boot-flash.bin"
         $volumeSize = 2MB
@@ -393,6 +409,7 @@ if (-not $RunBuild) {
     if ($mxFloppy) { $inputs += Join-Path $repositoryRoot $mxBootPayload }
     if ($mxRom) { $inputs += Join-Path $repositoryRoot 'bin/mx/rom-recovery.bin' }
     if ($ramfosManifestPath) { $inputs += $ramfosManifestPath }
+    if ($transferGames) { $inputs += $gamesManifestPath }
     if ($bootPath) { $inputs += $bootPath }
     if ($gameExeEntries.Count) { $inputs += $gameCatalogPath }
     if ($stagedBoot) { $inputs += $bootSetPath }

@@ -724,7 +724,7 @@ timerHeld:          DB 0
 saveIO:
     DW savePath,REPORT,0,0
     DS FILE_DESCRIPTOR,0
-savePath: DB 'B:\SORTBEN.TXT',0
+savePath: DB 'F:\SORTBEN.TXT',0
     DS MAX_PATH-($-savePath),0
 REFERENCE = 07200h
 REPORT    = 07300h

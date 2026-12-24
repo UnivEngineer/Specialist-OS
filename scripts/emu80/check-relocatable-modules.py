@@ -1,4 +1,4 @@
-"""Проверка MODULE_LOAD/CALL/UNLOAD на файлах в B: и замер тактов в Emu80."""
+"""Проверка MODULE_LOAD/CALL/UNLOAD на файлах в F: и замер тактов в Emu80."""
 import argparse
 import json
 import os
@@ -59,7 +59,7 @@ def check(machine, out):
         return r['hl'],state['cpu_ticks']-start
 
     def filename(name):
-        m.write(0x3200,('B:/'+name).encode().ljust(k['MAX_PATH'],b'\0'))
+        m.write(0x3200,('F:/'+name).encode().ljust(k['MAX_PATH'],b'\0'))
 
     def save(name, data):
         page(0);filename(name)

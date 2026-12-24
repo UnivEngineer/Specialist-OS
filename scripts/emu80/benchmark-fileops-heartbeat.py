@@ -51,12 +51,12 @@ def run(version):
   callback=lambda op,hl=0,a=0:call(op,hl=hl,aa=a)
   return runpy.run_path(str(R/'scripts/emu80/file-api.py'))['path_io'](m,callback,k,address,writing)
  def save(t,data):
-  m.write(0x8c00,('B:/'+t).encode()+b'\0'+bytes(120-len(t)));m.write(0x4000,data)
+  m.write(0x8c00,('F:/'+t).encode()+b'\0'+bytes(120-len(t)));m.write(0x4000,data)
   m.write(0x8c80,word(0x8c00)+word(0x4000)+word(len(data))+bytes(34));file_io(0x8c80,True)
  def verifycopy(dst,tree):
   expected={dst+'/'+name:data for name,data in payloads.items()} if tree else {dst:filedata}
   for name,data in expected.items():
-   m.write(0x8c00,('B:/'+name).encode()+b'\0'+bytes(120-len(name)))
+   m.write(0x8c00,('F:/'+name).encode()+b'\0'+bytes(120-len(name)))
    m.write(0x8c80,word(0x8c00)+word(0x4000)+word(len(data))+bytes(34))
    file_io(0x8c80)
    assert int.from_bytes(m.read(0x8c86,2),'little')==len(data),('length',version,name)
@@ -64,10 +64,10 @@ def run(version):
   print('CONTENT PASS',version,dst,flush=True)
  def cleanup(dst,tree,keep=False):
   if tree:
-   for name in payloads:command('DEL B:/'+dst+'/'+name,keep)
-   for d in range(4):command('RD B:/'+dst+'/D'+str(d),keep)
-   command('RD B:/'+dst,keep)
-  else:command('DEL B:/'+dst,keep)
+   for name in payloads:command('DEL F:/'+dst+'/'+name,keep)
+   for d in range(4):command('RD F:/'+dst+'/D'+str(d),keep)
+   command('RD F:/'+dst,keep)
+  else:command('DEL F:/'+dst,keep)
  def tap(key):
   z=m.call('kbd_send',keys=[key],action='tap',duration_ms=100)
   if not z.get('stoppedByBreakpoint'):m.call('emu_run_for',ms=120)
@@ -119,8 +119,8 @@ def run(version):
  try:
   x.start('copy '+version,system=out/'system.bin',nc_binary=out/'NC.i80',nc_symbols=out/'NC.sym',bios=out/'BIOS.sys',dos=out/'DOS.sys')
   m.call('debug_break');m.call('bp_clear');call(k['MXOS_DOS_CLI'],aa=k['CLI_OP_OBSERVER'],hl=0)
-  command('MD B:/TREE')
-  for d in range(4):command('MD B:/TREE/D'+str(d))
+  command('MD F:/TREE')
+  for d in range(4):command('MD F:/TREE/D'+str(d))
   save('ONE.BIN',filedata)
   for path,data in payloads.items():save('TREE/'+path,data)
   # Matched-core control: same current disk/filesystem with no UI.
@@ -129,7 +129,7 @@ def run(version):
     for mode in ['sync','heartbeat','prepare']:
      for iteration in range(a.repeats):
       dst='CONTROL' if kind=='tree' else 'CONTROL.BIN'
-      req=bytearray(k['FILE_COPY_REQUEST']);req[4:6]=b'\1\1'
+      req=bytearray(k['FILE_COPY_REQUEST']);req[4:6]=bytes([k['RAM_DRIVE']]*2)
       def fat(name):
        b,_,e=name.partition('.');return (b.ljust(8)+e.ljust(3)).encode()
       req[6:17]=fat(src);req[38:49]=fat(dst)
@@ -151,13 +151,13 @@ def run(version):
   for kind,src in (cases if 'CLI' in fronts else []):
    for iteration in range(a.repeats):
     dst='CRESULT' if kind=='tree' else 'CRESULT.BIN'
-    ready();text('COPY B:/'+src+' B:/'+dst)
+    ready();text('COPY F:/'+src+' F:/'+dst)
     assert m.read(c['CMD_LINE'],5).upper()==b'COPY '
     ticks,prep=measure(c['cliHistoryAdd'],c['cliPrompt'])
     record('CLI',kind,iteration,ticks,prep)
     if iteration<a.repeats-1:cleanup(dst,kind=='tree',keep=True)
   ready();text('EXIT');m.stop_at(n['mainLoop']);tap('enter');m.until(n['mainLoop'],60,page=0)
-  nccommand('B:')
+  nccommand('F:')
   def selected():
    panel=m.read(n['state.activePanel'],1)[0];cur=m.read(n['state.panelA_curFile']+panel,1)[0]
    ix=m.read(n['FILE_INDEX_A']+panel*256+cur,1)[0];slot=m.read(n['vars.cacheSlotA']+panel,1)[0]
@@ -173,8 +173,8 @@ def run(version):
     else:raise AssertionError(('select',fatname,selected()))
     tap('f5');original=m.read(n['vars.input'],128).split(b'\0')[0]
     for _ in original:tap('backspace')
-    dst='NRESULT' if kind=='tree' else 'NRESULT.BIN';text('B:/'+dst)
-    assert m.read(n['vars.input'],len(dst)+3).upper()==('B:/'+dst).encode()
+    dst='NRESULT' if kind=='tree' else 'NRESULT.BIN';text('F:/'+dst)
+    assert m.read(n['vars.input'],len(dst)+3).upper()==('F:/'+dst).encode()
     ticks,prep=measure(n['copyFileInt'],n['mainLoop_cursorReady'])
     record('NC-F5',kind,iteration,ticks,prep)
     if iteration<a.repeats-1:cleanup(dst,kind=='tree',keep=True)

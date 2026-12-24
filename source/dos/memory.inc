@@ -4,7 +4,7 @@
 ; ALLOC B=банк/FFh любой свободный DATA, HL=байты -> B:HL, DE=размер.
 ; FREE B:HL; REALLOC B:HL, DE=новый размер -> B:HL. При отказе старый блок жив.
 ; ARENA B=0, HL=начало, DE=размер: доверенная регистрация свободной main-арены.
-; RAMLIMIT B=число банков B:, менять можно лишь на пустом RAM-диске.
+; RAMLIMIT B=число банков F:, менять можно лишь на пустом RAM-диске.
 memoryInit:
     ld hl,memcpy_bc_hl
     ld (MEM_NEAR_COPY),hl
@@ -268,6 +268,8 @@ memoryAlloc:
     or l
     jp z,memoryNull
     ld a,b
+    cp 0FEh                    ; Режим MAINREGISTER недоступен ALLOC.
+    jp z,memoryNoMem
     ld (memoryBank),a
     ld (memoryPlacement),a
 memoryFindSlot:
@@ -298,16 +300,18 @@ memorySlotFound:
     cp MEM_ALLOC_ANY
     jp nz,memoryBankCheck
     ld a,(memoryRamPages)
+    cp RAMDISK_LINEAR_PAGES+1
+    jp c,.first
+    ld a,RAMDISK_LINEAR_PAGES
+.first:
     add a,2
 memoryBankCheck:
     ld (memoryBank),a
     ld b,a
-    ld a,(bankPageCount)
-    cp b
+    call bankCopyPageCheck
     jp c,memoryNoMem
     ld a,(memoryRamPages)
-    inc a
-    cp b
+    call memoryPageInPool
     jp nc,memoryDenied
     ld hl,0
     ld (memoryCandidate),hl
@@ -611,6 +615,30 @@ memoryResizeZero:
     ret c
     jp memoryNull
 
+; Проверить принадлежность физического банка B-1 пулу из A страниц.
+; B — ненулевой FAR. CF=1 для свободной середины, BC/DE/HL сохранены.
+; Первые 16 страниц идут от DOS вверх, остальные от конца ДОЗУ вниз.
+memoryPageInPool:
+    cp RAMDISK_LINEAR_PAGES+1
+    jp nc,.split
+    inc a
+    cp b
+    ret
+.split:
+    push bc
+    ld c,a
+    ld a,RAMDISK_LINEAR_PAGES+1
+    cp b
+    jp nc,.done
+    ld a,(bankPageCount)
+    sub c
+    add a,RAMDISK_LINEAR_PAGES
+    cp b
+    ccf
+.done:
+    pop bc
+    ret
+
 memoryRamLimit:
     ld a,(bankPageCount)
     dec a
@@ -669,7 +697,7 @@ memoryApplyLimit:
     ld (hl),b
     xor a
     ret
-; После перезагрузки DOS готовый B: мог уже иметь запрошенный размер.
+; После перезагрузки DOS готовый F: мог уже иметь запрошенный размер.
 ; Геометрию проверяет штатное монтирование FAT; иной том не переразмечаем.
 memoryExistingVolume:
     ld a,(v_drive)

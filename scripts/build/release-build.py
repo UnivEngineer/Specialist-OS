@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 
-from build_cache import RELEASE_BUILD, ROOT, build_lock
+from build_cache import RELEASE_LOCK, ROOT, build_lock
 
 
 BUILD_DIR = ROOT / 'scripts/build'
@@ -17,7 +17,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--force', action='store_true')
     args = parser.parse_args()
-    if RELEASE_BUILD in os.environ:
+    if RELEASE_LOCK in os.environ:
         parser.error('A release build is already running in this process tree')
 
     enabled = subprocess.run(['git', 'config', '--local', '--type=bool', '--get', 'mxos.release'],
@@ -39,15 +39,15 @@ def main():
                    '-File', str(BUILD_DIR / 'build-all.ps1')]
         if args.force:
             command.append('-Force')
-        print(f'[release] BUILD {build}', flush=True)
-        result = subprocess.call(command, cwd=ROOT, env={**os.environ, RELEASE_BUILD: build})
+        print(f'[release] Distribution #{build}', flush=True)
+        result = subprocess.call(command, cwd=ROOT, env={**os.environ, RELEASE_LOCK: '1'})
         if result:
             return result
 
         temporary = COUNTER.with_suffix('.tmp')
         temporary.write_text(build + '\n', encoding='ascii', newline='\n')
         temporary.replace(COUNTER)
-        print(f'[release] Saved BUILD {build}', flush=True)
+        print(f'[release] Saved distribution #{build}', flush=True)
         return 0
 
 

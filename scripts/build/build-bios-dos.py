@@ -69,7 +69,7 @@ def main():
                'mainPpiImageEnd:',
                inc(ROOT/'source/io/pit-tail.inc')]
     lines = ['    DEFINE DOS_REFERENCE_BUILD 1',inc(ROOT/'source/common/system.inc'),
-             inc(ROOT/'source/common/version.inc'),inc(ROOT/'source/common/layoutMacros.inc'),
+             inc(ROOT/'source/common/versions/mxos.inc'),inc(ROOT/'source/common/layoutMacros.inc'),
              inc(ROOT/'source/bios/reference-dos.inc'),
              inc(out/'banked/transport-imports.inc'),'DOS_IMAGE_SUM = 0','    ORG DOS_CODE_START','dosCoreStart:']
     for u in groups['dos']:
@@ -223,4 +223,7 @@ def main():
     (out/'System.layout.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     print(f'BIOS: {len(bios)} bytes; IO: {len(io)} bytes; bank DOS: {len(bank)} bytes, end {bank_layout['kernelEnd']:04X}h')
 
-if __name__=='__main__': main()
+if __name__ == '__main__':
+    from component_versions import direct_build
+    direct_build('MXOS')
+    main()

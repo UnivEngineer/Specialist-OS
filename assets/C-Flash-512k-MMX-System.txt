@@ -54,6 +54,7 @@ DRIVERS/AT2MX.COM              ../bin/Flash.cpu                          0      
 DRIVERS/AT2MXF.COM             ../bin/FlashFst.cpu                       0         RS
 DRIVERS/AT512KS.COM            ../bin/FlashSys.cpu                       0         RS
 DRIVERS/FLOPPY.COM             ../bin/FLOPPY.cpu                         0         RS
+DRIVERS/SDPVV.COM              ../bin/SDPVV.cpu                          0         RS
 DRIVERS/RAMDISK.COM            ../bin/RAMDISK.cpu                        0         RS
 DRIVERS/README.TXT             system-rom/drivers/README.TXT
 
@@ -124,7 +125,7 @@ DOS/RUN.COM                    ../bin/RUN.cpu                            0      
 DOS/MKEXE.COM                  ../bin/MKEXE.cpu
 DOS/NC.COM                     ../bin/NC_DOS.cpu                         0         RS
 DOS/NC_MN.COM                  ../bin/NC.cpu                             0         RS
-DOS/NC_CORE.DLL                ../bin/NC_CORE.cpu                        0         RS
+DOS/NC_CORE.DLL                ../bin/NC_CORE.dll                        0         RS
 DOS/EDIT.COM                   ../bin/EDIT_DOS.cpu                       0         RS
 DOS/EDIT_MN.COM                ../bin/EDIT.cpu                           0         RS
 DOS/EDITCORE.DLL               ../bin/EDITCORE.cpu                       0         RS

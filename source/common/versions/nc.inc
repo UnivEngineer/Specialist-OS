@@ -1,0 +1,3 @@
+    DEFINE NC_VERSION        "3.0"
+    DEFINE COMPONENT_COUNTER 10 ; 3.0 c1a9842a92b0c354482cfcd94234d51fc0e5ff4ea25e1d7f411c294f6cd91df0
+    INCLUDE "../version.inc"

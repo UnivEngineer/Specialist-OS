@@ -93,9 +93,9 @@ with lease(port=19795, size=16, system=system, disk=disk) as slot:
         jobs = [(preset, preset) for preset in cases]
         if not edited:
             jobs.extend([('6x8/Default -IMPORT C:/FONTS/6x8-KOI8.pf', '6x8/Default'),
-                         ('6x10/Packed -IMPORT C:/FONTS/6x8-KOI8.pf -OUT B:/TESTFONT', '6x10/Packed'),
-                         ('B:/TESTFONT.FNT', '6x10/Packed'),
-                         ('B:/TESTFONT.FNT -FILE', '6x10/Packed')])
+                         ('6x10/Packed -IMPORT C:/FONTS/6x8-KOI8.pf -OUT F:/TESTFONT', '6x10/Packed'),
+                         ('F:/TESTFONT.FNT', '6x10/Packed'),
+                         ('F:/TESTFONT.FNT -FILE', '6x10/Packed')])
         if '--export' in sys.argv:
             jobs = jobs[-3:]
         for index, (command, preset) in enumerate(jobs):
@@ -116,7 +116,7 @@ with lease(port=19795, size=16, system=system, disk=disk) as slot:
             desc = fmt['decode'](base.with_suffix('.fnt').read_bytes(),'fnt').data
             word = lambda key: int.from_bytes(guest.read(font[key], 2), 'little')
             origin = int.from_bytes(guest.read(bios['fontImageOrigin'], 2), 'little')
-            if command.startswith('B:/TESTFONT'):
+            if command.startswith('F:/TESTFONT'):
                 end = int.from_bytes(guest.read(origin+40,2), 'little')
                 assert end == address+size-origin and guest.read(origin+32,4) == b'FNT1'
                 assert guest.read(address,size) == exported_pixels

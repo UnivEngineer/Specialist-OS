@@ -84,11 +84,11 @@ finish:
 testResult:     DW 0
 handle:         DW 0
 regs:           DW 01234h,02345h,03456h,0
-bankPath:       DB 'B:',05Ch,'BANKMOD.DLL',0
+bankPath:       DB 'F:',05Ch,'BANKMOD.DLL',0
     DS MAX_PATH-($-bankPath),0
-mainPath: DB 'B:',05Ch,'MAINMOD.DLL',0
+mainPath: DB 'F:',05Ch,'MAINMOD.DLL',0
     DS MAX_PATH-($-mainPath),0
-dosPath: DB 'B:',05Ch,'DOSMOD.DLL',0
+dosPath: DB 'F:',05Ch,'DOSMOD.DLL',0
     DS MAX_PATH-($-dosPath),0
 ok:             DB 'Module API PASS',13,10,0
 error:          DB 'Module API FAIL',13,10,0

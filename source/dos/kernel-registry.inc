@@ -1,19 +1,27 @@
 ; Реестр физических устройств принадлежит DOS, а не сменным службам.
 ; Запись: blocks, step, capabilities/technology, shift, kind, text[64].
-; BIOS A: регистрируется после установки; B: использует общий CPM32.
+; A: и B: разделяют службу ВГ93. F: использует общий CPM32.
 ; H: поступает из одноразового инициализатора, единственная активная копия.
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Подготовить начальный реестр при загрузке с ROM, дискеты или ВВ55.
+; вход: memoryRamPages, bootFloppyEnd и bootFloppyRecord заданы загрузчиком
+;   и диспетчером памяти. Параметров в регистрах нет.
+; выход: CF/A — результат регистрации, BC, DE и HL разрушены.
+;----------------------------------------------------------------------------
 registryBoot:
     ld hl,DOS_DRIVER_REGISTRY
     ld bc,8*DRIVER_RECORD_SIZE
     call cliZero
     ld a,(memoryRamPages)
-    ld (DOS_DRIVER_REGISTRY+DRIVER_RECORD_SIZE+1),a
+    ld (DOS_DRIVER_REGISTRY+RAM_DRIVE*DRIVER_RECORD_SIZE+1),a
     ld hl,(DISK_TECH_RAM << 8)+DISK_CAP_READ+DISK_CAP_WRITE+DISK_CAP_VERIFY
-    ld (DOS_DRIVER_REGISTRY+DRIVER_RECORD_SIZE+4),hl
+    ld (DOS_DRIVER_REGISTRY+RAM_DRIVE*DRIVER_RECORD_SIZE+4),hl
     ld a,8
-    ld (DOS_DRIVER_REGISTRY+DRIVER_RECORD_SIZE+6),a
+    ld (DOS_DRIVER_REGISTRY+RAM_DRIVE*DRIVER_RECORD_SIZE+6),a
     ld hl,registryRamName
-    ld de,DOS_DRIVER_REGISTRY+DRIVER_RECORD_SIZE+8
+    ld de,DOS_DRIVER_REGISTRY+RAM_DRIVE*DRIVER_RECORD_SIZE+8
     ld bc,registryRamNameEnd-registryRamName
     call moveBytesForward
     ld hl,(bootFloppyEnd)
@@ -38,6 +46,10 @@ registryBoot:
     ld de,DOS_DRIVER_REGISTRY+FLOPPY_DRIVE*DRIVER_RECORD_SIZE
     ld bc,bootFloppyRecordEnd-bootFloppyRecord
     call moveBytesForward
+    ; При загрузке MX с ВВ55 по адресу службы A: находится драйвер flash.
+    ld a,(bootFloppyRecord+5)
+    cp DISK_TECH_FLOPPY
+    jp z,diSecondFloppy
     xor a
     ret
 .romBoot:
@@ -98,7 +110,7 @@ registryInfo:
     or a
     ret
 
-; A=0: обновить реестр A:. HL=две ASCIIZ клиента, всего <=64 байт;
+; A=SYSTEM_DRIVE: обновить реестр C:. HL=две ASCIIZ клиента, всего <=64 байт;
 ; HL=0 выбирает встроенное описание ROM512KS из DOS. BIOS возвращает только BC.
 ; CF/A=ошибка, остальные регистры разрушены. Геометрия FAT не меняется.
 dosDriverRefresh:
@@ -182,9 +194,14 @@ registryCopyText:
     ld b,0
     jp cliZero
 
-; HL=DRIVER_INSTALL в загруженном инициализаторе. Сначала проверяем все
-; указатели/размеры и завершаем запись, затем заменяем запись и код.
-; CF/A=ошибка, AF/BC/DE/HL разрушены. Вызов разрешён только из DOS.
+;----------------------------------------------------------------------------
+; MXOS
+;
+; Проверить дескриптор и свободные буквы, затем установить службу.
+; вход: HL=DRIVER_INSTALL в загруженном инициализаторе банка DOS.
+; выход: CF/A — результат установки, BC, DE и HL разрушены. При отказе
+;   прежний обработчик и его записи остаются в реестре.
+;----------------------------------------------------------------------------
 dosDriverInstall:
     ld a,(diActive)
     or a
@@ -193,19 +210,7 @@ dosDriverInstall:
     ld bc,DRIVER_INSTALL
     call diRange
     ret c
-    ld a,(hl)
-    cp DRIVER_INSTALL_VERSION
-    jp z,diVersionReady
-    cp DRIVER_FLOPPY_RELOC
-    jp nz,blockArgument
-    inc hl
-    inc hl
-    ld a,(hl)
-    dec hl
-    dec hl
-    cp DRIVER_KIND_FLOPPY
-    jp nz,blockArgument
-diVersionReady:
+    ; Версия согласуется с типом службы ниже, до изменения дисков.
     inc hl
     ld a,(hl)
     cp 8
@@ -222,17 +227,47 @@ diVersionReady:
     inc hl
     ld a,(hl)
     ld de,kernelExternalDrive
+    ld b,DRIVER_INSTALL_VERSION
     cp DRIVER_KIND_FLOPPY
     jp c,diCheckLetter
+    ld b,DRIVER_SERVICE_RELOC
+    jp z,diFloppyLetter
+    cp DRIVER_KIND_SD
     jp nz,blockArgument
+    ld de,kernelSdDrive
+    jp diCheckLetter
+diFloppyLetter:
     dec de
+    ld a,c
+    or a
+    jp nz,diCheckLetter
+    ; A: требует ещё один свободный номер для второго привода.
+    ld a,(kernelExternalDrive)
+    cp FLOPPY_SECOND
+    jp z,blockArgument
+    ld a,(kernelSdDrive)
+    cp FLOPPY_SECOND
+    jp z,blockArgument
 diCheckLetter:
-    ; A backend occupies one resident slot. Reject a second letter or collision.
+    dec hl
+    dec hl
+    ld a,(hl)
+    inc hl
+    inc hl
+    cp b
+    jp nz,blockArgument
+    ; Один резидент на контроллер. Переустановка сохраняет буквы.
     ld a,(de)
     cp c
     jp z,diCheckBlockShift
     inc a
     jp nz,blockArgument
+    ld a,(kernelFloppyB)
+    cp c
+    jp z,blockArgument
+    ld a,(kernelSdDrive)
+    cp c
+    jp z,blockArgument
     ld a,(kernelFloppyDrive)
     cp c
     jp z,blockArgument
@@ -243,7 +278,7 @@ diCheckBlockShift:
     ld a,(hl)
     cp DRIVER_KIND_FLOPPY
     ld a,8
-    jp nz,diCheckShift
+    jp c,diCheckShift
     inc a
 diCheckShift:
     inc hl
@@ -271,7 +306,7 @@ diCheckShift:
     ld h,b
     ld l,c
     ld de,LOCAL_DRIVER_END-LOCAL_DRIVER_ADDR
-    jp nz,diSizeLimit
+    jp c,diSizeLimit
     ld de,DOS_BANK_DRIVER_END-DOS_ARENA_START
 diSizeLimit:
     call cmp_hl_de
@@ -321,8 +356,8 @@ diTextReady:
     ret c
     call diKind
     cp DRIVER_KIND_FLOPPY
-    jp nz,diPublishRegistry
-    call diPrepareFloppy
+    jp c,diPublishRegistry
+    call diPrepareService
     ret c
 diPublishRegistry:
     ; Код, геометрия и обе строки проверены до замены записи.
@@ -354,6 +389,7 @@ diCopyCode:
     call diKind
     cp DRIVER_KIND_FLOPPY
     jp z,diCopyFloppy
+    jp nc,diCopySd
     ld (kernelHDriverKind),a
     call diDrive
     ld (kernelExternalDrive),a
@@ -376,6 +412,7 @@ diCopyCode:
     ld c,8
 diPublish:
     call diDrive
+diPublishLetter:
     ld e,a
     ld d,0
     ld hl,v_blockShifts
@@ -398,6 +435,16 @@ diPublish:
     ; Установка физического драйвера допустима и для неформатированного тома.
     jp dosClearError
 
+diCopySd:
+    ld hl,(diNewBase)
+    ld (diSdStart),hl
+    ld hl,(diNewEntry)
+    ld (diSdCall+1),hl
+    ld hl,(diNewEnd)
+    ld (diSdEnd),hl
+    call diDrive
+    ld (kernelSdDrive),a
+    jp diPublishService
 diCopyFloppy:
     ld hl,(diNewBase)
     ld (diFloppyStart),hl
@@ -407,6 +454,10 @@ diCopyFloppy:
     ld (diFloppyEnd),hl
     call diDrive
     ld (kernelFloppyDrive),a
+    or a
+    call z,diSecondFloppy
+    call diDrive
+diPublishService:
     ld e,a
     ld d,0
     ld hl,v_directories
@@ -416,21 +467,32 @@ diCopyFloppy:
     inc hl
     ld (hl),0
     ld c,9
-    jp diPublish
+    jp diPublishLetter
+
+;----------------------------------------------------------------------------
+; MXOS
+; Опубликовать вторую запись ВГ93, не выделяя ещё один интервал службы.
+; вход: запись A: и diFloppyCall уже подготовлены, B: свободна или наша.
+; выход: B: имеет собственные каталог и кэш. CF=0, все регистры рабочие.
+;----------------------------------------------------------------------------
+diSecondFloppy:
+    ld hl,DOS_DRIVER_REGISTRY+FLOPPY_DRIVE*DRIVER_RECORD_SIZE
+    ld de,DOS_DRIVER_REGISTRY+FLOPPY_SECOND*DRIVER_RECORD_SIZE
+    ld bc,DRIVER_RECORD_SIZE
+    call moveBytesForward
+    ld a,FLOPPY_SECOND
+    ld (kernelFloppyB),a
+    jp diPublishService
 
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Подготовить копию службы ВГ93 перед публикацией реестра.
+; Подготовить копию службы ВГ93 или SD перед публикацией реестра.
 ; вход: diDescriptor, diImage и diSize проверены по телу активного установщика.
 ; выход: CF=0 — подготовлены diNewBase/End/Entry, CF=1/A — ошибка. Все регистры рабочие.
-; У v2 первые три слова задают размер тела, смещение входа и число WORD16-поправок.
+; У v3 первые три слова задают размер тела, смещение входа и число WORD16-поправок.
 ;----------------------------------------------------------------------------
-diPrepareFloppy:
-    ld hl,(diDescriptor)
-    ld a,(hl)
-    cp DRIVER_INSTALL_VERSION
-    jp z,diFixedFloppy
+diPrepareService:
     ld hl,(diSize)
     ld de,6
     call sub_hl_de
@@ -479,7 +541,7 @@ diPrepareFloppy:
     ld hl,(diNewBase)
     add hl,de
     ld (diNewEntry),hl
-    call diFloppyBounds
+    call diServiceBounds
     call dosArenaImage
     ret c
     call diMoveService
@@ -541,32 +603,6 @@ diInvalidPacket:
 diFixDone:
     pop hl
     ret
-diFixedFloppy:
-    ld hl,DOS_FLOPPY_ADDR
-    ld (diNewBase),hl
-    ld (diNewEntry),hl
-    call diFloppyBounds
-    ld hl,DOS_BANK_DRIVER_ADDR
-    call cmp_hl_de
-    jp c,blockArgument
-    ; Для прежнего образа по тому же адресу проверяется только прирост.
-    ld hl,(diFloppyStart)
-    ld bc,DOS_FLOPPY_ADDR
-    ld a,h
-    cp b
-    jp nz,diFixedWhole
-    ld a,l
-    cp c
-    jp nz,diFixedWhole
-    ld hl,(diFloppyEnd)
-    call cmp_hl_de
-    jp nc,diMoveService
-    jp diFixedClaim
-diFixedWhole:
-    ld hl,(diNewBase)
-diFixedClaim:
-    call dosArenaImage
-    ret c
 diMoveService:
     ld hl,(diSize)
     ld c,l
@@ -577,7 +613,7 @@ diMoveService:
     call moveBytesForward
     or a
     ret
-diFloppyBounds:
+diServiceBounds:
     ld hl,(diNewBase)
     push hl
     ld hl,(diSize)

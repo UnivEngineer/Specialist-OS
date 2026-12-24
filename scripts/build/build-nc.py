@@ -26,11 +26,13 @@ def build():
 
     subprocess.run([sys.executable, str(ROOT/'scripts/build/build-driver.py'),
                     str(ROOT/'source/nc/NC_DOS.asm')], check=True)
-    for stem, filename in [('NC_DOS', 'NC.com'), ('NC', 'NC_MN.com')]:
+    for stem, filename in [('NC_DOS', 'NC.com'), ('NC', 'NC_MN.com'), ('NC_CORE', 'NC_CORE.dll')]:
         descriptor = output / f'{stem}.cpu'
         image = exe['decode'](descriptor.read_bytes(), 'cpu', path=descriptor)
-        (output / filename).write_bytes(exe['encode'](image, 'com'))
+        (output / filename).write_bytes(exe['encode'](image, Path(filename).suffix[1:]))
 
 
 if __name__ == '__main__':
+    from component_versions import direct_build
+    direct_build('NC')
     build()

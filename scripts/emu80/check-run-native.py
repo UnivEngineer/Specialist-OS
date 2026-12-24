@@ -25,7 +25,7 @@ def page(v):
 
 def save(name, data):
     page(0)
-    m.write(0x3400, ('B:\\'+name).encode()+bytes(128-len(name)-3))
+    m.write(0x3400, ('F:\\'+name).encode()+bytes(128-len(name)-3))
     m.write(0x4000, data)
     m.write(0x3200, word(0x3400)+word(0x4000)+word(len(data))+bytes(34))
     api=runpy.run_path(str(R/'scripts/emu80/file-api.py'))
@@ -141,16 +141,16 @@ try:
     m.call('emu_reset')
     ready_main()
     if '--std-only' in sys.argv:
-        enter('RUN B:/UNKNOWN.COM -STD Test')
+        enter('RUN F:/UNKNOWN.COM -STD Test')
     else:
         for name in ('MAINAPP','BANKAPP','DOSAPP'):
-            enter('RUN B:/'+name+'.EXE Test')
-        enter('RUN B:/MAINAPP.COM Test')
-        enter('RUN B:/UNKNOWN.COM Test', menu=True)
-        enter('RUN B:/UNKNOWN.EXE Test', menu=True)
-        enter('B:/UNKNOWN.EXE Test', direct=True)
-        enter('B:/UNKNOWN.COM Test', direct=True)
-        enter('RUN B:/UNKNOWN.COM -MX Test')
+            enter('RUN F:/'+name+'.EXE Test')
+        enter('RUN F:/MAINAPP.COM Test')
+        enter('RUN F:/UNKNOWN.COM Test', menu=True)
+        enter('RUN F:/UNKNOWN.EXE Test', menu=True)
+        enter('F:/UNKNOWN.EXE Test', direct=True)
+        enter('F:/UNKNOWN.COM Test', direct=True)
+        enter('RUN F:/UNKNOWN.COM -MX Test')
     (O/'result.json').write_text(json.dumps(rows, indent=2)+'\n', 'utf-8')
     print('RUN NATIVE PASS', len(rows), flush=True)
 finally:

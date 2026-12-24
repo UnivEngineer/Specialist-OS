@@ -1,10 +1,10 @@
-; RAMDISK -P n: ограничение B: перед его первоначальным форматированием.
+; RAMDISK -P n: ограничение F: перед его первоначальным форматированием.
 ; Готовый том с иной геометрией и выделенные FAR-блоки не изменяются.
 
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Выбрать количество страниц RAM-диска B: перед его первым форматированием.
+; Выбрать количество страниц RAM-диска F: перед его первым форматированием.
 ;
 ; вход:
 ;   hl = строка аргументов. Допускается ключ -P с десятичным числом страниц.
@@ -31,10 +31,13 @@ BankArguments:
     call argNext
     jp c,BankArgumentError
     ld a,b
-    cp 3
+    cp 4
     jp nc,BankArgumentError
     ld c,0
 BankPageDigits:
+    ld a,c
+    cp 26
+    jp nc,BankArgumentError
     ld a,(de)
     sub '0'
     cp 10
@@ -48,8 +51,7 @@ BankPageDigits:
     ld c,a
     pop af
     add a,c
-    cp 16
-    jp nc,BankArgumentError
+    jp c,BankArgumentError
     ld c,a
     inc de
     dec b
@@ -84,11 +86,16 @@ BankNoArguments:
     ld a,b                     ; Начальный пул включает все банки, кроме DOS.
     or a
     ret z                      ; Единственный банк занят DOS.
+    cp MEM_ALLOC_RECORDS+4     ; Сверх 32 банков DATA увеличиваем F:.
+    jp c,.small
+    sub MEM_ALLOC_RECORDS      ; По банку на каждый слот ALLOC.
+    jp BankAutoSize
+.small:
     sub 3                      ; По возможности оставляем два банка для NC и EDIT.
     jp nc,BankAutoCap
     xor a
 BankAutoCap:
-    inc a                      ; Минимум один банк для B:.
+    inc a                      ; Минимум один банк для F:.
     cp 5
     jp c,BankAutoSize
     ld a,4
@@ -97,7 +104,7 @@ BankAutoSize:
     ld a,d
     or a
     jp nz,BankSetLimit
-    ; После перезагрузки DOS прежний размер B: может отличаться от расчётного.
+    ; После перезагрузки DOS прежний размер F: может отличаться от расчётного.
     ; Для сохранившегося тома берём геометрию из его загрузочного сектора.
     push bc
     push de

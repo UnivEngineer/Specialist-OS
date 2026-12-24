@@ -78,6 +78,12 @@ Exolon/EXSTDBW.RKS            games/families/exolon/builds/Exolon-std-bw.rks    
 Exolon/EXSTD8.RKS             games/families/exolon/builds/Exolon-std-8color.rks          MODE=STD
 Exolon/EXRF.BAT               games/families/exolon/Exolon-ramfos.bat
 
+# Black Hole
+BlkHole/BlkHole.exe           ../bin/BlkHole.exe                                          MODE=MXOS
+
+# Scorched Earth
+Scorch/Scorch.exe             games/families/scorched-earth/builds/Scorch.exe             MODE=MXOS
+
 # Шашки и шахматы
 Chess/CHECKERS.RKS            games/std/Checkers.rks                                     MODE=STD
 Chess/CHESS.RKS               games/std/Chess.rks                                        MODE=STD

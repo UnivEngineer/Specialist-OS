@@ -33,11 +33,11 @@ try:
  m.stop_at(n['mainLoop']);m.until(n['mainLoop'],40)
  assert pixels()==original and toolbar()==bar,'DIR restore changed screen'
  check('DIR-restores-panels-and-toolbar')
- for text in ('MD B:/PARENT','MD B:/PARENT/CHILD','CD B:/PARENT/CHILD'):command(text)
- ready();m.tap('tab');command('CD B:/PARENT/CHILD')
- assert path('vars.pathA')==path('vars.pathB')==b'B:\\PARENT\\CHILD'
- command('REN B:/PARENT B:/RENAMED')
- assert path('vars.pathA')==path('vars.pathB')==b'B:\\RENAMED\\CHILD',(path('vars.pathA'),path('vars.pathB'))
+ for text in ('MD F:/PARENT','MD F:/PARENT/CHILD','CD F:/PARENT/CHILD'):command(text)
+ ready();m.tap('tab');command('CD F:/PARENT/CHILD')
+ assert path('vars.pathA')==path('vars.pathB')==b'F:\\PARENT\\CHILD'
+ command('REN F:/PARENT F:/RENAMED')
+ assert path('vars.pathA')==path('vars.pathB')==b'F:\\RENAMED\\CHILD',(path('vars.pathA'),path('vars.pathB'))
  check('ancestor-rename-invalidates-both-path-caches')
  state=m.read(n['state'],n['stateEnd']-n['state'])
  ready();type_text('NC');m.stop_at(n['saveState']);m.tap('enter');m.until(n['saveState'],40)

@@ -25,39 +25,51 @@ localSystemBlock:
     ret
 localRamBlock:
     push bc
-    push de
-    push hl
-    ld a,d
-    add a,2
-    ld d,e
-    ld e,0
-    dec b
-    jp z,localRamWrite
-    ld (localRamCopy),a
-    ld (localRamCopy+4),hl
-    ex de,hl
-    ld (localRamCopy+1),hl
     ld a,(bankPage)
-    ld (localRamCopy+3),a
-    jp localRamRun
-localRamWrite:
-    ld (localRamCopy+3),a
-    ld (localRamCopy+1),hl
-    ex de,hl
-    ld (localRamCopy+4),hl
-    ld a,(bankPage)
-    ld (localRamCopy),a
-localRamRun:
-    ld hl,localRamCopy
-    call bankCopySector
-    pop hl
-    pop de
+    ld c,a
+    ld a,1
+    call memRamSpan
     pop bc
     ret
-localRamCopy: DB 0
-    DW 0
-    DB 0
-    DW 0,256
+
+; MXOS. Копировать A секторов в пределах физической страницы RAM-диска.
+; B=1 запись, иначе чтение, C=FAR клиента, DE=LBA, HL=буфер.
+; DOS проверила диапазоны. BC/DE/HL сохранены, CF/A как у CPM32.
+memRamSpan:
+    ASSERT memRamSpan == MEM_RAM_SPAN
+    call bankQueueBefore
+    push bc
+    push de
+    push hl
+    push hl
+    ld h,a
+    ld l,0
+    ld (bankCopyRequest+6),hl
+    ld a,d
+    inc a
+    cp RAMDISK_LINEAR_PAGES+1
+    jp c,.mapped
+    ld a,(bankPageCount)
+    sub d
+    add a,RAMDISK_LINEAR_PAGES-1
+.mapped:
+    ld h,a
+    ld l,0FDh
+    push hl
+    ld d,e
+    ld e,0
+    ld a,c
+    call bankCopyPair
+    dec b
+    ; Для чтения меняем местами и пары селекторов, и адреса.
+    jp z,.pairs
+    ex (sp),hl
+.pairs:
+    ld (BANK_COPY_SETUP_SOURCE),hl
+    pop hl
+    ld (BANK_COPY_SETUP_DEST),hl
+    pop hl
+    jp copyRamAddresses
 localDriverKind: DB 0
     ASSERT $ <= MEM_LOCAL_CHECKED
     DS MEM_LOCAL_CHECKED-$,0

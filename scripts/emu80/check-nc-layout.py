@@ -89,18 +89,18 @@ def main():
    else:assert any(row[0]=='loadAndPrintPanel' for row in events),(value,events)
    print('QUIET',value,events,flush=True)
   if focus:
-   command('B:')
-   observed_command('MD B:/PARENT',True)
-   observed_command('MD B:/PARENT/CHILD',False)
-   observed_command('MD B:/PARENT/CHILD/LEAF',False)
-   observed_command('COPY C:/README.TXT B:/PARENT/CHILD/FILE.TXT',False)
-   observed_command('DEL B:/PARENT/CHILD/FILE.TXT',False)
+   command('F:')
+   observed_command('MD F:/PARENT',True)
+   observed_command('MD F:/PARENT/CHILD',False)
+   observed_command('MD F:/PARENT/CHILD/LEAF',False)
+   observed_command('COPY C:/README.TXT F:/PARENT/CHILD/FILE.TXT',False)
+   observed_command('DEL F:/PARENT/CHILD/FILE.TXT',False)
    print('NC drive title and unrelated-directory refresh PASS',flush=True)
    return
-  command('B:')
-  for p in ['B:/FOLDER1','B:/FOLDER1/FOLDER2','B:/FOLDER1/FOLDER2/FOLDER3']:
+  command('F:')
+  for p in ['F:/FOLDER1','F:/FOLDER1/FOLDER2','F:/FOLDER1/FOLDER2/FOLDER3']:
    command('MD '+p)
-  command('CD B:/FOLDER1/FOLDER2/FOLDER3')
+  command('CD F:/FOLDER1/FOLDER2/FOLDER3')
   for font,width in [('Cpm4',4),('Fast8',8),('Rotate',6)]:
    command('FONT '+{'Rotate':'6x8/Rotate','Cpm4':'4x8/Packed','Fast8':'8x8/Rotate'}[font]);assert byte('ncFontWidth')==width
    type_text('echo testing');shot(font+'-long-path');m.tap('esc')

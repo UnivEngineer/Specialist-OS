@@ -1,4 +1,4 @@
-; Инициализатор исполняется в DOS; B: использует общие службы MEM/CPM16.
+; Инициализатор исполняется в DOS; F: использует общие службы MEM/CPM16.
 ; Пул банков и геометрию реестра назначает RAMLIMIT; том создаёт FORMAT.
 ; AF/BC/DE/HL разрушены. Выбор диска восстанавливается.
 ; Сообщения — UPPER ENGLISH; установка и раскладка шрифта не меняются.
@@ -14,8 +14,8 @@
 BankPrepare:
     call mx_memInfo
     ld a,b
-    cp 2
-    jp c,InstallFailed
+    dec a
+    jp z,InstallFailed
     ld e,0
     MXOS_CALL_REGS MXOS_DOS_FILE_GET_SET_DRIVE
     ld (bankPreviousDrive),a
@@ -23,7 +23,7 @@ BankPrepare:
     push af
     ld a,(bankPreviousDrive)
     MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
-    ; Ошибка исходного (возможно, неразмеченного B:) тома не заменяет
+    ; Ошибка исходного (возможно, неразмеченного F:) тома не заменяет
     ; результат проверки; физический выбор восстанавливается самим DOS.
     pop af
     ret
@@ -33,10 +33,10 @@ BankPrepare:
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Выбрать B: и повторно проверить состояние тома RAM-диска.
+; Выбрать F: и повторно проверить состояние тома RAM-диска.
 ;
 ; вход:
-;   Установлен драйвер B:. Параметров в регистрах нет.
+;   Установлен драйвер F:. Параметров в регистрах нет.
 ;
 ; выход:
 ;   cf = 0, a = 0 для готового тома, a = 1 если требуется FORMAT. При cf = 1
@@ -53,7 +53,7 @@ BankCheckVolume:
     ld a,e
     MXOS_CALL_REGS MXOS_DOS_FILE_SELECT_DRIVE
     jp c,BankMountError
-    ; Повторная проверка нужна и при исходном текущем B: — не доверяем кэшу BPB.
+    ; Повторная проверка нужна и при исходном текущем F: — не доверяем кэшу BPB.
     MXOS_CALL_REGS MXOS_DOS_MOUNT_VOLUME
     jp c,BankMountError
     xor a
@@ -125,7 +125,7 @@ BankReportError:
 
 bankPreviousDrive:  DB 0
 bankFormatCommand:  DB BOOT_VOLUME_LETTER,':',05Ch,'DOS',05Ch,'FORMAT.COM '
-bankFormatLetter:   DB 'B',': -R -Y',0
+bankFormatLetter:   DB 'A'+RAM_DRIVE,': -R -Y',0
 bankFormatText:     DB 'RAMDISK: PREPARING VOLUME',0Ah,0
 bankErrorText:      DB 'RAMDISK: VOLUME UNCHANGED, ERROR ',0
 bankBootSector:     DS 256,0

@@ -473,7 +473,7 @@ ncRamStatePath:
     ld (ncStatePath),a
     ld hl,ncStatePath
     ret
-ncStatePath: DB 'B:',05Ch,'NC-STATE.CFG',0
+ncStatePath: DB 'F:',05Ch,'NC-STATE.CFG',0
     ELSE
 ;----------------------------------------------------------------------------
 ; MXOS

@@ -24,12 +24,12 @@ def call(op,hl=0,de=0,bc=0,a=0,error=False):
  return r
 def file_io(address,writing=False):
  return runpy.run_path(str(R/'scripts/emu80/file-api.py'))['path_io'](m,call,k,address,writing)
-def save(name,data,drive='B'):
+def save(name,data,drive='F'):
  m.write(0x3400,(drive+':\\'+name).encode()+b'\0'+bytes(110));m.write(0x4000,data)
  m.write(0x3200,word(0x3400)+word(0x4000)+word(len(data))+bytes(34));file_io(0x3200,True)
-def job(name='TARGET',drive=1,source=b'SOURCE  BIN',extension='BIN',mode=0):
+def job(name='TARGET',drive=5,source=b'SOURCE  BIN',extension='BIN',mode=0):
  page(1);before=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
- j=bytearray(k['FILEOPS_JOB']);j[2]=mode;q=k['FILEOPS_JOB.request'];j[q+4]=1;j[q+5]=drive
+ j=bytearray(k['FILEOPS_JOB']);j[2]=mode;q=k['FILEOPS_JOB.request'];j[q+4]=k['RAM_DRIVE'];j[q+5]=drive
  j[q+6:q+17]=source;j[q+38:q+49]=(name.ljust(8)+extension).encode()
  m.write(0x3600,j);call(k['MXOS_DOS_FILEOPS'],hl=0x3600)
  page(1);after=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
@@ -42,7 +42,7 @@ def step(op=1):
  page(1);after=m.read(k['v_directories'],16)+m.read(k['v_directory'],2)+m.read(k['v_drive'],1);page(0)
  assert after==context,('STEP changed cwd',op,context.hex(),after.hex())
  return result
-def read(name,length,drive='B'):
+def read(name,length,drive='F'):
  m.write(0x3400,(drive+':\\'+name).encode()+b'\0'+bytes(110));m.write(0x3200,word(0x3400)+word(0x4000)+word(length)+bytes(34));file_io(0x3200);return m.read(0x4000,length)
 
 def cli(t,error=False):
@@ -84,7 +84,7 @@ def select(name):
 def startcopy(dst):
  select('TREE');m.stop_at(n['input']);tap('f5');m.until(n['input'],90,page=0);ready();original=m.read(n['vars.input'],128).split(b'\0')[0]
  for _ in original:tap('backspace')
- text('B:/'+dst);m.stop_at(n['ncFileopsLoop']);m.call('bp_set',addr=n['copyFileErrorCode'],type='exec');tap('enter')
+ text('F:/'+dst);m.stop_at(n['ncFileopsLoop']);m.call('bp_set',addr=n['copyFileErrorCode'],type='exec');tap('enter')
  for _ in range(180):
   z=m.call('cpu_state');pc=z['registers']['pc']['dec']
   if m.read(k['bankPage'],1)==b'\0':
@@ -125,14 +125,14 @@ try:
  k=sy(R/'bin/banked/KERNEL.sym');b=sy(R/'bin/BIOS.sym');n=sy(fixture['nc_symbols'])
  x.start('MODAL',disk=R/'bin/nested-Games2M.bin',**fixture);m.call('debug_break');m.call('bp_clear');font=m.read(b['FONT_ADDR'],b['FONT_BYTES'])
  call(k['MXOS_DOS_CLI'],a=k['CLI_OP_OBSERVER'],hl=0)
- cli('MKDIR B:/TREE/SUB');save('TREE/SUB/F.BIN',bytes([7])*8192);save('ONE.BIN',bytes([19])*16384)
- cli('COPY B:/TREE B:/FULL')
- m.stop_at(n['mainLoop']);m.call('emu_reset');m.until(n['mainLoop'],120,page=0);ready();command('B:')
+ cli('MKDIR F:/TREE/SUB');save('TREE/SUB/F.BIN',bytes([7])*8192);save('ONE.BIN',bytes([19])*16384)
+ cli('COPY F:/TREE F:/FULL')
+ m.stop_at(n['mainLoop']);m.call('emu_reset');m.until(n['mainLoop'],120,page=0);ready();command('F:')
  # Framed input controls and exact restoration after Escape.
  select('TREE');m.stop_at(n['input']);tap('f5');m.until(n['input'],90,page=0);ready();m.screenshot(O/'input.png')
  m.stop_at(n['mainLoop_cursorReady']);tap('esc');m.until(n['mainLoop_cursorReady'],90,page=0);ready()
  # Full labels and two rows; Skip must not flash the progress popup.
- start('TREE','B:/FULL');m.stop_at(n['ncOverwriteKey']);m.until(n['ncOverwriteKey'],90,page=0)
+ start('TREE','F:/FULL');m.stop_at(n['ncOverwriteKey']);m.until(n['ncOverwriteKey'],90,page=0)
  assert m.read(n['ncDialogActive'],1)==b'\1';m.screenshot(O/'overwrite.png');ready()
  m.stop_at(n['mainLoop_cursorReady']);m.call('bp_set',addr=n['ncProgressPaint'],type='exec');tap('s')
  for _ in range(90):
@@ -144,13 +144,13 @@ try:
  else:raise AssertionError('Skip did not finish')
  ready();m.screenshot(O/'after-skip.png');print('PASS overwrite labels, shared button focus, Skip without popup',flush=True)
  # A real invalid path through F7 shows a centered ordinary path and OK button.
- m.stop_at(n['input']);tap('f7');m.until(n['input'],90,page=0);ready();text('B:/BAD:NAME')
+ m.stop_at(n['input']);tap('f7');m.until(n['input'],90,page=0);ready();text('F:/BAD:NAME')
  m.stop_at(n['copyFileAnyKey']);tap('enter');m.until(n['copyFileAnyKey'],90,page=0)
  assert m.read(n['ncOkButton.selected'],1)==b'\1'
  m.screenshot(O/'error.png');ready();m.stop_at(n['mainLoop_cursorReady']);tap('enter');m.until(n['mainLoop_cursorReady'],90,page=0);ready()
  print('PASS Invalid argument, normal centered path, framed OK/Enter',flush=True)
  # One file has its exact total without the disk-wide preflight.
- start('ONE.BIN','B:/SINGLE.BIN');m.stop_at(n['ncFileopsLoop'])
+ start('ONE.BIN','F:/SINGLE.BIN');m.stop_at(n['ncFileopsLoop'])
  for _ in range(30):
   m.call('emu_run_for',ms=500);m.until(n['ncFileopsLoop'],90,page=0)
   if m.read(n['vars.fileJob.known'],1)==b'\1' and m.read(n['ncProgressVisible'],1)==b'\1':break

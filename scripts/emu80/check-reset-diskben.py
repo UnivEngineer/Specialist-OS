@@ -17,7 +17,7 @@ def answer(text,target):
  m.stop_at(x.s[target]);m.tap('enter');m.until(x.s[target],120,page=0)
 try:
  x.start('reset-diskben')
- cases=[('A-after-write','a',[('0','menu_writes'),('3','menu_size'),('8','exit_wait')]),('B-after-write','b',[('0','menu_writes'),('3','menu_size'),('8','exit_wait')])] if args.after_write_only else [('drive',None,[]),('A-verify','a',[]),('A-writes','a',[('0','menu_writes')]),('A-size','a',[('0','menu_writes'),('3','menu_size')]),('H-verify','h',[]),('B-size','b',[('0','menu_writes'),('3','menu_size')])]
+ cases=[('A-after-write','a',[('0','menu_writes'),('3','menu_size'),('8','exit_wait')]),('F-after-write','f',[('0','menu_writes'),('3','menu_size'),('8','exit_wait')])] if args.after_write_only else [('drive',None,[]),('A-verify','a',[]),('A-writes','a',[('0','menu_writes')]),('A-size','a',[('0','menu_writes'),('3','menu_size')]),('H-verify','h',[]),('F-size','f',[('0','menu_writes'),('3','menu_size')])]
  for phase,drive,answers in cases:
   launch()
   if drive:answer(drive,'menu_verify')

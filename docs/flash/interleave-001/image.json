@@ -1,11 +1,11 @@
 {
-  "files": 165,
-  "dataSectors": 7472,
+  "files": 167,
+  "dataSectors": 7629,
   "sectorsPerChip": [
-    1868,
-    1868,
-    1868,
-    1868
+    1908,
+    1907,
+    1907,
+    1907
   ],
   "metadataChip": 0,
   "allPayloadsMatch": true,

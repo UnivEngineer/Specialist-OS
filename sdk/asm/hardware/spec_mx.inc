@@ -38,9 +38,9 @@ IO_FDD_DENSITY = 0FFF1h  ; 0 — двойная плотность, MFM
 IO_FDD_SIDE    = 0FFF2h
 IO_FDD_DRIVE   = 0FFF3h
 
-// U2 - резерв
-IO_RESERV_U2_0 = 0FFF4h
-IO_RESERV_U2_1 = 0FFF5h
+// U2 — шинный контроллер SD
+IO_SD_DATA     = 0FFF4h
+IO_SD_CTRL     = 0FFF5h  ; Запись CTRL, чтение STATUS
 IO_RESERV_U2_2 = 0FFF6h
 IO_RESERV_U2_3 = 0FFF7h
 

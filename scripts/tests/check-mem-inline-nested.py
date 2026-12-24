@@ -58,7 +58,16 @@ def main():
     mem = symbols(args.bin / 'banked/LOCALBLOCK.sym')
     io = symbols(args.bin / 'banked/MAINBIOS.sym')
     image = bytearray(65536)
-    runpy.run_path(str(ROOT / 'scripts/tests/mem-image.py'))['install'](image, bios, args.bin)
+    installer = runpy.run_path(str(ROOT / 'scripts/tests/mem-image.py'))
+    installer['install'](image, bios, args.bin)
+    # Модель 8080 плоская. Оставляем входы DOS, а в точках перехода в MAIN
+    # размещаем профиль BIOS. KEYBANK по EFA0h перекрывает часть диспетчера MAIN.
+    main_image = bytearray(65536)
+    installer['install'](main_image, bios, args.bin, main=True)
+    start = bios['BANK_MOVE_BACKWARD']
+    image[start:bios['MEM_IMAGE_LOCAL_START']] = main_image[start:bios['MEM_IMAGE_LOCAL_START']]
+    for address, body in installer['read_main_copy_profile'](args.bin, bios):
+        put(image, address, body)
     # Стенд начинает выполнение в банке DOS, где используется банковый диспетчер.
     put(image, mem['bankMxRegsRouteCall'] + 1, word(mem['bankMxRegsRoute']))
     image[mem['bankPage']] = 1
@@ -87,7 +96,7 @@ def main():
     put(image, cursor, word(output))
     for name, target in (
             ('mon2_printCharOld', print_char),
-            ('FONT_ENGINE_Z', print_z), ('mon2_printStringOld', print_z),
+            ('FONT_ENGINE_Z', print_z), ('printStringZ', print_z),
             ('FONT_ENGINE_RAWZ', print_raw_z),
             ('FONT_ENGINE_TEXT_LIM', print_text_lim), ('FONT_ENGINE_LIM', print_raw_lim),
             ('FONT_ENGINE_PSEUDO', print_pseudo)):
@@ -320,6 +329,7 @@ def main():
                     flags = caller_af ^ (count & 1)
                     if native:
                         profile[mem['bankPage']] = 0
+                        put(profile, mem['bankMxRegsRouteCall'] + 1, word(bios['sysRegsEntry']))
                     if api == 'f800':
                         op = mem['MXOS_BIOS_PRINT_STRING_LIM']
                         put(profile, packet_addr, struct.pack('<HHHH', source, 0x1234, count, flags))
@@ -362,11 +372,11 @@ def main():
         no_exports = image.copy()
         put(no_exports, bios['FONT_ENGINE_TEXT_EXT'], b'\0\0')
         other_vectors = image.copy()
-        put(other_vectors, bios['mon2_printStringOld'], b'\xc3' + word(alternate_z))
+        put(other_vectors, bios['printStringZ'], b'\xc3' + word(alternate_z))
         put(other_vectors, bios['FONT_ENGINE_RAWZ'], b'\xc3' + word(alternate_raw_z))
         # CALL/RET с тем же операндом, что у штатного JMP, остаётся перехватчиком.
         other_opcodes = image.copy()
-        put(other_opcodes, bios['mon2_printStringOld'], b'\xcd' + word(print_z) + b'\xc9')
+        put(other_opcodes, bios['printStringZ'], b'\xcd' + word(print_z) + b'\xc9')
         put(other_opcodes, bios['FONT_ENGINE_RAWZ'], b'\xcd' + word(print_raw_z) + b'\xc9')
         profiles = ((no_exports, (print_z,), (print_raw_lim,)),
                     (other_vectors, (alternate_z,), (alternate_raw_z,)),

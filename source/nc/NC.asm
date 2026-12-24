@@ -13,7 +13,7 @@
 
 
     INCLUDE "../common/system.inc"
-    INCLUDE "../common/version.inc"
+    INCLUDE "../common/versions/nc.inc"
     INCLUDE "../common/panel-view-abi.inc"
 
     IFNDEF NC_BANKED
@@ -376,7 +376,7 @@ aCommanderVer:      DB "Commander ",NC_VERSION
                     DB " BANK"
     ENDIF
                     DB 0
-aCommanderBuild:    DB "Commander ",NC_VERSION,'.',NC_REVISION,'.',VERSION_BUILD
+aCommanderBuild:    DB "Commander ",NC_VERSION,'.',VERSION_REVISION,'.',VERSION_BUILD
     IF NC_BANKED
                     DB " BANK"
     ENDIF
@@ -458,6 +458,7 @@ aTypeSystemRom:         DB "MX System ROM",0
 aTypeVv55Flash:         DB "MX VV55 Flash",0
 aTypeVv55Rom:           DB "MX VV55 ROM",0
 
+aTypeSD:            DB "SD card",0
 aTypeFloppy:        DB "Floppy",0
 
 aDriverUnknown:     DB "n/a",0,0

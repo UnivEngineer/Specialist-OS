@@ -77,7 +77,7 @@ def main():
 
     def execute(name, expected=0, count=0, reads=None):
         m.write(0x8800, b'\0')
-        m.write(0x8500, ('B:\\'+name+'\0').encode('ascii'))
+        m.write(0x8500, ('F:\\'+name+'\0').encode('ascii'))
         state = invoke('MXOS_DOS_FILE_EXEC', hl=0x8500, reads=reads)
         got = state['registers']['af']['dec'] >> 8
         assert state['flags']['C'] == bool(expected), (name, state)
@@ -122,7 +122,7 @@ def main():
         # Подготовить файл через файловый ABI, пока настоящая CLI остановлена
         # у приглашения. После подготовки вернуть только затронутые байты
         # приложения и его регистры. Затем EXIT штатно возвращает UI Commander.
-        ui_file = b'@REM keyboard test\r\nMD B:/UIMARK'
+        ui_file = b'@REM keyboard test\r\nMD F:/UIMARK'
         regs = m.call('cpu_state')['registers']
         scratch = [(at,m.read(at,n)) for at,n in
                    ((0x100,64),(0x2000,len(ui_file)),(0x8E00,0x1DF))]
@@ -174,7 +174,7 @@ def main():
         print('PASS DOSTEST from C, two keyboard pauses',flush=True)
         m.stop_at(poll)
         nc_page = wait_nc()
-        command = 'B:/UITEST.BAT'
+        command = 'F:/UITEST.BAT'
         type_line(command)
         m.stop_at(poll)
         m.until(poll, 30, page=nc_page)
@@ -196,8 +196,8 @@ def main():
         m.tap('f10')
         m.until(cli['cliPrompt'],120,page=0)
         create('MARK.COM', exe['encode'](exe['Image'](bytes.fromhex('21008834C9'), 0, 0, 4), 'com'))
-        create('CHILD.BAT', b'B:\\MARK.COM\nB:\\MARK.COM\r')
-        create('PARENT.BAT', b'@echo off\r\n'+b'REM pad\n'*20+b'B:\\MARK.COM\r\nB:\\CHILD.BAT\r\nB:\\MARK.COM')
+        create('CHILD.BAT', b'F:\\MARK.COM\nB:\\MARK.COM\r')
+        create('PARENT.BAT', b'@echo off\r\n'+b'REM pad\n'*20+b'F:\\MARK.COM\r\nB:\\CHILD.BAT\r\nB:\\MARK.COM')
         execute('PARENT.BAT', count=4)
         # Верхние 128 байтов образа DLL попадают в первое окно сценария.
         # LOAD.COM вызывает реальный MODULE_LOAD/UNLOAD. Покинутый сценарий
@@ -210,8 +210,8 @@ def main():
             return b'\xCD'+word(s['mx_callRegs'])+word(s['MXOS_DOS_MODULE_'+name])
         loader = (b'\x3E'+bytes([s['MODULE_TARGET_DOS']])+b'\x21'+word(0x20)
                   +module_call('LOAD')+b'\xD8'+module_call('UNLOAD')+b'\xC9')
-        create('LOAD.COM', exe['encode'](exe['Image'](loader.ljust(0x20,b'\0')+b'B:/TOP.DLL\0',0,0,4),'com'))
-        content = b'B:/MARK.COM\r\nB:/LOAD.COM\r\n'+b'REM data\n'*35+b'B:/MARK.COM'
+        create('LOAD.COM', exe['encode'](exe['Image'](loader.ljust(0x20,b'\0')+b'F:/TOP.DLL\0',0,0,4),'com'))
+        content = b'F:/MARK.COM\r\nB:/LOAD.COM\r\n'+b'REM data\n'*35+b'F:/MARK.COM'
         create('EVICT.BAT', content)
         expected_window = whole_window(len(content))
         assert expected_window[1] == len(content)
@@ -226,9 +226,9 @@ def main():
             result = invoke('MXOS_DOS_MODULE_LOAD', hl=0x8500, af=s['MODULE_TARGET_DOS']<<8)
             assert not result['flags']['C'], result
             return result['registers']['hl']['dec']
-        plain = b'REM '+b'x'*123+b'\r\n'+b'REM data\n'*35+b'B:/MARK.COM'
+        plain = b'REM '+b'x'*123+b'\r\n'+b'REM data\n'*35+b'F:/MARK.COM'
         create('PLAIN.BAT', plain)
-        handle = load_dll('B:/TOP.DLL')
+        handle = load_dll('F:/TOP.DLL')
         expected_window = whole_window(len(plain))
         reads = []
         execute('PLAIN.BAT', count=1, reads=reads)
@@ -240,34 +240,34 @@ def main():
             if end-start >= len(plain):
                 name = f'FILL{index}.DLL'
                 make_dll(name, start, end)
-                handles.append(load_dll('B:/'+name))
+                handles.append(load_dll('F:/'+name))
         reads = []
         execute('PLAIN.BAT', count=1, reads=reads)
         assert reads and all(r == (s['BAT_INPUT'],s['BAT_READ_SIZE']) for r in reads), reads
         for handle in reversed(handles):
             assert not invoke('MXOS_DOS_MODULE_UNLOAD',hl=handle)['flags']['C']
         # Релоцируемый установщик предпочитает свободный участок за пределами окна.
-        install = b'B:/MARK.COM\r\nC:/DRIVERS/AT2MXF.COM\r\n'+b'REM pad\n'*20+b'B:/MARK.COM'
+        install = b'F:/MARK.COM\r\nC:/DRIVERS/AT2MXF.COM\r\n'+b'REM pad\n'*20+b'F:/MARK.COM'
         create('DRVTEST.BAT', install)
         expected_window = whole_window(len(install))
         reads = []
         execute('DRVTEST.BAT', count=2, reads=reads)
         assert reads == [expected_window] and expected_window[1] == len(install), reads
         # COPY перезаписывает общую область команды. Соседние строки переживают это.
-        create('CPTEST.BAT',b'COPY B:/PLAIN.BAT B:/CLONE.BAT\r\nB:/CLONE.BAT')
+        create('CPTEST.BAT',b'COPY F:/PLAIN.BAT F:/CLONE.BAT\r\nB:/CLONE.BAT')
         execute('CPTEST.BAT',count=1)
-        for command in (b'MD B:/SUB\0', b'CD B:/SUB\0'):
+        for command in (b'MD F:/SUB\0', b'CD F:/SUB\0'):
             m.write(0x8500, command)
             assert not invoke('MXOS_DOS_FILE_EXEC', hl=0x8500)['flags']['C']
-        create('LOCAL.BAT', b'B:\\MARK.COM\n')
-        m.write(0x8500, b'CD B:/\0')
+        create('LOCAL.BAT', b'F:\\MARK.COM\n')
+        m.write(0x8500, b'CD F:/\0')
         assert not invoke('MXOS_DOS_FILE_EXEC', hl=0x8500)['flags']['C']
         execute('SUB/LOCAL.BAT', count=1)
-        large = b'@echo off\n'+(b'REM '+b'x'*91+b'\r\n')*750+b'B:\\MARK.COM'
+        large = b'@echo off\n'+(b'REM '+b'x'*91+b'\r\n')*750+b'F:\\MARK.COM'
         assert len(large) > 65536
         create('LARGE.BAT', large)
         execute('LARGE.BAT', count=1)
-        assert dos_read(s['BAT_BUFFER']+s['BAT_OFFSET'], 4) == struct.pack('<I', len(large)-len(b'B:\\MARK.COM'))
+        assert dos_read(s['BAT_BUFFER']+s['BAT_OFFSET'], 4) == struct.pack('<I', len(large)-len(b'F:\\MARK.COM'))
         create('EMPTY.BAT', b'')
         execute('EMPTY.BAT')
         create('EDGE.BAT', b'\n'*511+b'\r\nB:\\MARK.COM')
@@ -289,30 +289,30 @@ def main():
         target = 'MARK.COM'
         for depth in range(1, s['BAT_MAX_DEPTH']+1):
             name = f'DEPTH{depth}.BAT'
-            create(name, ('B:/'+target).encode())
+            create(name, ('F:/'+target).encode())
             target = name
         execute(target, count=1)
-        create('SELF.BAT', b'B:\\SELF.BAT\n')
+        create('SELF.BAT', b'F:\\SELF.BAT\n')
         execute('SELF.BAT', expected=7)
         assert dos_read(s['BAT_BUFFER']+s['BAT_LINE'],2)==word(1)
-        create('CYCLEA.BAT',b'B:/CYCLEB.BAT')
+        create('CYCLEA.BAT',b'F:/CYCLEB.BAT')
         create('CYCLEB.BAT',b'REM nested\r\nB:/CYCLEA.BAT')
         execute('CYCLEA.BAT',expected=7)
         assert dos_read(s['BAT_BUFFER']+s['BAT_FRAME_SIZE']+s['BAT_LINE'],2)==word(2)
         execute('PARENT.BAT', count=4)
-        create('DELSELF.BAT',b'DEL B:/DELSELF.BAT\r\nB:/MARK.COM')
+        create('DELSELF.BAT',b'DEL F:/DELSELF.BAT\r\nB:/MARK.COM')
         execute('DELSELF.BAT',expected=6)
         execute('DELSELF.BAT',expected=6)  # Запись и содержимое остались доступны.
-        create('DELCHILD.BAT',b'DEL B:/DELPAR.BAT')
-        create('DELPAR.BAT',b'B:/DELCHILD.BAT\r\nB:/MARK.COM')
+        create('DELCHILD.BAT',b'DEL F:/DELPAR.BAT')
+        create('DELPAR.BAT',b'F:/DELCHILD.BAT\r\nB:/MARK.COM')
         execute('DELPAR.BAT',expected=6)
         execute('DELPAR.BAT',expected=6)
-        create('GONE.BAT',b'B:/MARK.COM')
-        create('BEFORE.BAT',b'DEL B:/GONE.BAT\r\nB:/GONE.BAT')
+        create('GONE.BAT',b'F:/MARK.COM')
+        create('BEFORE.BAT',b'DEL F:/GONE.BAT\r\nB:/GONE.BAT')
         execute('BEFORE.BAT',expected=2)
-        create('AFTER.BAT',b'B:/CHILD.BAT\r\nDEL B:/CHILD.BAT\r\nB:/MARK.COM')
+        create('AFTER.BAT',b'F:/CHILD.BAT\r\nDEL F:/CHILD.BAT\r\nB:/MARK.COM')
         execute('AFTER.BAT',count=3)
-        create('MISSING.BAT',b'B:/CHILD.BAT')
+        create('MISSING.BAT',b'F:/CHILD.BAT')
         execute('MISSING.BAT',expected=2)
         (out/'result.json').write_text(json.dumps(rows, indent=2)+'\n', encoding='utf-8')
     finally:

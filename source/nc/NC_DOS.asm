@@ -1,6 +1,6 @@
 ; Одноразовый установщик банковой оболочки в свободном участке DOS.
     INCLUDE "../common/system.inc"
-    INCLUDE "../common/version.inc"
+    INCLUDE "../common/versions/nc.inc"
     INCLUDE "bank-api.inc"
     IFNDEF DRIVER_ORIGIN
 DRIVER_ORIGIN = 0
@@ -113,7 +113,7 @@ failed:
     MXOS_CALL_REGS MXOS_BIOS_GETCH
     pop af
     ret
-copyright:      DB 'Commander ',NC_VERSION,'.',NC_REVISION,'.',VERSION_BUILD,' BANK (C) Omsk/SPb 1992-2026',0
+copyright:      DB 'Commander ',NC_VERSION,'.',VERSION_REVISION,'.',VERSION_BUILD,' BANK (C) Omsk/SPb 1992-2026',0
 corePath:       DB 'C:',05Ch,'DOS',05Ch,'NC_CORE.DLL',0
 message:        DB 'NC BANK: load/call error ',0
 coreHandle:     DW 0
@@ -124,7 +124,8 @@ autoOptionEnd:
     INCLUDE "../../sdk/asm/lib/app-drive.inc"
 registers = $
     RELOCATE_END
-IMAGE_FONT_OPTION = IMAGE_OPTION_FONT_FAST
+; Установщик возвращается в BIOS до первого кадра резидента.
+; Интерфейс NC использует действующий шрифт.
 IMAGE_BODY_SIZE  = $-entry
 IMAGE_MEM_END    = IMAGE_BODY_SIZE+MX_REGS
 IMAGE_BSS_SIZE   = MX_REGS

@@ -6,6 +6,7 @@
     DISP 0
     RELOCATE_START
 serviceStart:
+    DEFINE FDD_TWO_DRIVES
     INCLUDE "transfer.inc"
 serviceEnd:
     RELOCATE_END

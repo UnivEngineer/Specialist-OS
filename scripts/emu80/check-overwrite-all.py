@@ -27,31 +27,31 @@ def command(value,dialog=False):
  finish('enter',dialog)
  print(value,flush=True)
 def size():
- command('CD B:/DST/SRC')
+ command('CD F:/DST/SRC')
  cached=m.m.read(n['FILE_CACHE_A'],n['FILE_CACHE_BYTES'])
  entry=next(cached[i:i+16] for i in range(0,255*16,16) if cached[i:i+11].upper()==b'ONE        ')
  return int.from_bytes(entry[14:16],'little')
 try:
  m.start('overwrite-all',disk=R/'bin/nested-Games2M.bin')
- command('MD B:/SRC');command('MD B:/DST')
- command('COPY C:/README.TXT B:/SRC/ONE')
- command('COPY A:/FONTKOI.PF B:/SRC/TWO')
- command('ATTRIB -RS B:/SRC/TWO')
- command('COPY B:/SRC B:/DST')
- command('COPY A:/FONTKOI.PF B:/SRC/ONE',True);finish('y')
- command('COPY B:/SRC B:/DST',True)
+ command('MD F:/SRC');command('MD F:/DST')
+ command('COPY C:/README.TXT F:/SRC/ONE')
+ command('COPY A:/FONTKOI.PF F:/SRC/TWO')
+ command('ATTRIB -RS F:/SRC/TWO')
+ command('COPY F:/SRC F:/DST')
+ command('COPY A:/FONTKOI.PF F:/SRC/ONE',True);finish('y')
+ command('COPY F:/SRC F:/DST',True)
  assert m.m.read(n['uiModalFocusIndex'],1)==b'\2'
  m.m.screenshot(O/'default-no.png')
  tap('left');assert m.m.read(n['uiModalFocusIndex'],1)==b'\1'
  m.m.screenshot(O/'yes-to-all.png');finish('enter')
  assert size()==1280
- command('COPY C:/README.TXT B:/SRC/ONE',True);finish('y')
- command('COPY B:/SRC B:/DST',True)
+ command('COPY C:/README.TXT F:/SRC/ONE',True);finish('y')
+ command('COPY F:/SRC F:/DST',True)
  tap('right');assert m.m.read(n['uiModalFocusIndex'],1)==b'\3'
  m.m.screenshot(O/'no-to-all.png');finish('enter')
  assert size()==1280,'No to all replaced existing data'
  # Следующая независимая операция снова спрашивает.
- command('COPY B:/SRC/ONE B:/DST/SRC/ONE',True);finish('esc')
+ command('COPY F:/SRC/ONE F:/DST/SRC/ONE',True);finish('esc')
  (O/'result.json').write_text(json.dumps(dict(yesToAll=True,noToAll=True,onePromptPerTree=True,policyResets=True,defaultNo=True),indent=2))
  print('OVERWRITE ALL Emu80 PASS',flush=True)
 except Exception:

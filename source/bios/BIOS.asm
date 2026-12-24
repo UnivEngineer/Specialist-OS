@@ -2,7 +2,7 @@
 ; Физические образы разделяет scripts/build/build-bios-dos.py.
     DEFINE DOS_REFERENCE_BUILD 1 ; Линковочная копия DOS не входит в BIOS.SYS.
     INCLUDE "../common/system.inc"
-    INCLUDE "../common/version.inc"
+    INCLUDE "../common/versions/mxos.inc"
     INCLUDE "../common/layoutMacros.inc"
     INCLUDE "banked/transport-imports.inc"
     INCLUDE "reference-dos.inc"

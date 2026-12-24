@@ -1,17 +1,7 @@
-    IFNDEF MXOS_VERSION
-    DEFINE MXOS_VERSION    "7.0"
-    DEFINE MXOS_REVISION   "0"
-    DEFINE NC_VERSION      "3.0"
-    DEFINE NC_REVISION     "0"
-    DEFINE EDIT_VERSION    "6.0"
-    DEFINE EDIT_REVISION   "0"
-    DEFINE FORMAT_VERSION  "1.0"
-    DEFINE FORMAT_REVISION "0"
-
-    ; Сборщик передаёт десятичный BUILD. Прямой запуск SjASMPlus оставляет 0.
+    ; Старший байт счётчика компонента — REV, младший — BUILD.
     LUA ALLPASS
-    local build = os.getenv("SPECIALIST_VERSION_BUILD") or "0"
-    assert(build:match("^%d+$") and tonumber(build) <= 4294967295, "Invalid BUILD number")
-    sj.insert_define("VERSION_BUILD", string.format("%q", build))
+    local n = tonumber(os.getenv("SPECIALIST_VERSION_COUNTER") or sj.get_define("COMPONENT_COUNTER"))
+    assert(n and n >= 0 and n <= 65535 and n == math.floor(n), "Invalid component version counter")
+    sj.insert_define("VERSION_REVISION", string.format('"%d"', math.floor(n / 256)))
+    sj.insert_define("VERSION_BUILD", string.format('"%d"', n % 256))
     ENDLUA
-    ENDIF

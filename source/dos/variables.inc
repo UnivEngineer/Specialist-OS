@@ -113,11 +113,6 @@ enumReady     = enumOverlay+OV_READY
 enumActive    = enumOverlay+OV_ACTIVE
 enumLoadedEnd = enumOverlay+OV_END
 
-; ramdisk
-dosRamCopy: DB 0
-    DW 0
-    DB 0
-    DW 0,256
     ENDIF
 
 ; state
@@ -125,15 +120,17 @@ v_batEcho:          DB 1  ; BAT печатает команды, пока не �
 
 ; biosState
     IFDEF BANKED_DOS_BUILD
-v_memTop: DW DOS_CODE_START-1
-kernelRamDrive: DB RAM_DRIVE
-kernelFloppyDrive: DB 0FFh
+v_memTop:            DW DOS_CODE_START-1
+kernelRamDrive:      DB RAM_DRIVE
+kernelFloppyDrive:   DB 0FFh
 kernelExternalDrive: DB 0FFh
-v_drive:        DB RAM_DRIVE
+kernelSdDrive:       DB 0FFh
+v_drive:             DB RAM_DRIVE
+    ASSERT SYSTEM_DRIVE == 2 && RAM_DRIVE == 5
 v_drives:
-                DW diskDriverDummy, diskDriver      ; A:, B:
+                DW diskDriverDummy, diskDriverDummy ; A:, B:
                 DW diskDriver,      diskDriverDummy ; C:, D:
-                DW diskDriverDummy, diskDriverDummy ; E:, F:
+                DW diskDriverDummy, diskDriver      ; E:, F:
                 DW diskDriverDummy, diskDriverDummy ; G:, H:
 
 ; installDriver
@@ -430,13 +427,14 @@ dosWorkNext = dosWorkBeforeArena
     ENDIF
     IFDEF BANKED_DOS_BUILD
 ; kernel-system
-    DOS_FIELD krOperation, 1
     DOS_FIELD ktHook, 2
     DOS_FIELD ktRegs, MX_REGS
     DOS_FIELD krSectorSize, 2
     DOS_FIELD kernelHDriverKind, 1
     DOS_FIELD diFloppyStart, 2
     DOS_FIELD diFloppyEnd, 2
+    DOS_FIELD diSdStart, 2
+    DOS_FIELD diSdEnd, 2
     DOS_FIELD ramRequestedDrive, 1
 
 ; lifecycle
@@ -574,7 +572,6 @@ dosBeforeFileState = dosWorkNext
 dosFileState = DOS_DRIVER_REGISTRY+8*DRIVER_RECORD_SIZE
 dosWorkNext = dosFileState
     ENDIF
-    DOS_FIELD v_fileFirstCluster, 2
     DOS_FIELD v_cachedDescrPtr, 2
     DOS_FIELD v_cachedSector, 2
     DOS_FIELD v_newDescrPtr, 2

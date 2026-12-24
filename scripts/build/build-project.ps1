@@ -82,6 +82,7 @@ $components = @(
     @{ Directory = "source-apps/test-mx"; Source = "TEST-MX"; Extension = "cpu"; Address = "0" },
     @{ Directory = "source-apps\copybench"; Source = "COPYBEN"; Extension = "cpu"; Address = "0" },
     @{ Directory = "source-apps\\chkdsk"; Source = "CHKDSK"; Extension = "cpu"; Address = "0" },
+    @{ Directory = 'source/sd';     Source = 'SDPVV';  Extension = 'cpu'; Address = 'DOS_BANK_DRIVER_ADDR' },
     @{ Directory = 'source/floppy'; Source = 'FLOPPY'; Extension = 'cpu'; Address = 'DOS_BANK_DRIVER_ADDR' },
     @{ Directory = "source\\tape";   Source = "tape";    Extension = "cpu"; Address = "SYSTEM_PROGRAM_ADDR" },
     @{ Directory = "source\\flash";  Source = "Flash"; Extension = "cpu"; Address = "DOS_BANK_DRIVER_ADDR" },
@@ -158,6 +159,7 @@ $jobs = @(
     Get-ComponentJob @{ Directory = 'source/ui-gfx'; Source = 'UI_GFX'; Extension = 'cpu'; Address = 'entry' }
     @{ cwd = $repositoryRoot; describe = @((Join-Path $repositoryRoot 'source-apps/copybench/build.py')) + $forceArgs; serial = $false }
     if ($IncludeGames) {
+        @{ cwd = $repositoryRoot; describe = @((Join-Path $repositoryRoot 'source-apps/scorched-earth/build.py')) + $forceArgs; serial = $false }
         & (Join-Path $PSScriptRoot 'build-almaz.ps1') -Describe -Force:$Force
         & (Join-Path $PSScriptRoot 'build-almaz2.ps1') All -PublishMxTimer -Describe -Force:$Force
         & (Join-Path $PSScriptRoot 'build-exolon.ps1') -Publish -Describe -Force:$Force

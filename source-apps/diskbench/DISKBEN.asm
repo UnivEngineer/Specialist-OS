@@ -100,6 +100,7 @@ benchMemoryReady:
 menu_drive:
     ld hl,txtDrive
     call puts
+    ld a,'A'
     call read_choice
     jp c,menu_drive
     or a
@@ -132,6 +133,9 @@ drive_selected:
     call reserveBenchBuffer
     jp c,benchMemoryError
     ENDIF
+    ld a,(v_technology)
+    cp DISK_TECH_SD
+    jp z,sd_geometry
     ld de,0
     ld hl,bootSectorBuffer
     ld b,2
@@ -139,6 +143,22 @@ drive_selected:
     jp c,error
     call geometry
     jp c,error
+    jp geometry_ready
+sd_geometry:
+    ; DOS уже проверила FAT12/16 по числу кластеров и границам раздела.
+    ; Поле BS_FilSysType в BPB необязательно и не определяет формат.
+    ld a,(benchDriveInfo+DISK_INFO.isValid)
+    cp DISK_VALID
+    jp nz,error
+    ld hl,(benchDriveInfo+DISK_INFO.sectorSize)
+    ld (v_sectorSize),hl
+    ld a,(benchDriveInfo+DISK_INFO.sectorsPerCluster)
+    ld (v_spc),a
+    ld hl,(benchDriveInfo+DISK_INFO.dataStartSector)
+    ld (v_dataStart),hl
+    ld hl,(benchDriveInfo+DISK_INFO.totalSectors)
+    ld (v_capacity),hl
+geometry_ready:
     IFNDEF DISKBEN_BANK
     call choose_executor
     call choose_access
@@ -183,12 +203,9 @@ choose_verify:
 menu_verify:
     ld hl,txtVerify
     call puts
-    call read_choice
+    ld a,'0'
+    call read_digit
     jp c,menu_verify
-    or a
-    jp z,verify_choice
-    sub '0'
-verify_choice:
     call select_check
     jp c,menu_verify
 write_budget:
@@ -198,16 +215,9 @@ write_budget:
 menu_writes:
     ld hl,txtWrites
     call puts
-    call read_choice
+    ld a,'1'
+    call read_digit
     jp c,menu_writes
-    or a
-    jp nz,budget_digit
-    ld a,1
-    jp budget_value
-budget_digit:
-    sub '0'
-    cp 10
-    jp nc,menu_writes
 budget_value:
     ld (v_budget),a
     or a
@@ -219,6 +229,7 @@ file_size_menu:
 menu_size:
     ld hl,txtFileSizePrompt
     call puts
+    ld a,'0'+DEFAULT_FILE_KIB
     call read_line
     call parse_file_kib
     jp c,menu_size
@@ -241,11 +252,9 @@ set_buffer_end:
 menu_fragment:
     ld hl,txtFragment
     call puts
-    call read_choice
+    ld a,'0'
+    call read_digit
     jp c,menu_fragment
-    or a
-    jp z,fragment_selected
-    sub '0'
     cp 2
     jp nc,menu_fragment
 fragment_selected:
@@ -328,9 +337,15 @@ puts:
     INCLUDE "args.inc"
     INCLUDE "fileTest.inc"
 
-; Строковый ввод BIOS с редактированием. Enter полностью потребляется здесь.
-; Выход HL=буфер с нулём, остальные регистры и флаги разрушаются.
-; Выбор нужен только при отсутствии -C:... или совместимого старого ключа.
+;----------------------------------------------------------------------------
+; MXOS
+; Выбрать исполнителя по номеру в меню.
+; вход:
+;   argBank = 0 для запроса или готовый код из командной строки.
+; выход:
+;   argBank = 3 (MAIN), 2 (DOS), 1 (BANK) или 4 (ALL).
+;   При неверном вводе повторяет запрос. AF, BC, DE, HL и флаги разрушаются.
+;----------------------------------------------------------------------------
 choose_executor:
     ld a,(argBank)
     or a
@@ -338,24 +353,28 @@ choose_executor:
 menu_executor:
     ld hl,txtExecutor
     call puts
-    call read_line
-    MXOS_CALL_REGS MXOS_BIOS_ARG_NEXT
-    ld c,3                     ; Enter: MAIN DLL.
-    jp c,argument_bank
-    push hl
-    ex de,hl
-    call argument_context
-    pop hl
+    ld a,'0'
+    call read_digit
     jp c,menu_executor
-    MXOS_CALL_REGS MXOS_BIOS_ARG_NEXT
-    ret c
-    xor a
-    ld (argBank),a
-    jp menu_executor
+    cp 4
+    jp nc,menu_executor
+    ld hl,executorCodes
+    ld d,0
+    ld e,a
+    add hl,de
+    ld c,(hl)
+    jp argument_bank
+executorCodes: DB 3,2,1,4     ; Внутренний порядок BANK/DOS/MAIN/ALL.
 
-; Вход: разобраны ключи -M/-V/-W и известен носитель. Выход: argMode =
-; 1 RAW, 2 FILE, 3 ALL. Неполный интерактивный запуск запрашивает выбор.
-; При явно заданной проверке или числе проходов сохраняется пакетный запуск.
+;----------------------------------------------------------------------------
+; MXOS
+; Выбрать способ доступа. При заданном -V или -W пропустить запрос.
+; вход:
+;   argMode, argCheck, argWrites разобраны, v_technology известна.
+; выход:
+;   argMode = 1 (RAW), 2 (FILE) или 3 (ALL). Неверный ввод повторяется.
+;   AF, BC, DE, HL и флаги разрушаются.
+;----------------------------------------------------------------------------
 choose_access:
     ld a,(argMode)
     or a
@@ -379,15 +398,8 @@ menu_access:
     pop af
     push af
     add a,'0'
-    ld c,a
-    call bench_printChar
-    ld hl,txtAccessEnd
-    call puts
-    call read_choice
+    call read_digit
     jp c,menu_access
-    or a
-    jp z,accessUseDefault
-    sub '0'
     cp 3
     jp nc,menu_access
     pop bc
@@ -398,9 +410,16 @@ accessStore:
     inc a
     ld (argMode),a
     ret
-txtAccess:     DB 10,"Access: 0=RAW, 1=FILE, 2=ALL [",0
-txtAccessEnd:  DB "]: ",0
 
+;----------------------------------------------------------------------------
+; MXOS
+; Запросить выравнивание только для внешнего диска на ВВ55.
+; вход:
+;   argAlign = 0FFh или значение ключа -B, v_technology известна.
+; выход:
+;   argAlign = 0 (выровнен) или 1 (смещён). Неверный ввод повторяется.
+;   AF, BC, DE, HL и флаги разрушаются.
+;----------------------------------------------------------------------------
 choose_alignment:
     ld a,(argAlign)
     cp 0FFh
@@ -414,32 +433,75 @@ choose_alignment:
 menu_alignment:
     ld hl,txtAlignmentPrompt
     call puts
-    call read_choice
+    ld a,'0'
+    call read_digit
     jp c,menu_alignment
-    or a
-    jp z,alignment_selected
-    sub '0'
     cp 2
     jp nc,menu_alignment
 alignment_selected:
     ld (argAlign),a
     ret
 
-txtAlignmentPrompt:     DB 10,"Buffer: 0=aligned, 1=unaligned [0]: ",0
-txtExecutor:            DB 10,"Caller MAIN/DOS/BANK/ALL [MAIN]: ",0
+;----------------------------------------------------------------------------
+; MXOS
+; Отредактировать начальное значение и завершить строку по Enter.
+; вход:
+;   A = один символ ASCII. Приглашение уже напечатано в MAIN.
+; выход:
+;   HL = inputBuffer, строка ASCIIZ до следующего запроса.
+;   AF, BC, DE и флаги разрушаются. Ошибок нет.
+;----------------------------------------------------------------------------
 read_line:
     ld hl,inputBuffer
+    IFDEF DISKBEN_LEGACY_FIXTURE
+    ; Прямой стенд сохраняет компактный ввод BIOS без редактора SDK.
     ld de,inputBuffer+16
-    call bench_input
+    MXOS_CALL_REGS MXOS_BIOS_INPUT
     xor a
     ld (de),a
+    ELSE
+    ld (hl),a
+    ld de,inputBuffer+1
+    ld bc,01000h               ; Первая печатная клавиша заменяет подстановку.
+    call lineEdit
+    ENDIF
     ld c,00Ah
     call bench_printChar
     ld hl,inputBuffer
     ret
 
-; Один символ либо пустая строка (значение по умолчанию).
-; Выход A=символ/0, CF=1 при лишнем тексте; HL/BC/DE разрушаются.
+;----------------------------------------------------------------------------
+; MXOS
+; Прочитать одну цифру с возвратом к исходной при пустом вводе.
+; вход:
+;   A = исходная цифра ASCII, приглашение напечатано в MAIN.
+; выход:
+;   CF = 0, A = 0..9. CF = 1 при лишнем тексте или неверном символе.
+;   Меняет inputBuffer. BC, DE, HL и остальные флаги разрушаются.
+;----------------------------------------------------------------------------
+read_digit:
+    push af
+    call read_choice
+    pop bc
+    ret c
+    or a
+    jp nz,digit_value
+    ld a,b
+digit_value:
+    sub '0'
+    cp 10
+    ccf
+    ret
+
+;----------------------------------------------------------------------------
+; MXOS
+; Прочитать один символ без окружающих пробелов.
+; вход:
+;   A = начальный символ ASCII, приглашение напечатано в MAIN.
+; выход:
+;   CF = 0, A = символ или 0 для пустой строки. CF = 1 при лишнем тексте.
+;   Меняет inputBuffer. BC, DE, HL и остальные флаги разрушаются.
+;----------------------------------------------------------------------------
 read_choice:
     call read_line
     MXOS_CALL_REGS MXOS_BIOS_ARG_NEXT
@@ -675,7 +737,7 @@ requiredClusters:
 
 ; BPB -> геометрия физического ABI. AF/BC/DE/HL/флаги разрушаются.
 ; Поддерживаются секторы 256..4096, один/два FAT, корень с округлением вверх.
-; Для дискеты допускается FAT12, у остальных драйверов требуется FAT16.
+; Дискета использует FAT12, SD разобрана выше, остальные тома требуют FAT16.
 geometry:
     ld hl,bootSectorBuffer+036h
     ld a,(v_technology)
@@ -832,7 +894,7 @@ print_result_value:
     jp puts
 
 calculate_rate:
-    ; FILE на дискете считает страницы буфера по 256 байт, а не LBA.
+    ; Для RAW и FILE v_operations считает страницы по 256 байт на всех дисках.
     xor a
     ld hl,v_dividend
     ld b,4
@@ -841,14 +903,7 @@ clear_dividend:
     inc hl
     dec b
     jp nz,clear_dividend
-    ld a,(v_technology)
-    cp DISK_TECH_FLOPPY
     ld hl,(v_operations)
-    jp z,rate_multiply
-    ld a,(v_sectorSize+1)
-    ld e,a
-    ld d,0
-    call bench_mul_hl_de
 rate_multiply:
     push hl
     ld hl,v_dividend
@@ -975,25 +1030,35 @@ rate_subtract:
 rate_quotient_done:
     ret
 
+    IFDEF DISKBEN_LEGACY_FIXTURE
 inputBuffer:     BLOCK  17,0
+    ELSE
+    DEFINE LINEEDIT_RECALL
+    INCLUDE "../../sdk/asm/lib/lineedit.inc"
+    UNDEFINE LINEEDIT_RECALL
+inputBuffer:     BLOCK  MAX_PATH,0
+    ENDIF
 callerSP:        DW     0
 callerKoi:       DB     0
     INCLUDE "timer.inc"
-txtTitle:        DB "Disk benchmark",00Ah,"DISKBEN / MXOS / PIT "
+txtTitle:           DB "Disk benchmark",00Ah,"DISKBEN / MXOS / PIT "
     IF PIT_HZ == 2000000
-                 DB "2 MHz",00Ah,0
+                    DB "2 MHz",00Ah,0
     ELSE
-                 DB "2.5 MHz",00Ah,0
+                    DB "2.5 MHz",00Ah,0
     ENDIF
-txtDrive:        DB 00Ah,"Drive A-H [A], Q=exit: ",0
-txtFlashLife:    DB 00Ah,"FLASH: writes consume limited program life.",0
-txtVerify:       DB 00Ah,"Verify [0]: 0=none, 1=read back, 2=sector: ",0
-txtFragment:     DB 10,"Allocation [0]: 0=sequential, 1=random: ",0
-txtWrites:       DB 00Ah,"Each pass uses and removes DISKBEN.TMP.",00Ah
-                 DB "Creation excluded; WRITE includes flush.",00Ah
-                 DB "Passes (0-9) [1], 0=skip: ",0
+txtDrive:           DB 00Ah,"Drive: A-H, Q=exit: ",0
+txtExecutor:        DB 00Ah,"Caller: 0=MAIN, 1=DOS, 2=BANK, 3=ALL: ",0
+txtAccess:          DB 00Ah,"Access: 0=RAW, 1=FILE, 2=ALL: ",0
+txtAlignmentPrompt: DB 00Ah,"Buffer: 0=aligned, 1=unaligned: ",0
+txtFlashLife:       DB 00Ah,"FLASH: writes consume limited program life.",0
+txtVerify:          DB 00Ah,"Verify: 0=none, 1=read back, 2=sector: ",0
+txtFragment:        DB 00Ah,"Allocation: 0=sequential, 1=random: ",0
+txtWrites:          DB 00Ah,"Each pass uses and removes DISKBEN.TMP.",00Ah
+                    DB "Creation excluded; WRITE includes flush.",00Ah
+                    DB "Passes: 0-9, 0=skip: ",0
 txtDosLimit:        DB 10,"DOS buffer limit: 8 KiB",0
-txtFileSizePrompt:  DB 00Ah,"File size in KiB (1-24) [8]: ",0
+txtFileSizePrompt:  DB 00Ah,"File size in KiB (1-24): ",0
 txtFileSize:        DB 00Ah,"File size (KiB):",009h,009h,0
 txtClusters:        DB 00Ah,"Clusters:   ",009h,009h,009h,0
 txtDash:            DB "-",0
@@ -1034,6 +1099,8 @@ summaryTypes:
     DW txtFlash
     DB DISK_TECH_FLOPPY
     DW txtFloppy
+    DB DISK_TECH_SD
+    DW txtSD
     DB DISK_TECH_HDD
     DW txtHDD
     DB DISK_TECH_MX_SYSTEM_FLASH
@@ -1054,6 +1121,7 @@ txtSystemRom:           DB "MX System ROM",0
 txtVv55Flash:           DB "MX VV55 Flash",0
 txtVv55Rom:             DB "MX VV55 ROM",0
 txtFloppy:              DB "Floppy",0
+txtSD:                  DB "SD",0
 txtHDD:                 DB "HDD",0
 txtReadOnly:            DB "read only",0
 txtWrite:               DB "write",0

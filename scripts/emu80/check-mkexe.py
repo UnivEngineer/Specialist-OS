@@ -202,11 +202,11 @@ def run(args, folder):
                 baseline = names(read_tree(disk.read_bytes())[0])
                 profile = decode(baseline["MODE.COM"], "com")
                 assert (profile.mode, profile.monitor, profile.options, profile.data) == (mode, "", 1, body)
-            begin(guest, "b:", "select-working-drive")
+            begin(guest, "f:", "select-working-drive")
             finish(guest, "working-drive-nc")
             begin(guest, "mkexe h:/raw.rks local.exe -y", "relative-target")
             finish(guest, "relative-nc")
-            begin(guest, "mkexe b:/local.exe h:/verify.exe -y", "relative-readback")
+            begin(guest, "mkexe f:/local.exe h:/verify.exe -y", "relative-readback")
             finish(guest, "readback-nc")
             baseline = names(read_tree(disk.read_bytes())[0])
             assert decode(baseline["VERIFY.EXE"], "exe").data == body and "LOCAL.EXE" not in baseline

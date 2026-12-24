@@ -126,6 +126,22 @@ readKey:
 """
 
 
+GAME = """
+    INCLUDE "mxos.inc"
+    ORG 0000h
+    call gameDetectPlatform
+    ld hl,100
+    ld b,GAME_PIT_RATE
+    call gamePitStart
+    ret c
+    call gamePitRead
+    jp gamePitStop
+
+    INCLUDE "lib/game-platform.inc"
+    INCLUDE "lib/game-pit.inc"
+"""
+
+
 def assemble(directory, name, source):
     assembly = directory / f"{name}.asm"
     assembly.write_text(source, encoding="ascii")
@@ -157,11 +173,13 @@ def main():
         assert {"mx_getMemTop", "mx_callPacket", "FILE_DESCRIPTOR"} <= client
         assert {"DRIVER_INSTALL", "FAT16_BAD", "IMAGE_RELOC_HEADER", "GFX_HELP_OPEN"}.isdisjoint(client)
         assemble(directory, "optional", OPTIONAL_HEADERS)
+        game = assemble(directory, "game", GAME)
+        assert {"gameDetectPlatform", "gamePitRestart", "gamePitActive", "gamePitOwned"} <= game
         ui = assemble(directory, "ui", MAIN_UI)
         assert {"uiDraw", "uiModalOpen", "uiFillRectPixels"} <= ui
         help_symbols = assemble(directory, "bank", BANK_HELP)
         assert {"uiShowHelp", "GFX_HELP_OPEN", "GFX_HELP_KEY"} <= help_symbols
-    print("ASM SDK PASS: public client, optional headers, two-pass MAIN UI, EXEC help")
+    print("ASM SDK PASS: public client, optional headers, game platform and PIT, two-pass MAIN UI, EXEC help")
 
 
 if __name__ == "__main__":

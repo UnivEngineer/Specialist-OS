@@ -10,7 +10,8 @@ dosRawIO:
     ld bc,j_diskDriver
     call dosVerify.diskWriteChecked
     pop bc
-    ret
+    ret nc
+    jp dosSetError
     MODULE dosVerify
     DEFINE DWC_NO_ERROR_FLAG
     ; Буфер BPB свободен во время проверяющей записи. Он вмещает сектор D:.
@@ -25,7 +26,6 @@ krRaw:
     ld hl,(kdRegs)
     ld (kdClientObject),hl
     ld a,(kdRegs+5)
-    ld (krOperation),a
     cp RAW_OP_PREPARE
     jp z,krPrepareLocal
     cp 3
@@ -66,70 +66,11 @@ krBuffered:
     call kdFetch
     jp c,kdBad
 krRead:
-    ld a,(krOperation)
-    cp 5
-    jp nz,krInvoke
-    ld a,1
-    ld (kdRegs+5),a
-krInvoke:
-    ld hl,j_diskDriver
-    ld (kdEntry),hl
-    ld hl,KD_DATA
-    ld (kdRegs),hl
-    call kdInvoke
-    call kdCapture
-    ld a,(kdRegs+6)
-    and 1
-    jp nz,krRawDone
-    ld a,(krOperation)
-    cp 5
-    jp z,krVerify
-    ld a,(kdRegs+5)
-    cp 2
-    jp nz,krRawDone
-    ld hl,(kdClientObject)
-    ex de,hl
-    ld hl,KD_DATA
-    call krBlockSize
-    call kdStore
-    jp c,kdBad
-    jp krRawDone
-; B=5 обслуживается DOS одинаково для ROM/RAM/flash. Не требуется
-; размещать BIOS-процедуру сравнения или её адрес в физическом драйвере.
-krVerify:
-    ld hl,KD_DATA+512
-    ld (kdRegs),hl
-    ld a,2
-    ld (kdRegs+5),a
-    call kdInvoke
-    call kdCapture
-    ld a,(kdRegs+6)
-    and 1
-    jp nz,krRawDone
-    ld hl,KD_DATA
-    ld de,KD_DATA+512
-    call krBlockSize
-krCompare:
-    ld a,(de)
-    cp (hl)
-    jp nz,krVerifyFailed
-    inc hl
-    inc de
-    dec bc
-    ld a,b
-    or c
-    jp nz,krCompare
-    jp krRawDone
-krVerifyFailed:
-    ld a,DOS_ERR_IO
-    call dosSetError
-    push af
-    pop hl
-    ld (kdRegs+6),hl
-krRawDone:
-    ld a,(krOperation)
-    ld (kdRegs+5),a
-    jp kdRestorePointer
+    ; Используем тот же обработчик B=5 и буфер BPB, что и при вызове из DOS.
+    ld hl,(v_diskInfo.blockSize)
+    ld (krSectorSize),hl
+    ld hl,dosRawIO
+    jp krBufferedIO
 ; Flush не содержит указателей и не требует копирования буфера.
 krFlush:
     ld hl,j_diskDriver
@@ -225,6 +166,14 @@ krSectorBuffered:
     jp c,kdBad
 krSectorRead:
     ld hl,logicalSectorIO
+;----------------------------------------------------------------------------
+; MXOS. Выполнить физический или логический обмен между DOS и клиентом.
+; вход: HL — обработчик, kdRegs — запрос, krSectorSize — байты (128..512),
+;   KD_DATA содержит данные записи, kdClientObject — исходный адрес клиента.
+; выход: CF/A и регистры обработчика, HL клиента восстановлен. После успешного
+;   чтения блок скопирован клиенту, KD_DATA свободен. При ошибке копии нет.
+;----------------------------------------------------------------------------
+krBufferedIO:
     ld (kdEntry),hl
     ld hl,KD_DATA
     ld (kdRegs),hl

@@ -8,23 +8,24 @@
     INCLUDE "../formats/relocations.inc"
 
 ; Установка переносимой службы из инициализатора COM в странице DOS.
-; H: использует локальный слот, D: оставляет одну службу в странице DOS.
+; H: использует локальный слот, A: и B: разделяют одну службу в странице DOS.
 ; Все указатели относятся к загруженному инициализатору; DOS копирует код и строки до его освобождения.
 DRIVER_INSTALL_VERSION = 1
-DRIVER_FLOPPY_RELOC    = 2  ; image указывает на описание перемещаемой службы
+DRIVER_SERVICE_RELOC   = 3  ; Пакет WORD16 в арене DOS. Только ВГ93 на A регистрирует также B.
 
 DRIVER_KIND_FLOPPY = 3
+DRIVER_KIND_SD     = 4
 
     STRUCT DRIVER_INSTALL
 version             DB 1
 drive               DB 7
-kind                DB 0       ; 0 ROM, 1 FLASH, 2 FLASHFST, 3 FLOPPY
+kind                DB 0       ; 0 ROM, 1 FLASH, 2 FLASHFST, 3 FLOPPY, 4 SD
 blockShift          DB 8
 blocks              DW 0       ; Физическая ёмкость, 0 для службы без носителя
 allocationStep      DW 0
 capabilities        DB 0
 technology          DB 0
-image               DW 0       ; Ссылка на тело H: или пакет службы ВГ93
+image               DW 0       ; Ссылка на тело H: или пакет службы ВГ93 или SD
 imageSize           DW 0
 text                DW 0       ; две ASCIIZ-строки, вместе не более 64 байт
     ENDS

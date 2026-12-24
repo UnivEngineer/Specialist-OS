@@ -2,7 +2,6 @@
 ; Адреса файлов фиксированы сборщиком. FAT не нужен bootstrap.
     INCLUDE "boot-layout.inc"
     INCLUDE "bootstrap/config.inc"
-    INCLUDE "../common/version.inc"
     IFDEF ORIGINAL_MX
     INCLUDE "mx/imports.inc"
     ASSERT BOOT_FONT_ROM+MX_ROM_FONT_BYTES <= BOOT_IO_ROM
@@ -51,12 +50,12 @@ biosLoaded:
     ld hl,bootRomDriver
     ld de,bootRomDriverEnd
     ld bc,BOOT_DRIVER_BASE
-    call bootCopyCtrl
+    call moveCore
     ENDIF
     ld hl,bootCtrl
     ld de,bootCtrlEnd
     ld bc,BOOT_CTRL_BASE
-    call bootCopyCtrl
+    call moveCore
     ld hl,BOOT_IO_ROM
     ld de,BOOT_IO_ROM+BOOT_IO_BYTES
     ld bc,BOOT_IO_RAM
@@ -90,8 +89,7 @@ mxFontNamed:
     ld bc,BOOT_FONT_NAME_RAM
     call moveCore
     call checkBootRam
-    jp z,bootFailed
-    ld (pageCount),a
+    jp c,bootFailed
     ld (dosContext+1),a
     ld (BIOS_BOOT_PAGES),a
     ; Детектор оставил в общем окне байтовые входы bootstrap. До решения о
@@ -105,7 +103,12 @@ mxFontNamed:
     ld de,memImage+MEM_DATA_OFFSET+(BOOT_RAM_SIGNATURE-MEM_DATA_START)
     ld b,8
 checkRamTail:
+    ; При единственном банке проверяем общую часть CPM32 самой DOS.
+    ld a,(pageCount)
+    dec a
+    jp z,.probe
     ld a,1
+.probe:
     call BOOT_BYTE_READ
     xor a
     ld (0FFFEh),a
@@ -189,10 +192,42 @@ dosLoaded:
     ld bc,1
     xor a                       ; После пакетной записи заново выбираем банк DOS.
     call install
-    ; Нулевой банк сразу получает полный TRANSPORT с собственным MOVE.
+    ; Банк DOS уже загружен, остальные получают хвосты в обратном порядке.
+    ; На MX с одним банком и на тёплом пути экран остаётся нетронутым.
     ld a,(pageCount)
+    dec a
+    jp z,installDosProfile
+    IFDEF ORIGINAL_MX
+    ; Счётчик нужно стереть и при старте с минимального ПЗУ без логотипа.
+    xor a
+    ld (mxBootDisplayFlags),a
+    ENDIF
+    call bootInitVars
+    ld de,0
+    call FONT_ENGINE_BASE
+    ld hl,75*256+176
+    ld (mx_cursorY),hl
+    ld hl,bootRamText
+    call printString
+    ld hl,(mx_cursorY)
+    ld (bootCounterPosition+1),hl
+    ld hl,bootCounterSuffix
+    call printString
+    call bootBankCount
+    call bootPrintNumber
+    ld a,e
 installPages:
     dec a
+    push af
+bootCounterPosition:
+    ld hl,0
+    ld (mx_cursorY),hl
+    ld c,a
+    ld a,(pageCount)
+    sub c
+    call bootExpandCount
+    call bootPrintNumber
+    pop af
     jp z,installDosProfile
     push af
     ld de,memImage+MEM_DATA_OFFSET
@@ -247,14 +282,10 @@ installDosProfile:
     xor a
     call install
     ENDIF
+    ASSERT BOOT_MEM_LOCAL_SYSTEM == BOOT_MEM_KIND+1
     ld de,dosKind
     ld hl,BOOT_MEM_KIND
-    ld bc,1
-    xor a
-    call install
-    ld de,dosLocalA
-    ld hl,BOOT_MEM_LOCAL_SYSTEM
-    ld bc,2
+    ld bc,3
     xor a
     call install
     ld de,dosNearCopy
@@ -330,6 +361,12 @@ bootDosDefaults:
     ENDIF
     ASSERT bootMainProfileEnd-bootMainProfile == DOS_MAIN_PROFILE_SIZE
     INCLUDE "bios-vectors.inc"
+    IFDEF ORIGINAL_MX
+    ; Таблица с дискеты лежит в свободном промежутке между MEM и векторами.
+    ; При загрузке комплекта из ПЗУ mxPickBundle заполняет только сам MEM.
+mxChecks = bootBiosVectors-2*MX_DISK_SECTORS
+    ASSERT BOOT_MEM_ROM+MX_ROM_MEM_BYTES <= mxChecks
+    ENDIF
     INCLUDE "bios-start.inc"
 
 ;----------------------------------------------------------------------------
@@ -367,27 +404,13 @@ mxRomFontName: DB 'Rotate  '
     ELSE
     DB BOOT_SELECTED_BASENAME
     ENDIF
-; Скопировать уже перемещённый CtrlMXOS из выполняемой ступени в MAIN.
-; HL/DE — начало/конец источника, BC — назначение. AF/BC/HL меняются.
-bootCopyCtrl:
-    ld a,(hl)
-    ld (bc),a
-    inc hl
-    inc bc
-    ld a,h
-    cp d
-    jp nz,bootCopyCtrl
-    ld a,l
-    cp e
-    jp nz,bootCopyCtrl
-    ret
     IFNDEF ORIGINAL_MX
 bootRomDriver: INCBIN "bootstrap/RomMMX.bin"
 bootRomDriverEnd:
     ENDIF
 bootCtrl:    INCBIN "bootstrap/CtrlMXOS.bin"
 bootCtrlEnd:
-pageCount:       DB 16
+pageCount = BIOS_BOOT_PAGES
 ramFresh:        DB 1
 dosKind:         DB 2
     IFDEF ORIGINAL_MX
@@ -400,7 +423,7 @@ dosNearCopy:     DW BOOT_DOS_NEAR_COPY
 dosContext:
     DB 1
     ; Число страниц после детектора копируется сюда перед установкой.
-    DB 16,0,0,0
+    DB 0,0,0,0
     DW BOOT_DOS_STACK_TOP,BOOT_DOS_STACK_BOTTOM+64
 dosContextEnd:
 memImage        = BOOT_MEM_ROM

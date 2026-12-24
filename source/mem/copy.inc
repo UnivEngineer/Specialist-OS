@@ -127,11 +127,21 @@ bankCopyError:
     pop bc
     ret
 
+; A — публичный FAR, CF=1 при выходе за число банков или за диапазон FAR.
+; Ноль MAIN обрабатываем отдельно. Сравнение последних индексов работает
+; и при bankPageCount=0 (256 физических страниц).
 bankCopyPageCheck:
+    ASSERT MEM_FAR_LAST == 07Fh
+    or a
+    ret z
+    jp m,.invalid
+    dec a
     ld c,a
     ld a,(bankPageCount)
+    dec a
     cp c
     ret nc
+.invalid:
     ld a,BANK_ERROR_PAGE
     scf
     ret

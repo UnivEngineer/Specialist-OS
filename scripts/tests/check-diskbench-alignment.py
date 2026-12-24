@@ -19,14 +19,23 @@ for name in ('DISKMAIN', 'DISKDOS', 'DISKBANK'):
    address=s['buffer']+offset;count=kib*1024
    if address+count> s['LEGACY_APP_MEMORY_END'] and name=='DISKMAIN':continue
    m=bytearray(base);m[s['dataBuffer']:s['dataBuffer']+2]=W(address);m[s['bufferAddress']:s['bufferAddress']+2]=W(address)
-   m[s['config']+3]=kib*4;m[s['pass']]=3;m[s['operation']]=1;m[address-1]=0xa5;m[address+count]=0x5a
-   out=run(m,b'\xcd'+W(s['prepareFileBuffer'])+b'\xcd'+W(s['compareFileBuffer']))
-   assert not out[0x1f00]&1
-   expected=bytes(3^(i>>8)^((address+i)&255) for i in range(count))
-   assert out[address:address+count]==expected,(name,offset,kib)
-   assert out[address-1]==0xa5 and out[address+count]==0x5a
-   bad=bytearray(out[:65536]);bad[address+count-1]^=1
-   outbad=run(bad,b'\xcd'+W(s['compareFileBuffer']));assert outbad[0x1f00]&1
+   m[s['config']+3]=kib*4;m[s['pass']]=3;m[s['operation']]=1
+   # DOS использует один буфер дважды. Проверяем границы и номер страницы в обеих частях.
+   capacity=s['DOS_BUFFER_PAGES']*256 if name=='DISKDOS' else count
+   for start in range(0,count,capacity):
+    size=min(capacity,count-start)
+    m[address-1]=0xa5;m[address+size]=0x5a
+    entry=s['prepareFileBuffer']
+    if start:
+     m[s['partBase']]=start//256;m[s['partEnd']]=kib*4
+     entry=s['fillFilePart']
+    out=run(m,b'\xcd'+W(entry)+b'\xcd'+W(s['compareFileBuffer']))
+    assert not out[0x1f00]&1
+    expected=bytes(3^((start+i)>>8)^((address+i)&255) for i in range(size))
+    assert out[address:address+size]==expected,(name,offset,kib,start)
+    assert out[address-1]==0xa5 and out[address+size]==0x5a
+    bad=bytearray(out[:65536]);bad[address+size-1]^=1
+    outbad=run(bad,b'\xcd'+W(s['compareFileBuffer']));assert outbad[0x1f00]&1
    rows.append(dict(worker=name,offset=offset,KiB=kib,lastByteChecked=True))
   for sector_bytes in (256,512):
    m=bytearray(base)

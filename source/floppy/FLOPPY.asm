@@ -13,7 +13,8 @@ driverBody:
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Установить физический дисковод 0 на D:. Дискета при установке не требуется.
+; Зарегистрировать A: и B: либо привод 0 на указанной альтернативной букве.
+; Дискеты при установке не требуются.
 ; вход: страница DOS, загруженный FILE_EXEC установщик.
 ; выход: cf=0 — служба зарегистрирована; cf=1, a=ошибка DOS. bc/de/hl рабочие.
 ;----------------------------------------------------------------------------
@@ -33,7 +34,7 @@ driverBody:
     INCLUDE "../common/argNext.inc"
     INCLUDE "../common/driver-letter.inc"
 registration:
-    DB DRIVER_FLOPPY_RELOC,FLOPPY_DRIVE,DRIVER_KIND_FLOPPY,9
+    DB DRIVER_SERVICE_RELOC,FLOPPY_DRIVE,DRIVER_KIND_FLOPPY,9
     DW 80*2*9,0
     DB DISK_CAP_READ+DISK_CAP_WRITE+DISK_CAP_VERIFY,DISK_TECH_FLOPPY
     DW serviceImage,serviceEnd-serviceImage,description

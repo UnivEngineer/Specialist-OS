@@ -25,6 +25,8 @@ foreach ($name in @('CPM-system.bin', 'CPM-seed.dsk')) {
     $entry = $manifest.files.PSObject.Properties[$name].Value
     if ((Get-Item -LiteralPath $path).Length -ne $entry.bytes -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.sha256) { throw "Invalid image: $name" }
 }
+$rom = [IO.File]::ReadAllBytes((Join-Path $root 'images/CPM-system.bin'))
+if ([BitConverter]::ToString($rom, 0, 4) -ne '31-FF-F7-C7') { throw 'Missing STD reset code. Rebuild with scripts/emu80/run-built-profile.ps1 CPM.' }
 $deployment = Join-Path $runtime 'specialist-cpm'
 $sd = Join-Path $deployment 'sdcard/CPM'
 New-Item -ItemType Directory -Path $sd -Force | Out-Null

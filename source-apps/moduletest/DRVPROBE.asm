@@ -9,7 +9,7 @@ IMAGE_FLAGS = IMAGE_FLAG_DRIVER
 ; Проверить попытку загрузить DOS-модуль поверх действующего инициализатора.
 ;
 ; вход:
-;   Запуск как IMAGE_FLAG_DRIVER в арене DOS. Для теста используется B:\DOSMOD.DLL.
+;   Запуск как IMAGE_FLAG_DRIVER в арене DOS. Для теста используется F:\DOSMOD.DLL.
 ;
 ; выход:
 ;   AF запроса MODULE_LOAD записывается словом в MAIN по 5202h. Возврат из теста несёт
@@ -27,5 +27,5 @@ entry:
     ld a,MEM_OP_PUT16
     call mx_memory
     ret
-modulePath: DB 'B:',05Ch,'DOSMOD.DLL',0
+modulePath: DB 'F:',05Ch,'DOSMOD.DLL',0
     DS MAX_PATH-($-modulePath),0

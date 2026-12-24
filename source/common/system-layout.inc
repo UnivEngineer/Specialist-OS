@@ -4,7 +4,7 @@
     IFNDEF MXOS_SYSTEM_LAYOUT_INC
     DEFINE MXOS_SYSTEM_LAYOUT_INC
 
-; Термины: банк ДОЗУ — физические 64 КиБ; FAR-код 0 — main, 1..16 — банки 0..15.
+; Термины: банк ДОЗУ — физические 64 КиБ; FAR-код 0 — MAIN, 1..127 — банки 0..126.
 ; Общая область — аппаратные 32 байта; хвосты банков содержат отдельные копии кода.
 ; Карта 1: основная память / BIOS, FAR-код 0, режим MX.
 ;   0000-8FFF - [36864 B] Программы MXOS2/RAMFOS; максимум memTop=8FFFh
@@ -161,7 +161,7 @@ MEM_BANK_EXEC        = 1
 MEM_BANK_DOS         = 2
 MEM_EXEC_READY_VALUE = 0A7h
 
-MEM_RUNTIME_REVISION = 95  ; Тёплый старт проверяет версию транспорта и контракт BIOS
+MEM_RUNTIME_REVISION = 96  ; Тёплый старт проверяет версию транспорта и контракт BIOS
 MEM_WINDOW_VERSION   = 2   ; Внутренний протокол физического окна
     IFNDEF DOS_IO_BATCH_SECTORS
 DOS_IO_BATCH_SECTORS = 32  ; 16/32/64 полных физических секторов за серию
@@ -191,7 +191,7 @@ DISK_DRIVER_CHECKED = 1  ; Встроенный ROM/RAM-драйвер: CF и п
     ENDIF
     ASSERT DISK_DRIVER_CHECKED == 0 || DISK_DRIVER_CHECKED == 1
 
-RAMD_MAX_PAGE = 16      ; Максимальное количество страниц RAM диска
+RAMD_MAX_PAGE = 256     ; Восьмибитный селектор FFFDh, счётчик 0 означает 256
 RAMD_PAGE_END = 0FFBEh  ; Тестовый байт вне кода копировщика
 ROM_64K       = 1       ; Включить поддержку ПЗУ 64 Кб Специалиста МХ2
 
@@ -205,8 +205,10 @@ DRIVER_RECORD_SIZE = 8+64
 
 ; Физический диск C: — системное ПЗУ. Файлы MXOS могут загружаться с дискеты A:.
 SYSTEM_DRIVE       = 2
-RAM_DRIVE          = 1
+SD_DRIVE           = 3
+RAM_DRIVE          = 5
 FLOPPY_DRIVE       = 0
+FLOPPY_SECOND      = 1
 EXTERNAL_DRIVE     = 7
 
 DOS_IO_VERIFY_FILES = 1  ; Проверять запись данных FILEHANDLE при DISK_CAP_VERIFY.
@@ -228,7 +230,7 @@ koi7          DB     0          ; Только чтение; менять чер
 escMode       DB     0FFh
 cursorDelay   DB     020h
 antiBsDelay   DB     0E0h
-ramPageCount  DB     RAMD_MAX_PAGE
+ramPageCount  DB     0
 diskWriteErr  DB     0
 fontTableKey  BLOCK  7          ; Формат PF, том, родитель FNT (слово), признак зарегистрированного движка, 2 байта резерва.
     ENDS
@@ -346,6 +348,7 @@ MEM_IO_CHECKSUM   = MEM_IO_SYSTEM+6
 LOCAL_DRIVER_ADDR = 0F9C0h
 LOCAL_DRIVER_END  = 0FC00h
 LOCAL_BLOCK_ENTRY = 0F5C0h
+MEM_RAM_SPAN      = 0F5F3h
 
 MEM_IMAGE_LOCAL_START     = 0F1C0h                  ; Подготовка CPM32 и пакетного обмена
 MEM_COPY_PREPARE_ENTRY    = 0F1C0h                  ; CPM32: подготовка общего окна и локальных параметров

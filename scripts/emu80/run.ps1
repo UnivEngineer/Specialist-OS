@@ -1,11 +1,13 @@
 [CmdletBinding()]
 param(
     [string] $EmulatorDirectory,
+    [ValidateRange(1, 256)] [int] $RamBanks = 16,
     [ValidateSet('C-ROM-64k-MMX-System-Emu80.bin', 'C-Flash-512k-MMX-RAMFOS-Tests.bin', 'C-Flash-64k-MMX-System-Emu80.bin', 'C-Flash-512k-MMX-System-Emu80.bin', 'C-Flash-128k-MMX-System.bin', 'C-Flash-256k-MMX-System.bin', 'C-Flash-512k-MMX-System.bin')]
     [string] $SystemImage = 'C-ROM-64k-MMX-System-Emu80.bin',
     [switch] $PrepareOnly,
     [switch] $Hidden,
     [switch] $Flash,
+    [switch] $SdPvv,
     [switch] $ResetFlash,
     [switch] $ResetFloppy,
     [switch] $FreshFloppy,
@@ -52,6 +54,12 @@ $configSource = Join-Path $PSScriptRoot 'specialist-mx2.conf'
 $persistentImage = Join-Path $runtime 'specialist-os/flash-disk.bin'
 $persistentSystem = Join-Path $runtime 'specialist-os/system-flash.bin'
 $deployment = Join-Path $runtime 'specialist-os'
+$sdImage = Join-Path $deployment 'sd-pvv.img'
+$sdSeed = Join-Path $runtime 'spec/sd_spec.img'
+$seedSd = $SdPvv -and -not (Test-Path -LiteralPath $sdImage -PathType Leaf)
+if ($seedSd -and -not (Test-Path -LiteralPath $sdSeed -PathType Leaf)) {
+    throw "Missing SD image. Provide $sdImage or install $sdSeed."
+}
 $deploymentFile = Join-Path $deployment 'deployment.json'
 $floppySource = Join-Path $root 'images/A-Floppy-720k-Programs.img'
 $floppyName = if ($FreshFloppy) { 'floppy720-test.img' } else { 'floppy720.img' }
@@ -126,6 +134,10 @@ if ($hasFloppy) {
     }
 }
 New-Item -ItemType Directory -Path $deployment -Force | Out-Null
+if ($seedSd) {
+    [IO.File]::Copy($sdSeed, $sdImage, $false)
+    Write-Host "[deploy] SD: $sdSeed -> $sdImage"
+}
 if ($seedFloppy) {
     Copy-Item -LiteralPath $floppySource -Destination $mountedFloppy -Force
     $hasFloppy = $true
@@ -159,10 +171,33 @@ if ($Flash) {
     Copy-Item -LiteralPath $systemSource -Destination (Join-Path $deployment 'system.bin') -Force
     Copy-Item -LiteralPath $diskSource -Destination (Join-Path $deployment 'rom-disk.bin') -Force
 }
-Copy-Item -LiteralPath $configSource -Destination (Join-Path $deployment 'specialist-mx2.conf') -Force
+$machineConfig = Join-Path $deployment 'specialist-mx2.conf'
+if ($RamBanks -eq 16) {
+    Copy-Item -LiteralPath $configSource -Destination $machineConfig -Force
+} else {
+    # У неподключённых входов маппера чтение FFh. Размер маппера всегда 256,
+    # иначе Emu80 при выходе за предел сохранит прежнюю выбранную страницу.
+    $lines = foreach ($line in [IO.File]::ReadAllLines($configSource)) {
+        switch -Regex ($line) {
+            '^Ram ramDisk0 ' {
+                for ($i = 0; $i -lt $RamBanks; $i++) { "Ram ramDisk$i = 0xFFC0" }
+            }
+            '^Ram ramDisk[1-9]' { }
+            '^AddrSpaceMapper ramDiskSpace ' {
+                'AddrSpaceMapper ramDiskSpace = 256'
+                for ($i = 0; $i -lt $RamBanks; $i++) { "ramDiskSpace.page = $i, &ramDisk$i" }
+            }
+            '^ramDiskSpace\.page ' { }
+            '^connect .* -> ramDiskSpace\.page$' { 'connect pageSelector.output[0-7] -> ramDiskSpace.page' }
+            default { $line }
+        }
+    }
+    [IO.File]::WriteAllLines($machineConfig, [string[]]$lines, (New-Object Text.UTF8Encoding($false)))
+}
 $launchConfig = $(if ($mx2Models) { "define MX2_MODELS`n" }) + $(if ($Flash) { "define FLASH_DISK`ndefine SYSTEM_FLASH`n" }) + $(if ($ProtectSystemFlash) { "define SYSTEM_FLASH_LOCKED`n" })
 if ($hasFloppy) { $launchConfig += "define FLOPPY_720`n" }
 if ($FreshFloppy) { $launchConfig += "define FRESH_FLOPPY`n" }
+if ($SdPvv) { $launchConfig += "define SD_PVV`n" }
 $launchConfig += "include specialist-os/specialist-mx2.conf`n"
 if ($TestFlashSeed) {
     # Тест читает инструменты со свежего H:, сохраняя рабочий flash-диск слота.
@@ -178,6 +213,7 @@ $diskName = if ($Flash) { 'flash-disk.bin' } else { 'rom-disk.bin' }
 $systemName = if ($Flash) { 'system-flash.bin' } else { 'system.bin' }
 $deployedFiles = @($systemName, $diskName, 'specialist-mx2.conf')
 if ($hasFloppy) { $deployedFiles += $floppyName }
+if ($SdPvv) { $deployedFiles += "sd-pvv.img" }
 $record = [ordered]@{
     systemImage = $SystemImage
     mutableDisk = [bool]$Flash

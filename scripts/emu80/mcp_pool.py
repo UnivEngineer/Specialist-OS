@@ -213,17 +213,29 @@ def install(runtime, template):
     marker.write_bytes(record)
 
 
-def prepare(runtime, artifacts, disk, system, floppy):
+def prepare(runtime, artifacts, disk, system, floppy, ram_banks=16, sd_pvv=None):
     settings = runtime / "_settings"
     settings.mkdir(exist_ok=True)
     (settings / "emu80.ini").write_text(
         "[system]\nshowHelp=no\n[specialist-os]\nkbdLayout.layout=jcuken\n", encoding="ascii")
     executable = ["powershell.exe", "-NoProfile", "-File", ROOT / "scripts/emu80/run.ps1",
                   "-EmulatorDirectory", runtime, "-Flash", "-Mcp", "-PrepareOnly",
-                  "-ResetFlash", "-FreshFloppy"]
+                  "-ResetFlash", "-FreshFloppy", "-RamBanks", str(ram_banks)]
+    if sd_pvv is not None:
+        source = Path(sd_pvv).resolve()
+        target = runtime / "specialist-os/sd-pvv.img"
+        if source == target.resolve() or not source.stat().st_size or source.stat().st_size % 512:
+            raise ValueError(f"Недопустимый исходный образ SD: {source}")
+        target.parent.mkdir(exist_ok=True)
+        shutil.copyfile(source, target)
+        executable.append("-SdPvv")
+    # При запуске Python из pwsh каталоги модулей PowerShell 7 скрывают
+    # штатный Get-FileHash у дочернего Windows PowerShell.
+    env = os.environ.copy()
+    env.pop("PSMODULEPATH", None)
     with (artifacts / "prepare.log").open("wb") as log:
         subprocess.run(executable, stdout=log, stderr=subprocess.STDOUT, check=True,
-                       creationflags=subprocess.CREATE_NO_WINDOW)
+                       creationflags=subprocess.CREATE_NO_WINDOW, env=env)
     deployment = runtime / "specialist-os"
     for source, target, sizes in (
             (disk, "flash-disk.bin", (2097152,)),
@@ -265,11 +277,13 @@ def prepare_mx(runtime, artifacts, rom, floppy):
 
 @contextmanager
 def lease(size=8, port=None, *, disk=None, system=None, floppy=None, timeout=120,
-          template=None, artifact_root=None, hidden=False, mx_rom=None):
+          template=None, artifact_root=None, hidden=False, mx_rom=None, ram_banks=16, sd_pvv=None):
     """Ждёт свободный слот. Явный port может выбрать любой из 16 установленных портов."""
     if not 1 <= size <= MAX_SIZE or (port is not None and not FIRST_PORT <= port < FIRST_PORT + MAX_SIZE):
         raise ValueError("size 1..16, port 19781..19796")
-    if mx_rom is not None and (disk is not None or system is not None):
+    if not 1 <= ram_banks <= 256 or (mx_rom is not None and ram_banks != 16):
+        raise ValueError("ram_banks 1..256 только для MMX")
+    if mx_rom is not None and (disk is not None or system is not None or sd_pvv is not None):
         raise ValueError("Системное ПЗУ MX применяется с дискетой A:, без образов MMX")
     ports = [port] if port is not None else range(FIRST_PORT, FIRST_PORT + size)
     template = Path(template or os.environ.get("SPECIALIST_EMU80_POOL_TEMPLATE",
@@ -311,7 +325,7 @@ def lease(size=8, port=None, *, disk=None, system=None, floppy=None, timeout=120
         profile = "specialist-os" if mx_rom is None else "specialist-mx"
         config = runtime / profile / f"lease-{token}.conf"
         if mx_rom is None:
-            prepare(runtime, evidence, disk, system, floppy)
+            prepare(runtime, evidence, disk, system, floppy, ram_banks, sd_pvv)
             if flash_protection(runtime/"specialist-os")!=FLASH_PROTECTION:
                 raise RuntimeError("Исходные флаги защиты AT29 расходятся со штатным профилем")
             shutil.copyfile(config.with_name("launch.conf"), config)

@@ -62,48 +62,48 @@ try:
   from executable import Image,encode
   restore_nc()
   for mode,name in [(1,'MX'),(2,'STD'),(3,'MON'),(4,'RF')]:
-   save('B:/'+name+'.EXE',encode(Image(b'\xc9',0,0,0,mode=mode),'exe'))
+   save('F:/'+name+'.EXE',encode(Image(b'\xc9',0,0,0,mode=mode),'exe'))
   restore_nc()
   for mode,name in [(1,'mx'),(2,'std'),(3,'mon'),(4,'rf')]:
-   command(f'run b:/{name}.exe -{name}')
+   command(f'run f:/{name}.exe -{name}')
    print('PASS explicit RUN mode:',name,flush=True)
  elif a.modules_only:
   from executable import Image,encode
   restore_nc();baseline=allocation_count()
   bank=encode(Image(b'\xc9',0x100,0x100,2,bss=64,memory_begin=0x80,stack=0x80),'dll')
-  save('B:/BANK.DLL',bank)
+  save('F:/BANK.DLL',bank)
   m.write(0xfffd,b'\x05');m.write(0x101,b'\xa5'*64);m.write(0xfffc,b'\0')
-  handle=load('B:/BANK.DLL',1)
+  handle=load('F:/BANK.DLL',1)
   m.write(0xfffd,b'\x05');assert m.read(0x101,64)==b'\xa5'*64;m.write(0xfffc,b'\0')
   for _ in range(3):
    values=struct.pack('<4H',0x1234,0x2345,0x3456,2);m.write(0x3600,values)
    raw_call(k['MXOS_DOS_MODULE_CALL'],hl=handle,de=0x3600);assert m.read(0x3600,8)==values
   unload(handle);assert allocation_count()==baseline
   raw_call(k['MXOS_DOS_MODULE_CALL'],hl=handle,de=0x3600,error=k['MEM_ERROR_HANDLE'])
-  bad=bytearray(bank);bad[-1]^=1;save('B:/BAD.DLL',bad)
-  load('B:/BAD.DLL',1,error=k['DOS_ERR_BAD_IMAGE']);assert allocation_count()==baseline
+  bad=bytearray(bank);bad[-1]^=1;save('F:/BAD.DLL',bad)
+  load('F:/BAD.DLL',1,error=k['DOS_ERR_BAD_IMAGE']);assert allocation_count()==baseline
   print('PASS BANK: BSS is not cleared, repeated calls/RET/SP, stale handle, failed-load cleanup',flush=True)
-  main=encode(Image(b'\xc9',0x6000,0x6000,4,bss=0x400,memory_begin=0x5800),'dll');save('B:/MAIN.DLL',main)
-  m.write(0x5800,b'\x5a'*0xC01);handle=load('B:/MAIN.DLL',0)
+  main=encode(Image(b'\xc9',0x6000,0x6000,4,bss=0x400,memory_begin=0x5800),'dll');save('F:/MAIN.DLL',main)
+  m.write(0x5800,b'\x5a'*0xC01);handle=load('F:/MAIN.DLL',0)
   assert m.read(0x5800,0x800)==b'\x5a'*0x800 and m.read(0x6001,0x400)==b'\x5a'*0x400
-  load('B:/MAIN.DLL',0,error=k['MEM_ERROR_ACTIVE']);unload(handle);assert allocation_count()==baseline
-  cache=encode(Image(b'\xc9',0x6000,0x6000,4,bss=0x400,memory_begin=0x5800,options=1),'dll');save('B:/CACHE.DLL',cache)
-  preserve=encode(Image(b'\xc9',0x6000,0x6000,4,bss=0,policy=1),'dll');save('B:/KEEP.DLL',preserve)
-  first=load('B:/CACHE.DLL',0);load('B:/KEEP.DLL',0,error=k['MEM_ERROR_ACTIVE']);second=load('B:/CACHE.DLL',0)
+  load('F:/MAIN.DLL',0,error=k['MEM_ERROR_ACTIVE']);unload(handle);assert allocation_count()==baseline
+  cache=encode(Image(b'\xc9',0x6000,0x6000,4,bss=0x400,memory_begin=0x5800,options=1),'dll');save('F:/CACHE.DLL',cache)
+  preserve=encode(Image(b'\xc9',0x6000,0x6000,4,bss=0,policy=1),'dll');save('F:/KEEP.DLL',preserve)
+  first=load('F:/CACHE.DLL',0);load('F:/KEEP.DLL',0,error=k['MEM_ERROR_ACTIVE']);second=load('F:/CACHE.DLL',0)
   raw_call(k['MXOS_DOS_MODULE_CALL'],hl=first,de=0x3600,error=k['MEM_ERROR_HANDLE']);unload(second);assert allocation_count()==baseline
   print('PASS MAIN: below-load workspace/BSS, pinned collision, PRESERVE and cache eviction',flush=True)
   m.write(0xfffd,b'\0');dos_base=next(lo for lo,hi in free_intervals(k,m.read) if hi-lo>=0x81);m.write(0xfffc,b'\0')
-  dos=encode(Image(b'\xc9',dos_base,dos_base,1,bss=0x80),'dll');save('B:/DOS.DLL',dos)
+  dos=encode(Image(b'\xc9',dos_base,dos_base,1,bss=0x80),'dll');save('F:/DOS.DLL',dos)
   m.write(0xfffd,b'\0');m.write(dos_base+1,b'\x69'*128);m.write(0xfffc,b'\0')
-  handle=load('B:/DOS.DLL',2)
+  handle=load('F:/DOS.DLL',2)
   m.write(0xfffd,b'\0');assert m.read(dos_base+1,128)==b'\x69'*128;m.write(0xfffc,b'\0')
-  load('B:/DOS.DLL',2,error=k['MEM_ERROR_ACTIVE']);unload(handle);assert allocation_count()==baseline
+  load('F:/DOS.DLL',2,error=k['MEM_ERROR_ACTIVE']);unload(handle);assert allocation_count()==baseline
   # The real test module makes nested BIOS/DOS calls, owns a FAR allocation
   # and loads/calls/unloads a child. None of this installs a private gateway.
   subprocess.run([sys.executable,str(R/'source-apps/moduletest/build.py')],check=True,capture_output=True)
   for name in ('BANKMOD','MRET'):
-   save('B:/'+name+'.DLL',(R/f'bin/moduletest/{name}.DLL').read_bytes())
-  handle=load('B:/BANKMOD.DLL',1)
+   save('F:/'+name+'.DLL',(R/f'bin/moduletest/{name}.DLL').read_bytes())
+  handle=load('F:/BANKMOD.DLL',1)
   for action in (1,5,2,8):
    m.write(0x3600,struct.pack('<4H',0,0,0,(action<<8)|2))
    raw_call(k['MXOS_DOS_MODULE_CALL'],hl=handle,de=0x3600)
@@ -121,7 +121,7 @@ try:
   original_h=h_driver_record()
   assert any(original_h)
   restore_nc()
-  fixture=encode(Image(b'\xc9',0,0),'rks');m.write(0x3400,b'B:/RET.RKS'+bytes(118));m.write(0x4000,fixture)
+  fixture=encode(Image(b'\xc9',0,0),'rks');m.write(0x3400,b'F:/RET.RKS'+bytes(118));m.write(0x4000,fixture)
   m.write(0x3200,W(0x3400)+W(0x4000)+W(len(fixture))+bytes(34))
   api['path_io'](m,lambda op,hl=0,a=0:api['main_call'](m,k,op,hl,a),k,0x3200,writing=True)
   restore_nc()
@@ -134,7 +134,7 @@ try:
   assert h_driver_record()==original_h
   m.screenshot(O/'font-before.png')
   print('PASS FONT profile registered',flush=True)
-  command('run -mx b:/ret.rks')
+  command('run -mx f:/ret.rks')
   assert m.read(b['FONT_ENGINE_HEADER']+7,1)==b'\1', 'Previous font not restored on exit'
   assert font_state()==(b'\1',b'\0',b'\0')
   assert m.read(b['FONT_ADDR'],b['FONT_BYTES'])==initial_font
@@ -157,15 +157,15 @@ try:
   assert h_driver_record()==original_h
   print('PASS NC low-memory refusal preserves H:, Fast12K planes and CLI fallback',flush=True)
  else:
-  command('mkexe h:/rain.rks b:/rain.exe -f:main -b:0 -mode:mx')
-  data=read('B:/RAIN.EXE');image=decode(data,'exe');assert image.flags==4 and image.bss==0 and image.mode==1
+  command('mkexe h:/rain.rks f:/rain.exe -f:main -b:0 -mode:mx')
+  data=read('F:/RAIN.EXE');image=decode(data,'exe');assert image.flags==4 and image.bss==0 and image.mode==1
   get=runpy.run_path(str(R/'scripts/emu80/check-copy.py'))['get_file']
   original=decode(get((a.runtime/'specialist-os/flash-disk.bin').read_bytes(),'RAIN.RKS')[1],'rks')
   assert image.data==original.data and image.load==original.load
   print('PASS NC keyboard -> MKEXE utility -> v2 body, flags, mode, checksum',flush=True)
   # The isolated read fixture replaced MAIN test code; return through BIOS.
   m.stop_at(n['mainLoop']);m.call('regs_set',pc=b['mon2_init'],sp=0x8fdf);m.until(n['mainLoop'],120,page=0)
-  command('mkexe b:/rain.exe b:/rain1.exe -b:80 -begin:0 -end:6000 -p:preserve -mode:mx')
-  data=read('B:/RAIN1.EXE');changed=decode(data,'exe');assert changed.bss==0x80 and changed.memory_end==0x6000 and changed.policy==1 and changed.data==image.data
+  command('mkexe f:/rain.exe f:/rain1.exe -b:80 -begin:0 -end:6000 -p:preserve -mode:mx')
+  data=read('F:/RAIN1.EXE');changed=decode(data,'exe');assert changed.bss==0x80 and changed.memory_end==0x6000 and changed.policy==1 and changed.data==image.data
   print('PASS native header editing preserves body and writes memory metadata',flush=True)
 finally:x.stop()

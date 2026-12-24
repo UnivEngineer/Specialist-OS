@@ -6,7 +6,7 @@
 ;----------------------------------------------------------------------------
 
     INCLUDE "../common/system.inc"
-    INCLUDE "../common/version.inc"
+    INCLUDE "../common/versions/edit.inc"
     IFNDEF EDIT_BANKED
 EDIT_BANKED = 0
     ENDIF

@@ -73,8 +73,11 @@ def main():
     no_external = bytearray(memory)
     no_external[n['vars.driveCount']] = 2
     no_external[n['buildDriveList']] = 0xc9  # The fixture already supplies A: and B:.
-    fallback = call(no_external, 'initRightDrive')
-    assert parse(b'DefaultRightDrive H:', fallback)[drives:drives+2] == bytes([2,1])
+    for ram in (5, 3):
+        at = n['mx_callRegs']
+        no_external[at:at+8] = bytes.fromhex('e3 23 23 e3 1e') + bytes([ram, 0xaf, 0xc9])
+        fallback = call(no_external, 'initRightDrive')
+        assert parse(b'DefaultRightDrive H:', fallback)[drives:drives+2] == bytes([2,ram])
     for ext, attr, expected in [('fnt', 4, 0xa1), ('MON', 5, 0xa1), ('BAT', 0, 0xc1),
                                 ('cfg', 4, 0xc1), ('txt', 0, 0xb1), ('zip', 0, 0xd1),
                                 ('SYS', 4, 0x71), ('ZZZ', 0, 0xf1), ('exe', 16, 0xf1)]:

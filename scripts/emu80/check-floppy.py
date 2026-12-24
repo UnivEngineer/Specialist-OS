@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 KEYS = {' ': 'space', ':': 'colon', '.': 'period', '/': 'slash', '-': 'minus'}
 
 
-def check_copy(path):
+def check_copy(path, filename=b'FDCOPY  RKS'):
     # Независимая проверка файла по каталогу, обеим FAT и цепочке на носителе.
     data = path.read_bytes()
     assert len(data) == 720 * 1024
@@ -32,10 +32,10 @@ def check_copy(path):
             at = start + (number - 2) * cluster_bytes
             assert data[at:at + cluster_bytes] == original[at:at + cluster_bytes], number
     for offset in range(root, root + entries * 32, 32):
-        if data[offset:offset + 11] == b'FDCOPY  RKS':
+        if data[offset:offset + 11] == filename:
             break
     else:
-        raise AssertionError('FDCOPY.RKS missing from the root')
+        raise AssertionError(f'{filename!r} missing from the root')
     cluster, size = struct.unpack_from('<HI', data, offset + 26)
     result = bytearray()
     seen = set()
@@ -55,7 +55,7 @@ def main():
     parser.add_argument('--port', required=True, type=int, choices=range(19781, 19797))
     parser.add_argument('--caller', choices=('MAIN', 'DOS', 'ALL'), default='MAIN')
     parser.add_argument('--access', choices=('RAW', 'FILE', 'ALL'), default='FILE')
-    parser.add_argument('--drive', choices=('B','A'), default='A')
+    parser.add_argument('--drive', choices=('A','B','F'), default='A')
     parser.add_argument('--allocation', choices=(0, 1), type=int, default=0)
     parser.add_argument('--interactive-access', action='store_true')
     args = parser.parse_args()
@@ -69,12 +69,12 @@ def main():
     controller = sy(ROOT/'source-apps/diskbench/build/DISKBEN.sym')
     poll = nc['ncBankInputPoll']
 
-    def command(text, screenshot, target, page):
+    def command(text, screenshot, target, page, keys=None):
         m.call('bp_clear')
         m.call('emu_run_for', ms=500)
         m.tap('esc')
         m.call('emu_run_for', ms=250)
-        for ch in text.lower():
+        for ch in (keys or text.lower()):
             if ch == '=':
                 m.call('kbd_send', keys=['shift'], action='press')
                 try:
@@ -88,37 +88,67 @@ def main():
         m.stop_at(poll)
         m.until(poll, page=nc_page)
         actual = m.read(nc['CMD_LINE'], len(text))
+        if keys is not None and actual.lower() == keys.encode('ascii'):
+            m.call('bp_clear')
+            m.tap('esc')
+            return
         assert actual.upper() == text.encode('ascii'), (text, actual)
         m.screenshot(out/screenshot)
-        # Дождаться обработки Enter и следующего входа в NC или программу.
-        m.call('bp_clear')
-        if target != poll:
-            m.stop_at(target)
+        # При паузе отладчик Emu80 читает память вокруг DE, включая FFEBh.
+        # Останавливаемся до вызова CLI и после него, вне обмена с ВГ93.
+        m.stop_at(nc['ncCommandRun'])
         m.tap('enter')
-        if target == poll:
-            m.call('emu_run_for', ms=2000)
-            m.stop_at(poll)
+        m.until(nc['ncCommandRun'], page=nc_page)
+        if text.startswith('COPY '):
+            m.stop_at(nc['ncCommandResult'])
+            m.call('emu_run_for', ms=15000)
+            result = m.until(nc['ncCommandResult'], 120, page=page)
+            assert not result['flags']['C'], (text, result['registers']['af'])
+        m.stop_at(target)
+        m.call('emu_run_for', ms=15000)
         m.until(target, 120, page=page)
 
     with TemporaryDirectory() as folder:
         floppy = Path(folder)/'test.img'
         shutil.copyfile(ROOT/'images/A-Floppy-720k-Programs.img', floppy)
+        second = Path(folder)/'second.img'
+        shutil.copyfile(floppy, second)
         launch = subprocess.run(['powershell.exe', '-NoProfile', '-File',
             str(ROOT/'scripts/emu80/run-mcp-slot.ps1'), '-Port', str(args.port), '-TestFlashSeed'],
             capture_output=True)
         if launch.returncode:
             raise RuntimeError(launch.stderr.decode(errors='replace') or launch.stdout.decode(errors='replace'))
         pid = int(re.search(rb'\(PID (\d+)\)', launch.stdout)[1])
-        mounted = False
+        mounted = []
         try:
             m.stop_at(poll)
-            m.until(poll, 120)
-            nc_page = m.read(dos['bankPage'], 1)[0]
-            assert nc_page > 1
+            for _ in range(160):
+                m.until(poll, 120)
+                nc_page = m.read(dos['bankPage'], 1)[0]
+                if nc_page > dos['DOS_IO_PAGE']:
+                    break
+                # Тот же адрес встречается в MAIN и DOS при загрузке.
+                m.call('debug_step', mode='into')
+            else:
+                raise AssertionError('NC did not reach its keyboard poll in EXEC')
+            # В QWERTY эти клавиши вводят KEYMAP JCUKEN, в JCUKEN отменяем строку.
+            command('KEYMAP JCUKEN', 'keymap.png', poll, nc_page, keys='lunxfz osglut')
             # В контроллере физический привод A (0) соответствует A: в MXOS.
             m.call('disk_attach', drive='A', file=str(floppy))
-            mounted = True
-            command('COPY A:/GAMES/ADSKOK.RKS A:/FDCOPY.RKS', 'copy-command.png', poll, nc_page)
+            mounted.append('A')
+            m.call('disk_attach', drive='B', file=str(second))
+            mounted.append('B')
+            command('COPY A:/GAMES/ADSKOK.RKS B:/FROMA.RKS', 'copy-to-b.png', poll, nc_page)
+            command('COPY B:/FROMA.RKS F:/FDCOPY.RKS', 'copy-to-ram.png', poll, nc_page)
+            command('COPY F:/FDCOPY.RKS A:/FDCOPY.RKS', 'copy-command.png', poll, nc_page)
+            # Проверка файлов после закрытия образов в Emu80.
+            for drive, image in [('A', floppy), ('B', second)]:
+                m.call('disk_detach', drive=drive)
+                mounted.remove(drive)
+                check_copy(image, b'FROMA   RKS' if drive == 'B' else b'FDCOPY  RKS')
+                m.call('disk_attach', drive=drive, file=str(image))
+                mounted.append(drive)
+            print('PASS: independent A: -> B: -> F: -> A: through NC.')
             verify = 2 if args.caller == 'DOS' else 1
             program = f'H:/BENCH/DISKBEN/DISKBEN.COM {args.drive}: -C:{args.caller}'
             if args.interactive_access:
@@ -153,14 +183,18 @@ def main():
                 command(f'{program} -M:{args.access} -S=4 -W=1 -V={verify} -F={args.allocation}',
                         'bench-command.png', controller['exit_wait'], 0)
             m.screenshot(out/'diskbench.png')
-            if args.drive == 'A' and args.caller in ('MAIN','ALL') and args.access != 'FILE':
+            # При отказе загрузчика DISKBEN тоже приходит в exit_wait.
+            # Проверяем, что измеритель вернул оба блока статистики.
+            assert m.read(controller['workerResultCopy']+4, 4) == struct.pack(
+                '<HH', controller['statRawVerify'], 48), 'DISKBEN: see diskbench.png'
+            if args.drive in ('A','B') and args.caller in ('MAIN','ALL') and args.access != 'FILE':
                 worker = sy(ROOT/'source-apps/diskbench/build/DISKMAIN.sym')
                 sectors = struct.unpack('<8H', m.read(worker['sectors'], 16))
                 assert len(set(sectors)) == 8 and all(14 <= lba < 1440 for lba in sectors), sectors
                 assert all(sectors[i+1] == sectors[i]+1 for i in range(0,8,2)), sectors
                 if args.allocation:
                     assert any(sectors[i+1] != sectors[i]+1 for i in (1,3,5)), sectors
-                print('DISKBEN A: MAIN physical LBAs', *sectors)
+                print(f'DISKBEN {args.drive}: MAIN physical LBAs', *sectors)
 
             batch = args.caller == 'ALL'
             for i in range(3 if batch else 1):
@@ -193,16 +227,19 @@ def main():
                 m.stop_at(poll)
                 m.until(poll, 120, page=nc_page)
                 print('PASS: ALMAZ2MX.EXE loaded from A:, reached game loop and returned to NC.')
-            command('A:', 'leave-drive.png', poll, nc_page)
-            m.call('disk_detach', drive='A')
-            mounted = False
+            command('C:', 'leave-drive.png', poll, nc_page)
+            while mounted:
+                m.call('disk_detach', drive=mounted.pop())
             check_copy(floppy)
+            check_copy(second, b'FROMA   RKS')
+            assert b'FROMA   RKS' not in floppy.read_bytes()
+            assert b'FDCOPY  RKS' not in second.read_bytes()
             print('PASS: NC COPY, both FAT12 copies, file bytes, DISKBEN', args.caller, args.access, 'write/read/verify and return to NC.')
         finally:
             # Освободить образ до удаления временного каталога на Windows.
             try:
-                if mounted:
-                    m.call('disk_detach', drive='A')
+                for drive in mounted:
+                    m.call('disk_detach', drive=drive)
             finally:
                 stop_owned(pid, args.port)
 

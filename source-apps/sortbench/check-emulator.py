@@ -77,7 +77,7 @@ def main():
         io = bytearray(sb['FILE_PATH_IO'])
         struct.pack_into('<HHHH',io,0,0x7540,0x7600,len(text)+1,0)
         m.write(0x7500,io)
-        m.write(0x7540,b'B:\\SORTBEN.TXT\0'+bytes(113))
+        m.write(0x7540,b'F:\\SORTBEN.TXT\0'+bytes(113))
         word = lambda x:x.to_bytes(2,'little')
         api=runpy.run_path(str(ROOT/'scripts/emu80/file-api.py'))
         callback=lambda op,hl=0,a=0:api['main_call'](m,sb,op,hl,a)

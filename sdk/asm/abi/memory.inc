@@ -24,7 +24,7 @@ mx_setMemTop    = 0F890h  ; HL=новая верхняя граница MAIN
 
 MXOS_GROUP_BDOS   = 0
 MXOS_GROUP_MEMORY = 3
-; Публичный memcpy: банки 0=main, 1..16=ДОЗУ; слова little-endian.
+; Публичный memcpy: банки 0=main, 1..127=ДОЗУ; слова little-endian.
 ; Нулевая длина возвращает успех. Исключающий конец не выше FE00h. В одной странице допускается перекрытие.
 ; Пакет, код и стек инициатора не должны попадать в область назначения.
 MEM_ABI_VERSION = 00105h  ; Публичный ABI MEM 1.5
@@ -66,11 +66,11 @@ MEM_OP_LEGACY_RAMFOS_PAGE = 20 ; MAIN: B=логическая страница 0
 MEM_RESIDENT_SLOTS  = 4
 MEM_RESIDENT_FONT   = 0
 MEM_RAMDISK_STATUS  = 0
-; STATUS: B=банки, C=владелец, D=1 при потере хвоста MEM до bootstrap, E=0.
+; STATUS: B=банки, C=владелец, D=1 при потере хвоста MEM до bootstrap, E — номер диска (0 для A:).
 MEM_RAMDISK_COMMIT       = 1
 MEM_RAMDISK_CHECK_LETTER = 2
 RAM_ALTERNATE_DRIVE      = 3
-RAMDISK_SERVICE_KEY      = 04452h  ; Исторический ключ RAMDSVC; штатный B: принадлежит DOS.
+RAMDISK_SERVICE_KEY      = 04452h  ; Исторический ключ RAMDSVC; штатный F: принадлежит DOS.
 MEM_CAP_ALLOCATOR        = 16
 MEM_CAP_COMMAND_QUEUE    = 32
 MEM_CAP_BIOS_REGISTERS   = 64      ; Прямые регистровые входы в таблице F860h
@@ -105,6 +105,10 @@ RESIDENT_APP_CANT_UNLOAD = 0E8h    ; B=банк строк, C=причина, HL
 ; RELEASE is self-only: it drops the key, assigns the inactive module to DOS,
 ; and leaves code alive until RET. The shell dispatcher then unloads it.
 
+; B в mx_memInfo: физические банки 1..256, код 00h означает 256.
+; F: сначала использует банки 1..16, затем убывающие от последнего.
+RAMDISK_LINEAR_PAGES = 16
+MEM_FAR_LAST = 07Fh
 MEM_ALLOC_ANY = 0FFh
 
 MEM_ERROR_NOMEM       = 0E3h

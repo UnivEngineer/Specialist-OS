@@ -3,14 +3,14 @@
 ; FORMAT.COM
 ;
 ; Доработки:
-; - ключи -R (RAM-диск), -Y (без подтверждения), диск в виде B:.
-;   Например FORMAT.COM B: -R -Y; порядок ключей и диска произвольный.
+; - ключи -R (RAM-диск), -Y (без подтверждения), диск в виде F:.
+;   Например FORMAT.COM F: -R -Y; порядок ключей и диска произвольный.
 ;
 ; 2022-01-14 Дизассемблировано и переработано SpaceEngineer
 ;----------------------------------------------------------------------------
 
     INCLUDE "../common/system.inc"
-    INCLUDE "../common/version.inc"
+    INCLUDE "../common/versions/format.inc"
 IMAGE_FLAGS = IMAGE_FLAG_MAIN
 
 SECTOR_SIZE = 256           ; размер сектора в байтах
@@ -50,7 +50,7 @@ formatMain:
     ld      c, 0
     jp      ReadParams
 
-    ; Интерактивный выбор принимает букву или B:, затем Enter.
+    ; Интерактивный выбор принимает букву или F:, затем Enter.
 
 ;----------------------------------------------------------------------------
 ; MXOS
@@ -102,7 +102,7 @@ ReadParams:
     MXOS_CALL_REGS MXOS_BIOS_ARG_NEXT
     jp c,   ParamsDone
     ld      a, b
-    cp      2               ; Диск B: и ключи -R/-Y занимают два байта.
+    cp      2               ; Диск F: и ключи -R/-Y занимают два байта.
     jp nz,  errParams
     ld      a, (de)
     cp      '-'
@@ -248,16 +248,27 @@ Format:
     jp z,FormatFloppy
     cp 8
     jp nz,errBlockSize
-    push de
-    ld hl,8192
-    call mon2_cmp_hl_de
-    pop de
-    jp c,errSize
-
-    ; Cохраняем количество секторов диска в структуру загрузочного сектора
-    ex      hl, de
-    ld      (v_TotalSectors), hl
-
+    ex de,hl
+    ld (v_TotalSectors),hl
+    ld a,h
+    cp RAMDISK_LINEAR_PAGES+1
+    jp c,FormatLabel
+    ; Большой RAM-диск использует и верхний край ДОЗУ. Сохраняем
+    ; геометрию в номере тома, чтобы после замены ОЗУ не спутать банки.
+    ld b,0FFh
+    call formatDiskDriver
+    jp c,errIO
+    ld a,b
+    cp DISK_TECH_RAM
+    jp nz,FormatLabel
+    call mx_memInfo
+    ld a,b
+    dec a
+    ld (v_VolumeID),a
+    ld a,1
+    ld (v_FormatRAMdisk),a
+FormatLabel:
+    ld hl,(v_TotalSectors)
     ; Если был параметр 'R', меняем метку тома на "RAM DISK"
     ld      a, (v_FormatRAMdisk)
     or      a               ; был ли параметр 'R'?
@@ -272,6 +283,29 @@ Format:
     pop     hl
 
 CalcParams:
+    ld de,8192
+    call mon2_cmp_hl_de
+    jp c,FormatSmallFat
+    jp z,FormatSmallFat
+    ; Выше 2 МиБ — только целые банки RAM. Кластер 4 сектора,
+    ; FAT из ceil(банки/2) секторов с дополнением до границы кластера.
+    ld a,(v_VolumeID)
+    or a
+    jp z,errSize
+    ld a,l
+    or a
+    jp nz,errSize
+    ld a,4
+    ld (v_ClusterSectors),a
+    ld a,h
+    or a
+    rra
+    adc a,0
+    or 3                       ; 1 сектор BPB + FAT + 8 секторов корня
+    ld l,a
+    ld h,0
+    jp FormatFatSize
+FormatSmallFat:
 
     ; FAT округляется вверх; её буфер соответствует целому числу секторов.
     add     hl,hl
@@ -279,6 +313,7 @@ CalcParams:
     add     hl,de
     ld      de,SECTOR_SIZE
     call    formatMath.div_hl_de
+FormatFatSize:
     ld      (v_FatSectors),hl
     push    hl
     ld      h,l
@@ -340,6 +375,12 @@ CalcParams:
     ld hl,0
     ld (v_FatIndex),hl
     ld hl,(v_DataSectors)
+    ld a,(v_ClusterSectors)
+    cp 4
+    jp nz,FormatClusterCount
+    ld de,4
+    call formatMath.div_hl_de
+FormatClusterCount:
     inc hl
     inc hl
     ld (v_FatEnd),hl
@@ -351,6 +392,16 @@ CalcParams:
     ld a,RAMDISK_DATA_BLOCK_LIMIT+2-256
     sub b
     ld l,a
+    ld a,(v_ClusterSectors)
+    cp 4
+    jp nz,FormatFirstBad
+    ; FEh и FFh попали в один кластер, его начало FCh.
+    ld a,l
+    rrca
+    rrca
+    inc a
+    ld l,a
+FormatFirstBad:
     ld h,0
     ld (v_NextBad),hl
     xor a
@@ -365,6 +416,9 @@ FormatFatSector:
     ex de,hl
     ld hl,(v_FatEnd)
     MXOS_CALL_REGS MXOS_BIOS_SUB_HL_DE
+    jp nc,FormatFatPadding
+    ld hl,0                  ; весь сектор лежит за концом таблицы
+FormatFatPadding:
     ld de,SECTOR_SIZE / FAT_ITEM_SIZE
     call mon2_cmp_hl_de
     jp nc,FormatFatHeader
@@ -413,6 +467,14 @@ FormatFatBads:
     ld (hl),FAT16_BAD & 0FFh
     inc hl
     ld (hl),FAT16_BAD >> 8
+    ld a,(v_ClusterSectors)
+    cp 4
+    jp nz,FormatBadPair
+    ld hl,(v_NextBad)
+    ld de,64
+    add hl,de
+    jp FormatFatBadReady
+FormatBadPair:
     ld a,(v_BadTailPhase)
     xor 1
     ld (v_BadTailPhase),a
@@ -644,7 +706,7 @@ errParams:
     ret
 
 str_Usage:          DB 0Ah,"INVALID ARGUMENTS",0Ah
-                    DB "FORMAT ",FORMAT_VERSION,'.',FORMAT_REVISION,'.',VERSION_BUILD,0Ah
+                    DB "FORMAT ",FORMAT_VERSION,'.',VERSION_REVISION,'.',VERSION_BUILD,0Ah
                     DB "FORMAT.COM [A:-H:] [-R] [-Y]",0Ah,0
 str_SystemDrive:    DB "CANNOT FORMAT SYSTEM DRIVE C:",0Ah,0
 str_Format:         DB 0Ah,"FORMAT DRIVE "
@@ -681,6 +743,7 @@ v_HeaderStart:
     DB 0, 0, 0          ; BS_JmpBoot     - смещение  00h,   3 байт - jmp на загрузчик - не использзуется
     DB "MXOS256 "       ; BS_OEMName     - смещение  03h,   8 байт - сигнатура "MSWIN 4.1" или "MSDOS 5.0", но можно и свою :)
     DW SECTOR_SIZE      ; BPB_BytsPerSec - смещение  0Bh,   2 байт - размер сектора в байтах
+v_ClusterSectors:
     DB 1                ; BPB_SecPerClus - смещение  0Dh,   1 байт - сколько секторов в кластере
     DW 1                ; BPB_RsvdSecCnt - смещение  0Eh,   2 байт - сколько секторов в арезервированной (загрузочной) области
     DB 1                ; BPB_NumFATs    - смещение  10h,   1 байт - количество копий FAT
@@ -698,6 +761,7 @@ v_FatSectors:
     DB 80h          ; BS_DrvNum      - смещение  24h,   1 байт - номер накопителя IBM PC: 0 для дисковода, 80h для жествого диска
     DB 0            ; BS_Reserved    - смещение  25h,   1 байт - зарезервировано для Windows NT
     DB 29h          ; BS_BootSig     - смещение  26h,   1 байт - расширенная сигнатура загрузочного сектора (29h): следующие три поля валидны
+v_VolumeID:
     DB 0, 0, 0, 0   ; BS_VolID       - смещение  27h,   4 байт - серийный номер тома
 v_VolLabel:
     DB "NO NAME    "    ; * ; BS_VolLab      - смещение  2Bh,  11 байт - метка тома

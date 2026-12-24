@@ -16,7 +16,7 @@ def symbols(path):
 def main():
     bios = symbols(ROOT / 'bin/BIOS.sym')
     kernel = symbols(ROOT / 'bin/banked/KERNEL.sym')
-    names = ('memoryInit', 'moduleInit', 'moduleWarm', 'dosMemoryService', 'kdPage',
+    names = ('memoryInit', 'memoryAlloc', 'bankCopyPageCheck', 'moduleInit', 'moduleWarm', 'dosMemoryService', 'kdPage',
              'appEnter', 'appLeave', 'appOwner', 'appImage', 'memoryMainStart',
              'moduleActor', 'residentKeys', 'residentActorCheck',
              'memoryRamOwner',
@@ -340,6 +340,47 @@ copyDosRecords:
     ld a,(MEM_ALLOC_TABLE+5)
     cp LEGACY_RAMFOS_APP
     jp nz,fail
+    ; 256 физических банков. F: занимает 1..16 и 49..255.
+    xor a
+    ld (bankPageCount),a
+    call memoryInit
+    ld a,(memoryRamPages)
+    cp 255
+    jp nz,fail
+    ld b,MEM_ALLOC_ANY
+    ld hl,256
+    call memoryAlloc
+    jp nc,fail
+    ld a,223
+    ld (memoryRamPages),a
+    ld b,50
+    ld hl,256
+    call memoryAlloc
+    jp nc,fail
+    ld a,MEM_FAR_LAST
+    call bankCopyPageCheck
+    jp c,fail
+    ld a,080h
+    call bankCopyPageCheck
+    jp nc,fail
+    ld a,0FEh
+    ld b,a
+    ld hl,256
+    call memoryAlloc
+    jp nc,fail
+    ld a,18
+fillPages:
+    push af
+    ld b,MEM_ALLOC_ANY
+    ld hl,MEM_DATA_LIMIT
+    call memoryAlloc
+    jp c,fail
+    pop af
+    cp b
+    jp nz,fail
+    inc a
+    cp 50
+    jp nz,fillPages
     ld hl,055AAh
     ld (08800h),hl
     jp 08700h
@@ -414,7 +455,7 @@ evictableBlock:
         assert int.from_bytes(result[0x8814:0x8816], 'little') == 1024 - 32
         assert result[0x8814:0x8816] == result[0x8816:0x8818]
         assert result[0x8818] == 31
-        print('PASS: MAIN owners, nested arena, cleanup, warm reset, DOS slots, FILL, QUERY, legacy DATA page and eviction')
+        print('PASS: MAIN owners, nested arena, cleanup, warm reset, DOS slots, FILL, QUERY, legacy DATA, eviction, 256 banks and 32 disjoint DATA allocations')
 
 
 if __name__ == '__main__':

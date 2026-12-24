@@ -46,7 +46,7 @@ def main():
 
     for active in (0,1):
         base=bytearray(memory)
-        state_path=b'B:\\NC-STATE.CFG\0'
+        state_path=b'F:\\NC-STATE.CFG\0'
         address=n['vars.stateFile']
         base[address:address+len(state_path)]=state_path
         # Filesystem writes are intercepted; the production serializer/capture,
@@ -71,7 +71,7 @@ def main():
         assert result[n['state.activePanel']]==active
         index=n['FILE_INDEX_A']+active*256+(255 if active==0 else 7)
         assert result[n['vars.fileListPtr']:n['vars.fileListPtr']+2]==W(index)
-        expected_path=b'B:\\NC-STATE.CFG\0'
+        expected_path=b'F:\\NC-STATE.CFG\0'
         path=result[n['vars.pathArg']:n['vars.pathArg']+len(expected_path)]
         assert path==expected_path,path
     n = sy(ROOT/'bin/NC_CORE.sym')
@@ -98,11 +98,11 @@ def main():
         assert restored[offset:offset+len(leaf)+1] == leaf+b'\0'
         assert restored[n['vars.restoreSelected'+field]] == 1
 
-    # MEM_RAMDISK_STATUS returns B: in E. Exercise the production path check
+    # MEM_RAMDISK_STATUS returns F: in E. Exercise the production path check
     # with the configured comparison and the actual return carry.
-    patch(bank, 'mx_callRegs', b'\xe3\x23\x23\xe3\x1e\x01\xaf\xc9')
+    patch(bank, 'mx_callRegs', b'\xe3\x23\x23\xe3\x1e\x05\xaf\xc9')
     path = n['vars.stateFile']
-    for value, carry in [(b'B:\\NC-STATE.CFG\0', 1), (b'A:\\DOS\\NC-STATE.CFG\0', 0), (b'\0', 1)]:
+    for value, carry in [(b'F:\\NC-STATE.CFG\0', 1), (b'A:\\DOS\\NC-STATE.CFG\0', 0), (b'\0', 1)]:
         bank[path:path+len(value)] = value
         result = call(bank, 'ncBankStateFile')
         assert result[0x85ff] == carry, value

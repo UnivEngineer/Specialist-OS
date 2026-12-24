@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('MMX Flash + floppy', 'MX ROM + floppy', 'RAMFOS')]
+    [ValidateSet('MMX Flash + floppy + SD', 'MX ROM + floppy', 'RAMFOS')]
     [string] $Profile,
     [ValidateSet(2, 32, 48)]
     [int] $RomKiB = 48,
@@ -17,7 +17,7 @@ $launch = @{ PrepareOnly = $PrepareOnly }
 if ($EmulatorDirectory) { $launch.EmulatorDirectory = $EmulatorDirectory }
 if ($Build) {
     . (Join-Path $PSScriptRoot 'runtime.ps1')
-    $flash = $Profile -eq 'MMX Flash + floppy' -or ($Profile -eq 'MX ROM + floppy' -and $ExternalFlash)
+    $flash = $Profile -eq 'MMX Flash + floppy + SD' -or ($Profile -eq 'MX ROM + floppy' -and $ExternalFlash)
     $runtime = Resolve-Emu80Runtime -Directory $EmulatorDirectory -Flash:$flash
     if (Test-Emu80RuntimeInUse $runtime) {
         Write-Host 'Please close Em80 and try again.' -ForegroundColor Red
@@ -33,8 +33,12 @@ if ($Build) {
 }
 
 switch ($Profile) {
-    'MMX Flash + floppy' {
-        & (Join-Path $PSScriptRoot 'run.ps1') -Flash -SyncProfileImages -Mute:$Mute @launch
+    'MMX Flash + floppy + SD' {
+        . (Join-Path $PSScriptRoot 'runtime.ps1')
+        $runtime = Resolve-Emu80Runtime -Directory $EmulatorDirectory -Flash
+        $sd = (Test-Path -LiteralPath (Join-Path $runtime 'specialist-os/sd-pvv.img') -PathType Leaf) -or
+              (Test-Path -LiteralPath (Join-Path $runtime 'spec/sd_spec.img') -PathType Leaf)
+        & (Join-Path $PSScriptRoot 'run.ps1') -Flash -SyncProfileImages -SdPvv:$sd -Mute:$Mute @launch
         if (-not $?) { exit $LASTEXITCODE }
     }
     'MX ROM + floppy'  { & (Join-Path $PSScriptRoot 'run-mx.ps1') -RomKiB $RomKiB -Flash:$ExternalFlash -Mute:$Mute @launch }

@@ -1,0 +1,289 @@
+diff --git a/src/qt/qtAudioDevice.cpp b/src/qt/qtAudioDevice.cpp
+index 3e50e83..b7adb7c 100644
+--- a/src/qt/qtAudioDevice.cpp
++++ b/src/qt/qtAudioDevice.cpp
+@@ -17,58 +17,67 @@
+  */
+ 
+ #include "qtAudioDevice.h"
++#include <cmath>
+ 
+ 
+-EmuAudioIoDevice::EmuAudioIoDevice() : QIODevice(nullptr)
++void EmuAudioIoDevice::start(int sampleRate)
+ {
+-    m_buffer = new QByteArray();
+-    m_pos = 0;
+-
+-    m_minSamples = 1024;
+-    m_maxSamples = 4096;
+-
+-    memset(m_buf, 0, sizeof(m_buf));
+-}
+-
+-
+-void EmuAudioIoDevice::start()
+-{
+-    open(QIODevice::ReadOnly);
++    // Фильтр верхних частот первого порядка с частотой среза 10 Гц.
++    m_dcFactor = sampleRate > 0 ? 1.0 - std::exp(-2.0 * 3.141592653589793 * 10 / sampleRate) : 0;
++    m_dc[0] = m_dc[1] = 0;
++    open(QIODevice::ReadOnly | QIODevice::Unbuffered);
+ }
+ 
+ 
+ void EmuAudioIoDevice::stop()
+ {
+-    m_pos = 0;
+     close();
++    QMutexLocker lock(&m_mutex);
++    m_first = m_count = m_offset = 0;
++    m_lastSample = 0;
+ }
+ 
+ 
+ qint64 EmuAudioIoDevice::readData(char *data, qint64 maxSize)
+ {
+-    if (m_pos < m_minSamples) {
+-        for (;m_pos < m_minSamples; m_pos++)
+-            m_buf[m_pos] = m_lastSample;
+-    } else if (m_pos > m_maxSamples)
+-        m_pos = m_minSamples * 4;
+-
+-    if (maxSize >= m_pos * 4) {
+-        memcpy(data, m_buf, m_pos * 4);
+-        int read = m_pos * 4;
+-        m_pos = 0;
+-        return read;
+-    } else {
+-        memcpy(data, m_buf, maxSize);
+-        memmove(m_buf, m_buf + maxSize / 4, m_pos * 4 - maxSize);
+-        m_pos = m_pos - maxSize / 4;
+-        return maxSize;
++    QMutexLocker lock(&m_mutex);
++    // Qt может запросить сразу несколько периодов. Короткое чтение
++    // оставляет часть выходного буфера пустой до следующего вызова.
++    for (qint64 written = 0; written < maxSize;) {
++        if (!m_count) {
++            m_buf[m_first] = m_lastSample;
++            m_count = 1;
++        }
++        // Убираем постоянный уровень в том числе при удержании последнего
++        // отсчёта. При дробном чтении обрабатываем каждый кадр только один раз.
++        if (!m_offset && m_dcFactor) {
++            int16_t channels[2];
++            memcpy(channels, &m_buf[m_first], sizeof(channels));
++            for (int i = 0; i < 2; ++i) {
++                const double delta = channels[i] - m_dc[i];
++                m_dc[i] += m_dcFactor * delta;
++                channels[i] = int16_t(qBound(-32768, qRound(delta), 32767));
++            }
++            memcpy(&m_buf[m_first], channels, sizeof(channels));
++        }
++        const int n = int(qMin<qint64>(sizeof(uint32_t) - m_offset, maxSize - written));
++        memcpy(data + written, reinterpret_cast<const char*>(&m_buf[m_first]) + m_offset, n);
++        written += n;
++        m_offset += n;
++        if (m_offset == sizeof(uint32_t)) {
++            m_offset = 0;
++            m_first = (m_first + 1) % capacity;
++            --m_count;
++        }
+     }
++    return maxSize;
+ }
+ 
+ 
+ qint64 EmuAudioIoDevice::bytesAvailable() const
+ {
+-    return 16384 * 4;
++    // При нехватке данных удерживаем последний уровень.
++    return sizeof(m_buf) + QIODevice::bytesAvailable();
+ }
+ 
+ 
+@@ -80,9 +89,10 @@ void EmuAudioIoDevice::addSample(int16_t sample)
+ 
+ void EmuAudioIoDevice::addSample(int16_t leftSample, int16_t rightSample)
+ {
+-    uint32_t stereoSample = ((rightSample << 16) & 0xFFFF0000) | (leftSample & 0xFFFF);
+-    m_lastSample = stereoSample;
+-    if (m_pos < 16384) {
+-        m_buf[m_pos++] = stereoSample;
++    QMutexLocker lock(&m_mutex);
++    m_lastSample = (uint32_t(uint16_t(rightSample)) << 16) | uint16_t(leftSample);
++    if (m_count < capacity) {
++        m_buf[(m_first + m_count) % capacity] = m_lastSample;
++        ++m_count;
+     }
+ }
+diff --git a/src/qt/qtAudioDevice.h b/src/qt/qtAudioDevice.h
+index 130ad38..8e43104 100644
+--- a/src/qt/qtAudioDevice.h
++++ b/src/qt/qtAudioDevice.h
+@@ -20,19 +20,19 @@
+ #define QTAUDIODEVICE_H
+ 
+ #include <QIODevice>
++#include <QMutex>
+ 
+ class EmuAudioIoDevice : public QIODevice
+ {
+     Q_OBJECT
+ 
+     public:
+-        EmuAudioIoDevice();
+-        //~EmuAudioIoDevice();
++        bool isSequential() const override {return true;}
+ 
+         void addSample(int16_t sample); // mono
+         void addSample(int16_t leftSample, int16_t rightSample); //stereo
+ 
+-        void start();
++        void start(int sampleRate = 0);
+         void stop();
+ 
+     protected:
+@@ -41,14 +41,15 @@ class EmuAudioIoDevice : public QIODevice
+         qint64 bytesAvailable() const override;
+ 
+     private:
+-        qint64 m_pos;
+-        QByteArray* m_buffer;
++        static constexpr int capacity = 4096;
++        QMutex m_mutex;
++        uint32_t m_buf[capacity];
++        int m_first = 0;
++        int m_count = 0;
++        int m_offset = 0;
+         uint32_t m_lastSample = 0;
+-
+-        int m_minSamples;
+-        int m_maxSamples;
+-
+-        uint32_t m_buf[16384];
++        double m_dc[2] = {};
++        double m_dcFactor = 0;
+ };
+ 
+ 
+diff --git a/src/qt/qtPal.cpp b/src/qt/qtPal.cpp
+index 7419d4a..1d25704 100644
+--- a/src/qt/qtPal.cpp
++++ b/src/qt/qtPal.cpp
+@@ -240,18 +240,39 @@ static AUDIO_SINK_TYPE* audio = nullptr;
+ 
+ static EmuAudioIoDevice* audioDevice = nullptr;
+ 
++#if defined(Q_OS_WIN) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
++static QThread* audioThread = nullptr;
++#endif
+ 
+-void palQtQuit()
++
++static void onAudioThread(void (*fn)())
+ {
+-    if (audio)
+-    {
+-        audio->stop();
+-        delete audio;
+-        audio = nullptr;
++#if defined(Q_OS_WIN) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
++    if (audioThread && QThread::currentThread() != audioThread) {
++        QMetaObject::invokeMethod(audioDevice, fn, Qt::BlockingQueuedConnection);
++        return;
+     }
+-    if (audioDevice)
+-    {
++#endif
++    fn();
++}
++
++
++void palQtQuit()
++{
++    if (audioDevice) {
++        onAudioThread([] {
++            audio->stop();
++            delete audio;
++            audio = nullptr;
++        });
++#if defined(Q_OS_WIN) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
++        audioThread->quit();
++        audioThread->wait();
++        delete audioThread;
++        audioThread = nullptr;
++#else
+         delete audioDevice;
++#endif
+         audioDevice = nullptr;
+     }
+ 
+@@ -267,12 +288,8 @@ void palQtQuit()
+ }
+ 
+ 
+-void palStart()
++static void startAudio()
+ {
+-    //emuSetPropertyValue("emulation", "maxFps", QString::number(frameRate).toStdString());      // !!!
+-    emuSetPropertyValue("emulation", "vsync", vsync ? "yes" : "no");                           // !!!
+-    emuSetPropertyValue("emulation", "sampleRate", QString::number(sampleRate).toStdString()); // !!!
+-
+     QAudioFormat format;
+     format.setSampleRate(sampleRate);
+     format.setChannelCount(2);
+@@ -294,10 +311,35 @@ void palStart()
+     audio = new QAudioOutput(format);
+ #endif
+ 
++#if defined(Q_OS_WIN) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
++    // WinMM в Qt 5 делит буфер на пять периодов. При запасе 50 мс
++    // следующий запрос может прийти лишь через 60 мс. Выравниваем
++    // каждый период по целому числу стереокадров.
++    audio->setBufferSize(5 * format.bytesForDuration(16000));
++#else
+     audio->setBufferSize(sampleRate / 5);
+-    audioDevice = new EmuAudioIoDevice();
+-    audioDevice->start();
++#endif
++    audioDevice->start(sampleRate);
+     audio->start(audioDevice);
++}
++
++
++void palStart()
++{
++    //emuSetPropertyValue("emulation", "maxFps", QString::number(frameRate).toStdString());      // !!!
++    emuSetPropertyValue("emulation", "vsync", vsync ? "yes" : "no");                           // !!!
++    emuSetPropertyValue("emulation", "sampleRate", QString::number(sampleRate).toStdString()); // !!!
++
++    audioDevice = new EmuAudioIoDevice();
++#if defined(Q_OS_WIN) && QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
++    // WinMM пополняет очередь через события Qt. Во время перетаскивания
++    // окна Windows может надолго задержать обработку событий интерфейса.
++    audioThread = new QThread();
++    audioDevice->moveToThread(audioThread);
++    QObject::connect(audioThread, &QThread::finished, audioDevice, &QObject::deleteLater);
++    audioThread->start();
++#endif
++    onAudioThread(startAudio);
+ 
+     isRunning = true;
+ 
+@@ -307,13 +349,13 @@ void palStart()
+ 
+ void palPause()
+ {
+-    audio->suspend();
++    onAudioThread([] { audio->suspend(); });
+ }
+ 
+ 
+ void palResume()
+ {
+-    audio->resume();
++    onAudioThread([] { audio->resume(); });
+ }
+ 
+ 

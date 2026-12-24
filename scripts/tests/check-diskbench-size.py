@@ -8,7 +8,7 @@ out=ROOT/'docs/diskbench/file-003';out.mkdir(parents=True,exist_ok=True)
 code=(ROOT/'bin/DISKBEN.i80').read_bytes();cpu=Path('D:/Projects/RetroPC/Specialist/MySoft/z88dk/bin/z88dk-ticks.exe')
 def run(label,setup):
     mem=bytearray(65536);mem[:len(code)]=code
-    runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['install'](mem,bios_s)
+    runpy.run_path(str(ROOT/'scripts/tests/mem-image.py'))['install'](mem,bios_s,main=True)
     setup(mem)
     addr=s[label]
     wrapper=b'\x31\xF0\xBF\x21\x00\x80\xCD'+struct.pack('<H',addr)+bytes.fromhex('F5E1220090C3F0B8')

@@ -1,4 +1,4 @@
-"""Штатный bootstrap: MEM из ROM, сохранение B: при Reset и скалярный API."""
+"""Штатный bootstrap: MEM из ROM, сохранение F: при Reset и скалярный API."""
 from pathlib import Path
 import runpy,re,struct,json
 R=Path(__file__).resolve().parents[2];O=R/'docs/mem/get-put-profile-work/boot-check';O.mkdir(parents=True,exist_ok=True)
@@ -16,7 +16,7 @@ try:
  entry=256+2*(254-start+2)
  assert m.read(entry,4)==bytes.fromhex('f7fff7ff')
  page(1);assert m.read(k['memoryRamOwner'],1)==bytes([1]);page(0)
- rows.append('cold NC, fixed B: and two BAD sectors')
+ rows.append('cold NC, fixed F: and two BAD sectors')
  # ABI-вызов установщика: текущая раскладка/битмап шрифта сохраняются.
  font=m.read(b['FONT_ADDR'],2048);encoding=m.read(b['bios_upper.koi7'],1)
  for args in ('-P 4','-P 0'):
@@ -29,7 +29,7 @@ try:
  page(2);payload=b'WARM RAM DISK DATA';m.write(0xe000,payload);page(0)
  m.call('bp_clear');m.stop_at(n['mainLoop']);m.call('emu_reset');m.until(n['mainLoop'],120,page=0)
  page(2);assert m.read(0xe000,len(payload))==payload;page(0)
- rows.append('warm Reset reaches NC and preserves B:')
+ rows.append('warm Reset reaches NC and preserves F:')
  # GET/PUT8/16 из MAIN/DOS/EXEC к DATA/MAIN с разным наполнением окна.
  image=(R/'bin/MEM.sys').read_bytes();parts=[struct.unpack_from('<3H',image,6+6*i) for i in range(image[5])];window=image[parts[-1][2]:parts[-1][2]+32]
  page(6)

@@ -137,13 +137,12 @@ FuncWrite:
     call    DisableWriteProtection
 
     ; После последнего байта команды SDP нельзя превышать tBLC = 150 мкс.
-    ; Настройка порта и регистров до первого байта укладывается в tBLC.
-    ld      a, (v_pageSelect)
+    ; MapSector уже ограничил D пятью битами, команда SDP сохранила DE.
+    ld      a, d
     or      MASK_STANDBY
     ld      (IO_PROG_C), a
 
     ld      d, e
-    ld      e, 0
     call    LatchHiAddr
 
     ld      c, d                ; старший адрес для DATA polling
@@ -158,7 +157,6 @@ WriteAlignedLoop = pioWrite.WriteAlignedLoop
 
     ex      de, hl              ; HL=конец источника
     ld      d, c
-    ld      e, 0FFh             ; последний адрес выбранной страницы
     dec     hl
     ld      c, (hl)              ; ожидаемый DQ7
 
@@ -236,36 +234,13 @@ WaitChip:
     push    bc
 
     inc     hl
-    ld      a, (hl)
-    ld      (v_waitSelect), a
+    ld      e, (hl)
     inc     hl
     ld      d, (hl)
     inc     hl
     ld      c, (hl)
 
-    ld      a, PPI_MODE_READ
-    ld      (IO_PROG_MODE), a
-    call    LatchHiAddr
-
-    ld      a, 0FFh
-    ld      (IO_PROG_B), a
-    ld      a, (v_waitSelect)
-    or      MASK_READ
-    ld      (IO_PROG_C), a
-
-    ; Горячий цикл: готовность за 34 такта; занятость - 49 тактов на проверку.
-    ; Худший путь (512 чтений КР580ВВ55) занимает около 12,6 мс при 2 МГц.
-    ld      b, 2
-    ld      l, 0
-wcPoll:
-    ld      a, (IO_PROG_A)
-    xor     c
-    and     080h
-    jp z,   wcDone
-    dec     l
-    jp nz,  wcPoll
-    dec     b
-    jp nz,  wcPoll
+    INCLUDE "pio-poll.inc"
 
     pop     bc
     pop     de
@@ -434,7 +409,6 @@ FuncWriteChecked:
 
 v_statePtr:     DW 0
 v_pageSelect:   DB 0
-v_waitSelect:   DB 0
 
 v_chipStates:
     BLOCK CHIP_STATE_SIZE * CHIP_STATE_COUNT, 0

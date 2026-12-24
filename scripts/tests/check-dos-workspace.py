@@ -29,8 +29,12 @@ with tempfile.TemporaryDirectory(prefix='mxos-intervals-') as d:
  assert result[start-1]==result[s['v_cliPath']+s['MAX_PATH']]==0xA5
  path_offset=s['dosInitialPath']-start
  assert result[s['v_cliPath']:s['v_cliPath']+128] == initial[path_offset:path_offset+7].ljust(128, b'\0')
- assert result[s['v_drives']:s['v_drives']+4]==word(s['diskDriverDummy'])+word(s['diskDriver'])
- def test(start,end,ranges=(),cached=None,pinned=False,driver=None,floppy=None,conflict=False,evicted=False):
+ assert result[s['v_drive']] == s['RAM_DRIVE'] == 5
+ for drive in range(8):
+  handler = 'diskDriver' if drive in (s['SYSTEM_DRIVE'], s['RAM_DRIVE']) else 'diskDriverDummy'
+  slot = s['v_drives'] + 2*drive
+  assert result[slot:slot+2] == word(s[handler])
+ def test(start,end,ranges=(),cached=None,pinned=False,driver=None,floppy=None,sd=None,conflict=False,evicted=False):
   m=bytearray(65536);m[0x100:0x100+len(base)]=base
   initialize_dos_state(m, s)
   for i,(lo,hi) in enumerate(ranges):
@@ -39,6 +43,8 @@ with tempfile.TemporaryDirectory(prefix='mxos-intervals-') as d:
    struct.pack_into('<H',m,s['fileopsOverlay'],base_addr);m[s['fileopsReady']]=1;m[s['fileopsActive']]=int(pinned);struct.pack_into('<H',m,s['fileopsLoadedEnd'],cached)
   if floppy:
    struct.pack_into('<H',m,s['diFloppyStart'],s['DOS_FLOPPY_ADDR']);struct.pack_into('<H',m,s['diFloppyEnd'],floppy)
+  if sd:
+   struct.pack_into('<H',m,s['diSdStart'],sd[0]);struct.pack_into('<H',m,s['diSdEnd'],sd[1])
   if driver:
    m[s['diActive']]=1;struct.pack_into('<H',m,s['diStart'],driver[0]);struct.pack_into('<H',m,s['diEnd'],driver[1])
   m[s['v_imageHeader']+s['IMAGE_POLICY']]=s['IMAGE_POLICY_MANAGED']
@@ -66,6 +72,9 @@ with tempfile.TemporaryDirectory(prefix='mxos-intervals-') as d:
  test(floppy-1,floppy,floppy=floppy+300)
  test(floppy+299,floppy+301,floppy=floppy+300,conflict=True)
  test(floppy+300,floppy+301,floppy=floppy+300)
+ sd=(floppy+300,floppy+704)
+ test(sd[1]-1,sd[1]+1,floppy=sd[0],sd=sd,conflict=True)
+ test(sd[1],sd[1]+1,floppy=sd[0],sd=sd)
  top=s['DOS_BANK_DRIVER_END']
  test(top-0x200,top-0x100,driver=(top-0x100,top))
  test(top-0x101,top-0xFF,driver=(top-0x100,top),conflict=True)

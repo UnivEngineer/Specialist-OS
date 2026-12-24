@@ -1,5 +1,12 @@
-; Опознать хвост адаптера, вернуть курсор к началу. A=0 для старого образа,
-; 1..3 для Monitor-2/RAMFOS/SP-580, FFh при ошибке чтения.
+;----------------------------------------------------------------------------
+; MXOS
+; Опознать адаптер и проверить завершающий JP до подмены BIOS.
+; вход: runHandle в MAIN открыт на чтение с начала файла. Аргументов нет.
+; выход: A=0 для старого образа, 1..3 для Monitor-2/RAMFOS/SP-580,
+;   FFh при ошибке чтения или неверном хвосте MXM. После успешного чтения
+;   курсор возвращён к началу. При ошибке DOS позиция не определена.
+;   adapterFooter рабочий, BC, DE, HL и флаги не сохраняются.
+;----------------------------------------------------------------------------
 adapterProfile:
     ld hl,(runHandle+FILE_DESCRIPTOR.size+2)
     ld a,h
@@ -34,7 +41,21 @@ adapterProfile:
     inc de
     dec b
     jp nz,.match
-    ld a,(hl)
+    ; Адрес перехода должен лежать в теле до восьми байт хвоста MXM.
+    ld a,(adapterFooter+5)
+    cp 0C3h
+    jp nz,.error
+    ld a,(adapterFooter+7)
+    cp 0C0h
+    jp c,.error
+    ld hl,(runHandle+FILE_DESCRIPTOR.size)
+    ld de,0C000h-8
+    add hl,de
+    ex de,hl
+    ld hl,(adapterFooter+6)
+    call mon2_cmp_hl_de
+    jp nc,.error
+    ld a,(adapterFooter+4)
     dec a
     cp 3
     jp nc,.error

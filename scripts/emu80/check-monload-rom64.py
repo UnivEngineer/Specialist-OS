@@ -46,7 +46,7 @@ def fixture(sector):
     logical[:3] = b"\xc3\x00\x00"  # Безопасное ожидание в стартовом MX ROM.
     assert sector[SERVICE_MAGIC:SERVICE_ENTRY] == b"MXR\x01", "В секторе нет ABI MXR версии 1"
     logical[SERVICE_MAGIC:len(sector)] = sector[SERVICE_MAGIC:]
-    physical = b"\x00\xff\xa5\x5a" + logical[PAGE_SIZE:] + logical[:PAGE_SIZE]
+    physical = bytes.fromhex("31 FF F7 C7") + logical[PAGE_SIZE:] + logical[:PAGE_SIZE]
     return bytes(logical), bytes(physical)
 
 
@@ -82,6 +82,22 @@ def use_rom_config(slot, machine, physical):
         cold.write_text(original, encoding="utf-8")
         conf.unlink(missing_ok=True)
         rom.unlink(missing_ok=True)
+
+
+def confirm_reset(machine, physical):
+    # Перед сбросом оставляем включённой MAIN, чтобы проверить оба селектора.
+    machine.write(SELECT_MAIN, b"\0")
+    machine.stop_at(3)
+    machine.call("emu_reset")
+    state = machine.until(3, 5)
+    assert state["registers"]["sp"]["dec"] == 0xF7FF, state
+    assert machine.read(0, 4) == physical[:4], "Reset не выбрал STD"
+    machine.call("bp_clear")
+    machine.call("debug_step", mode="into")
+    regs = machine.call("cpu_state")["registers"]
+    assert regs["pc"]["dec"] == 0 and regs["sp"]["dec"] == 0xF7FD, regs
+    assert machine.read(0, 32) == physical[PAGE_SIZE:PAGE_SIZE + 32], "RST 0 не выбрал MX"
+    assert machine.read(0xF7FD, 1) == b"\x04", "Младший байт PC не попал в ОЗУ MX"
 
 
 def confirm_map(machine, physical):
@@ -174,6 +190,7 @@ def main():
         machine = Bench(slot.url)
         assert slot.hwnd and slot.verify_owner()
         with use_rom_config(slot, machine, physical):
+            confirm_reset(machine, physical)
             confirm_map(machine, physical)
             for name, start, length in ROM_RANGES:
                 row = check_mapper(machine, body, labels, name, start // 256, length, 256, (0x80, start))
@@ -195,6 +212,7 @@ def main():
         "workerSha256": hashlib.sha256(worker.data).hexdigest(),
         "physicalSha256": hashlib.sha256(physical).hexdigest(),
         "logicalSha256": hashlib.sha256(logical).hexdigest(),
+        "stdResetToMx": True,
         "mxRomOffset": PAGE_SIZE,
         "stdRomOffset": 0,
         "colorDoesNotChangeRomEnable": True,

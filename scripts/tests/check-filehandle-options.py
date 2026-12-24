@@ -105,4 +105,28 @@ m=mem();struct.pack_into('<H',m,0xD03C,0xACE1);struct.pack_into('<H',m,s['v_disk
 patch(m,'fatReadCluster',bytes.fromhex('11 FF FF B7 C9'));patch(m,'handleAllocateFound',bytes.fromhex('C9'))
 b,cf,a=run(m,'handleAllocateScatter');assert cf==1 and b[s['v_dosError']]==4
 rows.append(['scatter-full',cf])
+# Четыре области по 256 секторов, первые 67 секторов заняты служебными
+# структурами. Подменяем только адресацию кэша, чтение слова и поиск штатные.
+for previous,free,want in [
+ (0,[2],2),(0,[63],63),(0,[64],64),(0,[65],65),(0,[958],958),
+ (707,[2,196],196),      # сектор 772 -> 5 (метаданные) -> 261
+ (707,[2,708],708),      # на следующем чипе занято, рядом свободно
+ (958,[2],2),(707,[706],706),(707,[],None),(0,[],None)]:
+ m=mem()
+ for field,value in dict(allocationStep=256,totalSectors=1024,dataStartSector=67,
+                         sectorsPerCluster=1,dataClusters=957).items():
+  struct.pack_into('<H',m,s['v_diskInfo.'+field],value)
+ struct.pack_into('<H',m,s['v_findCluster'],previous)
+ m[0x9000:0x9000+959*2]=bytes([255])*1918
+ for cluster in free:
+  struct.pack_into('<H',m,0x9000+cluster*2,0)
+ # XCHG / DAD H / LXI D,9000h / DAD D / RET
+ patch(m,'getFatCellAddress',bytes.fromhex('EB 29 11 00 90 19 C9'))
+ b,cf,_=run(m,'fatFindClusterNext' if previous else 'fatFindClusterFirst')
+ got=int.from_bytes(b[s['v_findCluster']:s['v_findCluster']+2],'little')
+ if want is None:
+  assert cf and b[s['v_dosError']]==s['DOS_ERR_FULL']
+ else:
+  assert not cf and got==want,(previous,free,got,cf)
+ rows.append(['fat-find',previous,free,want])
 (O/'results.json').write_text(json.dumps(rows,indent=2)+'\n');print('PASS',len(rows),'FILEHANDLE options/policy/scatter/partial cases')

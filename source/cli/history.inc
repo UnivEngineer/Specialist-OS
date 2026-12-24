@@ -1,5 +1,5 @@
 ; История принадлежит CLI.COM, не занимает резидентную память DOS.
-; 32 записи MAX_PATH в файле B: или запасном кольце BSS. browse=0 — черновик.
+; 32 записи MAX_PATH в файле F: или запасном кольце BSS. browse=0 — черновик.
 ; Подпрограммы разрушают AF/BC/DE/HL и флаги; внешних ABI-входов нет.
 CLI_HISTORY_COUNT = 32
     ASSERT MAX_PATH == 128
@@ -163,12 +163,12 @@ cliHistoryRecallCopy:
     ld (lineEditOffset),a
     jp lineEditRedraw
 
-; Внешняя программа может затереть CLI. История на B: переживает новый вход.
+; Внешняя программа может затереть CLI. История на F: переживает новый вход.
 
 ;----------------------------------------------------------------------------
 ; MXOS
 ;
-; Подготовить файл истории B:\CLI.HST и загрузить заголовок.
+; Подготовить файл истории F:\CLI.HST и загрузить заголовок.
 ;
 ; вход:
 ;   cliHistoryDisabled разрешает дисковый обмен при нулевом значении. В оперативной
@@ -241,7 +241,7 @@ cliHistoryInvalid:
     ld (cliHistoryNext),a
     jp cliHistoryDiskEnd
 
-; Прочитать одну строку по индексу. В режиме без B: используется кольцо BSS.
+; Прочитать одну строку по индексу. В режиме без F: используется кольцо BSS.
 cliHistoryReadSlot:
     push af
     ld a,(cliHistoryOnDisk)
@@ -347,7 +347,7 @@ cliHistoryOpen:
     ld (flHandle+FH_DRIVE),a
     pop af
     ld (flHandle+FH_MODE),a
-    ld a,FILE_OP_OPEN_AT        ; CLI.HST находится в корне выбранного B:.
+    ld a,FILE_OP_OPEN_AT        ; CLI.HST находится в корне выбранного F:.
     jp flCall
 
 ; HL — смещение от начала, DE — буфер, BC — точная длина, A — READ/WRITE.
@@ -416,7 +416,7 @@ cliHistorySave:
     call fileWriteDescriptor
     jp c,cliHistoryDisable
     jp cliHistoryDiskEnd
-; Ошибки B:, включая полный том, отключают только дисковое сохранение.
+; Ошибки F:, включая полный том, отключают только дисковое сохранение.
 ; Кольцо в памяти продолжает работать, ошибка не прерывает команду CLI.
 cliHistoryDisable:
     ld a,1

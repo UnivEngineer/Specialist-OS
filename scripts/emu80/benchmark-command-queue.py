@@ -82,7 +82,7 @@ handle: DW 0
 scalarResult: DW 0
 pinnedError: DB 0
 inputRegs: DW 01234h,0,0,0
-dllPath: DB "B:/QROUTE.DLL",0
+dllPath: DB "F:/QROUTE.DLL",0
 '''
  section('get',' ld hl,06000h\n ld b,0\n ld a,MEM_OP_GET8\n call mx_memory')
  section('clear',' ld bc,01Fh\n call mx_printChar')
@@ -195,7 +195,7 @@ try:
  # The same manager supports a larger service-owned protocol, without padding.
  s,body=asm(64,custom=True);page(6);m.write(0x2000,body);m.write(0x4400,b'\x5a'*8);run(s,'init');run(s,'enqueue');assert m.read(s['cqUsed'],2)==W(320);run(s,'flush');assert m.read(s['customBytes'],2)==W(320);assert m.read(0x4400,8)==b'\x5a'*8;run(s,'off')
  print('PASS custom service: 1024-byte buffer, direct generation, exact 320-byte send',flush=True)
- # Load a real MAIN DLL and enter a pinned scope from EXEC. Use FILEHANDLE on B:.
+ # Load a real MAIN DLL and enter a pinned scope from EXEC. Use FILEHANDLE on F:.
  page(0)
  fileapi=runpy.run_path(str(R/'scripts/emu80/file-api.py'))
  imageapi=runpy.run_path(str(R/'scripts/images/executable.py'))
@@ -208,7 +208,7 @@ try:
   table=m.read(dos['MEM_ALLOC_TABLE'],6*dos['MEM_ALLOC_RECORDS'])
   return [table[i:i+6] for i in range(0,len(table),6) if table[i]!=255]
  baseline=allocated();page(0)
- m.write(0x3000,b'B:/QROUTE.DLL\0'+bytes(114));m.write(0x4800,image)
+ m.write(0x3000,b'F:/QROUTE.DLL\0'+bytes(114));m.write(0x4800,image)
  m.write(0x3200,W(0x3000)+W(0x4800)+W(len(image))+bytes(34))
  fileapi['path_io'](m,lambda op,hl=0,a=0:fileapi['main_call'](m,k,op,hl,a),k,0x3200,True)
  s,body=asm(4);page(6);m.write(0x2000,body);run(s,'wide')
@@ -245,7 +245,7 @@ try:
  # Reverse direction through the same public entry. A live scope in MAIN calls EXEC.
  page(0);s,body=asm(4);m.write(0x2000,body)
  image=imageapi['encode'](imageapi['Image']((O/'leaf.bin').read_bytes(),0x6000,0x6000,k['IMAGE_FLAG_BANK']),'dll')
- m.write(0x3000,b'B:/QROUTE.DLL\0'+bytes(114));m.write(0x4800,image)
+ m.write(0x3000,b'F:/QROUTE.DLL\0'+bytes(114));m.write(0x4800,image)
  m.write(0x3200,W(0x3000)+W(0x4800)+W(len(image))+bytes(34))
  fileapi['path_io'](m,lambda op,hl=0,a=0:fileapi['main_call'](m,k,op,hl,a),k,0x3200,True)
  # FILEHANDLE fixture uses MAIN scratch at 2800h. Refresh the assembled code afterwards.
@@ -266,7 +266,7 @@ try:
  assert m.read(s['cqError'],1)==bytes(1) and m.read(s['pinnedError'],1)==bytes([k['MEM_ERROR_ACTIVE']])
  assert sorted(allocated())==sorted(baseline)
  run(s,'off',bank=0);print('PASS MAIN -> EXEC -> DOS, DLL allocation ownership and unload',flush=True)
- # Only the disposable DLL created on this run's B: is used as a delete target.
+ # Only the disposable DLL created on this run's F: is used as a delete target.
  select_b=bytes([k['MXOS_DOS_FILE_SELECT_DRIVE']&255,5,8,0,1])
  remove=bytes([k['MXOS_DOS_FILE_DELETE']&255,14,16])+b'QROUTE  DLL'
  unknown=bytes([0xfe,3,0])

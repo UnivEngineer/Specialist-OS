@@ -1,6 +1,6 @@
 ; Одноразовый загрузчик банкового редактора в свободном участке DOS.
     INCLUDE "../common/system.inc"
-    INCLUDE "../common/version.inc"
+    INCLUDE "../common/versions/edit.inc"
     IFNDEF DRIVER_ORIGIN
 DRIVER_ORIGIN = 0
     ENDIF
@@ -70,7 +70,7 @@ waitEnter:
     ret
     INCLUDE "../common/edit-core.inc"
 corePath:       DB 'C:',05Ch,'DOS',05Ch,'EDITCORE.DLL',0
-error:          DB 'EDIT ',EDIT_VERSION,'.',EDIT_REVISION,'.',VERSION_BUILD,' BANK: load/call error ',0
+error:          DB 'EDIT ',EDIT_VERSION,'.',VERSION_REVISION,'.',VERSION_BUILD,' BANK: load/call error ',0
 prompt:         DB 13,10,'Press Enter to return.',13,10,0
 consoleCredit:
     INCLUDE "startup-credit.inc"

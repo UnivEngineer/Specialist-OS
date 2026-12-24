@@ -249,6 +249,10 @@ def verify_snapshot():
  executables += [('NC_CORE.DLL','NC_CORE'),(graphics_name()+'.DLL',graphics_name()),('CLI.COM','CLI')]
  for name,stem in executables:
   data=payload(name)
+  packed=SNAP/'bin'/name
+  if stem=='NC_CORE' and packed.is_file():
+   assert data==packed.read_bytes(),('stale application',name)
+   continue
   header_bytes=data[symbols('NC')['IMAGE_HEADER_BYTES']] if data[4] in (2,3) else 16
   assert data[header_bytes:]==(SNAP/'bin'/(stem+'.i80')).read_bytes(),('stale application',name)
 
@@ -297,7 +301,7 @@ def main():
      c.command('FONT '+folder+'/'+font)
      assert c.read(0,c.b['FONT_ENGINE_HEADER']+7,1)==bytes([dict(Compact=3,Fast8=4,Cpm4=5)[font]]),font
     startup=c.launch(bank)
-    ram_pages=c.read(0,c.b['bios_upper.ramPageCount'],1)[0]
+    ram_pages=c.read(0,c.b['bios_upper.ramPageCount'],1)[0] or 256
     row=old or {'profile':'BANK' if bank else 'MAIN','font':font,'startup_ticks':startup}
     row['ram_pages']=ram_pages
     row.setdefault('startup_trials_ticks',[row['startup_ticks']])

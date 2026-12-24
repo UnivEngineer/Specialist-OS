@@ -49,7 +49,7 @@ def command(text, entry="ncCommandRun"):
  m.screenshot(O/(str(len(rows))+'.png'))
 try:
  x.start('NC refresh '+phase)
- for text in ('CD A:/Bench','CD FontBen','CD ..','CD /','CD B:/','CD A:/Bench/FontBen','CD .'):
+ for text in ('CD A:/Bench','CD FontBen','CD ..','CD /','CD F:/','CD A:/Bench/FontBen','CD .'):
   command(text)
  if phase=='after':
   # Пункт корня и обычный Enter на каталоге, затем независимый кэш справа.

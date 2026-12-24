@@ -30,7 +30,7 @@ try:
  assert m.m.call('cpu_state')['registers']['pc']['dec']==c['cliPrompt']
  assert m.m.read(0,len((R/'bin/CLI.i80').read_bytes()))==(R/'bin/CLI.i80').read_bytes()
  m.m.call('bp_clear');m.m.call('emu_run_for',ms=500);cwd('A:\\')
- enter('B:');cwd('B:\\')
+ enter('F:');cwd('F:\\')
  # Вставка, Backspace, Home/End и горизонтальное окно не портят строку.
  type_text('ECHO ABCD');tap('left');tap('backspace');tap('x')
  assert m.m.read(s['CMD_LINE'],128).split(b'\0')[0].upper()==b'ECHO ABXD'
@@ -40,31 +40,31 @@ try:
  m.m.call('emu_run_for',ms=1500)
  assert len(m.m.read(s['CMD_LINE'],128).split(b'\0')[0])==114
  tap('esc')
- enter('MD TESTDIR');enter('CD TESTDIR');cwd('B:\\TESTDIR')
- enter('MKDIR INNER');enter('CD INNER');cwd('B:\\TESTDIR\\INNER')
- enter('CD /');cwd('B:\\')
- enter('COPY C:/README.TXT B:/TESTDIR/SHOW.TXT');cwd('B:\\')
- enter('TYPE B:/TESTDIR/SHOW.TXT')
- enter('REN B:/TESTDIR/SHOW.TXT B:/TESTDIR/RENAMED.TXT')
- enter('MOVE B:/TESTDIR/RENAMED.TXT B:/MOVED.TXT')
+ enter('MD TESTDIR');enter('CD TESTDIR');cwd('F:\\TESTDIR')
+ enter('MKDIR INNER');enter('CD INNER');cwd('F:\\TESTDIR\\INNER')
+ enter('CD /');cwd('F:\\')
+ enter('COPY C:/README.TXT F:/TESTDIR/SHOW.TXT');cwd('F:\\')
+ enter('TYPE F:/TESTDIR/SHOW.TXT')
+ enter('REN F:/TESTDIR/SHOW.TXT F:/TESTDIR/RENAMED.TXT')
+ enter('MOVE F:/TESTDIR/RENAMED.TXT F:/MOVED.TXT')
  enter('DIR');m.m.screenshot(O/'cli-dir.png')
- enter('DEL B:/MOVED.TXT');enter('RD TESTDIR/INNER');enter('RD TESTDIR')
- enter('PATH B:/MISSING;A:/');assert m.m.read(s['v_cliPath'],128).split(b'\0')[0].upper()==b'B:/MISSING;A:/'
- # Голая COM в A:\ находится из B:, затем возврат происходит в тот же CLI/CWD.
+ enter('DEL F:/MOVED.TXT');enter('RD TESTDIR/INNER');enter('RD TESTDIR')
+ enter('PATH F:/MISSING;A:/');assert m.m.read(s['v_cliPath'],128).split(b'\0')[0].upper()==b'F:/MISSING;A:/'
+ # Голая COM в A:\ находится из F:, затем возврат происходит в тот же CLI/CWD.
  ck=h['symbols'](R/'bin/CHKDSK.sym')
- type_text('CHKDSK B:');m.m.stop_at(ck['waitKey']);tap('enter');m.m.until(ck['waitKey'],40)
+ type_text('CHKDSK F:');m.m.stop_at(ck['waitKey']);tap('enter');m.m.until(ck['waitKey'],40)
  m.m.call('bp_clear');m.m.call('emu_run_for',ms=500);m.m.stop_at(s['reboot3_2']);tap('enter');m.m.until(s['reboot3_2'],20)
  m.m.call('bp_clear');m.m.stop_at(c['cliPrompt']);m.m.until(c['cliPrompt'],40)
  assert m.m.read(0,len((R/'bin/CLI.i80').read_bytes()))==(R/'bin/CLI.i80').read_bytes()
- m.m.call('bp_clear');m.m.call('emu_run_for',ms=500);cwd('B:\\')
- assert m.m.read(s['v_cliPath'],128).split(b'\0')[0].upper()==b'B:/MISSING;A:/'
+ m.m.call('bp_clear');m.m.call('emu_run_for',ms=500);cwd('F:\\')
+ assert m.m.read(s['v_cliPath'],128).split(b'\0')[0].upper()==b'F:/MISSING;A:/'
  type_text('EXIT');m.m.call('bp_set',addr=n['mainLoop'],type='exec');tap('enter');m.m.until(n['mainLoop'],40)
  assert m.m.call('cpu_state')['registers']['pc']['dec']==n['mainLoop']
  m.m.call('bp_clear');m.m.call('emu_run_for',ms=500)
- # NC использует тот же MKDIR из F7. Выбираем B: через общую команду.
+ # NC использует тот же MKDIR из F7. Выбираем F: через общую команду.
  def toolbar():return b''.join(m.m.read(0x9000+256*x+247,9) for x in range(48))
  toolbar_before=toolbar()
- type_text('B:');m.m.call('bp_set',addr=s['clearScreen'],type='exec');tap('enter');m.m.call('emu_run_for',ms=1500)
+ type_text('F:');m.m.call('bp_set',addr=s['clearScreen'],type='exec');tap('enter');m.m.call('emu_run_for',ms=1500)
  assert m.m.call('cpu_state')['registers']['pc']['dec']!=s['clearScreen'],'quiet command cleared screen'
  assert toolbar()==toolbar_before,'quiet command changed toolbar'
  m.m.call('bp_clear');tap('f7');type_text_marker='NCDIX'

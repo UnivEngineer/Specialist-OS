@@ -39,6 +39,7 @@ def build(archive):
                     f'-DCPM_BODY_SIZE={len(body)}', '--lst=' + str(output.with_suffix('.lst')),
                     '--raw=' + str(output.with_suffix('.bin')), 'romboot.asm'], cwd=ROOT / 'source/cpm', check=True)
     rom = bytearray(65536)
+    rom[:4] = bytes.fromhex("31 FF F7 C7")  # Вход MX² из STD через LXI SP,F7FFh и RST 0.
     boot = output.with_suffix('.bin').read_bytes()
     rom[0x8000:0x8000 + len(boot)] = boot
     rom[0x8100:0x8100 + len(body)] = body

@@ -88,12 +88,9 @@ fileSelectDrive:
             rrca
 
     IFDEF BANKED_DOS_BUILD
-            ; После ухода с D: отложенная запись уже завершена. Дискету
+            ; После ухода с дискеты отложенная запись уже завершена. Дискету
             ; могли заменить до повторного выбора, сбрасываем старый кэш.
-            push hl
-            ld hl,kernelFloppyDrive
-            cp (hl)
-            pop hl
+            call dosIsFloppy
             call z, invalidateDriveCache
     ENDIF
 

@@ -7,29 +7,29 @@ def check_copies(root, out, m, ks, bios, select, invoke, request, regs, rows):
     size = ks['FILE_COPY_REQUEST']
     f = lambda name: ks['FILE_COPY_REQUEST.'+name]
     short = lambda name: name.partition('.')[0].encode().ljust(8)+name.partition('.')[2].encode().ljust(3)
-    def path(page, name, drive="B"):
+    def path(page, name, drive="F"):
         select(page);data = (drive+':/'+name).encode()
         m.write(0x3200,data+bytes(128-len(data)))
     def file_io(page,address,writing=False):
         import runpy
         callback=lambda op,hl=0,a=0:request(page,op,regs(hl=hl,af=(a<<8)|2))
         return runpy.run_path(str(root/'scripts/emu80/file-api.py'))['path_io'](m,callback,ks,address,writing,handle=0x2e00)
-    def save(page, name, data, drive="B"):
+    def save(page, name, data, drive="F"):
         path(page,name,drive)
         m.write(0x3100,word(0x3200)+word(0x5000)+word(len(data))+bytes(34))
         m.write(0x5000,data)
         file_io(page,0x3100,True)
-    def read(page, name, drive="B"):
+    def read(page, name, drive="F"):
         path(page,name,drive)
         m.write(0x3100,word(0x3200)+word(0x5000)+word(8192)+bytes(34))
         file_io(page,0x3100)
         return m.read(0x5000,int.from_bytes(m.read(0x3106,2),'little'))
-    def operation(page, src, dst, answer=1, hook=True, move=False, error=0, cancel=False, buffer=0x6000, destination=1):
+    def operation(page, src, dst, answer=1, hook=True, move=False, error=0, cancel=False, buffer=0x6000, destination=5):
         select(page)
         packet=bytearray(size)
         packet[f('buffer'):f('buffer')+2]=word(buffer)
         packet[f('bufferSize'):f('bufferSize')+2]=word(5000 if buffer else 0)
-        packet[f('sourceDrive')]=1;packet[f('destinationDrive')]=destination
+        packet[f('sourceDrive')]=ks['RAM_DRIVE'];packet[f('destinationDrive')]=destination
         packet[f('source'):f('source')+11]=short(src)
         packet[f('destination'):f('destination')+11]=short(dst)
         packet[f('onExists'):f('onExists')+2]=word(0x3800 if hook else 0)

@@ -62,9 +62,18 @@ arenaModules:
     ld hl,(diFloppyEnd)
     ld a,h
     or l
-    jp z,arenaModuleTable
+    jp z,arenaSd
     ex de,hl
     ld hl,(diFloppyStart)
+    call arenaOverlap
+    jp nz,arenaConflict
+arenaSd:
+    ld hl,(diSdEnd)
+    ld a,h
+    or l
+    jp z,arenaModuleTable
+    ex de,hl
+    ld hl,(diSdStart)
     call arenaOverlap
     jp nz,arenaConflict
 arenaModuleTable:

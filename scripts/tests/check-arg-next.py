@@ -53,9 +53,9 @@ def run(m, entry, end=0x8100, hl=0x7000, de=0x7000, bc=0xAA5A):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    ds = symbols('DOS')
-    offset = ds['sysBIOSTable'] - ds['mon2_init'] + 2*(ds['MXOS_BIOS_ARG_NEXT'] & 0xff)
-    bios = (ROOT/'bin/BIOS.sys').read_bytes()
+    ds = symbols('BIOS')
+    offset = ds['sysBIOSTable'] + 2*(ds['MXOS_BIOS_ARG_NEXT'] & 0xff)
+    bios = memory()
     assert bios[offset:offset+2] == ds['argNext'].to_bytes(2, 'little')
     token_cases = 0
     for raw in (b'\0', b'   \r', b'foo bar\0', b'  -MON:Test  A:GAME.EXE  \r',
@@ -113,7 +113,7 @@ def main():
     for raw, expected in ((b'\0', 0), (b'  \0', 0), (b' B  \0', ord('B')),
                           (b'2\0', ord('2')), (b'BB\0', None), (b'B C\0', None)):
         m = memory('DISKBEN')
-        # РўРѕР»СЊРєРѕ CPU-С‚РµСЃС‚ Р°РЅР°Р»РёР·Р°С‚РѕСЂР°: СЂРµРґР°РєС‚РѕСЂ РІРІРѕРґР° Р·Р°РјРµРЅС‘РЅ РІРѕР·РІСЂР°С‚РѕРј Р±СѓС„РµСЂР°.
+        # Проверяем разбор готовой строки отдельно от редактора.
         addr = bs['read_line']
         m[addr:addr+4] = bytes.fromhex('21 00 70 C9')
         m[0x7000:0x7000+len(raw)] = raw
@@ -122,19 +122,49 @@ def main():
         if expected is not None:
             assert got[0x7207] == expected, raw
         choice_cases += 1
+    # Настоящий редактор DiskBen. Вместо клавиатуры подаём коды клавиш,
+    # вывод на экран проверяется отдельно в Emu80.
+    menu_cases = (
+        ('choose_executor', b'\r',         None,                'argBank',    3, b'0'),
+        ('choose_executor', b'1\r',        None,                'argBank',    2, b'1'),
+        ('choose_executor', b'\x7f2\r',    None,                'argBank',    1, b'2'),
+        ('choose_executor', b'4\r12\r3\r', None,                'argBank',    4, b'3'),
+        ('choose_access',   b'\r',         'DISK_TECH_FLOPPY',  'argMode',    2, b'1'),
+        ('choose_access',   b'\r',         'DISK_TECH_SD',      'argMode',    3, b'2'),
+        ('menu_size',       b'25\r12\r',   None,                'v_fileKiB', 12, b'12'),
+    )
+    for entry, keys, technology, field, expected, text in menu_cases:
+        m = memory('DISKBEN')
+        m[bs['mon2_printStringOld']] = m[bs['mon2_printCharOld']] = 0xC9
+        m[bs['FONT_ENGINE_HEADER']+5] = 6
+        m[bs['mx_cursorY']:bs['mx_cursorY']+2] = bytes(2)
+        getch = bs['mon2_getchOld']
+        # LD HL,7000h / LD A,(HL) / INC HL / LD (getch+1),HL / OR A / RET
+        m[getch:getch+10] = bytes.fromhex('21 00 70 7E 23 22') + (getch+1).to_bytes(2, 'little') + b'\xb7\xc9'
+        m[0x7000:0x7000+len(keys)] = keys
+        if technology:
+            m[bs['v_technology']] = bs[technology]
+        end = bs['menu_fragment'] if entry == 'menu_size' else 0x8100
+        got = run(m, bs[entry], end=end)
+        assert got[bs[field]] == expected, (entry, keys, got[bs[field]])
+        assert got[bs['inputBuffer']:bs['inputBuffer']+len(text)+1] == text+b'\0'
+        assert int.from_bytes(got[getch+1:getch+3], 'little') == 0x7000+len(keys)
     cs = symbols('CHKDSK')
     chkdsk_cases = 0
     for raw, target in ((b'  B:  \0', 'chooseDrive'), (b'   \r', 'askDrive')):
         m = memory('CHKDSK')
-        # Только CPU-тест разбора; вывод не участвует в выборе аргумента.
-        m[cs['mon2_printCharOld']] = m[cs['mon2_printStringOld']] = 0xC9
+        # В модели нет движка шрифта и менеджера памяти запущенного приложения.
+        m[cs['FONT_ENGINE_ENCODING']] = m[cs['mon2_printStringOld']] = 0xC9
+        top = cs['mx_getMemTop']
+        m[top:top+4] = b'\x21' + (cs['IMAGE_MEM_END']-1).to_bytes(2, 'little') + b'\xc9'
         m[0x7000:0x7000+len(raw)] = raw
         got = run(m, cs['entry'], end=cs[target])
         if target=='chooseDrive':
             assert got[65536+1] == ord('B')
         chkdsk_cases += 1
     result = dict(tokenCases=token_cases, formatCases=format_cases,
-                  sizeCases=size_cases, choiceCases=choice_cases, chkdskCases=chkdsk_cases,
+                  sizeCases=size_cases, choiceCases=choice_cases, menuCases=len(menu_cases),
+                  chkdskCases=chkdsk_cases,
                   sourceUnchanged=True, cPreserved=True, stackBalanced=True)
     (OUT/'results.json').write_text(json.dumps(result, indent=2)+'\n')
     print(result)

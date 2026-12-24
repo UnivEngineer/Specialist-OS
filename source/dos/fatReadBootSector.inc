@@ -219,6 +219,22 @@ frbs_ClusterReady:
             jp nz,frbs_Bad
             ld hl,(DOS_CACHE_BOOT_ADDR+32)
 frbs_TotalReady:
+    IFDEF BANKED_DOS_BUILD
+            ; У большого RAM-диска старшие LBA зависят от верхнего банка.
+            ld a,h
+            cp RAMDISK_LINEAR_PAGES+1
+            jp c,.sizeReady
+            call dosPhysicalDrive
+            cp RAM_DRIVE
+            jp nz,.sizeReady
+            ld a,(bankPageCount)
+            dec a
+            ld b,a
+            ld a,(DOS_CACHE_BOOT_ADDR+39)
+            cp b
+            jp nz,frbs_Bad
+.sizeReady:
+    ENDIF
             ld (v_diskInfo.totalSectors),hl
             ex de,hl
             ld hl,(v_logicalCapacity)

@@ -24,7 +24,7 @@ if ($Profile -ne 'Flash2M') {
 
 switch ($Profile) {
     'Flash2M' {
-        & (Join-Path $PSScriptRoot 'run-profile.ps1') 'MMX Flash + floppy' -Build @launch
+        & (Join-Path $PSScriptRoot 'run-profile.ps1') 'MMX Flash + floppy + SD' -Build @launch
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     }
     'Floppy720' {
