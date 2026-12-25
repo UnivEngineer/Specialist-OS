@@ -7,6 +7,8 @@ from contextlib import ExitStack, contextmanager
 from ctypes import wintypes as w
 from uuid import uuid4
 
+from .profile import WorkingPaths
+
 
 class _StartupInfo(ct.Structure):
     # subprocess.STARTUPINFO не передаёт поле lpDesktop в CreateProcessW.
@@ -58,6 +60,9 @@ def isolated_process(exe, source=None):
     """Поток автоматизации и дочерний редактор работают на одном отдельном столе."""
     name = "DipTrace-" + uuid4().hex
     with ExitStack() as cleanup:
+        paths = WorkingPaths(exe)
+        paths.track(source)
+        cleanup.callback(paths.restore)
         previous = _check(user.GetThreadDesktop(kernel.GetCurrentThreadId()))
         # DESKTOP_CREATEWINDOW, CREATEMENU, ENUMERATE, READOBJECTS и WRITEOBJECTS.
         desktop = _check(user.CreateDesktopW(name, None, None, 0, 0xC7, None))
@@ -68,6 +73,7 @@ def isolated_process(exe, source=None):
         cmd = ct.create_unicode_buffer(subprocess.list2cmdline(args))
         start = _StartupInfo(cb=ct.sizeof(_StartupInfo), lpDesktop=name)
         proc = _ProcessInfo()
+        proc.paths = paths
         _check(kernel.CreateProcessW(str(exe), cmd, None, None, False, 0, None, None,
                                      ct.byref(start), ct.byref(proc)))
         cleanup.callback(_winapi.CloseHandle, proc.handle)

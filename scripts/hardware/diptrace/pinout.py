@@ -1,4 +1,4 @@
-"""Распиновка символов по таблице проекта и нумерация дюймовых корпусов DIP."""
+"""Распиновка символов по таблице проекта и нумерация корпусов DIP."""
 
 import json
 import math
@@ -35,11 +35,13 @@ def check_pinout(xml, pcb=None, table=None):
             errors[ref + ".type"] = pcb.names.get(ref)
             continue
         half = len(expected) // 2
-        width = 15.24 if len(expected) == 40 else 7.62
+        # У К140УД7 выводы круглого корпуса сформованы под метрический DIP на Specialist-M.
+        pitch = 2.5 if name == "К140УД7" else 2.54
+        width = pitch * (6 if len(expected) == 40 or name in ("К580ВИ53", "КР580ВИ53") else 3)
         for n in range(1, len(expected) + 1):
             pads = [pad for p, _, pad, _ in pcb.pads.values() if p.ref == ref and p.number == str(n)]
             x = (-1 if n <= half else 1) * width / 2
-            y = 2.54 * ((half + 1) / 2 - min(n, 2 * half + 1 - n))
+            y = pitch * ((half + 1) / 2 - min(n, 2 * half + 1 - n))
             if (
                 len(pads) != 1
                 or math.dist((float(pads[0].get("X")), float(pads[0].get("Y"))), (x, y)) > 0.001

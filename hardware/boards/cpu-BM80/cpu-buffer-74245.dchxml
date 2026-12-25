@@ -927,6 +927,104 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
+<Pattern PatternStyle="PatType9" Mounting="Through" Width="354.3307" Height="679.1339" Orientation="90" LockTypeChange="N" Type="Lines" Float1="98.4252" Float2="295.2756" Float3="0" Int1="2" Int2="14">
+<Name>DIP_14_MM</Name>
+<Category Index="42"/>
+<Origin X="-147.6378" Y="300.1969" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
+<DefPad Style="PadT2"/>
+<Pads>
+<Pad Id="1" Style="PadT1" X="-147.6378" Y="300.1969" Angle="0" Locked="N" Side="Top">
+<Number>1</Number>
+</Pad>
+<Pad Id="2" Style="PadT2" X="-147.6378" Y="201.7717" Angle="1.5708" Locked="N" Side="Top">
+<Number>2</Number>
+</Pad>
+<Pad Id="3" Style="PadT2" X="-147.6378" Y="103.3465" Angle="1.5708" Locked="N" Side="Top">
+<Number>3</Number>
+</Pad>
+<Pad Id="4" Style="PadT2" X="-147.6378" Y="4.9213" Angle="1.5708" Locked="N" Side="Top">
+<Number>4</Number>
+</Pad>
+<Pad Id="5" Style="PadT2" X="-147.6378" Y="-93.5039" Angle="1.5708" Locked="N" Side="Top">
+<Number>5</Number>
+</Pad>
+<Pad Id="6" Style="PadT2" X="-147.6378" Y="-191.9291" Angle="1.5708" Locked="N" Side="Top">
+<Number>6</Number>
+</Pad>
+<Pad Id="7" Style="PadT2" X="-147.6378" Y="-290.3543" Angle="1.5708" Locked="N" Side="Top">
+<Number>7</Number>
+</Pad>
+<Pad Id="8" Style="PadT2" X="147.6378" Y="-290.3543" Angle="1.5708" Locked="N" Side="Top">
+<Number>8</Number>
+</Pad>
+<Pad Id="9" Style="PadT2" X="147.6378" Y="-191.9291" Angle="1.5708" Locked="N" Side="Top">
+<Number>9</Number>
+</Pad>
+<Pad Id="10" Style="PadT2" X="147.6378" Y="-93.5039" Angle="1.5708" Locked="N" Side="Top">
+<Number>10</Number>
+</Pad>
+<Pad Id="11" Style="PadT2" X="147.6378" Y="4.9213" Angle="1.5708" Locked="N" Side="Top">
+<Number>11</Number>
+</Pad>
+<Pad Id="12" Style="PadT2" X="147.6378" Y="103.3465" Angle="1.5708" Locked="N" Side="Top">
+<Number>12</Number>
+</Pad>
+<Pad Id="13" Style="PadT2" X="147.6378" Y="201.7717" Angle="1.5708" Locked="N" Side="Top">
+<Number>13</Number>
+</Pad>
+<Pad Id="14" Style="PadT2" X="147.6378" Y="300.1969" Angle="1.5708" Locked="N" Side="Top">
+<Number>14</Number>
+</Pad>
+</Pads>
+<Shapes>
+<Shape Id="1" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-98.4331" Y="339.5669"/>
+<Point X="-98.4331" Y="-339.5669"/>
+</Points>
+</Shape>
+<Shape Id="2" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-98.4331" Y="-339.5669"/>
+<Point X="98.4331" Y="-339.5669"/>
+</Points>
+</Shape>
+<Shape Id="3" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="98.4331" Y="-339.5669"/>
+<Point X="98.4331" Y="339.5669"/>
+</Points>
+</Shape>
+<Shape Id="4" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-98.4331" Y="339.5669"/>
+<Point X="-23.622" Y="339.5669"/>
+</Points>
+</Shape>
+<Shape Id="5" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="23.622" Y="339.5669"/>
+<Point X="98.4331" Y="339.5669"/>
+</Points>
+</Shape>
+<Shape Id="6" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Points>
+<Point X="-23.622" Y="339.5669"/>
+<Point X="0" Y="315.9449"/>
+<Point X="23.622" Y="339.5669"/>
+</Points>
+</Shape>
+</Shapes>
+<Model3D Mirror="N" NoSearch="N" Units="mm" IPC_XOff="0" IPC_YOff="4.9213" AutoHeight="0" AutoColor="4934475" Type="File" KeepPins="N">
+<Filename>
+<Path>C:\Program Files\DipTrace\models3d\DIP\dip-14.step</Path>
+<Var>C:\Program Files\DipTrace\models3d\DIP\dip-14.step</Var>
+</Filename>
+<Rotate X="0" Y="0" Z="0"/>
+<Offset X="147.6378" Y="-295.2756" Z="86.6142"/>
+<Zoom X="0.9843" Y="0.9843" Z="0.9843"/>
+</Model3D>
+</Pattern>
 </Patterns>
 </Library>
 <Categories>
@@ -1506,7 +1604,7 @@
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="350" Y="-725" Locked="N" Type="Default" ElectricType="Output" Orientation="180" PadId="24" Length="150" ShowName="Y" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>HALT</Name>
+<Name>WAIT</Name>
 <PadNumber>24</PadNumber>
 <NameFont Size="5" Width="-2" Scale="0.8"/>
 </Pin>
@@ -1536,7 +1634,7 @@
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="350" Y="-525" Locked="N" Type="Default" ElectricType="Output" Orientation="180" PadId="17" Length="150" ShowName="Y" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>RD</Name>
+<Name>DBIN</Name>
 <PadNumber>17</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
@@ -1545,8 +1643,8 @@
 <PadNumber>19</PadNumber>
 <NameFont Size="5" Width="-2" Scale="0.8"/>
 </Pin>
-<Pin X="-350" Y="-725" Locked="N" Type="Dot" ElectricType="Input" Orientation="0" PadId="23" Length="150" ShowName="Y" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>~READY</Name>
+<Pin X="-350" Y="-725" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="23" Length="150" ShowName="Y" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>READY</Name>
 <PadNumber>23</PadNumber>
 <NameFont Size="5" Width="-2" Scale="0.6"/>
 </Pin>
@@ -2217,102 +2315,102 @@
 <SpiceModel Type="SubCkt"/>
 <Pins>
 <Pin X="87.5" Y="950" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="1" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>1</Name>
 <PadNumber>1</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-950" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="20" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>20</Name>
 <PadNumber>20</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="850" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="2" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>2</Name>
 <PadNumber>2</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-850" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="19" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>19</Name>
 <PadNumber>19</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="750" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="3" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>3</Name>
 <PadNumber>3</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-750" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="18" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>18</Name>
 <PadNumber>18</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="650" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="4" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>4</Name>
 <PadNumber>4</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-650" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="17" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>17</Name>
 <PadNumber>17</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="550" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="5" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>5</Name>
 <PadNumber>5</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-550" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="16" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>16</Name>
 <PadNumber>16</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="450" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="6" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>6</Name>
 <PadNumber>6</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-450" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="15" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>15</Name>
 <PadNumber>15</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="350" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="7" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>7</Name>
 <PadNumber>7</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-350" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="14" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>14</Name>
 <PadNumber>14</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="250" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="8" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>8</Name>
 <PadNumber>8</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-250" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="13" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>13</Name>
 <PadNumber>13</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="150" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="9" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>9</Name>
 <PadNumber>9</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-150" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="12" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>12</Name>
 <PadNumber>12</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="50" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="10" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>10</Name>
 <PadNumber>10</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-50" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="11" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>11</Name>
 <PadNumber>11</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
@@ -3678,102 +3776,102 @@
 <SpiceModel Type="SubCkt"/>
 <Pins>
 <Pin X="-87.5" Y="950" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="1" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>1</Name>
 <PadNumber>1</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="-950" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="20" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>20</Name>
 <PadNumber>20</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="850" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="2" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>2</Name>
 <PadNumber>2</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="-850" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="19" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>19</Name>
 <PadNumber>19</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="750" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="3" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>3</Name>
 <PadNumber>3</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="-750" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="18" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>18</Name>
 <PadNumber>18</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="650" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="4" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>4</Name>
 <PadNumber>4</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="-650" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="17" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>17</Name>
 <PadNumber>17</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="550" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="5" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>5</Name>
 <PadNumber>5</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="-550" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="16" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>16</Name>
 <PadNumber>16</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="450" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="6" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>6</Name>
 <PadNumber>6</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="-450" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="15" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>15</Name>
 <PadNumber>15</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="350" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="7" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>7</Name>
 <PadNumber>7</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="-350" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="14" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>14</Name>
 <PadNumber>14</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="250" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="8" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>8</Name>
 <PadNumber>8</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="-250" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="13" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>13</Name>
 <PadNumber>13</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="150" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="9" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>9</Name>
 <PadNumber>9</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="-150" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="12" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>12</Name>
 <PadNumber>12</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="50" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="10" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>10</Name>
 <PadNumber>10</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-87.5" Y="-50" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="11" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>11</Name>
 <PadNumber>11</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
@@ -4449,6 +4547,264 @@
 <Pattern Style="PatType8"/>
 </Part>
 </Component>
+<Component ComponentStyle="CompType13">
+<Part RefDes="DD" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="300" Height="300" LockTypeChange="N">
+<Name>КР1533ЛЕ1</Name>
+<PartName>Part 1</PartName>
+<Value>КР1533ЛЕ1</Value>
+<Origin X="0" Y="0"/>
+<SpiceModel Type="SubCkt"/>
+<Pins>
+<Pin X="-150" Y="100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="2" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>A</Name>
+<PadNumber>2</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="-100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="3" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>B</Name>
+<PadNumber>3</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="150" Y="0" Locked="N" Type="Dot" ElectricType="Output" Orientation="180" PadId="1" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>~O</Name>
+<PadNumber>1</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+</Pins>
+<Shapes>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="-150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="-150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="150" Y="150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Text" Locked="N" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="8388608" LineSpacing="1.2" TextShow="Any Text" FontName="Arial" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left">
+<TextLines>
+<TextLine>1</TextLine>
+</TextLines>
+<Points>
+<Point X="-50" Y="87.5"/>
+</Points>
+</Shape>
+</Shapes>
+<Pattern Style="PatType9"/>
+</Part>
+<Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="300" Height="300" LockTypeChange="N">
+<PartName>Part 2</PartName>
+<Value>КР1533ЛЕ1</Value>
+<Origin X="0" Y="0"/>
+<SpiceModel Type="SubCkt"/>
+<Pins>
+<Pin X="-150" Y="-100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="5" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>A</Name>
+<PadNumber>5</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="6" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>B</Name>
+<PadNumber>6</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="150" Y="0" Locked="N" Type="Dot" ElectricType="Output" Orientation="180" PadId="4" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>~O</Name>
+<PadNumber>4</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+</Pins>
+<Shapes>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="-150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="-150"/>
+<Point X="-150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="150" Y="-150"/>
+<Point X="150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Text" Locked="N" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="8388608" LineSpacing="1.2" TextShow="Any Text" FontName="Arial" Angle="0" HorzAlign="Left" VertAlign="Bottom" TextAlign="Left">
+<TextLines>
+<TextLine>1</TextLine>
+</TextLines>
+<Points>
+<Point X="-50" Y="-100"/>
+</Points>
+</Shape>
+</Shapes>
+</Part>
+<Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="300" Height="300" LockTypeChange="N">
+<PartName>Part 3</PartName>
+<Value>КР1533ЛЕ1</Value>
+<Origin X="0" Y="0"/>
+<SpiceModel Type="SubCkt"/>
+<Pins>
+<Pin X="150" Y="0" Locked="N" Type="Dot" ElectricType="Output" Orientation="180" PadId="10" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>~O</Name>
+<PadNumber>10</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="8" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>A</Name>
+<PadNumber>8</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="-100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="9" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>B</Name>
+<PadNumber>9</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+</Pins>
+<Shapes>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="-150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="-150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="150" Y="150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Text" Locked="N" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="8388608" LineSpacing="1.2" TextShow="Any Text" FontName="Arial" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left">
+<TextLines>
+<TextLine>1</TextLine>
+</TextLines>
+<Points>
+<Point X="-50" Y="100"/>
+</Points>
+</Shape>
+</Shapes>
+</Part>
+<Part PartType="Normal" Type="Free" Int1="0" Int2="0" Width="300" Height="300" LockTypeChange="N">
+<PartName>Part 4</PartName>
+<Value>КР1533ЛЕ1</Value>
+<Origin X="0" Y="0"/>
+<SpiceModel Type="SubCkt"/>
+<Pins>
+<Pin X="150" Y="0" Locked="N" Type="Dot" ElectricType="Output" Orientation="180" PadId="13" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>~O</Name>
+<PadNumber>13</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="11" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>A</Name>
+<PadNumber>11</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-150" Y="-100" Locked="N" Type="Default" ElectricType="Input" Orientation="0" PadId="12" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>B</Name>
+<PadNumber>12</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+</Pins>
+<Shapes>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="150" Y="150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="150"/>
+<Point X="-150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-150" Y="-150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Line" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="150" Y="150"/>
+<Point X="150" Y="-150"/>
+</Points>
+</Shape>
+<Shape Type="Text" Locked="N" FontVector="Y" FontSize="6" FontWidth="-2" FontScale="1" FontColor="8388608" LineSpacing="1.2" TextShow="Any Text" FontName="Arial" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left">
+<TextLines>
+<TextLine>1</TextLine>
+</TextLines>
+<Points>
+<Point X="-50" Y="100"/>
+</Points>
+</Shape>
+</Shapes>
+</Part>
+<Part PartType="Power" Type="Free" Int1="0" Int2="0" Width="288.7139" Height="200" LockTypeChange="N">
+<PartName>VCC &amp; GND</PartName>
+<Value>КР1533ЛЕ1</Value>
+<Origin X="0" Y="0"/>
+<SpiceModel Type="SubCkt"/>
+<Pins>
+<Pin X="-144.357" Y="50" Locked="N" Type="Default" ElectricType="Power" Orientation="0" PadId="14" Length="150" ShowName="Y" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>VCC</Name>
+<PadNumber>14</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+<Pin X="-144.357" Y="-50" Locked="N" Type="Default" ElectricType="Power" Orientation="0" PadId="7" Length="150" ShowName="Y" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
+<Name>GND</Name>
+<PadNumber>7</PadNumber>
+<NameFont Size="5" Width="-2" Scale="1"/>
+</Pin>
+</Pins>
+<Shapes>
+<Shape Type="Rectangle" LineWidth="9.8425" Locked="N">
+<Points>
+<Point X="-144.357" Y="100"/>
+<Point X="144.357" Y="-100"/>
+</Points>
+</Shape>
+</Shapes>
+</Part>
+</Component>
 </Components>
 </Library>
 <Schematic>
@@ -4461,9 +4817,9 @@
 <Id>0</Id>
 <Name>ММХ   /   АП6</Name>
 <Type>Normal</Type>
-<XPos>0</XPos>
-<YPos>0</YPos>
-<Scale>0.34</Scale>
+<XPos>-965.479</XPos>
+<YPos>-389.3294</YPos>
+<Scale>1.2911</Scale>
 <SheetWidth>19200</SheetWidth>
 <SheetHeight>14700</SheetHeight>
 <LeftMargin>787.4016</LeftMargin>
@@ -4542,6 +4898,22 @@
 <Lib>
 <Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
 <Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
+</Lib>
+<Lib>
+<Path>%projectdir%\..\DipTraceLib\Connectors.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.eli</Var>
+</Lib>
+<Lib>
+<Path>%projectdir%\..\DipTraceLib\Soviet.lib</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.lib</Var>
+</Lib>
+<Lib>
+<Path>%projectdir%\..\DipTraceLib\Import.lib</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.lib</Var>
+</Lib>
+<Lib>
+<Path>%projectdir%\..\DipTraceLib\Connectors.lib</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.lib</Var>
 </Lib>
 </Libs>
 </ProjectLibs>
@@ -4758,8 +5130,8 @@
 <Value>PLS-20</Value>
 <Name>PLS-20</Name>
 <LibPath>
-<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
-<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Connectors.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.eli</Var>
 </LibPath>
 <RefDesMarking Show="Show" ShowPart="Hide" Align="Position" Horz="Center" Vert="Center" X="0" Y="1085" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -4796,8 +5168,8 @@
 <Value>PLS-20</Value>
 <Name>PLS-20</Name>
 <LibPath>
-<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
-<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Connectors.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.eli</Var>
 </LibPath>
 <RefDesMarking Show="Show" ShowPart="Hide" Align="Position" Horz="Center" Vert="Center" X="0" Y="1085" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -5137,7 +5509,7 @@
 <Pin NetId="36"/>
 </Pins>
 </Part>
-<Part Id="22" UpdateId="2011" ComponentStyle="CompType6" ComponentPart="0" AllowParts="Y" PartNumber="0" Sheet="0" X="-5900" Y="-2270" MarkingFontSize="6">
+<Part Id="22" UpdateId="2011" ComponentStyle="CompType6" ComponentPart="0" AllowParts="Y" PartNumber="0" Sheet="0" X="-5850" Y="-2300" MarkingFontSize="6">
 <RefDes>DD6</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -5178,7 +5550,7 @@
 </Pins>
 <Category Index="0"/>
 </Part>
-<Part Id="24" UpdateId="2010" ComponentStyle="CompType5" ComponentPart="0" AllowParts="Y" PartNumber="0" Sheet="0" X="-3740" Y="-2370" MarkingFontSize="6">
+<Part Id="24" UpdateId="2010" ComponentStyle="CompType13" ComponentPart="0" AllowParts="Y" PartNumber="0" Sheet="0" X="-4000" Y="-3200" MarkingFontSize="6">
 <RefDes>DD5</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
@@ -5199,7 +5571,7 @@
 <Pin NetId="65"/>
 </Pins>
 </Part>
-<Part Id="25" UpdateId="2010" ComponentStyle="CompType5" ComponentPart="1" AllowParts="Y" PartNumber="1" Sheet="0" X="-3740" Y="-3390" MarkingFontSize="6">
+<Part Id="25" UpdateId="2010" ComponentStyle="CompType13" ComponentPart="1" AllowParts="Y" PartNumber="1" Sheet="0" X="-4000" Y="-4050" VertFlip="Y" MarkingFontSize="6">
 <RefDes>DD5</RefDes>
 <PartRefDes>2</PartRefDes>
 <PartName>Part 2</PartName>
@@ -5220,7 +5592,7 @@
 <Pin NetId="68"/>
 </Pins>
 </Part>
-<Part Id="26" UpdateId="2010" ComponentStyle="CompType5" ComponentPart="2" AllowParts="Y" PartNumber="2" Sheet="0" X="-3740" Y="-4640" MarkingFontSize="6">
+<Part Id="26" UpdateId="2010" ComponentStyle="CompType13" ComponentPart="2" AllowParts="Y" PartNumber="2" Sheet="0" X="-2400" Y="-2400" MarkingFontSize="6">
 <RefDes>DD5</RefDes>
 <PartRefDes>3</PartRefDes>
 <PartName>Part 3</PartName>
@@ -5324,7 +5696,7 @@
 </Pins>
 <Category Index="0"/>
 </Part>
-<Part Id="31" UpdateId="2010" ComponentStyle="CompType5" ComponentPart="3" AllowParts="Y" PartNumber="3" Sheet="0" X="3000" Y="-4650" MarkingFontSize="6">
+<Part Id="31" UpdateId="2010" ComponentStyle="CompType13" ComponentPart="3" AllowParts="Y" PartNumber="3" Sheet="0" X="3000" Y="-4650" MarkingFontSize="6">
 <RefDes>DD5</RefDes>
 <PartRefDes>4</PartRefDes>
 <PartName>Part 4</PartName>
@@ -5661,7 +6033,7 @@
 </Pins>
 <Category Index="0"/>
 </Part>
-<Part Id="48" UpdateId="2010" ComponentStyle="CompType5" ComponentPart="4" AllowParts="Y" PartNumber="4" Sheet="0" X="-2710" Y="-6070" MarkingFontSize="6">
+<Part Id="48" UpdateId="2010" ComponentStyle="CompType13" ComponentPart="4" AllowParts="Y" PartNumber="4" Sheet="0" X="-2710" Y="-6070" MarkingFontSize="6">
 <RefDes>DD5</RefDes>
 <PartRefDes></PartRefDes>
 <PartName>VCC &amp; GND</PartName>
@@ -7190,8 +7562,8 @@
 </Wire>
 <Wire Id="2" Sheet="0" Connected1="Pin" Bus1="-1" Object1="22" SubObject1="0" Connected2="Bus" Bus2="4" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-6200" Y="-2170" Dir="-1"/>
-<Point X="-7230" Y="-2170" Dir="0"/>
+<Point X="-6150" Y="-2200" Dir="-1"/>
+<Point X="-7230" Y="-2200" Dir="0"/>
 </Points>
 </Wire>
 </Wires>
@@ -7218,8 +7590,8 @@
 </Wire>
 <Wire Id="2" Sheet="0" Connected1="Pin" Bus1="-1" Object1="25" SubObject1="0" Connected2="Bus" Bus2="4" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-4040" Y="-3290" Dir="-1"/>
-<Point X="-7230" Y="-3290" Dir="0"/>
+<Point X="-4300" Y="-4150" Dir="-1"/>
+<Point X="-7230" Y="-4150" Dir="0"/>
 </Points>
 </Wire>
 </Wires>
@@ -7554,8 +7926,8 @@
 </Wire>
 <Wire Id="5" Sheet="0" Connected1="Pin" Bus1="-1" Object1="22" SubObject1="1" Connected2="Pin" Bus2="-1" Object2="23" SubObject2="0" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-6200" Y="-2370" Dir="-1"/>
-<Point X="-6510" Y="-2370" Dir="0"/>
+<Point X="-6150" Y="-2400" Dir="-1"/>
+<Point X="-6510" Y="-2400" Dir="0"/>
 <Point X="-6510" Y="-2510" Dir="1"/>
 </Points>
 </Wire>
@@ -8267,25 +8639,25 @@
 </Wire>
 <Wire Id="1" Sheet="0" Connected1="Pin" Bus1="-1" Object1="24" SubObject1="2" Connected2="Bus" Bus2="4" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-3440" Y="-2370" Dir="-1"/>
-<Point X="-1270" Y="-2370" Dir="0"/>
+<Point X="-3700" Y="-3200" Dir="0"/>
+<Point X="-1270" Y="-3200" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="2" Sheet="0" Connected1="Pin" Bus1="-1" Object1="25" SubObject1="1" Connected2="Wire" Bus2="65" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-4040" Y="-3490" Dir="-1"/>
-<Point X="-4840" Y="-3490" Dir="0"/>
-<Point X="-4840" Y="-4020" Dir="1"/>
-<Point X="-2240" Y="-4020" Dir="0"/>
-<Point X="-2240" Y="-2370" Dir="1"/>
+<Point X="-4300" Y="-3950" Dir="-1"/>
+<Point X="-4350" Y="-3950" Dir="0"/>
+<Point X="-4350" Y="-3650" Dir="1"/>
+<Point X="-3400" Y="-3650" Dir="0"/>
+<Point X="-3400" Y="-3200" Dir="1"/>
 </Points>
 </Wire>
-<Wire Id="3" Sheet="0" Connected1="Pin" Bus1="-1" Object1="26" SubObject1="2" Connected2="Wire" Bus2="65" Object2="2" SubObject2="2" HiddenPower="N" CanUnhide="N">
+<Wire Id="3" Sheet="0" Connected1="Pin" Bus1="-1" Object1="26" SubObject1="2" Connected2="Wire" Bus2="65" Object2="2" SubObject2="4" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-4040" Y="-4740" Dir="-1"/>
-<Point X="-5770" Y="-4740" Dir="0"/>
-<Point X="-5770" Y="-3940" Dir="1"/>
-<Point X="-4840" Y="-3940" Dir="0"/>
+<Point X="-2700" Y="-2500" Dir="-1"/>
+<Point X="-3400" Y="-2500" Dir="0"/>
+<Point X="-3400" Y="-3200" Dir="1"/>
+<Point X="-3400" Y="-3200" Dir="0"/>
 </Points>
 </Wire>
 </Wires>
@@ -8321,15 +8693,16 @@
 <Wires>
 <Wire Id="0" Sheet="0" Connected1="Pin" Bus1="-1" Object1="22" SubObject1="2" Connected2="Pin" Bus2="-1" Object2="24" SubObject2="0" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-5600" Y="-2270" Dir="-1"/>
-<Point X="-4040" Y="-2270" Dir="0"/>
+<Point X="-5550" Y="-2300" Dir="-1"/>
+<Point X="-4350" Y="-2300" Dir="0"/>
+<Point X="-4350" Y="-3100" Dir="1"/>
+<Point X="-4300" Y="-3100" Dir="0"/>
 </Points>
 </Wire>
-<Wire Id="1" Sheet="0" Connected1="Pin" Bus1="-1" Object1="26" SubObject1="1" Connected2="Wire" Bus2="67" Object2="0" SubObject2="1" HiddenPower="N" CanUnhide="N">
+<Wire Id="1" Sheet="0" Connected1="Pin" Bus1="-1" Object1="26" SubObject1="1" Connected2="Wire" Bus2="67" Object2="0" SubObject2="2" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-4040" Y="-4540" Dir="-1"/>
-<Point X="-5330" Y="-4540" Dir="0"/>
-<Point X="-5330" Y="-2270" Dir="1"/>
+<Point X="-2700" Y="-2300" Dir="-1"/>
+<Point X="-4350" Y="-2300" Dir="0"/>
 </Points>
 </Wire>
 </Wires>
@@ -8341,14 +8714,13 @@
 <Item Part="24" Pin="1"/>
 </Pins>
 <Wires>
-<Wire Id="0" Sheet="0" Connected1="Pin" Bus1="-1" Object1="25" SubObject1="2" Connected2="Pin" Bus2="-1" Object2="24" SubObject2="1" HiddenPower="N" CanUnhide="N">
+<Wire Id="0" Sheet="0" Connected1="Pin" Bus1="-1" Object1="25" SubObject1="2" Connected2="Pin" Bus2="-1" Object2="24" SubObject2="1" HiddenPower="N" CanUnhide="N" Selected="Y">
 <Points>
-<Point X="-3440" Y="-3390" Dir="-1"/>
-<Point X="-2920" Y="-3390" Dir="0"/>
-<Point X="-2920" Y="-2880" Dir="1"/>
-<Point X="-4520" Y="-2880" Dir="0"/>
-<Point X="-4520" Y="-2470" Dir="1"/>
-<Point X="-4040" Y="-2470" Dir="0"/>
+<Point X="-3700" Y="-4050" Dir="-1"/>
+<Point X="-3700" Y="-3550" Dir="1"/>
+<Point X="-4350" Y="-3550" Dir="0"/>
+<Point X="-4350" Y="-3300" Dir="1"/>
+<Point X="-4300" Y="-3300" Dir="0"/>
 </Points>
 </Wire>
 </Wires>
@@ -8362,8 +8734,8 @@
 <Wires>
 <Wire Id="0" Sheet="0" Connected1="Pin" Bus1="-1" Object1="26" SubObject1="0" Connected2="Bus" Bus2="4" Object2="1" SubObject2="1" HiddenPower="N" CanUnhide="N">
 <Points>
-<Point X="-3440" Y="-4640" Dir="-1"/>
-<Point X="-1270" Y="-4640" Dir="0"/>
+<Point X="-2100" Y="-2400" Dir="-1"/>
+<Point X="-1270" Y="-2400" Dir="0"/>
 </Points>
 </Wire>
 <Wire Id="1" Sheet="0" Connected1="Pin" Bus1="-1" Object1="28" SubObject1="2" Connected2="Bus" Bus2="4" Object2="2" SubObject2="1" HiddenPower="N" CanUnhide="N">

@@ -71,8 +71,8 @@
 <PadStyle Name="PadT8" Type="Surface" Side="Top">
 <MainStack Shape="Rectangle" Width="78.7402" Height="350" Corner="0"/>
 </PadStyle>
-<PadStyle Name="PadT9" Type="Through" HoleType="Round" Hole="39.3701" Side="Top">
-<MainStack Shape="Obround" Width="78.7402" Height="78.7402" XOff="0" YOff="0"/>
+<PadStyle Name="PadT9" Type="Through" HoleType="Round" Hole="41.3386" Side="Top">
+<MainStack Shape="Obround" Width="59.0551" Height="59.0551" XOff="0" YOff="0"/>
 </PadStyle>
 <PadStyle Name="PadT10" Type="Through" HoleType="Round" Hole="35.4331" Side="Top">
 <MainStack Shape="Obround" Width="78.7402" Height="78.7402" XOff="0" YOff="0"/>
@@ -349,10 +349,6 @@
 </Shape>
 </Shapes>
 <Model3D Mirror="N" NoSearch="N" Units="mm" IPC_XOff="0" IPC_YOff="0" AutoHeight="90.1575" AutoColor="4934475" Type="IPC-7351" KeepPins="N">
-<Filename>
-<Path></Path>
-<Var>C:\Program Files\DipTrace\models3d\pls\pls_3.wrl</Var>
-</Filename>
 <Rotate X="0" Y="0" Z="0"/>
 <Offset X="0" Y="0" Z="0"/>
 <Zoom X="1" Y="1" Z="1"/>
@@ -468,16 +464,12 @@
 </Shape>
 </Shapes>
 <Model3D Mirror="N" NoSearch="N" Units="mm" IPC_XOff="0" IPC_YOff="0" AutoHeight="107.0079" AutoColor="4934475" Type="IPC-7351" KeepPins="N">
-<Filename>
-<Path></Path>
-<Var>D:\Библиотека DipTriec\3dmodels\Audio connector\DS1013_10.wrl</Var>
-</Filename>
 <Rotate X="0" Y="0" Z="0"/>
 <Offset X="0" Y="0" Z="0"/>
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType3" Mounting="Through" Width="1550" Height="425" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType3" Mounting="-1" Width="1550" Height="425" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>SL-26 edge card</Name>
 <Name_Unique>HDRF-2x13</Name_Unique>
 <Category Index="2">
@@ -600,7 +592,7 @@
 <Point X="700" Y="-212.5"/>
 </Points>
 </Shape>
-<Shape Id="6" Type="Rectangle" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="3" Type="Rectangle" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-775" Y="212.5"/>
 <Point X="775" Y="137.5"/>
@@ -617,7 +609,7 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType4" Mounting="-1" Width="1500.0112" Height="354.3467" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType4" Mounting="Through" Width="1500.0112" Height="354.3467" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>DS1013_24</Name>
 <Origin X="-3.9423" Y="-2.4409" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
 <AddFields>
@@ -728,418 +720,418 @@
 <Point X="100.0512" Y="98.4357"/>
 </Points>
 </Shape>
-<Shape Id="292" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="4" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="705.1535" Y="-120.0866"/>
 <Point X="705.1535" Y="127.9528"/>
 </Points>
 </Shape>
-<Shape Id="293" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="5" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-701.2533" Y="-124.0197"/>
 <Point X="701.2533" Y="-124.0197"/>
 </Points>
 </Shape>
-<Shape Id="294" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="6" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="701.2533" Y="131.8858"/>
 <Point X="103.9501" Y="131.8858"/>
 </Points>
 </Shape>
-<Shape Id="295" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="7" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-705.1535" Y="127.9528"/>
 <Point X="-705.1535" Y="-120.0866"/>
 </Points>
 </Shape>
-<Shape Id="296" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="8" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-103.9501" Y="131.8858"/>
 <Point X="-701.2533" Y="131.8858"/>
 </Points>
 </Shape>
-<Shape Id="297" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="9" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="705.1535" Y="127.9528"/>
 <Point X="703.9541" Y="130.752"/>
 <Point X="701.2533" Y="131.8858"/>
 </Points>
 </Shape>
-<Shape Id="298" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="10" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-701.2533" Y="131.8858"/>
 <Point X="-703.9541" Y="130.752"/>
 <Point X="-705.1535" Y="127.9528"/>
 </Points>
 </Shape>
-<Shape Id="299" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="11" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="701.2533" Y="-124.0197"/>
 <Point X="703.9541" Y="-122.8504"/>
 <Point X="705.1535" Y="-120.0866"/>
 </Points>
 </Shape>
-<Shape Id="300" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="12" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-705.1535" Y="-120.0866"/>
 <Point X="-703.9541" Y="-122.8504"/>
 <Point X="-701.2533" Y="-124.0197"/>
 </Points>
 </Shape>
-<Shape Id="301" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="13" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-697.9541" Y="66.4029"/>
 <Point X="-698.4042" Y="66.4029"/>
 </Points>
 </Shape>
-<Shape Id="302" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="14" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="697.9541" Y="66.9357"/>
 <Point X="698.4042" Y="66.9357"/>
 </Points>
 </Shape>
-<Shape Id="303" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="15" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-705.1535" Y="-59.5997"/>
 <Point X="-698.4042" Y="-59.5997"/>
 </Points>
 </Shape>
-<Shape Id="304" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="16" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="705.1535" Y="-59.0682"/>
 <Point X="698.4042" Y="-59.0682"/>
 </Points>
 </Shape>
-<Shape Id="305" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="17" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-705.1535" Y="66.4029"/>
 <Point X="-698.4042" Y="66.4029"/>
 </Points>
 </Shape>
-<Shape Id="306" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="18" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="697.9541" Y="-59.0682"/>
 <Point X="698.4042" Y="-59.0682"/>
 </Points>
 </Shape>
-<Shape Id="307" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="19" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="705.1535" Y="66.9357"/>
 <Point X="698.4042" Y="66.9357"/>
 </Points>
 </Shape>
-<Shape Id="308" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="20" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-697.9541" Y="-59.5997"/>
 <Point X="-698.4042" Y="-59.5997"/>
 </Points>
 </Shape>
-<Shape Id="309" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="21" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-746.1037" Y="177.1706"/>
 <Point X="-748.8045" Y="176.0013"/>
 <Point X="-750.0039" Y="173.2375"/>
 </Points>
 </Shape>
-<Shape Id="310" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="22" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="750.0039" Y="173.2375"/>
 <Point X="748.8045" Y="176.0013"/>
 <Point X="746.1037" Y="177.1706"/>
 </Points>
 </Shape>
-<Shape Id="311" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="23" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="746.1037" Y="-169.3045"/>
 <Point X="748.8045" Y="-168.1352"/>
 <Point X="750.0039" Y="-165.3714"/>
 </Points>
 </Shape>
-<Shape Id="312" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="24" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-103.9501" Y="177.1706"/>
 <Point X="-746.1037" Y="177.1706"/>
 </Points>
 </Shape>
-<Shape Id="313" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="25" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-750.0039" Y="173.2375"/>
 <Point X="-750.0039" Y="-165.3714"/>
 </Points>
 </Shape>
-<Shape Id="314" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="26" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="557.853" Y="-169.3045"/>
 <Point X="746.1037" Y="-169.3045"/>
 </Points>
 </Shape>
-<Shape Id="315" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="27" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="7.8005" Y="-169.3045"/>
 <Point X="542.1024" Y="-169.3045"/>
 </Points>
 </Shape>
-<Shape Id="316" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="28" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-746.1037" Y="-169.3045"/>
 <Point X="-557.853" Y="-169.3045"/>
 </Points>
 </Shape>
-<Shape Id="317" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="29" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="746.1037" Y="177.1706"/>
 <Point X="103.9501" Y="177.1706"/>
 </Points>
 </Shape>
-<Shape Id="318" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="30" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-750.0039" Y="-165.3714"/>
 <Point X="-748.8045" Y="-168.1352"/>
 <Point X="-746.1037" Y="-169.3045"/>
 </Points>
 </Shape>
-<Shape Id="319" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="31" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-542.1024" Y="-169.3045"/>
 <Point X="-7.8005" Y="-169.3045"/>
 </Points>
 </Shape>
-<Shape Id="320" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="32" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="750.0039" Y="-165.3714"/>
 <Point X="750.0039" Y="173.2375"/>
 </Points>
 </Shape>
-<Shape Id="321" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="33" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="103.9501" Y="177.1706"/>
 <Point X="-103.9501" Y="177.1706"/>
 </Points>
 </Shape>
-<Shape Id="322" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="34" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-557.853" Y="-169.3045"/>
 <Point X="-542.1024" Y="-169.3045"/>
 </Points>
 </Shape>
-<Shape Id="323" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="35" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-3.9003" Y="-173.2375"/>
 <Point X="-3.9003" Y="-177.1706"/>
 </Points>
 </Shape>
-<Shape Id="324" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="36" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="0" Y="-177.1706"/>
 <Point X="-3.9003" Y="-177.1706"/>
 </Points>
 </Shape>
-<Shape Id="325" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="37" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="542.1024" Y="-169.3045"/>
 <Point X="557.853" Y="-169.3045"/>
 </Points>
 </Shape>
-<Shape Id="326" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="38" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-7.8005" Y="-169.3045"/>
 <Point X="7.8005" Y="-169.3045"/>
 </Points>
 </Shape>
-<Shape Id="327" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="39" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-546.0026" Y="-173.2375"/>
 <Point X="-546.0026" Y="-177.1706"/>
 </Points>
 </Shape>
-<Shape Id="328" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="40" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-546.0026" Y="-177.1706"/>
 <Point X="-550.0525" Y="-177.1706"/>
 </Points>
 </Shape>
-<Shape Id="329" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="41" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-553.9528" Y="-173.2375"/>
 <Point X="-552.7533" Y="-176.0013"/>
 <Point X="-550.0525" Y="-177.1706"/>
 </Points>
 </Shape>
-<Shape Id="330" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="42" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="546.0026" Y="-173.2375"/>
 <Point X="550.0525" Y="-177.1706"/>
 <Point X="553.9528" Y="-173.2375"/>
 </Points>
 </Shape>
-<Shape Id="331" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="43" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="0" Y="-177.1706"/>
 <Point X="2.8504" Y="-176.0013"/>
 <Point X="3.9003" Y="-173.2375"/>
 </Points>
 </Shape>
-<Shape Id="332" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="44" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="7.8005" Y="-169.3045"/>
 <Point X="5.0997" Y="-170.4383"/>
 <Point X="3.9003" Y="-173.2375"/>
 </Points>
 </Shape>
-<Shape Id="333" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="45" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-3.9003" Y="-173.2375"/>
 <Point X="-5.0997" Y="-170.4383"/>
 <Point X="-7.8005" Y="-169.3045"/>
 </Points>
 </Shape>
-<Shape Id="334" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="46" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-553.9528" Y="-173.2375"/>
 <Point X="-555.1535" Y="-170.4383"/>
 <Point X="-557.853" Y="-169.3045"/>
 </Points>
 </Shape>
-<Shape Id="335" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="47" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="557.853" Y="-169.3045"/>
 <Point X="555.1535" Y="-170.4383"/>
 <Point X="553.9528" Y="-173.2375"/>
 </Points>
 </Shape>
-<Shape Id="336" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="48" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="546.0026" Y="-173.2375"/>
 <Point X="544.9528" Y="-170.4383"/>
 <Point X="542.1024" Y="-169.3045"/>
 </Points>
 </Shape>
-<Shape Id="337" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="49" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-542.1024" Y="-169.3045"/>
 <Point X="-544.9528" Y="-170.4383"/>
 <Point X="-546.0026" Y="-173.2375"/>
 </Points>
 </Shape>
-<Shape Id="338" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="50" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="103.2008" Y="177.0997"/>
 <Point X="103.3504" Y="177.1352"/>
 </Points>
 </Shape>
-<Shape Id="339" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="51" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-103.9501" Y="131.8858"/>
 <Point X="-101.101" Y="133.0551"/>
 <Point X="-100.0512" Y="135.8189"/>
 </Points>
 </Shape>
-<Shape Id="340" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="52" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="100.0512" Y="124.2323"/>
 <Point X="100.0512" Y="112.2205"/>
 </Points>
 </Shape>
-<Shape Id="341" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="53" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-103.6509" Y="177.1706"/>
 <Point X="-103.8005" Y="177.1706"/>
 </Points>
 </Shape>
-<Shape Id="342" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="54" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-100.0512" Y="135.8189"/>
 <Point X="-100.0512" Y="124.2323"/>
 </Points>
 </Shape>
-<Shape Id="343" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="55" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-100.0512" Y="98.4357"/>
 <Point X="-100.0512" Y="112.2205"/>
 </Points>
 </Shape>
-<Shape Id="344" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="56" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-100.0512" Y="173.2375"/>
 <Point X="-100.0512" Y="161.084"/>
 </Points>
 </Shape>
-<Shape Id="345" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="57" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="100.0512" Y="170.899"/>
 <Point X="96" Y="173.2375"/>
 </Points>
 </Shape>
-<Shape Id="346" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="58" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-100.0512" Y="173.2375"/>
 <Point X="-101.101" Y="176.0013"/>
 <Point X="-103.9501" Y="177.1706"/>
 </Points>
 </Shape>
-<Shape Id="347" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="59" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-100.0512" Y="170.899"/>
 <Point X="-100.0512" Y="170.899"/>
 </Points>
 </Shape>
-<Shape Id="348" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="60" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-100.0512" Y="124.2323"/>
 <Point X="-100.0512" Y="112.2205"/>
 </Points>
 </Shape>
-<Shape Id="349" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="61" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="100.0512" Y="170.899"/>
 <Point X="100.0512" Y="170.899"/>
 </Points>
 </Shape>
-<Shape Id="350" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="62" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="100.0512" Y="161.084"/>
 <Point X="100.0512" Y="135.8189"/>
 </Points>
 </Shape>
-<Shape Id="351" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="63" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="103.9501" Y="177.1706"/>
 <Point X="101.101" Y="176.0013"/>
 <Point X="100.0512" Y="173.2375"/>
 </Points>
 </Shape>
-<Shape Id="352" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="64" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-100.0512" Y="135.8189"/>
 <Point X="-100.0512" Y="161.084"/>
 </Points>
 </Shape>
-<Shape Id="353" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="65" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="100.0512" Y="161.084"/>
 <Point X="100.0512" Y="173.2375"/>
 </Points>
 </Shape>
-<Shape Id="355" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="66" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="100.0512" Y="135.8189"/>
 <Point X="101.101" Y="133.0551"/>
 <Point X="103.9501" Y="131.8858"/>
 </Points>
 </Shape>
-<Shape Id="356" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="67" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="100.0512" Y="135.8189"/>
 <Point X="100.0512" Y="124.2323"/>
 </Points>
 </Shape>
-<Shape Id="357" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="68" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-100.0512" Y="170.899"/>
 <Point X="-96" Y="173.2375"/>
 </Points>
 </Shape>
-<Shape Id="358" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
+<Shape Id="69" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="100.0512" Y="112.2205"/>
 <Point X="100.0512" Y="98.4357"/>
@@ -1556,7 +1548,6 @@
 </Points>
 </Shape>
 </Shapes>
-<Dimensions/>
 <Model3D Mirror="N" NoSearch="N" Units="Wings" IPC_XOff="0" IPC_YOff="0" AutoHeight="0" AutoColor="4934475" Type="File" KeepPins="N">
 <Filename>
 <Path>D:\Библиотека DipTriec\3dmodels\PBD\PBD_24R.wrl</Path>
@@ -1685,7 +1676,7 @@
 <Zoom X="1" Y="1" Z="1"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType10" Mounting="Through" Width="1550" Height="437.5013" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType10" Mounting="-1" Width="1550" Height="437.5013" Orientation="0" LockTypeChange="Y" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>SL-26 edge card</Name>
 <Name_Unique>HDRF-2x13</Name_Unique>
 <Category Index="2">
@@ -4923,9 +4914,9 @@
 </Component>
 <Component ComponentStyle="CompType6">
 <Part RefDes="DD" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="700" Height="1500" LockTypeChange="N">
-<Name>27256</Name>
+<Name>41256</Name>
 <PartName>Part 1</PartName>
-<Value>27256</Value>
+<Value>41256</Value>
 <Origin X="-12.5" Y="50"/>
 <SpiceModel Type="SubCkt"/>
 <Pins>
@@ -5395,9 +5386,9 @@
 </Component>
 <Component ComponentStyle="CompType9">
 <Part RefDes="DD" PartType="Normal" Type="Free" Int1="0" Int2="0" Width="700" Height="1500" LockTypeChange="N">
-<Name>27256</Name>
+<Name>41256</Name>
 <PartName>Part 1</PartName>
-<Value>27256</Value>
+<Value>41256</Value>
 <Origin X="-12.5" Y="50"/>
 <SpiceModel Type="SubCkt"/>
 <Pins>
@@ -6266,16 +6257,30 @@
 <ProjectDir>D:\Projects\Specialist-OS\hardware\boards\ram-module</ProjectDir>
 </Settings>
 <ProjectLibs Sorted="N">
-<Folders>
-<Folder>
-<Path>%projectdir%\..\DipTraceLib</Path>
-<Var>%projectdir%\..\DipTraceLib</Var>
-</Folder>
-</Folders>
 <Libs>
 <Lib>
-<Path>%projectdir%\..\DipTraceLib\BH.lib</Path>
-<Var>%projectdir%\..\DipTraceLib\BH.lib</Var>
+<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
+</Lib>
+<Lib>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
+</Lib>
+<Lib>
+<Path>%projectdir%\..\DipTraceLib\Connectors.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.eli</Var>
+</Lib>
+<Lib>
+<Path>%projectdir%\..\DipTraceLib\Soviet.lib</Path>
+<Var>%projectdir%\..\DipTraceLib\Soviet.lib</Var>
+</Lib>
+<Lib>
+<Path>%projectdir%\..\DipTraceLib\Import.lib</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.lib</Var>
+</Lib>
+<Lib>
+<Path>%projectdir%\..\DipTraceLib\Connectors.lib</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.lib</Var>
 </Lib>
 </Libs>
 </ProjectLibs>
@@ -6297,8 +6302,8 @@
 <RefDes>DD1</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
-<Value>27256</Value>
-<Name>27256</Name>
+<Value>41256</Value>
+<Name>41256</Name>
 <LibPath>
 <Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
 <Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
@@ -6330,7 +6335,7 @@
 <PartRefDes></PartRefDes>
 <PartName>VCC &amp; GND</PartName>
 <Value></Value>
-<Name>27256</Name>
+<Name>41256</Name>
 <LibPath>
 <Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
 <Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
@@ -6349,11 +6354,11 @@
 <RefDes>DD2</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
-<Value>27256</Value>
-<Name>27256</Name>
+<Value>41256</Value>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6382,10 +6387,10 @@
 <PartRefDes></PartRefDes>
 <PartName>VCC &amp; GND</PartName>
 <Value></Value>
-<Name>27256</Name>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6401,11 +6406,11 @@
 <RefDes>DD3</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
-<Value>27256</Value>
-<Name>27256</Name>
+<Value>41256</Value>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6434,10 +6439,10 @@
 <PartRefDes></PartRefDes>
 <PartName>VCC &amp; GND</PartName>
 <Value></Value>
-<Name>27256</Name>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6453,11 +6458,11 @@
 <RefDes>DD4</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
-<Value>27256</Value>
-<Name>27256</Name>
+<Value>41256</Value>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6486,10 +6491,10 @@
 <PartRefDes></PartRefDes>
 <PartName>VCC &amp; GND</PartName>
 <Value></Value>
-<Name>27256</Name>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6505,11 +6510,11 @@
 <RefDes>DD5</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
-<Value>27256</Value>
-<Name>27256</Name>
+<Value>41256</Value>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6538,10 +6543,10 @@
 <PartRefDes></PartRefDes>
 <PartName>VCC &amp; GND</PartName>
 <Value></Value>
-<Name>27256</Name>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6557,11 +6562,11 @@
 <RefDes>DD6</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
-<Value>27256</Value>
-<Name>27256</Name>
+<Value>41256</Value>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6590,10 +6595,10 @@
 <PartRefDes></PartRefDes>
 <PartName>VCC &amp; GND</PartName>
 <Value></Value>
-<Name>27256</Name>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6609,11 +6614,11 @@
 <RefDes>DD7</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
-<Value>27256</Value>
-<Name>27256</Name>
+<Value>41256</Value>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6642,10 +6647,10 @@
 <PartRefDes></PartRefDes>
 <PartName>VCC &amp; GND</PartName>
 <Value></Value>
-<Name>27256</Name>
+<Name>41256</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\USSR.eli</Path>
-<Var>%standardlibs%\USSR.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6661,8 +6666,8 @@
 <RefDes>DD8</RefDes>
 <PartRefDes>1</PartRefDes>
 <PartName>Part 1</PartName>
-<Value>27256</Value>
-<Name>27256</Name>
+<Value>41256</Value>
+<Name>41256</Name>
 <LibPath>
 <Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
 <Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
@@ -6694,7 +6699,7 @@
 <PartRefDes></PartRefDes>
 <PartName>VCC &amp; GND</PartName>
 <Value></Value>
-<Name>27256</Name>
+<Name>41256</Name>
 <LibPath>
 <Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
 <Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
@@ -6716,8 +6721,8 @@
 <Value></Value>
 <Name>SL-26 edge card</Name>
 <LibPath>
-<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
-<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Connectors.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Position" Horz="Center" Vert="Top" X="0" Y="-1200" Angle="0"/>

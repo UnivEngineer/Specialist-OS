@@ -47,7 +47,7 @@ def _read_section(raw, start, stop, count):
         pos = offset + 22
 
 
-def check_dch(path, xml):
+def check_dch(path, xml, *, topology=False):
     """Заголовки ищем по имени компонента и RefDes, контакты читаем из .dch."""
     xml.require(SCHEMATIC)
     raw = Path(path).read_bytes()
@@ -55,6 +55,7 @@ def check_dch(path, xml):
         raise ValueError("Ожидаются DTSCHEM и соответствующий экспорт DipTrace 5.1")
     problems = {}
     matched = 0
+    expected_nets, actual_nets = {}, {}
     for ref, component in xml.names.items():
         expected = Counter((p.number, p.signal, p.net_id) for p in xml.contacts if p.ref == ref)
         des = "" if ref.startswith("@") else ref
@@ -65,6 +66,16 @@ def check_dch(path, xml):
         ]
         marker = _string(component) + _string(des)
         starts = [m.end() for m in re.finditer(re.escape(marker), raw)]
+        if not component and len(sections) == 1 and len(starts) > 1:
+            # У безымянного символа (Q1 SCART) маркер встречается и в других записях.
+            valid = []
+            for offset, stop in zip(starts, starts[1:] + [len(raw)]):
+                try:
+                    list(_read_section(raw, offset, stop, sections[0]))
+                except ValueError:
+                    continue
+                valid.append(offset)
+            starts = valid
         if not sections or len(starts) != len(sections):
             problems[ref] = f"Секций в XML {len(sections)}, найдено в .dch {len(starts)}"
             continue
@@ -75,12 +86,28 @@ def check_dch(path, xml):
         except ValueError as exc:
             problems[ref] = str(exc)
             continue
+        if topology:
+            # При экспорте DipTrace может заново пронумеровать цепи, в том числе
+            # уплотнить номера после удаления цепи. Сравниваем целые группы ножек.
+            for pins, nets in ((expected, expected_nets), (actual, actual_nets)):
+                for number, name, net in pins.elements():
+                    nets.setdefault(net, []).append((ref, number, name))
+            continue
         if expected != actual:
             problems[ref] = {
                 "xml": list((expected - actual).elements()),
                 "dch": list((actual - expected).elements()),
             }
         matched += (expected & actual).total()
+    if topology:
+        def groups(nets):
+            return Counter((net < 0, tuple(sorted(pins))) for net, pins in nets.items())
+
+        wanted, found = groups(expected_nets), groups(actual_nets)
+        matched = sum(len(pins) * n for (_, pins), n in (wanted & found).items())
+        if wanted != found:
+            problems["nets"] = {"xml": list((wanted - found).elements()),
+                                "dch": list((found - wanted).elements())}
     return {
         "sha256": sha256(raw).hexdigest(),
         "matched": matched,

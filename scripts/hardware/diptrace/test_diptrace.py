@@ -12,6 +12,7 @@ from .binary import check_dch
 from .design import Design, compare
 from .drill import check, read_drill
 from .editing import extract, relocate, used_only, write_xml
+from .libraries import PGA, check_sections, pga_errors
 from .pinout import check_pinout
 
 BOARDS = Path(__file__).resolve().parents[3] / "hardware/boards"
@@ -26,6 +27,77 @@ class TempFiles(TestCase):
 
 
 class Projects(TempFiles):
+    def test_project_libraries(self):
+        prefix = "%projectdir%\\..\\DipTraceLib\\"
+        libraries = {prefix + f"{name}.{ext}" for name in ("Soviet", "Import", "Connectors")
+                     for ext in ("eli", "lib")}
+        for xml in BOARDS.glob("*/*.dchxml"):
+            with self.subTest(file=xml):
+                root = ET.parse(xml).getroot()
+                for tag in ("Path", "Var"):
+                    paths = root.findall(f".//ProjectLibs/Libs/Lib/{tag}")
+                    self.assertCountEqual([path.text for path in paths], libraries)
+                    for path in root.findall(f".//LibPath/{tag}"):
+                        if path.text and "DipTraceLib\\" in path.text:
+                            self.assertIn(path.text, libraries)
+
+    def test_corrected_symbols(self):
+        for xml in BOARDS.glob("*/*.dchxml"):
+            with self.subTest(file=xml):
+                doc = Design(xml)
+                for ref, name in doc.names.items():
+                    if name in ("2716", "2764", "27256"):
+                        self.assertFalse(any(p.ref == ref and p.signal == "~RAS" for p in doc.contacts))
+                    if name not in ("К580ВМ80", "К589АП16", "К555АП6", "К1533ИД7", "КР1533ИД7", "К555ИД7"):
+                        continue
+                    pins = {int(p.number): p for p in doc.contacts if p.ref == ref}
+                    if name == "К580ВМ80":
+                        self.assertEqual([pins[i].signal for i in (17, 23, 24)], ["DBIN", "READY", "WAIT"])
+                    elif name == "К589АП16":
+                        self.assertEqual([pins[i].signal for i in (2, 5, 11, 14)], ["DO0", "DO1", "DO2", "DO3"])
+                    elif name == "К555АП6":
+                        for i in (*range(2, 10), *range(11, 19)):
+                            self.assertEqual(pins[i].electrical, "Bidirectional")
+                    else:
+                        self.assertEqual(pins[3].signal, "A2")
+                if xml.stem == "ram-module":
+                    for i in range(1, 9):
+                        self.assertEqual(doc.names[f"DD{i}"], "41256")
+
+    def test_timer_data_order(self):
+        doc = Design(BOARDS / "crossboard/crossboard.dchxml")
+        self.assertEqual(check_pinout(doc)["checked"]["DD2"], 24)
+        self.assertNotIn("DD2", check_pinout(doc)["errors"])
+        swapped = {"DD2.1": "D0", "DD2.8": "D7"}
+        doc.contacts = [replace(p, signal=swapped.get(p.label, p.signal)) for p in doc.contacts]
+        self.assertIn("DD2", check_pinout(doc)["errors"])
+
+    def test_pga_supply(self):
+        xy, signals = {}, {}
+        for y, row in enumerate(reversed(PGA.splitlines())):
+            for x, name in enumerate(row.split()):
+                if name != "-":
+                    key = f"{'ABCDEFGHJKL'[x]}{y+1}"
+                    xy[key] = (2.54 * (x-5), 2.54 * (y-5))
+                    signals[key] = name
+        self.assertEqual(pga_errors(xy, signals), [])
+        signals.update(E1="D7L", E2="VCC")
+        self.assertEqual(len(pga_errors(xy, signals)), 2)
+
+    def test_gate_sections(self):
+        labels = "A B O A B O GND O A B O A B VCC".split()
+        parts = []
+        for group in ((1, 2, 3), (4, 5, 6), (8, 9, 10), (11, 12, 13), (7, 14)):
+            part = ET.Element("Part")
+            pins = ET.SubElement(part, "Pins")
+            for i in group:
+                ET.SubElement(ET.SubElement(pins, "Pin"), "PadNumber").text = str(i)
+            parts.append(part)
+        self.assertFalse(check_sections(parts, labels))
+        parts[0].find("Pins/Pin/PadNumber").text = "4"
+        parts[1].find("Pins/Pin/PadNumber").text = "1"
+        self.assertTrue(check_sections(parts, labels))
+
     def test_project_exports(self):
         for xml in BOARDS.glob("*/*.dchxml"):
             with self.subTest(file=xml):
@@ -47,16 +119,20 @@ class Projects(TempFiles):
         other = deepcopy(doc)
         other.contacts = [replace(p, net_id=p.net_id + 200) if p.net_id >= 0 else p for p in doc.contacts]
         self.assertTrue(compare(doc, other)["equal"])
+        dch = FLOPPY.with_suffix(".dch")
+        self.assertTrue(check_dch(dch, other)["problems"])
+        self.assertFalse(check_dch(dch, other, topology=True)["problems"])
         other.contacts = [
             replace(p, net_id=-1, net=None) if p.label == "DD6.5" else p for p in other.contacts
         ]
         report = compare(doc, other)
         self.assertFalse(report["equal"])
         self.assertIn("DD6.5", [row["pin"] for row in report["rewired"]])
+        self.assertIn("nets", check_dch(dch, other, topology=True)["problems"])
 
     def test_native_and_pinout(self):
         doc = Design(FLOPPY)
-        result = check_dch(FLOPPY.with_suffix(".dch"), doc)
+        result = check_dch(FLOPPY.with_suffix(".dch"), doc, topology=True)
         self.assertEqual(result["problems"], {})
         self.assertEqual(result["matched"], len(doc.contacts))
         pinout = check_pinout(doc)
@@ -64,7 +140,7 @@ class Projects(TempFiles):
         self.assertEqual(pinout["unknown_ic"], {})
         doc.contacts = [replace(p, signal="D8") if p.label == "DD6.5" else p for p in doc.contacts]
         self.assertIn("DD6", check_pinout(doc)["errors"])
-        self.assertIn("DD6", check_dch(FLOPPY.with_suffix(".dch"), doc)["problems"])
+        self.assertIn("nets", check_dch(FLOPPY.with_suffix(".dch"), doc, topology=True)["problems"])
 
     def test_sd_status_buffer(self):
         xml = BOARDS / "sd/sd.dchxml"
@@ -76,13 +152,111 @@ class Projects(TempFiles):
         nets = {p.label: p.net for p in doc.contacts}
         self.assertEqual(doc.names["DD4"], "К555АП6")
         self.assertEqual(nets["DD4.1"], "+5V")
-        self.assertEqual(nets["DD4.19"], "~R5")
+        self.assertEqual(nets["DD4.19"], "~RFFF5")
         status = ["SEL", "FAST", "LED0", "LED1", "GND", "GND", "READY", "~CD"]
         for bit, name in enumerate(status):
             self.assertEqual(nets[f"DD4.{2 + bit}"], name)
             self.assertEqual(nets[f"DD4.{18 - bit}"], f"D{bit}")
-        self.assertEqual(nets["DD13.6"], "PEND")
-        self.assertEqual(nets["DD15.12"], "PEND")
+        self.assertEqual(nets["DD13.6"], "~PEND")
+        self.assertEqual(nets["DD3.2"], "~PEND")
+
+    def test_sd_hirose(self):
+        holder = Design(BOARDS / "sd/sd_holder.dchxml")
+        self.assertEqual(holder.names["XS1"], "SD DM1AA-SF-PEJ(82)")
+        signals = "/CS MOSI GND +3.3V CLK GND MISO DAT1 DAT2 ~CD".split()
+        expected = {str(i): net for i, net in enumerate(signals, 1)}
+        expected.update({"11": None, "12": "GND"})
+        expected.update({f"G{i}": "GND" for i in range(1, 5)})
+        self.assertEqual({p.number: p.net for p in holder.contacts if p.ref == "XS1"}, expected)
+        cable = "+3.3V ~CS GND MOSI GND CLK GND MISO GND ~CD".split()
+        pins = {p.label: p.net for p in holder.contacts}
+        self.assertEqual([pins[f"XP1.{i}"].replace("/", "~") for i in range(1, 11)], cable)
+        for variant in ("sd", "sd_pvv", "sd_v2", "sd_v3", "sd_v4", "sd_v5", "sd_v6", "sd_v7"):
+            with self.subTest(variant=variant):
+                doc = Design(BOARDS / f"sd/{variant}.dchxml")
+                self.assertNotIn("XS1", doc.names)
+                nets = {p.label: p.net for p in doc.contacts}
+                self.assertEqual([nets[f"XP2.{i}"] for i in range(1, 11)], cable)
+                self.assertEqual(doc.names["DD9"], "SN74AHC125N")
+                self.assertEqual([nets[f"DD9.{i}"] for i in range(1, 15)], [
+                    "+3.3V", "+3.3V", None, "CLR", "SCK", "CK_3V", "GND",
+                    "MO_3V", "TX", "~SEL", "CS_3V", "~SEL", "CLR", "+3.3V",
+                ])
+
+    def test_sd_decoder(self):
+        for variant in ("sd", "sd_v2", "sd_v3", "sd_v4", "sd_v5", "sd_v6", "sd_v7", "sd_pvv"):
+            with self.subTest(variant=variant):
+                xml = BOARDS / f"sd/{variant}.dchxml"
+                doc = Design(xml)
+                self.assertEqual(check_dch(xml.with_suffix(".dch"), doc, topology=True)["problems"], {})
+                pinout = check_pinout(doc)
+                self.assertEqual(pinout["errors"], {})
+                self.assertEqual(pinout["unknown_ic"], {})
+                self.assertEqual(doc.names["DD1"], "К155ИД4")
+                self.assertNotIn("DD15", doc.names)
+                nets = {p.label: p.net for p in doc.contacts}
+                self.assertIsNone(nets["XP1.38"])
+                self.assertEqual(nets["XP1.55"], "~RD")
+                if variant == "sd_pvv":
+                    pins = ["~Reset", "~RD", "~U2", None, None, "~RFFF5", "~RFFF4", "GND",
+                            "~WRITE", "~WFFF5", None, None, "A0", "~WR", "GND", "+5V"]
+                elif variant in ("sd_v6", "sd_v7"):
+                    pins = ["WR", "~U2", "A1", "~WFFF7", None, "~WFFF5", "~WRITE", "GND",
+                            "~RFFF4", "~RFFF5", "~RFFF6", None, "A0", "~U2", "~RD", "+5V"]
+                else:
+                    pins = ["WR", "~U2", "A1", "~WFFF7", None, "~WFFF5", "~WRITE", "GND",
+                            "~RFFF4", "~RFFF5", "~RFFF6", None, "A0", "~RD", "~U2", "+5V"]
+                self.assertEqual([nets[f"DD1.{i}"] for i in range(1, 17)], pins)
+
+    def test_sd_v5_clock_and_control(self):
+        doc = Design(BOARDS / "sd/sd_v5.dchxml")
+        nets = {p.label: p.net for p in doc.contacts}
+        self.assertEqual(doc.names["DD11"], "КР555КП2")
+        self.assertEqual(doc.names["DD2"], "КР1533ИР34")
+        self.assertNotIn("DD4", doc.names)
+        for ref, pins in {
+            "DD11": "GND GND GND GND CLK_FAST CLK250 F GND SCK CLK250 CLK_FAST GND GND FAST ~RUN +5V",
+            "VD1":  "K1 LED0",
+            "VD2":  "K2 LED1",
+            "R1":   "GND K1",
+            "R2":   "GND K2",
+        }.items():
+            for i, name in enumerate(pins.split(), 1):
+                self.assertEqual(nets[f"{ref}.{i}"], name, f"{ref}.{i}")
+
+    def test_sd_ir34(self):
+        pins = "~CLR GND D3 D2 D1 D0 FAST READY SEL ~CD ~RFFF5 GND +5V +5V D7 D0 D6 D1 SEL FAST LED0 LED1 WCMD +5V"
+        for variant in ("sd_v5", "sd_v6", "sd_v7"):
+            with self.subTest(variant=variant):
+                doc = Design(BOARDS / f"sd/{variant}.dchxml")
+                self.assertEqual(doc.names["DD2"], "КР1533ИР34")
+                nets = {p.label: p.net for p in doc.contacts}
+                self.assertEqual([nets[f"DD2.{i}"] for i in range(1, 25)], pins.split())
+
+    def test_sd_clock_and_request(self):
+        for variant in ("sd_v6", "sd_v7"):
+            with self.subTest(variant=variant):
+                self.check_sd_clock_and_request(BOARDS / f"sd/{variant}.dchxml")
+
+    def check_sd_clock_and_request(self, xml):
+        doc = Design(xml)
+        self.assertEqual(check_dch(xml.with_suffix(".dch"), doc, topology=True)["problems"], {})
+        self.assertEqual(doc.names["DD8"], "КР1533ИР38")
+        self.assertFalse({"DD14", "C14", "ZQ1", "J1", "R14", "C21"} & doc.names.keys())
+        nets = {p.label: p.net for p in doc.contacts}
+        self.assertIsNone(nets["XP1.35"])
+        self.assertIsNone(nets["XP1.36"])
+        self.assertEqual(nets["XP1.39"], "C3_2MHz")
+        self.assertEqual((nets["R13.1"], nets["R13.2"]), ("+3.3V", "~CD"))
+        self.assertEqual((nets["C20.1"], nets["C20.2"]), ("+5V", "GND"))
+        for ref, pins in {
+            "DD8":  "~CLR GND REQ S1 GO GND ~REQ GND GND GND GND GND ~CLR ~START - - - REQ - RUN S2 S1 ~F +5V",
+            "DD10": "C3_2MHz CLR - - C3_DIV8 - GND ACK - - - CLR ~SCK +5V",
+            "DD11": "GND GND GND GND C3_2MHz C3_DIV8 F GND SCK C3_DIV8 C3_2MHz GND GND FAST ~RUN +5V",
+            "DD12": "~CLR CLR ~WFFF5 WCMD SEL ~SEL GND ~SCK SCK WR ~WR ~F F +5V",
+        }.items():
+            for i, name in enumerate(pins.split(), 1):
+                self.assertEqual(nets[f"{ref}.{i}"], None if name == "-" else name, f"{ref}.{i}")
 
     def test_sd_multiplexers(self):
         for variant in ("sd_v2", "sd_pvv"):
@@ -94,10 +268,34 @@ class Projects(TempFiles):
                 for ref, first in (("DD4", 0), ("DD5", 4)):
                     self.assertEqual(doc.names[ref], "К555КП11")
                     for bit, (rx, bus) in enumerate(zip((2, 5, 11, 14), (4, 7, 9, 12)), first):
-                        self.assertEqual(nets[f"{ref}.{rx}"], f"RX{bit}")
+                        output = (3, 4, 5, 6, 10, 11, 12, 13)[bit]
+                        prefix = "DM" if variant == "sd_v2" else "RX"
+                        self.assertEqual(nets[f"{ref}.{rx}"], f"{prefix}{bit}")
+                        self.assertEqual(nets[f"{ref}.{rx}"], nets[f"DD7.{output}"])
                         self.assertEqual(nets[f"{ref}.{bus}"], f"D{bit}")
                 self.assertEqual(nets["DD5.10"], "READY")
                 self.assertEqual(nets["DD5.13"], "~CD")
+
+    def test_sd_v4_buffers(self):
+        xml = BOARDS / "sd/sd_v4.dchxml"
+        doc = Design(xml)
+        self.assertEqual(check_dch(xml.with_suffix(".dch"), doc, topology=True)["problems"], {})
+        self.assertEqual(check_pinout(doc)["errors"], {})
+        nets = {p.label: p.net for p in doc.contacts}
+        for ref, direction, enable in (("DD4", "+5V", "~READ"), ("DD5", "GND", "~RFFF5")):
+            self.assertEqual(doc.names[ref], "К555АП6")
+            self.assertEqual(nets[f"{ref}.1"], direction)
+            self.assertEqual(nets[f"{ref}.19"], enable)
+            self.assertEqual(nets[f"{ref}.10"], "GND")
+            self.assertEqual(nets[f"{ref}.20"], "+5V")
+        status = ("SEL", "FAST", "LED0", "LED1", "GND", "GND", "READY", "~CD")
+        for channel, bit in enumerate((7, 6, 5, 4, 0, 1, 2, 3)):
+            output = (3, 4, 5, 6, 10, 11, 12, 13)[bit]
+            self.assertEqual(nets[f"DD7.{output}"], f"DM{bit}")
+            self.assertEqual(nets[f"DD4.{2 + channel}"], f"DM{bit}")
+            self.assertEqual(nets[f"DD4.{18 - channel}"], f"D{bit}")
+            self.assertEqual(nets[f"DD5.{2 + channel}"], f"D{bit}")
+            self.assertEqual(nets[f"DD5.{18 - channel}"], status[bit])
 
     def test_substituted_and_missing_symbols(self):
         doc = Design(FLOPPY)
@@ -142,7 +340,7 @@ class Projects(TempFiles):
         target.mkdir()
         src = self.out / "example.dchxml"
         src.write_text(
-            r'<Source Type="DipTrace-Schematic"><Library><Components/></Library><Schematic><Components/><Nets/><Settings><ProjectDir>X:\old</ProjectDir></Settings><ProjectLibs><Libs><Lib><Path>X:\old\Soviet.eli</Path><Var>X:\old\Soviet.eli</Var></Lib><Lib><Path>Z:\other.eli</Path></Lib><Lib><Var>%standardlibs%\Soviet.eli</Var></Lib></Libs></ProjectLibs></Schematic></Source>',
+            r'<Source Type="DipTrace-Schematic"><Library><Components/></Library><Schematic><Components/><Nets/><Settings><ProjectDir>X:\old</ProjectDir></Settings><ProjectLibs><Folders><Folder><Path>X:\old\DipTraceLib</Path><Var>%projectdir%\..\DipTraceLib</Var></Folder></Folders><Libs><Lib><Path>X:\old\Soviet.eli</Path><Var>X:\old\Soviet.eli</Var></Lib><Lib><Path>Z:\other.eli</Path></Lib><Lib><Var>%standardlibs%\Soviet.eli</Var></Lib></Libs></ProjectLibs></Schematic></Source>',
             encoding="utf-8",
         )
         dest = self.out / "new.dchxml"
@@ -151,6 +349,7 @@ class Projects(TempFiles):
         self.assertEqual(text.count(r"%projectdir%\..\DipTraceLib\Soviet.eli"), 2)
         self.assertIn(r"%standardlibs%\Soviet.eli", text)
         self.assertIn(r"Z:\other.eli", text)
+        self.assertIn(r"<Folder><Path>%projectdir%\..\DipTraceLib</Path>", text)
         self.assertNotIn(r"X:\old", text)
 
     def test_bad_drill(self):

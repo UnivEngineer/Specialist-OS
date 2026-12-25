@@ -23,6 +23,8 @@ def parser():
         return item
 
     sub("info", "Состав проекта, свободные контакты или содержимое библиотеки", "xml")
+    libs = sub("libraries", "Проверить все библиотеки проекта", "folder")
+    libs.add_argument("--export", action="store_true", help="Экспортировать копии в новую папку")
     pins = sub("pins", "Контакты по обозначению и/или имени сети", "xml")
     pins.add_argument("--ref")
     pins.add_argument("--net", help="Как в XML, например ~U2")
@@ -30,7 +32,8 @@ def parser():
     pinout = sub("pinout", "Проверить символы по таблице и дюймовые корпуса DIP", "xml")
     pinout.add_argument("--board", metavar="DIPXML")
     pinout.add_argument("--table", metavar="JSON")
-    sub("check-dch", "Сверить выводы с двоичной схемой DipTrace 5.1", "dch", "xml")
+    binary = sub("check-dch", "Сверить выводы с двоичной схемой DipTrace 5.1", "dch", "xml")
+    binary.add_argument("--topology", action="store_true", help="Сравнить группы выводов независимо от NetId")
     sub("extract", "Извлечь компонент схемы или корпус платы в библиотеку XML", "xml", "ref", "output")
     sub("used-only", "Убрать неиспользуемые символы из копии схемы для импорта", "xml", "output")
     paths = sub(
@@ -62,6 +65,11 @@ def parser():
 
 def run(args):
     cmd = args.cmd
+    if cmd == "libraries":
+        from .libraries import project
+
+        report = project(args.folder, args.export)
+        return report, int(any(row["errors"] for row in report.values()))
     if cmd == "native":
         from .native import snapshot
 
@@ -96,7 +104,7 @@ def run(args):
         result = check_pinout(doc, Design(args.board) if args.board else None, args.table)
         return result, int(bool(result["errors"]) or not result["checked"])
     if cmd == "check-dch":
-        result = check_dch(args.dch, doc)
+        result = check_dch(args.dch, doc, topology=args.topology)
         return result, int(not result["total"] or bool(result["problems"]))
     if cmd == "extract":
         return extract(doc, args.ref, args.output), 0

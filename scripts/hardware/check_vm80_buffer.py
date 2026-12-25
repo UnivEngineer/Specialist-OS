@@ -40,7 +40,7 @@ def check(variant):
     )
     for number, name in enumerate(socket, 1):
         expected[header(number)] = name
-        if number == 18:
+        if number == 18 and variant != "BA86":
             name = "~CWR"
         elif name.startswith(("A", "D")) and name != "DBIN":
             name = "C" + name
@@ -49,7 +49,8 @@ def check(variant):
     def octet(prefix, start=0):
         return [prefix + str(n) for n in range(start, start + 8)]
 
-    chip("R1", "~CWR", "+5V")
+    if variant != "BA86":
+        chip("R1", "~CWR", "+5V")
     if variant == "74245":
         devices = ["IN74ACT245N"] * 3
         # У адресных АП6 B → A задано аппаратно. У АП6 данных сторона A обращена к ЦП.
@@ -59,11 +60,14 @@ def check(variant):
     else:
         devices = ["КР580ИР82", "КР580ИР82", "КР580ВА86" if variant == "BA86" else "КР580ВК28"]
         for dd, offset in (("DD2", 0), ("DD3", 8)):
-            chip(dd, *octet("CA", offset), "GND", "GND", "STB_A", *octet("A", offset)[::-1], "+5V")
-        chip("R2", "STB_A", "+5V")
+            strobe = f"STB_A{offset}" if variant == "BA86" else "STB_A"
+            chip(dd, *octet("CA", offset), "GND", "GND", strobe, *octet("A", offset)[::-1], "+5V")
         if variant == "BA86":
-            chip("DD4", *octet("CD"), "~DEN", "GND", "TX", *octet("D")[::-1], "+5V")
+            chip("R1", "STB_A0", "+5V")
+            chip("R2", "STB_A8", "+5V")
+            chip("DD4", *octet("D"), "GND", "GND", "DBIN", *octet("CD")[::-1], "+5V")
         else:
+            chip("R2", "STB_A", "+5V")
             # Две стороны ВК28 сверяем по разрядам, а не по порядку выводов.
             for prefix, pads in (("CD", (15, 17, 12, 10, 6, 19, 21, 8)),
                                  ("D",  (13, 16, 11,  9, 5, 18, 20, 7))):
@@ -83,7 +87,7 @@ def check(variant):
              "~F1T", "F1S", "F1T", "~F1T", None, "GND", "+5V")
         chip("DD6", "STWIN", "~SYNC", "~F1T", "~STSTB", "STWIN", "RESET", "GND",
              "GND", "GND", None, "GND", "GND", None, "+5V")
-    else:
+    elif variant == "74245":
         devices.extend(("КР1533ЛЕ1", "КР1533ЛЛ1"))
         chip("DD5", "TX", "RDIN", "RXH", "RXH", "SYNC", "TX", "GND",
              "RDIN", "TX", "IDLE", "GND", "GND", None, "+5V")
@@ -96,7 +100,7 @@ def check(variant):
     chip("RN1", "+5V", *octet("CA"))
     chip("RN2", "+5V", *octet("CA", 8))
     chip("RN3", "+5V", *octet("CD"))
-    for i, rail in enumerate(["+5V"] * 7 + ["+12V", "-5V"], 1):
+    for i, rail in enumerate(["+5V"] * (len(devices) + 2) + ["+12V", "-5V"], 1):
         chip(f"C{i}", rail, "GND")
     if len(pins) != len(board.contacts) or pins != expected:
         raise ValueError(pins.items() ^ expected.items())
@@ -109,7 +113,7 @@ def check(variant):
 
     # Проверяем установившиеся уровни логики по соединениям из схемы.
     cases = 0
-    for values in product((False, True), repeat=5 if variant == "BK28" else 6):
+    for values in product((False, True), repeat=6 if variant == "74245" else 5):
         reset, sync, dbin, wr, aux = values[:5]
         nets = {"DBIN": dbin, "~CWR": wr, "SYNC": sync, "RESET": reset, "GND": False}
 
@@ -125,6 +129,11 @@ def check(variant):
             gate("DD6", 4, 5, 6)
             actual = nets[pins["DD4", 1]], nets[pins["DD4", 22]], nets["F1T"]
             wanted = not (reset or (sync and aux)), reset, aux
+        elif variant == "BA86":
+            nets.update(HLDA=aux)
+            nets[pins["DD1", 18]] = wr
+            actual = nets[pins["DD4", 11]], nets[pins["DD4", 9]]
+            wanted = dbin, False
         else:
             old = values[5]
             nets.update(TX=old, HLDA=aux)
@@ -137,8 +146,7 @@ def check(variant):
             gate("DD6", 6, 4, 5)
             gate("DD6", 8, 9, 10)
             gate("DD6", 11, 12, 13)
-            direction, disable = (1, 19) if variant == "74245" else (11, 9)
-            actual = nets[pins["DD4", direction]], not nets[pins["DD4", disable]]
+            actual = nets[pins["DD4", 1]], not nets[pins["DD4", 19]]
             wanted = not dbin and (sync or old), not (reset or aux) and (sync or old or dbin)
         if actual != wanted or (nets["DBIN"], nets["~WR"], nets["SYNC"]) != (dbin, wr, sync):
             raise ValueError((values, actual, wanted, nets))
@@ -160,7 +168,7 @@ def loads():
                     continue
                 part = board.names[pin.ref]
                 # У АП6 на SD сторона B работает только как выход (DIR = 1).
-                if board is sd and part == "К555АП6" and 11 <= int(pin.number) <= 18:
+                if board is sd and pin.ref == "DD4" and part == "К555АП6" and 11 <= int(pin.number) <= 18:
                     continue
                 for prefix, milliamps in (("К155", 1.6), ("К555", 0.4), ("К1533", 0.2),
                                          ("КР1533", 0.2), ("К589АП16", 0.25)):

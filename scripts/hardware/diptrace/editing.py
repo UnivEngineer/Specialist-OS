@@ -38,15 +38,22 @@ def relocate(design, directory, output, project_dir=None):
         for node in root.findall(".//Settings/ProjectDir"):
             if node.text != str(project):
                 replacements[node.tag, node.text] = node.text = str(project)
-    for item in [*root.iter("LibPath"), *root.findall(".//ProjectLibs/Libs/Lib")]:
+    for item in [*root.iter("LibPath"), *root.findall(".//ProjectLibs/Libs/Lib"),
+                 *root.findall(".//ProjectLibs/Folders/Folder")]:
         paths = [f for f in item if f.tag in ("Path", "Var")]
         sources = {PureWindowsPath(f.text).name.casefold() for f in paths if f.text}
         if len(sources) != 1 or any((f.text or "").lower().startswith("%standardlibs%") for f in paths):
             continue
-        target = files.get(sources.pop())
-        if not target:
-            continue
-        new = str(PureWindowsPath("%projectdir%") / base / target)
+        name = sources.pop()
+        if item.tag == "Folder":
+            if name != directory.name.casefold():
+                continue
+            new = str(PureWindowsPath("%projectdir%") / base)
+        else:
+            target = files.get(name)
+            if not target:
+                continue
+            new = str(PureWindowsPath("%projectdir%") / base / target)
         if any(f.text != new for f in paths):
             changes.append(new)
             for f in paths:

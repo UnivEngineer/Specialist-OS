@@ -202,6 +202,7 @@ class Editor:
         self.post(button, 245)
 
     def file(self, command, path, save=False):
+        self.process.paths.track(path)
         if save and path.exists():
             raise FileExistsError(path)
         if not save and not path.is_file():

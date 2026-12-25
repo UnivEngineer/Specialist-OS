@@ -30,8 +30,8 @@
 <PadStyle Name="PadT6" Type="Through" HoleType="Round" Hole="0" Side="Top">
 <MainStack Shape="Rectangle" Width="59.0551" Height="59.0551" XOff="0" YOff="0" Corner="0"/>
 </PadStyle>
-<PadStyle Name="PadT7" Type="Through" HoleType="Round" Hole="39.3701" Side="Top">
-<MainStack Shape="Obround" Width="78.7402" Height="78.7402" XOff="0" YOff="0"/>
+<PadStyle Name="PadT7" Type="Through" HoleType="Round" Hole="41.3386" Side="Top">
+<MainStack Shape="Obround" Width="59.0551" Height="59.0551" XOff="0" YOff="0"/>
 </PadStyle>
 <PadStyle Name="PadT8" Type="Through" HoleType="Round" Hole="31.4961" Side="Top">
 <MainStack Shape="Obround" Width="68.8976" Height="49.2126" XOff="0" YOff="0"/>
@@ -55,6 +55,9 @@
 <Point X="29.5276" Y="19.685"/>
 </Points>
 </MainStack>
+</PadStyle>
+<PadStyle Name="PadT12" Type="Through" HoleType="Round" Hole="41.3386" Side="Top">
+<MainStack Shape="Rectangle" Width="59.0551" Height="59.0551" XOff="0" YOff="0" Corner="0"/>
 </PadStyle>
 </PadStyles>
 <Categories>
@@ -488,7 +491,7 @@
 <Zoom X="0.4" Y="0.4" Z="0.4"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType4" Mounting="-1" Width="800.0002" Height="354.3308" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType4" Mounting="Through" Width="800.0002" Height="354.3308" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>DS1013_10</Name>
 <Origin X="-0.9606" Y="-2.6325" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
 <AddFields>
@@ -1098,7 +1101,6 @@
 </Points>
 </Shape>
 </Shapes>
-<Holes/>
 <Dimensions>
 <Dimension Locked="N" Type="Horizontal" Connected1="Pad" Object1="0" SubObject1="20" Point1="0" Connected2="-1" Object2="0" SubObject2="0" Point2="0" Layer="Top Dimension" X1="639.7638" Y1="-86.122" X2="984.252" Y2="-86.122" XD="639.7638" YD="-184.5472" ArrowSize="26.2467" Units="Common" FontVector="Y" FontName="Arial" FontSize="2" FontWidth="-2" FontScale="1" ShowUnits="N" Angle="0" ExternalRadius="0" PointerMode="0"/>
 <Dimension Locked="N" Type="Horizontal" Connected1="Pad" Object1="0" SubObject1="2" Point1="0" Connected2="-1" Object2="0" SubObject2="0" Point2="0" Layer="Top Dimension" X1="-688.9764" Y1="-86.122" X2="-1033.4646" Y2="-86.122" XD="-688.9764" YD="-184.5472" ArrowSize="26.2467" Units="Common" FontVector="Y" FontName="Arial" FontSize="2" FontWidth="-2" FontScale="1" ShowUnits="N" Angle="0" ExternalRadius="0" PointerMode="0"/>
@@ -1141,7 +1143,7 @@
 <Zoom X="0" Y="0" Z="0"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType7" Mounting="-1" Width="800.0002" Height="354.3308" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType7" Mounting="Through" Width="800.0002" Height="354.3308" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>DS1013_10</Name>
 <Origin X="-0.9606" Y="-2.6325" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
 <DefPad Style="PadT7"/>
@@ -1787,26 +1789,42 @@
 </Shape>
 <Shape Id="3" Type="Rectangle" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-885.7231" Y="307.5787"/>
-<Point X="885.7231" Y="-86.122"/>
+<Point X="-885.7244" Y="307.5787"/>
+<Point X="885.7244" Y="-86.122"/>
 </Points>
 </Shape>
 <Shape Id="4" Type="Rectangle" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="885.7231" Y="12.3031"/>
+<Point X="885.7244" Y="12.3031"/>
 <Point X="1254.9213" Y="-86.122"/>
 </Points>
 </Shape>
 <Shape Id="5" Type="Rectangle" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-1254.9213" Y="12.3031"/>
-<Point X="-885.7231" Y="-86.122"/>
+<Point X="-885.7244" Y="-86.122"/>
+</Points>
+</Shape>
+<Shape Id="6" Type="Rectangle" Locked="N" Layer="Board Cutout" AllLayers="N" PadId="0">
+<Points>
+<Point X="975.3937" Y="51.6732"/>
+<Point X="1093.5039" Y="-105.8071"/>
+</Points>
+</Shape>
+<Shape Id="7" Type="Rectangle" Locked="N" Layer="Board Cutout" AllLayers="N" PadId="0">
+<Points>
+<Point X="-1142.7165" Y="51.6732"/>
+<Point X="-1024.6063" Y="-105.8071"/>
 </Points>
 </Shape>
 </Shapes>
 <Dimensions>
-<Dimension Locked="N" Type="Horizontal" Connected1="Pad" Object1="0" SubObject1="20" Point1="0" Connected2="-1" Object2="0" SubObject2="0" Point2="0" Layer="Top Dimension" X1="639.7638" Y1="-86.122" X2="984.252" Y2="-86.122" XD="639.7638" YD="-184.5472" ArrowSize="26.2467" Units="Common" FontVector="Y" FontName="Arial" FontSize="2" FontWidth="-2" FontScale="1" ShowUnits="N" Angle="0" ExternalRadius="0" PointerMode="0"/>
-<Dimension Locked="N" Type="Horizontal" Connected1="Pad" Object1="0" SubObject1="2" Point1="0" Connected2="-1" Object2="0" SubObject2="0" Point2="0" Layer="Top Dimension" X1="-688.9764" Y1="-86.122" X2="-1033.4646" Y2="-86.122" XD="-688.9764" YD="-184.5472" ArrowSize="26.2467" Units="Common" FontVector="Y" FontName="Arial" FontSize="2" FontWidth="-2" FontScale="1" ShowUnits="N" Angle="0" ExternalRadius="0" PointerMode="0"/>
+<Dimension Locked="N" Type="Horizontal" Connected1="Pad" Object1="0" SubObject1="20" Point1="0" Connected2="-1" Object2="0" SubObject2="0" Point2="0" Layer="Top Dimension" X1="639.7638" Y1="-86.122" X2="984.252" Y2="-86.122" XD="639.7638" YD="-184.5472" ArrowSize="26.248" Units="Common" FontVector="Y" FontName="Arial" FontSize="2" FontWidth="-2" FontScale="1" ShowUnits="N" Angle="0" ExternalRadius="0" PointerMode="0"/>
+<Dimension Locked="N" Type="Horizontal" Connected1="Pad" Object1="0" SubObject1="2" Point1="0" Connected2="-1" Object2="0" SubObject2="0" Point2="0" Layer="Top Dimension" X1="-688.9764" Y1="-86.122" X2="-1033.4646" Y2="-86.122" XD="-688.9764" YD="-184.5472" ArrowSize="26.248" Units="Common" FontVector="Y" FontName="Arial" FontSize="2" FontWidth="-2" FontScale="1" ShowUnits="N" Angle="0" ExternalRadius="0" PointerMode="0"/>
+<Dimension Locked="N" Type="Horizontal" Connected1="Pad" Object1="0" SubObject1="20" Point1="0" Connected2="Shape" Object2="0" SubObject2="6" Point2="3" Layer="Top Dimension" X1="639.7638" Y1="-86.122" X2="1093.5039" Y2="51.6732" XD="639.7638" YD="130.4134" ArrowSize="26.2467" Units="Common" FontVector="Y" FontName="Tahoma" FontSize="2" FontWidth="-2" FontScale="1" ShowUnits="N" Angle="0" ExternalRadius="0" PointerMode="0"/>
+<Dimension Locked="N" Type="Vertical" Connected1="Pad" Object1="0" SubObject1="20" Point1="0" Connected2="Shape" Object2="0" SubObject2="6" Point2="1" Layer="Top Dimension" X1="639.7638" Y1="-86.122" X2="1093.5039" Y2="-105.8071" XD="1164.3701" YD="-86.122" ArrowSize="26.2467" Units="Common" FontVector="Y" FontName="Tahoma" FontSize="2" FontWidth="-2" FontScale="1" ShowUnits="N" Angle="0" ExternalRadius="0" PointerMode="0"/>
+<Dimension Locked="N" Type="Horizontal" Connected1="Pad" Object1="0" SubObject1="2" Point1="0" Connected2="Shape" Object2="0" SubObject2="7" Point2="0" Layer="Top Dimension" X1="-688.9764" Y1="-86.122" X2="-1142.7165" Y2="51.6732" XD="-688.9764" YD="126.4764" ArrowSize="26.2467" Units="Common" FontVector="Y" FontName="Tahoma" FontSize="2" FontWidth="-2" FontScale="1" ShowUnits="N" Angle="0" ExternalRadius="0" PointerMode="0"/>
+<Dimension Locked="N" Type="Vertical" Connected1="Pad" Object1="0" SubObject1="2" Point1="0" Connected2="Shape" Object2="0" SubObject2="7" Point2="2" Layer="Top Dimension" X1="-688.9764" Y1="-86.122" X2="-1142.7165" Y2="-105.8071" XD="-1186.0236" YD="-86.122" ArrowSize="26.2467" Units="Common" FontVector="Y" FontName="Tahoma" FontSize="2" FontWidth="-2" FontScale="1" ShowUnits="N" Angle="0" ExternalRadius="0" PointerMode="0"/>
 </Dimensions>
 <Model3D Mirror="N" NoSearch="N" Units="Wings" IPC_XOff="0" IPC_YOff="0" AutoHeight="0" AutoColor="4934475" Type="File" KeepPins="N">
 <Rotate X="0" Y="0" Z="0"/>
@@ -1885,9 +1903,9 @@
 <Zoom X="0" Y="0" Z="0"/>
 </Model3D>
 </Pattern>
-<Pattern PatternStyle="PatType13" Mounting="-1" Width="800.0002" Height="354.3308" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
+<Pattern PatternStyle="PatType13" Mounting="Through" Width="800.0002" Height="354.3308" Orientation="0" LockTypeChange="N" Type="Free" Float1="0" Float2="0" Float3="0" Int1="0" Int2="0">
 <Name>DS1013_10</Name>
-<Origin X="-0.9606" Y="-2.6325" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
+<Origin X="-0.9606" Y="-2.6339" Cross="Y" Circle="Y" Common="Hide" Courtyard="Show"/>
 <AddFields>
 <AddField Type="Link">
 <Name>LINK</Name>
@@ -1904,34 +1922,34 @@
 </AddFields>
 <DefPad Style="PadT7"/>
 <Pads>
-<Pad Id="1" Style="PadT7" X="199.0394" Y="47.3675" Angle="0" Locked="N" Side="Top">
+<Pad Id="1" Style="PadT12" X="199.0394" Y="47.3661" Angle="0" Locked="N" Side="Top">
 <Number>1</Number>
 </Pad>
-<Pad Id="2" Style="PadT7" X="199.0394" Y="-52.6325" Angle="0" Locked="N" Side="Top">
+<Pad Id="2" Style="PadT7" X="199.0394" Y="-52.6339" Angle="0" Locked="N" Side="Top">
 <Number>2</Number>
 </Pad>
-<Pad Id="3" Style="PadT7" X="99.0394" Y="47.3675" Angle="0" Locked="N" Side="Top">
+<Pad Id="3" Style="PadT7" X="99.0394" Y="47.3661" Angle="0" Locked="N" Side="Top">
 <Number>3</Number>
 </Pad>
-<Pad Id="4" Style="PadT7" X="99.0394" Y="-52.6325" Angle="0" Locked="N" Side="Top">
+<Pad Id="4" Style="PadT7" X="99.0394" Y="-52.6339" Angle="0" Locked="N" Side="Top">
 <Number>4</Number>
 </Pad>
-<Pad Id="5" Style="PadT7" X="-0.9606" Y="47.3675" Angle="0" Locked="N" Side="Top">
+<Pad Id="5" Style="PadT7" X="-0.9606" Y="47.3661" Angle="0" Locked="N" Side="Top">
 <Number>5</Number>
 </Pad>
-<Pad Id="6" Style="PadT7" X="-0.9606" Y="-52.6325" Angle="0" Locked="N" Side="Top">
+<Pad Id="6" Style="PadT7" X="-0.9606" Y="-52.6339" Angle="0" Locked="N" Side="Top">
 <Number>6</Number>
 </Pad>
-<Pad Id="7" Style="PadT7" X="-100.9606" Y="47.3675" Angle="0" Locked="N" Side="Top">
+<Pad Id="7" Style="PadT7" X="-100.9606" Y="47.3661" Angle="0" Locked="N" Side="Top">
 <Number>7</Number>
 </Pad>
-<Pad Id="8" Style="PadT7" X="-100.9606" Y="-52.6325" Angle="0" Locked="N" Side="Top">
+<Pad Id="8" Style="PadT7" X="-100.9606" Y="-52.6339" Angle="0" Locked="N" Side="Top">
 <Number>8</Number>
 </Pad>
-<Pad Id="9" Style="PadT7" X="-200.9606" Y="47.3675" Angle="0" Locked="N" Side="Top">
+<Pad Id="9" Style="PadT7" X="-200.9606" Y="47.3661" Angle="0" Locked="N" Side="Top">
 <Number>9</Number>
 </Pad>
-<Pad Id="10" Style="PadT7" X="-200.9606" Y="-52.6325" Angle="0" Locked="N" Side="Top">
+<Pad Id="10" Style="PadT7" X="-200.9606" Y="-52.6339" Angle="0" Locked="N" Side="Top">
 <Number>10</Number>
 </Pad>
 </Pads>
@@ -1962,14 +1980,14 @@
 </Shape>
 <Shape Id="5" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-350.8005" Y="-124.0157"/>
-<Point X="350.8005" Y="-124.0157"/>
+<Point X="-350.7992" Y="-124.0157"/>
+<Point X="350.7992" Y="-124.0157"/>
 </Points>
 </Shape>
 <Shape Id="6" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="350.8005" Y="131.8819"/>
-<Point X="103.9199" Y="131.8819"/>
+<Point X="350.7992" Y="131.8819"/>
+<Point X="103.9213" Y="131.8819"/>
 </Points>
 </Shape>
 <Shape Id="7" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
@@ -1980,111 +1998,111 @@
 </Shape>
 <Shape Id="8" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-103.9199" Y="131.8819"/>
-<Point X="-350.8005" Y="131.8819"/>
+<Point X="-103.9213" Y="131.8819"/>
+<Point X="-350.7992" Y="131.8819"/>
 </Points>
 </Shape>
 <Shape Id="9" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="354.7205" Y="127.9488"/>
-<Point X="353.5997" Y="130.748"/>
-<Point X="350.8005" Y="131.8819"/>
+<Point X="353.5984" Y="130.748"/>
+<Point X="350.7992" Y="131.8819"/>
 </Points>
 </Shape>
 <Shape Id="10" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-350.8005" Y="131.8819"/>
-<Point X="-353.5997" Y="130.748"/>
+<Point X="-350.7992" Y="131.8819"/>
+<Point X="-353.5984" Y="130.748"/>
 <Point X="-354.7205" Y="127.9488"/>
 </Points>
 </Shape>
 <Shape Id="11" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="350.8005" Y="-124.0157"/>
-<Point X="353.5997" Y="-122.8465"/>
+<Point X="350.7992" Y="-124.0157"/>
+<Point X="353.5984" Y="-122.8465"/>
 <Point X="354.7205" Y="-120.0827"/>
 </Points>
 </Shape>
 <Shape Id="12" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-354.7205" Y="-120.0827"/>
-<Point X="-353.5997" Y="-122.8465"/>
-<Point X="-350.8005" Y="-124.0157"/>
+<Point X="-353.5984" Y="-122.8465"/>
+<Point X="-350.7992" Y="-124.0157"/>
 </Points>
 </Shape>
 <Shape Id="13" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-347.5197" Y="66.4016"/>
-<Point X="-348.0801" Y="66.4016"/>
+<Point X="-348.0787" Y="66.4016"/>
 </Points>
 </Shape>
 <Shape Id="14" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="347.5197" Y="66.9331"/>
-<Point X="348.0801" Y="66.9331"/>
+<Point X="348.0787" Y="66.9331"/>
 </Points>
 </Shape>
 <Shape Id="15" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-354.7205" Y="-59.5984"/>
-<Point X="-348.0801" Y="-59.5984"/>
+<Point X="-348.0787" Y="-59.5984"/>
 </Points>
 </Shape>
 <Shape Id="16" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="354.7205" Y="-59.0669"/>
-<Point X="348.0801" Y="-59.0669"/>
+<Point X="348.0787" Y="-59.0669"/>
 </Points>
 </Shape>
 <Shape Id="17" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-354.7205" Y="66.4016"/>
-<Point X="-348.0801" Y="66.4016"/>
+<Point X="-348.0787" Y="66.4016"/>
 </Points>
 </Shape>
 <Shape Id="18" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="347.5197" Y="-59.0669"/>
-<Point X="348.0801" Y="-59.0669"/>
+<Point X="348.0787" Y="-59.0669"/>
 </Points>
 </Shape>
 <Shape Id="19" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="354.7205" Y="66.9331"/>
-<Point X="348.0801" Y="66.9331"/>
+<Point X="348.0787" Y="66.9331"/>
 </Points>
 </Shape>
 <Shape Id="20" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-347.5197" Y="-59.5984"/>
-<Point X="-348.0801" Y="-59.5984"/>
+<Point X="-348.0787" Y="-59.5984"/>
 </Points>
 </Shape>
 <Shape Id="21" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-396.0801" Y="177.1654"/>
-<Point X="-398.8806" Y="175.9961"/>
+<Point X="-396.0787" Y="177.1654"/>
+<Point X="-398.8819" Y="175.9961"/>
 <Point X="-400" Y="173.2323"/>
 </Points>
 </Shape>
 <Shape Id="22" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="400" Y="173.2323"/>
-<Point X="398.8806" Y="175.9961"/>
-<Point X="396.0801" Y="177.1654"/>
+<Point X="398.8819" Y="175.9961"/>
+<Point X="396.0787" Y="177.1654"/>
 </Points>
 </Shape>
 <Shape Id="23" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="396.0801" Y="-169.2992"/>
-<Point X="398.8806" Y="-168.1299"/>
+<Point X="396.0787" Y="-169.2992"/>
+<Point X="398.8819" Y="-168.1299"/>
 <Point X="400" Y="-165.3661"/>
 </Points>
 </Shape>
 <Shape Id="24" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-103.9199" Y="177.1654"/>
-<Point X="-396.0801" Y="177.1654"/>
+<Point X="-103.9213" Y="177.1654"/>
+<Point X="-396.0787" Y="177.1654"/>
 </Points>
 </Shape>
 <Shape Id="25" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
@@ -2095,39 +2113,39 @@
 </Shape>
 <Shape Id="26" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="329.1194" Y="-169.2992"/>
-<Point X="396.0801" Y="-169.2992"/>
+<Point X="329.1181" Y="-169.2992"/>
+<Point X="396.0787" Y="-169.2992"/>
 </Points>
 </Shape>
 <Shape Id="27" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="7.9199" Y="-169.2992"/>
-<Point X="313.3596" Y="-169.2992"/>
+<Point X="7.9213" Y="-169.2992"/>
+<Point X="313.3583" Y="-169.2992"/>
 </Points>
 </Shape>
 <Shape Id="28" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-396.0801" Y="-169.2992"/>
-<Point X="-329.1194" Y="-169.2992"/>
+<Point X="-396.0787" Y="-169.2992"/>
+<Point X="-329.1181" Y="-169.2992"/>
 </Points>
 </Shape>
 <Shape Id="29" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="396.0801" Y="177.1654"/>
-<Point X="103.9199" Y="177.1654"/>
+<Point X="396.0787" Y="177.1654"/>
+<Point X="103.9213" Y="177.1654"/>
 </Points>
 </Shape>
 <Shape Id="30" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-400" Y="-165.3661"/>
-<Point X="-398.8806" Y="-168.1299"/>
-<Point X="-396.0801" Y="-169.2992"/>
+<Point X="-398.8819" Y="-168.1299"/>
+<Point X="-396.0787" Y="-169.2992"/>
 </Points>
 </Shape>
 <Shape Id="31" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-313.3596" Y="-169.2992"/>
-<Point X="-7.8399" Y="-169.2992"/>
+<Point X="-313.3583" Y="-169.2992"/>
+<Point X="-7.8386" Y="-169.2992"/>
 </Points>
 </Shape>
 <Shape Id="32" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
@@ -2138,125 +2156,125 @@
 </Shape>
 <Shape Id="33" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="103.9199" Y="177.1654"/>
-<Point X="-103.9199" Y="177.1654"/>
+<Point X="103.9213" Y="177.1654"/>
+<Point X="-103.9213" Y="177.1654"/>
 </Points>
 </Shape>
 <Shape Id="34" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="313.3596" Y="-169.2992"/>
-<Point X="329.1194" Y="-169.2992"/>
+<Point X="313.3583" Y="-169.2992"/>
+<Point X="329.1181" Y="-169.2992"/>
 </Points>
 </Shape>
 <Shape Id="35" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-7.8399" Y="-169.2992"/>
-<Point X="7.9199" Y="-169.2992"/>
+<Point X="-7.8386" Y="-169.2992"/>
+<Point X="7.9213" Y="-169.2992"/>
 </Points>
 </Shape>
 <Shape Id="36" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-329.1194" Y="-169.2992"/>
-<Point X="-313.3596" Y="-169.2992"/>
+<Point X="-329.1181" Y="-169.2992"/>
+<Point X="-313.3583" Y="-169.2992"/>
 </Points>
 </Shape>
 <Shape Id="37" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="329.1194" Y="-169.2992"/>
-<Point X="326.3202" Y="-170.4331"/>
-<Point X="325.1995" Y="-173.2323"/>
+<Point X="329.1181" Y="-169.2992"/>
+<Point X="326.3189" Y="-170.4331"/>
+<Point X="325.2008" Y="-173.2323"/>
 </Points>
 </Shape>
 <Shape Id="38" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="0" Y="-177.1654"/>
-<Point X="2.8005" Y="-175.9961"/>
-<Point X="3.9199" Y="-173.2323"/>
+<Point X="2.7992" Y="-175.9961"/>
+<Point X="3.9213" Y="-173.2323"/>
 </Points>
 </Shape>
 <Shape Id="39" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="317.3596" Y="-173.2323"/>
-<Point X="317.3596" Y="-177.1654"/>
+<Point X="317.3583" Y="-173.2323"/>
+<Point X="317.3583" Y="-177.1654"/>
 </Points>
 </Shape>
 <Shape Id="40" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-3.9199" Y="-173.2323"/>
-<Point X="-3.9199" Y="-177.1654"/>
+<Point X="-3.9213" Y="-173.2323"/>
+<Point X="-3.9213" Y="-177.1654"/>
 </Points>
 </Shape>
 <Shape Id="41" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="0" Y="-177.1654"/>
-<Point X="-3.9199" Y="-177.1654"/>
+<Point X="-3.9213" Y="-177.1654"/>
 </Points>
 </Shape>
 <Shape Id="42" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-325.1995" Y="-173.2323"/>
-<Point X="-325.1995" Y="-177.1654"/>
+<Point X="-325.2008" Y="-173.2323"/>
+<Point X="-325.2008" Y="-177.1654"/>
 </Points>
 </Shape>
 <Shape Id="43" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-321.2795" Y="-177.1654"/>
-<Point X="-325.1995" Y="-177.1654"/>
+<Point X="-325.2008" Y="-177.1654"/>
 </Points>
 </Shape>
 <Shape Id="44" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="7.9199" Y="-169.2992"/>
-<Point X="5.1194" Y="-170.4331"/>
-<Point X="3.9199" Y="-173.2323"/>
+<Point X="7.9213" Y="-169.2992"/>
+<Point X="5.1181" Y="-170.4331"/>
+<Point X="3.9213" Y="-173.2323"/>
 </Points>
 </Shape>
 <Shape Id="45" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="321.2795" Y="-177.1654"/>
-<Point X="324.0801" Y="-175.9961"/>
-<Point X="325.1995" Y="-173.2323"/>
+<Point X="324.0787" Y="-175.9961"/>
+<Point X="325.2008" Y="-173.2323"/>
 </Points>
 </Shape>
 <Shape Id="46" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="321.2795" Y="-177.1654"/>
-<Point X="317.3596" Y="-177.1654"/>
+<Point X="317.3583" Y="-177.1654"/>
 </Points>
 </Shape>
 <Shape Id="47" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-321.2795" Y="-177.1654"/>
 <Point X="-318.4803" Y="-175.9961"/>
-<Point X="-317.3596" Y="-173.2323"/>
+<Point X="-317.3583" Y="-173.2323"/>
 </Points>
 </Shape>
 <Shape Id="48" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-313.3596" Y="-169.2992"/>
-<Point X="-316.1601" Y="-170.4331"/>
-<Point X="-317.3596" Y="-173.2323"/>
+<Point X="-313.3583" Y="-169.2992"/>
+<Point X="-316.1614" Y="-170.4331"/>
+<Point X="-317.3583" Y="-173.2323"/>
 </Points>
 </Shape>
 <Shape Id="49" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-325.1995" Y="-173.2323"/>
-<Point X="-326.3202" Y="-170.4331"/>
-<Point X="-329.1194" Y="-169.2992"/>
+<Point X="-325.2008" Y="-173.2323"/>
+<Point X="-326.3189" Y="-170.4331"/>
+<Point X="-329.1181" Y="-169.2992"/>
 </Points>
 </Shape>
 <Shape Id="50" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-3.9199" Y="-173.2323"/>
+<Point X="-3.9213" Y="-173.2323"/>
 <Point X="-5.0394" Y="-170.4331"/>
-<Point X="-7.8399" Y="-169.2992"/>
+<Point X="-7.8386" Y="-169.2992"/>
 </Points>
 </Shape>
 <Shape Id="51" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="317.3596" Y="-173.2323"/>
-<Point X="316.1601" Y="-170.4331"/>
-<Point X="313.3596" Y="-169.2992"/>
+<Point X="317.3583" Y="-173.2323"/>
+<Point X="316.1614" Y="-170.4331"/>
+<Point X="313.3583" Y="-169.2992"/>
 </Points>
 </Shape>
 <Shape Id="52" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
@@ -2273,15 +2291,15 @@
 </Shape>
 <Shape Id="54" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-103.9199" Y="131.8819"/>
-<Point X="-101.1194" Y="133.0512"/>
+<Point X="-103.9213" Y="131.8819"/>
+<Point X="-101.1181" Y="133.0512"/>
 <Point X="-100" Y="135.815"/>
 </Points>
 </Shape>
 <Shape Id="55" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-100" Y="170.8937"/>
-<Point X="-96.0801" Y="173.2323"/>
+<Point X="-96.0787" Y="173.2323"/>
 </Points>
 </Shape>
 <Shape Id="56" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
@@ -2292,8 +2310,8 @@
 </Shape>
 <Shape Id="57" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="103.9199" Y="177.1654"/>
-<Point X="101.1194" Y="175.9961"/>
+<Point X="103.9213" Y="177.1654"/>
+<Point X="101.1181" Y="175.9961"/>
 <Point X="100" Y="173.2323"/>
 </Points>
 </Shape>
@@ -2305,13 +2323,13 @@
 </Shape>
 <Shape Id="59" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="103.1995" Y="177.0945"/>
-<Point X="103.3596" Y="177.1299"/>
+<Point X="103.2008" Y="177.0945"/>
+<Point X="103.3583" Y="177.1299"/>
 </Points>
 </Shape>
 <Shape Id="60" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
-<Point X="-103.6798" Y="177.1654"/>
+<Point X="-103.6811" Y="177.1654"/>
 <Point X="-103.7598" Y="177.1654"/>
 </Points>
 </Shape>
@@ -2342,7 +2360,7 @@
 <Shape Id="65" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="100" Y="170.8937"/>
-<Point X="96.0801" Y="173.2323"/>
+<Point X="96.0787" Y="173.2323"/>
 </Points>
 </Shape>
 <Shape Id="66" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
@@ -2366,8 +2384,8 @@
 <Shape Id="69" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="100" Y="135.815"/>
-<Point X="101.1194" Y="133.0512"/>
-<Point X="103.9199" Y="131.8819"/>
+<Point X="101.1181" Y="133.0512"/>
+<Point X="103.9213" Y="131.8819"/>
 </Points>
 </Shape>
 <Shape Id="70" Type="Line" Locked="N" Layer="Top Silk" AllLayers="N">
@@ -2379,8 +2397,8 @@
 <Shape Id="71" Type="Arc" Locked="N" Layer="Top Silk" AllLayers="N">
 <Points>
 <Point X="-100" Y="173.2323"/>
-<Point X="-101.1194" Y="175.9961"/>
-<Point X="-103.9199" Y="177.1654"/>
+<Point X="-101.1181" Y="175.9961"/>
+<Point X="-103.9213" Y="177.1654"/>
 </Points>
 </Shape>
 </Shapes>
@@ -3614,107 +3632,107 @@
 <SpiceModel Type="SubCkt"/>
 <Pins>
 <Pin X="87.5" Y="1000" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="1" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>1</Name>
 <PadNumber>1</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-900" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="20" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>20</Name>
 <PadNumber>20</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="900" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="2" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>2</Name>
 <PadNumber>2</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-800" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="19" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>19</Name>
 <PadNumber>19</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="800" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="3" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>3</Name>
 <PadNumber>3</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-700" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="18" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>18</Name>
 <PadNumber>18</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="700" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="4" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>4</Name>
 <PadNumber>4</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-600" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="17" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>17</Name>
 <PadNumber>17</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="600" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="5" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>5</Name>
 <PadNumber>5</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-500" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="16" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>16</Name>
 <PadNumber>16</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="500" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="6" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>6</Name>
 <PadNumber>6</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-400" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="15" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>15</Name>
 <PadNumber>15</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="400" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="7" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>7</Name>
 <PadNumber>7</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-300" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="14" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>14</Name>
 <PadNumber>14</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="300" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="8" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>8</Name>
 <PadNumber>8</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-200" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="13" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>13</Name>
 <PadNumber>13</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="200" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="9" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>9</Name>
 <PadNumber>9</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-100" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="12" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>12</Name>
 <PadNumber>12</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="100" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="10" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>10</Name>
 <PadNumber>10</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="0" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="11" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>11</Name>
 <PadNumber>11</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="87.5" Y="-1000" Locked="N" Type="Default" ElectricType="Passive" Orientation="180" PadId="21" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>21</Name>
 <PadNumber>21</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
@@ -4708,107 +4726,107 @@
 <SpiceModel Type="SubCkt"/>
 <Pins>
 <Pin X="-400" Y="1000" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="1" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>1</Name>
 <PadNumber>1</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="-900" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="20" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>20</Name>
 <PadNumber>20</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="900" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="2" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>2</Name>
 <PadNumber>2</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="-800" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="19" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>19</Name>
 <PadNumber>19</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="800" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="3" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>3</Name>
 <PadNumber>3</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="-700" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="18" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>18</Name>
 <PadNumber>18</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="700" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="4" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>4</Name>
 <PadNumber>4</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="-600" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="17" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>17</Name>
 <PadNumber>17</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="600" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="5" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>5</Name>
 <PadNumber>5</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="-500" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="16" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>16</Name>
 <PadNumber>16</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="500" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="6" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>6</Name>
 <PadNumber>6</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="-400" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="15" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>15</Name>
 <PadNumber>15</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="400" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="7" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>7</Name>
 <PadNumber>7</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="-300" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="14" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>14</Name>
 <PadNumber>14</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="300" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="8" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>8</Name>
 <PadNumber>8</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="-200" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="13" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>13</Name>
 <PadNumber>13</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="200" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="9" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>9</Name>
 <PadNumber>9</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="-100" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="12" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>12</Name>
 <PadNumber>12</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="100" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="10" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>A</Name>
+<Name>10</Name>
 <PadNumber>10</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="0" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="11" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>11</Name>
 <PadNumber>11</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
 <Pin X="-400" Y="-1000" Locked="N" Type="Default" ElectricType="Passive" Orientation="0" PadId="21" Length="150" ShowName="N" NumXShift="0" NumYShift="0" NameXShift="0" NameYShift="0" SignalDelay="0" NumOrientation="0" NameOrientation="0">
-<Name>K</Name>
+<Name>21</Name>
 <PadNumber>21</PadNumber>
 <NameFont Size="5" Width="-2" Scale="1"/>
 </Pin>
@@ -6022,19 +6040,15 @@
 <CategoryTypes>
 <CategoryType>
 <Type Index="0">Terminal Blocks - Wire to Board</Type>
-<SubType Index="0">1 Level</SubType>
 </CategoryType>
 <CategoryType>
 <Type Index="0">Terminal Blocks - Wire to Board</Type>
-<SubType Index="1">Horizontal</SubType>
 </CategoryType>
 <CategoryType>
 <Type Index="0">Terminal Blocks - Wire to Board</Type>
-<SubType Index="2">Pitch 2.54mm</SubType>
 </CategoryType>
 <CategoryType>
 <Type Index="0">Terminal Blocks - Wire to Board</Type>
-<SubType Index="3">Screw</SubType>
 </CategoryType>
 </CategoryTypes>
 </Category>
@@ -6274,14 +6288,6 @@
 <ProjectLibs Sorted="N">
 <Libs>
 <Lib>
-<Path>%projectdir%\..\DipTraceLib\BH.lib</Path>
-<Var>%projectdir%\..\DipTraceLib\BH.lib</Var>
-</Lib>
-<Lib>
-<Path>%projectdir%\..\DipTraceLib\DB25F.lib</Path>
-<Var>%projectdir%\..\DipTraceLib\DB25F.lib</Var>
-</Lib>
-<Lib>
 <Path>%projectdir%\..\DipTraceLib\Import.lib</Path>
 <Var>%projectdir%\..\DipTraceLib\Import.lib</Var>
 </Lib>
@@ -6296,6 +6302,14 @@
 <Lib>
 <Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
 <Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
+</Lib>
+<Lib>
+<Path>%projectdir%\..\DipTraceLib\Connectors.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.eli</Var>
+</Lib>
+<Lib>
+<Path>%projectdir%\..\DipTraceLib\Connectors.lib</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.lib</Var>
 </Lib>
 </Libs>
 </ProjectLibs>
@@ -6317,8 +6331,8 @@
 <Value>RGB OUT</Value>
 <Name>SCART-F</Name>
 <LibPath>
-<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
-<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Connectors.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.eli</Var>
 </LibPath>
 <RefDesMarking Show="Show" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="16.9528" Y="1080" Angle="0"/>
 <NameMarking Show="Hide" ShowPart="Common" Align="Position" Horz="Center" Vert="Bottom" X="0" Y="-900" Angle="0"/>
@@ -6477,8 +6491,8 @@
 <Value>http://vinratel.at.ua/</Value>
 <Name>DS1013_10</Name>
 <LibPath>
-<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
-<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Connectors.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6519,8 +6533,8 @@
 <Value></Value>
 <Name>JUMPER_3</Name>
 <LibPath>
-<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
-<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Connectors.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Connectors.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6583,7 +6597,7 @@
 <Value>FDD power</Value>
 <Name>1725672</Name>
 <LibPath>
-<Path>C:\Program Files\DipTrace\Lib\con_tb_wtob_p2.54.eli</Path>
+<Path>%standardlibs%\con_tb_wtob_p2.54.eli</Path>
 <Var>%standardlibs%\con_tb_wtob_p2.54.eli</Var>
 </LibPath>
 <RefDesMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -6611,20 +6625,16 @@
 <Name>Connectors</Name>
 <CategoryTypes>
 <CategoryType>
-<Type Index="31">Terminal Blocks - Wire to Board</Type>
-<SubType Index="0">1 Level</SubType>
+<Type Index="-1">Terminal Blocks - Wire to Board</Type>
 </CategoryType>
 <CategoryType>
-<Type Index="31">Terminal Blocks - Wire to Board</Type>
-<SubType Index="9">Horizontal</SubType>
+<Type Index="-1">Terminal Blocks - Wire to Board</Type>
 </CategoryType>
 <CategoryType>
-<Type Index="31">Terminal Blocks - Wire to Board</Type>
-<SubType Index="11">Pitch 2.54mm</SubType>
+<Type Index="-1">Terminal Blocks - Wire to Board</Type>
 </CategoryType>
 <CategoryType>
-<Type Index="31">Terminal Blocks - Wire to Board</Type>
-<SubType Index="25">Screw</SubType>
+<Type Index="-1">Terminal Blocks - Wire to Board</Type>
 </CategoryType>
 </CategoryTypes>
 </Category>
@@ -6979,10 +6989,10 @@
 </Points>
 <FontName>Arial</FontName>
 <TextLines>
-<TextLine>Specialist-MMX SCART RGB adapter / rev0</TextLine>
+<TextLine>Специалист-MMX SCART адаптер / rev0</TextLine>
 </TextLines>
 </Shape>
-<Shape Id="1" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="8" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2">
+<Shape Id="1" Type="Text" Sheet="0" Angle="0" HorzAlign="Left" VertAlign="Top" TextAlign="Left" FontVector="Y" FontSize="8" FontWidth="-2" FontScale="1" FontColor="12632256" LineSpacing="1.2" Selected="Y">
 <Points>
 <Point X="350" Y="5350"/>
 </Points>
