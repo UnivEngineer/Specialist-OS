@@ -8028,8 +8028,8 @@
 <Value>74HCT595N</Value>
 <Name>74HCT595</Name>
 <LibPath>
-<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
-<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Show" ShowPart="Hide" Align="Position" Horz="Center" Vert="Center" X="-27.9331" Y="825" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>
@@ -8060,8 +8060,8 @@
 <Value>74HCT595N</Value>
 <Name>74HCT595</Name>
 <LibPath>
-<Path>%projectdir%\..\DipTraceLib\Soviet.eli</Path>
-<Var>%projectdir%\..\DipTraceLib\Soviet.eli</Var>
+<Path>%projectdir%\..\DipTraceLib\Import.eli</Path>
+<Var>%projectdir%\..\DipTraceLib\Import.eli</Var>
 </LibPath>
 <RefDesMarking Show="Show" ShowPart="Hide" Align="Position" Horz="Center" Vert="Center" X="0" Y="200" Angle="0"/>
 <NameMarking Show="Common" ShowPart="Common" Align="Common" Horz="Center" Vert="Center" X="0" Y="0" Angle="0"/>

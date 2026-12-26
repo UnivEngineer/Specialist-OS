@@ -39,6 +39,45 @@ def _restore(key, current, previous):
                 winreg.DeleteValue(handle, name)
 
 
+def _project_group_cleared(before, after, interleaved):
+    """DipTrace 5.1 при закрытии редактора без проекта может записать пустую группу."""
+    # Сравниваем файлы целиком, разрешая только исчезновение списка проекта.
+    # В libgroups_var пары идут подряд, в libgroups пути с переменными в конце.
+    title = "Библиотеки проекта".encode("utf-16be")
+    start = before.rfind(title)
+    if start < 0:
+        return False
+    # Счётчики DipTrace имеют смещение 1 000 000. За заголовком группы
+    # расположены строки UTF-16BE с двухбайтной длиной в кодовых единицах.
+    tag = start + len(title) + (9 if interleaved else 10)
+    empty = (1_000_000).to_bytes(3, "big")
+    count = int.from_bytes(before[tag:tag+3], "big") - 1_000_000
+    if count <= 0 or not after.startswith(before[:tag] + empty):
+        return False
+    pos = tag + 3
+    relative = bytearray()
+    suffix = "\\..\\DipTraceLib\\".encode("utf-16be")
+    for _ in range(count):
+        size = int.from_bytes(before[pos:pos+2], "big") * 2
+        end = pos + 2 + size
+        if not size or end > len(before):
+            return False
+        path = before[pos+2:end]
+        offset = path.rfind(suffix)
+        if offset < 0:
+            return False
+        value = "%projectdir%".encode("utf-16be") + path[offset:]
+        record = (len(value) // 2).to_bytes(2, "big") + value
+        pos = end
+        if interleaved:
+            if not before.startswith(record, pos):
+                return False
+            pos += len(record)
+        else:
+            relative.extend(record)
+    return before[pos:] == after[tag+3:] + relative
+
+
 class WorkingPaths:
     """Десктоп изолирует окна, но списки библиотек и недавних файлов общие."""
 
@@ -76,6 +115,10 @@ class WorkingPaths:
             if before == after:
                 continue
             # В группах хранится каталог проекта, в истории и otherlibs — полное имя.
-            markers = folders if path.name.startswith("libgroups") else self.paths
-            if any(str(f).encode("utf-16be") in after for f in markers) and path.read_bytes() == after:
+            groups = path.name.startswith("libgroups")
+            markers = folders if groups else self.paths
+            own = any(str(f).encode("utf-16be") in after for f in markers)
+            if groups and not own:
+                own = _project_group_cleared(before, after, path.name == "libgroups_var.dat")
+            if own and path.read_bytes() == after:
                 path.write_bytes(before)

@@ -19,6 +19,32 @@ BOARDS = Path(__file__).resolve().parents[3] / "hardware/boards"
 FLOPPY = BOARDS / "floppy/floppy.dchxml"
 
 
+@skipUnless(find_spec("winreg"), "Профиль DipTrace для Windows")
+class Profile(TestCase):
+    def test_project_group_cleared(self):
+        from .profile import _project_group_cleared
+
+        def record(path):
+            return len(path).to_bytes(2, "big") + path.encode("utf-16be")
+
+        names = [r"\..\DipTraceLib\Connectors.eli", r"\..\DipTraceLib\Connectors.lib"]
+        paths = [record(r"D:\boards\sd" + name) for name in names]
+        variables = [record("%projectdir%" + name) for name in names]
+        for paired in (True, False):
+            with self.subTest(paired=paired):
+                header = "Библиотеки проекта".encode("utf-16be") + bytes(9 if paired else 10)
+                before = header + (1_000_002).to_bytes(3, "big")
+                if paired:
+                    before += b"".join(p + v for p, v in zip(paths, variables)) + b"other"
+                else:
+                    before += b"".join(paths) + b"other" + b"".join(variables)
+                after = header + (1_000_000).to_bytes(3, "big") + b"other"
+                self.assertTrue(_project_group_cleared(before, after, paired))
+                self.assertFalse(_project_group_cleared(before, after + b"x", paired))
+                self.assertFalse(_project_group_cleared(before[:-1], after, paired))
+                self.assertFalse(_project_group_cleared(before, before, paired))
+
+
 class TempFiles(TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
@@ -40,6 +66,8 @@ class Projects(TempFiles):
                     for path in root.findall(f".//LibPath/{tag}"):
                         if path.text and "DipTraceLib\\" in path.text:
                             self.assertIn(path.text, libraries)
+                    for part in root.findall(".//Schematic/Components/*[Name='74HCT595']"):
+                        self.assertEqual(part.findtext(f"LibPath/{tag}"), prefix + "Import.eli")
 
     def test_corrected_symbols(self):
         for xml in BOARDS.glob("*/*.dchxml"):
@@ -174,9 +202,16 @@ class Projects(TempFiles):
         for variant in ("sd", "sd_pvv", "sd_v2", "sd_v3", "sd_v4", "sd_v5", "sd_v6", "sd_v7"):
             with self.subTest(variant=variant):
                 doc = Design(BOARDS / f"sd/{variant}.dchxml")
-                self.assertNotIn("XS1", doc.names)
                 nets = {p.label: p.net for p in doc.contacts}
                 self.assertEqual([nets[f"XP2.{i}"] for i in range(1, 11)], cable)
+                if variant == "sd_v7":
+                    self.assertEqual(doc.names["XS1"], holder.names["XS1"])
+                    self.assertEqual({p.number: p.net for p in doc.contacts if p.ref == "XS1"},
+                                     {**expected, "1": "~CS"})
+                    for ref, net in (("R14", "DAT1"), ("R15", "DAT2"), ("C21", "GND"), ("C22", "GND")):
+                        self.assertEqual((nets[f"{ref}.1"], nets[f"{ref}.2"]), ("+3.3V", net))
+                else:
+                    self.assertNotIn("XS1", doc.names)
                 self.assertEqual(doc.names["DD9"], "SN74AHC125N")
                 self.assertEqual([nets[f"DD9.{i}"] for i in range(1, 15)], [
                     "+3.3V", "+3.3V", None, "CLR", "SCK", "CK_3V", "GND",
@@ -242,7 +277,9 @@ class Projects(TempFiles):
         doc = Design(xml)
         self.assertEqual(check_dch(xml.with_suffix(".dch"), doc, topology=True)["problems"], {})
         self.assertEqual(doc.names["DD8"], "КР1533ИР38")
-        self.assertFalse({"DD14", "C14", "ZQ1", "J1", "R14", "C21"} & doc.names.keys())
+        self.assertFalse({"DD14", "C14", "ZQ1", "J1"} & doc.names.keys())
+        if xml.stem == "sd_v6":
+            self.assertFalse({"R14", "C21"} & doc.names.keys())
         nets = {p.label: p.net for p in doc.contacts}
         self.assertIsNone(nets["XP1.35"])
         self.assertIsNone(nets["XP1.36"])
